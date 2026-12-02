@@ -56,13 +56,15 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     let layoutFrame: number | null = null;
 
     let disposed = false;
+    let snapshotReady = false;
     let loadSequence = 0;
     let moveSequence = 0;
     let tabGeneration = 0;
     watch(() => options.tabId.value, () => { tabGeneration++; }, { flush: 'sync' });
 
     /** 从当前标签页的 IndexedDB 存储桶读取存档；无输入参数，失败时清空列表并提示。 */
-    const loadArchives = async (): Promise<void> => {
+    const loadArchives = async (onlyIfMissing = false): Promise<void> => {
+        if (onlyIfMissing && snapshotReady) return;
         if (typeof window === 'undefined' || disposed) return;
         const tabId = options.tabId.value;
         const generation = tabGeneration;
@@ -72,8 +74,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             const record = await idbGet<ArchiveBucketRecord>(IDB_STORE_ARCHIVES, tabId);
             if (!isCurrent()) return;
             archives.value = Array.isArray(record?.archives) ? record.archives : [];
+            snapshotReady = true;
         } catch (error: any) {
-            if (!isCurrent()) return;
+            if (!isCurrent() || error?.name === 'AbortError') return;
             archives.value = [];
             showMessageError(options.settingsTxt.value.msgArchiveLoadFail(error?.message ?? String(error)));
         }
@@ -83,9 +86,12 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
      * 把当前存档快照写入 IndexedDB。
      * 无输入参数；成功返回 true，失败提示用户并返回 false，供调用方回滚内存修改。
      */
-    const saveArchives = async (): Promise<boolean> => {
+    const saveArchives = async (onlyIfLoaded = false): Promise<boolean> => {
+        if (onlyIfLoaded && !snapshotReady) return false;
         if (typeof window === 'undefined') return true;
         if (disposed) return false;
+        snapshotReady = true;
+        ++loadSequence; // An earlier read must not overwrite a user edit or a restored snapshot.
         const tabId = options.tabId.value;
         const generation = tabGeneration;
         try {
@@ -104,7 +110,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             await idbPut(IDB_STORE_ARCHIVES, record);
             return true;
         } catch (error: any) {
-            if (disposed || generation !== tabGeneration || tabId !== options.tabId.value) return false;
+            if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || error?.name === 'AbortError') return false;
             showMessageError(
                 options.settingsTxt.value.msgArchiveSaveFail(
                     error?.message ?? options.settingsTxt.value.msgArchiveStorageError,

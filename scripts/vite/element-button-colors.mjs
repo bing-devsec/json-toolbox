@@ -14,7 +14,7 @@ const SHELL_SHA = 'a076ba5b1ac2fbd61809b7db9d4ba7e1e61f5f5e46087309e69a35ce63812
 const entries = [
     'alert', 'autocomplete', 'button', 'checkbox', 'collapse-transition', 'collapse', 'dialog',
     'dropdown', 'empty', 'icon', 'input-number', 'input', 'message-box', 'message', 'popover',
-    'radio', 'select', 'switch', 'table', 'tag', 'upload',
+    'radio', 'scrollbar', 'select', 'switch', 'table', 'tag', 'upload',
 ].map(name => `components/${name}/index.mjs`);
 const reviewedExternalPackages = new Set([
     'vue', '@vue/runtime-core', '@vue/runtime-dom', '@element-plus/icons-vue',
@@ -27,7 +27,7 @@ const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',
     'ElIcon', 'ElInput', 'ElInputNumber', 'ElMessage', 'ElMessageBox', 'ElOption', 'ElPopover',
-    'ElRadio', 'ElRadioButton', 'ElRadioGroup', 'ElSelect', 'ElSwitch', 'ElTable', 'ElTableColumn',
+    'ElRadio', 'ElRadioButton', 'ElRadioGroup', 'ElScrollbar', 'ElSelect', 'ElSwitch', 'ElTable', 'ElTableColumn',
     'ElTag', 'ElUpload',
 ]);
 const excludedDirectories = new Set(['node_modules', '.git', '.nuxt', '.output', '.agents', '.codex', 'tests', 'reports', 'scripts', 'server', 'public', 'types']);

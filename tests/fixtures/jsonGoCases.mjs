@@ -85,4 +85,66 @@ add('65', '超出 float64 范围的数字', '{"id":1,"value":1e400}', '保留合
 add('66', '多个动态键具有不同对象字段', {"100": {id: 1, name: 'A'}, "101": {id: 2, enabled: false}}, '动态字典统一合并所有值样本');
 add('67', '空字典和全 null 的动态字典', {id: 1, entries: {"100": null, "101": null}, config: {}}, '空对象必须可用，全 null 的数字键仍按字典处理');
 add('68', '指数与负零数字', '{"id":1,"small":1e-400,"zero":-0,"exponent":1e+3}', '极小数和指数保留语义');
+add('69', 'Go 尚未识别的 Unicode 键', { '𮯰': 42, id: 1 }, 'U+2EBF0 是 Unicode 15.1 新增汉字，Go 的 Unicode 15.0 字符表不接受这个标签');
+add('70', '多语种字段名', { '姓名': '李', 'город': '北京', 'العربية': true, 'رقم١': 1 }, 'Go 可用的中文、西里尔字母、阿拉伯字母和十进制数字保留结构体字段');
+add('71', '六种递归结构组合', {
+    thread: {
+        id: 1, text: 'root', replies: [
+            { id: 2, text: 'r1', replies: [{ id: 3, text: 'r1-1', replies: [] }] },
+        ],
+    },
+    expression: {
+        kind: 'binary',
+        left: { kind: 'binary', left: { kind: 'num', value: 1 }, right: { kind: 'num', value: 2 } },
+        right: { kind: 'num', value: 3 },
+    },
+    chain: { data: 'a', next: { data: 'b', next: { data: 'c', next: null } } },
+    directory: {
+        name: '/', files: [], dirs: [
+            { name: 'etc', files: ['a.conf', 'b.conf'], dirs: [{ name: 'nginx', files: ['nginx.conf'], dirs: [] }] },
+        ],
+    },
+    ping: { name: 'ping', pong: { name: 'pong', ping: { name: 'ping2', pong: null } } },
+    tree_map: { name: 'root', sub: { a: { name: 'a', sub: {} }, b: { name: 'b', sub: {} } } },
+}, '同一根对象中的评论树、表达式、链表、目录、相互引用和动态键树');
+// Keep the numeric tokens as source text: a JS number would round the integer before conversion.
+add('72', '空键与混合记录、精确数字并存', `{
+    "meta": { "a": 1, "shared": "top" },
+    "items": [
+        { "type": "text", "content": "hello", "meta": { "b": true } },
+        { "type": "image", "url": "x.png", "width": 100, "height": 50 },
+        { "type": "text", "content": "world", "meta": { "c": [1, 2] } }
+    ],
+    "big": 9007199254740993,
+    "sci": 1.5e10,
+    "opt": { "always": 1 },
+    "maybe": null,
+    "arr_with_null": [{ "k": 1 }, null, { "k": 2, "extra": "x" }],
+    "": "empty-key",
+    "nested": {
+        "meta": { "a": 2, "shared": 3.5 },
+        "deep": { "meta": { "z": "str" } }
+    }
+}`, '同时检查保留特殊键和为已知字段生成可直接使用的类型');
+add('73', '保留字、大小写同名键、特殊字符与负数', `{
+  "type": 1,
+  "func": "f",
+  "range": [1, 2],
+  "interface": { "var": "x", "const": true },
+  "ID": 10,
+  "id": 20,
+  "123": "numeric-key",
+  "名前": "unicode",
+  "🎉": "emoji",
+  "config": null,
+  "state": { "config": { "a": 1, "b": null } },
+  "all_null": [null, null],
+  "hetero": [[1], ["a"], [], [true, false]],
+  "num": 1,
+  "num2": 1.5,
+  "neg": -42,
+  "negzero": -0.0,
+  "sci_neg": -1.2e-5,
+  "big_neg": -9007199254740993
+}`, '特殊键与普通字段共存，保留原始键名和数值，并按路径推断类型');
 export const goConversionCases = cases;

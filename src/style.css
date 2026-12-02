@@ -58,14 +58,7 @@ body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
     background: transparent !important;
 }
 
-/* Structural separators are one CSS pixel in every theme and mode.
-   Keep these global: Element teleports dialogs outside the workbench. */
-body :is(.el-dialog__header, .el-message-box__header) {
-    border-bottom: 1px solid var(--json-tool-border, #e4e7ed);
-}
-body :is(.el-dialog__footer, .el-message-box__btns) {
-    border-top: 1px solid var(--json-tool-border, #e4e7ed);
-}
+:where(.el-dialog:not(.is-fullscreen)) { max-width: calc(100% - 32px); }
 
 /* Element's default close button is pinned to the dialog top; center it
    inside the header so themed title bars keep the X vertically aligned. */

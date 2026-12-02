@@ -8,11 +8,13 @@
 //   3) 任何 tab 启动时扫描所有心跳，若某 tabId 的心跳过期 ≥ TAB_HEARTBEAT_EXPIRE_MS，
 //      则发 BroadcastChannel 探活；若 200ms 内没有任何 tab 回应，认定该 tab
 //      已经关闭，删除它在 archives / diffDraft / heartbeat 三个 store 里的全部数据；
-//   4) 当前 tab 在 pagehide / unmount 时尽力（best-effort）删除自身心跳，
-//      让其他 tab 启动时能立刻识别为"已关闭"。
+//   4) pagehide.persisted 时只暂停；最终离页 / unmount 才尽力删除自身心跳。
+//      GC 删除前在同一事务内复查心跳，避免误删正在恢复的页面。
 
 import type { Ref } from 'vue';
-import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, type TabHeartbeatRecord, idbDelete, idbGetAll, idbGetAllKeys, idbPut } from '../utils/idb';
+import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, type TabHeartbeatRecord, idbGetAll, idbGetAllKeys, idbPut } from '../utils/idb';
+import { purgeTabDataIfUnchanged } from '../utils/tabDataGc';
+import { isTabDataRetained } from '../utils/tabRetention';
 
 const TAB_HEARTBEAT_INTERVAL_MS = 30_000; // 30 秒刷一次心跳
 const TAB_HEARTBEAT_EXPIRE_MS = 5 * 60_000; // 5 分钟没刷新认为可能已关
@@ -36,6 +38,10 @@ export interface UseTabLifecycleReturn {
     startTabHeartbeat: () => void;
     /** 停止心跳定时器 */
     stopTabHeartbeat: () => void;
+    /** 恢复页面时立即提交心跳，先于恢复存档写入。 */
+    refreshTabHeartbeat: () => Promise<void>;
+    /** pagehide 时暂停心跳和 channel，并取消在途 GC；保留心跳记录。 */
+    suspendTabLifecycle: () => void;
     /** 启动后异步执行一次 GC：清理所有已关闭 tab 留下的存档与 diff 草稿 */
     garbageCollectClosedTabs: () => Promise<void>;
     /** 在 onBeforeUnmount 中调用：关闭 channel，移除监听 */
@@ -49,10 +55,14 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
     let tabGcChannel: BroadcastChannel | null = null;
     let tabGcProbeResponses: Set<string> = new Set();
     let tabGcCurrentRequesterId: string | null = null;
+    let lifecycleGeneration = 0;
+    let suspended = false;
+    let probeSequence = 0;
+    const gcGenerations = new Set<number>();
 
-    const writeTabHeartbeat = async () => {
+    const refreshTabHeartbeat = async () => {
         if (typeof window === 'undefined') return;
-        if (!tabId.value) return;
+        if (!tabId.value || isTabPageClosing.value || suspended) return;
         try {
             await idbPut(IDB_STORE_TAB_HEARTBEATS, {
                 tabId: tabId.value,
@@ -64,11 +74,11 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
     };
 
     const startTabHeartbeat = () => {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined' || suspended) return;
         if (tabHeartbeatTimer) return;
-        void writeTabHeartbeat();
+        void refreshTabHeartbeat();
         tabHeartbeatTimer = setInterval(() => {
-            void writeTabHeartbeat();
+            void refreshTabHeartbeat();
         }, TAB_HEARTBEAT_INTERVAL_MS);
     };
 
@@ -99,8 +109,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         }
         if (data.type === 'tab-alive-pong') {
             // 只接受自己发起的本轮 GC 的回包
-            if (tabGcCurrentRequesterId !== runtimeInstanceId) return;
-            if (data.requesterInstanceId !== runtimeInstanceId) return;
+            if (!tabGcCurrentRequesterId || data.requesterInstanceId !== tabGcCurrentRequesterId) return;
             if (data.responderInstanceId === runtimeInstanceId) return;
             tabGcProbeResponses.add(data.tabId);
         }
@@ -114,33 +123,18 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         if (targetTabId === tabId.value) return true;
         const channel = tabGcChannel;
         if (!channel) return false;
-        tabGcCurrentRequesterId = runtimeInstanceId;
+        const requestId = `${runtimeInstanceId}:${++probeSequence}`;
+        tabGcCurrentRequesterId = requestId;
         tabGcProbeResponses = new Set();
         channel.postMessage({
             type: 'tab-alive-probe',
             tabId: targetTabId,
-            requesterInstanceId: runtimeInstanceId,
+            requesterInstanceId: requestId,
         } satisfies TabAliveProbeMessage);
         await new Promise((resolve) => setTimeout(resolve, TAB_GC_PROBE_TIMEOUT_MS));
-        const alive = tabGcProbeResponses.has(targetTabId);
-        tabGcCurrentRequesterId = null;
+        const alive = tabGcCurrentRequesterId === requestId && tabGcProbeResponses.has(targetTabId);
+        if (tabGcCurrentRequesterId === requestId) tabGcCurrentRequesterId = null;
         return alive;
-    };
-
-    /**
-     * 删除指定 tabId 在 archives / diffDraft / heartbeat 三个 store 里的全部数据。
-     * 用于「确认 tab 已关闭」的最终清理，以及当前 tab 卸载时的自清理（自清理只删 heartbeat）。
-     */
-    const purgeTabData = async (targetTabId: string) => {
-        try {
-            await Promise.all([
-                idbDelete(IDB_STORE_ARCHIVES, targetTabId),
-                idbDelete(IDB_STORE_DIFF_DRAFTS, targetTabId),
-                idbDelete(IDB_STORE_TAB_HEARTBEATS, targetTabId),
-            ]);
-        } catch {
-            // 删除失败属于尽力路径，静默忽略，下次启动 GC 还会重试
-        }
     };
 
     /**
@@ -151,22 +145,28 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
      *      心跳记录」的 tabId（典型场景：旧版本代码留下的存档，或心跳已被自清理但
      *      数据写盘失败的边角情况）—— 这些孤儿 tabId 同样加入候选；
      *   4) 对每个候选 tab 发广播探活；
-     *   5) 200ms 内没回应 → 认定关闭 → 清空它的 archives / diffDraft / heartbeat。
+     *   5) 200ms 内没回应 → 事务内复查心跳仍未变化且过期 → 原子删除三个存储桶。
      */
     const garbageCollectClosedTabs = async () => {
-        if (typeof window === 'undefined' || isTabPageClosing.value) return;
+        if (typeof window === 'undefined' || isTabPageClosing.value || suspended) return;
+        const generation = lifecycleGeneration;
+        if (gcGenerations.has(generation)) return;
+        gcGenerations.add(generation);
+        const currentTabId = tabId.value;
+        const isCurrent = () => generation === lifecycleGeneration && !suspended && !isTabPageClosing.value && tabId.value === currentTabId;
         try {
             const [heartbeats, archives, diffDrafts] = await Promise.all([
                 idbGetAll<TabHeartbeatRecord>(IDB_STORE_TAB_HEARTBEATS),
                 idbGetAllKeys(IDB_STORE_ARCHIVES),
                 idbGetAllKeys(IDB_STORE_DIFF_DRAFTS),
             ]);
+            if (!isCurrent()) return;
             const now = Date.now();
 
             // 1) 心跳过期的候选
             const candidateMap = new Map<string, TabHeartbeatRecord | null>();
             heartbeats.forEach((h) => {
-                if (!h || !h.tabId || h.tabId === tabId.value) return;
+                if (!h || !h.tabId || h.tabId === tabId.value || isTabDataRetained(h.tabId)) return;
                 if (typeof h.updatedAt !== 'number' || now - h.updatedAt > TAB_HEARTBEAT_EXPIRE_MS) {
                     candidateMap.set(h.tabId, h);
                 }
@@ -175,7 +175,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
             // 2) 反向扫描：archives / diffDraft 中存在但心跳表里没有任何记录的孤儿 tabId
             const heartbeatTabIds = new Set(heartbeats.map((h) => h?.tabId).filter(Boolean) as string[]);
             const orphanCollect = (tid: IDBValidKey) => {
-                if (typeof tid !== 'string' || !tid || tid === tabId.value) return;
+                if (typeof tid !== 'string' || !tid || tid === tabId.value || isTabDataRetained(tid)) return;
                 if (heartbeatTabIds.has(tid)) return; // 已在 heartbeat 表里，由上一步处理
                 candidateMap.set(tid, null);
             };
@@ -183,26 +183,30 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
             diffDrafts.forEach(orphanCollect);
 
             // 3) 逐个探活并处理
-            for (const [candidateTabId] of candidateMap) {
-                if (isTabPageClosing.value) return;
+            for (const [candidateTabId, expectedHeartbeat] of candidateMap) {
+                if (!isCurrent()) return;
+                if (isTabDataRetained(candidateTabId)) continue;
                 const alive = await probeTabAlive(candidateTabId);
-                if (isTabPageClosing.value) return;
+                if (!isCurrent()) return;
                 if (!alive) {
-                    await purgeTabData(candidateTabId);
+                    await purgeTabDataIfUnchanged(candidateTabId, expectedHeartbeat, TAB_HEARTBEAT_EXPIRE_MS, isCurrent);
                 } else {
                     // 还活着但心跳过期 / 缺失：补一个最新 updatedAt，避免下次重复探活
                     await idbPut(IDB_STORE_TAB_HEARTBEATS, {
                         tabId: candidateTabId,
-                        updatedAt: now,
+                        updatedAt: Date.now(),
                     } satisfies TabHeartbeatRecord);
                 }
             }
         } catch {
             // GC 不应阻塞主流程
+        } finally {
+            gcGenerations.delete(generation);
         }
     };
 
     const setupTabGcChannel = () => {
+        suspended = false;
         if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
         if (tabGcChannel) return;
         tabGcChannel = new BroadcastChannel(TAB_GC_CHANNEL_NAME);
@@ -210,6 +214,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
     };
 
     const disposeTabGcChannel = () => {
+        lifecycleGeneration++;
         if (tabGcChannel) {
             tabGcChannel.removeEventListener('message', handleTabGcChannelMessage as EventListener);
             tabGcChannel.close();
@@ -217,10 +222,18 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         }
     };
 
+    const suspendTabLifecycle = () => {
+        suspended = true;
+        stopTabHeartbeat();
+        disposeTabGcChannel();
+    };
+
     return {
         setupTabGcChannel,
         startTabHeartbeat,
         stopTabHeartbeat,
+        refreshTabHeartbeat,
+        suspendTabLifecycle,
         garbageCollectClosedTabs,
         disposeTabGcChannel,
     };

@@ -144,3 +144,31 @@ test('missing editors and detached models preserve the existing empty-width beha
     updateLineNumberWidth(instance);
     assert.equal(instance.layouts.length, 1);
 });
+
+test('window and pane resizes relayout only when the editor container size actually changes', async () => {
+    const { code } = await transform([
+        section('const isUsableLayoutSize =', '\n'),
+        section('const updateEditorHeight =', '// 更新编辑器布局'),
+        'globalThis.resize = updateEditorHeight;',
+    ].join('\n'), { loader: 'ts', format: 'cjs' });
+    const ctx = {};
+    runInNewContext(code, ctx);
+    const container = { clientWidth: 600, clientHeight: 400 };
+    let width = 400, height = 400;
+    const layouts = [];
+    const editor = {
+        getContainerDomNode: () => ({ parentElement: container }),
+        getLayoutInfo: () => ({ width, height }),
+        layout(size) {
+            ({ width, height } = size);
+            layouts.push([width, height]);
+        },
+    };
+    ctx.resize(editor);
+    ctx.resize(editor);
+    container.clientWidth = 0;
+    ctx.resize(editor);
+    container.clientWidth = 580;
+    ctx.resize(editor);
+    assert.deepEqual(layouts, [[600, 400], [580, 400]]);
+});

@@ -8,6 +8,7 @@ import (
     "os"
     "reflect"
     "sort"
+    "strings"
 )
 
 func decode(data []byte) (any, error) {
@@ -24,7 +25,10 @@ func differences(left, right any, path string, out *[]string) {
         if b, ok := right.(json.Number); ok {
             ar, aok := new(big.Rat).SetString(string(a))
             br, bok := new(big.Rat).SetString(string(b))
-            if aok && bok && ar.Cmp(br) == 0 { return }
+            if aok && bok && ar.Cmp(br) == 0 {
+                // big.Rat compares the magnitude of zero; JSON can also retain its sign.
+                if ar.Sign() != 0 || strings.HasPrefix(string(a), "-") == strings.HasPrefix(string(b), "-") { return }
+            }
         }
     }
     if a, ok := left.(map[string]any); ok {
@@ -56,27 +60,112 @@ func differences(left, right any, path string, out *[]string) {
     }
 }
 
+func checkRoundTrip(input []byte) []string {
+    before, err := decode(input)
+    if err != nil { panic(err) } // Invalid reference data is a fixture error.
+    var root Root
+    if err := json.Unmarshal(input, &root); err != nil { return []string{err.Error()} }
+    output, err := json.Marshal(root)
+    if err != nil { return []string{err.Error()} }
+    after, err := decode(output)
+    if err != nil { panic(err) }
+    diffs := []string{}
+    differences(before, after, "$", &diffs)
+    return diffs
+}
+
+// Strings select a JSON field, null selects a slice/map element, false requires a pointer.
+func typeAt(path []any) (reflect.Type, string) {
+    current := reflect.TypeOf((*Root)(nil)).Elem()
+    fieldName := ""
+    for _, step := range path {
+        fieldName = ""
+        if step == false {
+            if current.Kind() != reflect.Pointer { return nil, "" }
+            current = current.Elem()
+            continue
+        }
+        for current.Kind() == reflect.Pointer { current = current.Elem() }
+        if selector, ok := step.(map[string]any); ok {
+            key, ok := selector["fieldOrMapValue"].(string)
+            if !ok { return nil, "" }
+            if current.Kind() == reflect.Map && current.Key().Kind() == reflect.String {
+                current = current.Elem()
+                continue
+            }
+            step = key
+        }
+        if step == nil {
+            if current.Kind() != reflect.Map && current.Kind() != reflect.Slice { return nil, "" }
+            current = current.Elem()
+            continue
+        }
+        if current.Kind() != reflect.Struct { return nil, "" }
+        var field reflect.StructField
+        for _, candidate := range reflect.VisibleFields(current) {
+            key, _, _ := strings.Cut(candidate.Tag.Get("json"), ",")
+            if key == step { field = candidate; break }
+        }
+        if field.Type == nil { return nil, "" }
+        current, fieldName = field.Type, field.Name
+    }
+    return current, fieldName
+}
+
+type typeCheck struct {
+    Path []any
+    Kind string
+    SameAs *[]any
+    FieldName string
+}
+
+func (q typeCheck) failure() string {
+    actual, name := typeAt(q.Path)
+    if actual == nil { return fmt.Sprintf("%v: field or element not found", q.Path) }
+    if q.SameAs != nil {
+        other, _ := typeAt(*q.SameAs)
+        for actual.Kind() == reflect.Pointer { actual = actual.Elem() }
+        for other != nil && other.Kind() == reflect.Pointer { other = other.Elem() }
+        if actual != other { return fmt.Sprintf("%v: %v differs from %v", q.Path, actual, other) }
+        return ""
+    }
+    if q.FieldName != "" {
+        if name != q.FieldName { return fmt.Sprintf("%v: want field %s, got %s", q.Path, q.FieldName, name) }
+        return ""
+    }
+    kind := actual.Kind().String()
+    if actual.Kind() == reflect.Pointer { kind = "pointer" }
+    switch actual {
+    case reflect.TypeOf(json.Number("")): kind = "json.Number"
+    case reflect.TypeOf(json.RawMessage{}): kind = "json.RawMessage"
+    case reflect.TypeOf((*any)(nil)).Elem(): kind = "any"
+    }
+    for _, allowed := range strings.Split(q.Kind, "|") {
+        if kind == allowed { return "" }
+    }
+    return fmt.Sprintf("%v: want %s, got %s", q.Path, q.Kind, kind)
+}
+
 func main() {
-    result := map[string]any{}
     input, err := os.ReadFile("input.json")
     if err != nil { panic(err) }
-    var root Root
-    err = json.Unmarshal(input, &root)
-    if err != nil {
-        result["unmarshalError"] = err.Error()
-    } else {
-        output, err := json.Marshal(root)
-        if err != nil {
-            result["marshalError"] = err.Error()
-        } else {
-            before, err := decode(input); if err != nil { panic(err) }
-            after, err := decode(output); if err != nil { panic(err) }
-            diffs := []string{}
-            differences(before, after, "$", &diffs)
-            result["roundTripDifferences"] = diffs
-            if len(diffs) > 0 { result["roundTripOutput"] = string(output) }
+    var goals []struct {
+        Checks []typeCheck
+        Variant string
+    }
+    config, err := os.ReadFile("quality.json")
+    if err != nil { panic(err) }
+    if err := json.Unmarshal(config, &goals); err != nil { panic(err) }
+    issues := make([][]string, len(goals))
+    for i, goal := range goals {
+        issues[i] = []string{}
+        for _, check := range goal.Checks {
+            if failure := check.failure(); failure != "" { issues[i] = append(issues[i], failure) }
+        }
+        if goal.Variant != "" {
+            issues[i] = append(issues[i], checkRoundTrip([]byte(goal.Variant))...)
         }
     }
-    data, err := json.Marshal(result); if err != nil { panic(err) }
-    fmt.Println(string(data))
+    result := map[string]any{"roundTripDifferences": checkRoundTrip(input), "qualityIssues": issues}
+    if err := json.NewEncoder(os.Stdout).Encode(result); err != nil { panic(err) }
 }

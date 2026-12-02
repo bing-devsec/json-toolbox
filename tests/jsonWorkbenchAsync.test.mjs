@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { captureEditorSnapshot } from '../src/components/utils/editorSnapshot.ts';
 const source = await readFile('src/components/JsonToolWorkbench.vue','utf8');
 const deferred = () => {let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -35,6 +35,37 @@ test('actual conversion handler rejects older completions and does not publish a
  const first=run('yaml');await Promise.resolve();const second=run('toml');await Promise.resolve();
  assert.equal(ctx.outputType.value,'json');toml.resolve('new');await second;yaml.resolve('old');await first;
  assert.deepEqual(ctx.writes,[['new','toml']]);assert.equal(ctx.outputType.value,'toml');
+});
+
+test('the workbench preserves exact hex values for data and Go and infers TypeScript number fields', async () => {
+    const bundled = await build({
+        stdin: { contents: `
+            export * from './src/components/utils/jsonConvert';
+            export { parseJsonInput } from './src/components/utils/jsonEngine/service';
+            export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
+        `, resolveDir: process.cwd(), loader: 'ts' },
+        bundle: true, platform: 'node', format: 'esm', write: false,
+    });
+    const api = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+    const ctx = context();
+    ctx.inputEditor.text = '{id:0xffffffffffffffff,scale:2.00,label:"0xffffffffffffffff"}';
+    ctx.preprocessJSON = (text, options) => api.parseJsonInput(text, { indentSize: 2, arrayNewLine: true, ...options });
+    ctx.prepareHighPrecisionConversion = api.prepareHighPrecisionConversion;
+    ctx.loadJsonConvertModule = async () => api;
+    const run = await handler('let conversionSequence =', '// 兼容性函数', 'handleConvert', ctx);
+    for (const [command, checks] of [
+        ['go', [/ID uint64/, /Label string/]],
+        ['typescript', [/id: number/, /scale: number/, /label: string/]],
+        ['yaml', [/id: 18446744073709551615/, /scale: 2\.00/]],
+        ['toml', [/id = 18446744073709551615/, /scale = 2\.00/]],
+        ['xml', [/<id>18446744073709551615<\/id>/, /<scale>2\.00<\/scale>/]],
+    ]) {
+        await run(command);
+        assert.deepEqual(ctx.errors, []);
+        const [output, language] = ctx.writes.at(-1);
+        assert.equal(language, command);
+        for (const pattern of checks) assert.match(output, pattern);
+    }
 });
 
 test('actual conversion handler rejects changed input, output, disposal and unmount through each await',async()=>{

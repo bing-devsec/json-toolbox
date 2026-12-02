@@ -1,6 +1,6 @@
 /* Glass controls. Every color comes from glass tokens through variables. */
 
-body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn) {
+body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .panel-action, .demo-close-btn, .dialog-close-btn) {
     --glass-control-bg: var(--glass-neutral-bg);
     --glass-control-fg: var(--glass-neutral-fg);
     --glass-control-border: var(--glass-neutral-border);
@@ -61,16 +61,16 @@ body[data-interface-style="glass"] .el-button.el-button--success { color: var(--
 body[data-interface-style="glass"] .el-button.el-button--warning { color: var(--glass-warning-fg) !important; }
 body[data-interface-style="glass"] .el-button.el-button--info { color: var(--json-tool-text-muted) !important; }
 
-body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn):hover:not(:disabled):not(.is-disabled) {
+body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .panel-action, .demo-close-btn, .dialog-close-btn):hover:not(:disabled):not(.is-disabled) {
     background: var(--glass-control-hover-bg) !important;
     border-color: var(--glass-control-hover-border) !important;
 }
 
-body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn):active:not(:disabled):not(.is-disabled) {
+body[data-interface-style="glass"] :is(.el-button.el-button, .archive-header-action, .panel-action, .demo-close-btn, .dialog-close-btn):active:not(:disabled):not(.is-disabled) {
     background: var(--glass-control-active-bg) !important;
 }
 
-body[data-interface-style="glass"] :is(.el-button.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled, .diff-sync-btn:disabled, .panel-action:disabled) {
+body[data-interface-style="glass"] :is(.el-button.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled:disabled, .panel-action:disabled) {
     background: var(--glass-control-disabled-bg) !important;
     color: var(--glass-control-disabled-fg) !important;
     border-color: var(--glass-control-disabled-border) !important;
@@ -81,6 +81,33 @@ body[data-interface-style="glass"] :is(.el-button.el-button.is-disabled, .el-but
 body[data-interface-style="glass"] :is(button, [role="button"]):focus-visible {
     outline: 2px solid var(--glass-focus) !important;
     outline-offset: 2px;
+}
+
+/* The arrows and readout share one frame; only the arrows react to input. */
+body[data-interface-style="glass"] .diff-nav-group {
+    flex-shrink: 0;
+    margin-left: 10px;
+}
+body[data-interface-style="glass"] .diff-nav-cluster {
+    --json-tool-diff-nav-divider: var(--glass-divider);
+    --json-tool-diff-nav-action-hover: var(--glass-neutral-hover-bg);
+    --json-tool-diff-nav-action-active: var(--glass-neutral-active-bg);
+    --json-tool-diff-nav-action-disabled: var(--glass-neutral-disabled-fg);
+    min-width: 0;
+    grid-template-columns: 1fr auto 1fr;
+    border-radius: var(--glass-radius-small);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow);
+}
+body[data-interface-style="glass"] .diff-nav-action {
+    padding-inline: 10px;
+    font-weight: 500;
+}
+body[data-interface-style="glass"] .diff-nav-action:focus-visible {
+    outline-offset: -3px;
+}
+body[data-interface-style="glass"] .diff-nav-status {
+    min-width: 100px;
+    font-variant-numeric: tabular-nums;
 }
 
 body[data-interface-style="glass"] .el-button.transfer-button svg { color: inherit !important; }

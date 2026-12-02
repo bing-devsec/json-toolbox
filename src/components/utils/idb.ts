@@ -21,6 +21,36 @@ export interface TabHeartbeatRecord {
 
 let idbOpenPromise: Promise<IDBDatabase> | null = null;
 let activeConnection: IDBDatabase | null = null;
+let suspended = false;
+let connectionGeneration = 0;
+let cancelPendingOpen: (() => void) | null = null;
+
+const suspendedError = (): Error => {
+    const error = new Error('IndexedDB is paused while the page is inactive');
+    error.name = 'AbortError';
+    return error;
+};
+
+const assertActiveGeneration = (generation: number) => {
+    if (suspended || generation !== connectionGeneration) throw suspendedError();
+};
+
+/** Release the page's connection without aborting transactions already queued for commit. */
+export const suspendJsonToolDb = (): void => {
+    if (suspended) return;
+    suspended = true;
+    connectionGeneration++;
+    const cancelOpen = cancelPendingOpen;
+    cancelPendingOpen = null;
+    const db = activeConnection;
+    activeConnection = null;
+    idbOpenPromise = null;
+    cancelOpen?.();
+    db?.close();
+};
+
+/** Resume lazily: returning from bfcache alone must not reopen the database. */
+export const resumeJsonToolDb = (): void => { suspended = false; };
 
 const REQUIRED_STORES = [IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS] as const;
 
@@ -28,13 +58,25 @@ const hasAllRequiredStores = (db: IDBDatabase): boolean => REQUIRED_STORES.every
 
 const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
     new Promise<IDBDatabase>((resolve, reject) => {
+        const generation = connectionGeneration;
         const req = indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
         let abandoned = false;
+        const clearPendingOpen = () => {
+            if (cancelPendingOpen === cancelOpen) cancelPendingOpen = null;
+        };
         const fail = (error: Error | DOMException) => {
             abandoned = true;
+            clearPendingOpen();
             reject(error);
         };
+        const cancelOpen = () => fail(suspendedError());
+        cancelPendingOpen = cancelOpen;
         req.onupgradeneeded = () => {
+            // An open request cannot be cancelled directly; stop a late upgrade as well.
+            if (abandoned || suspended || generation !== connectionGeneration) {
+                req.transaction?.abort();
+                return;
+            }
             const db = req.result;
             if (!db.objectStoreNames.contains(IDB_STORE_ARCHIVES)) {
                 db.createObjectStore(IDB_STORE_ARCHIVES, { keyPath: 'tabId' });
@@ -48,9 +90,14 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
         };
         req.onsuccess = () => {
             const db = req.result;
-            // A blocked open can eventually succeed after its promise was rejected.
-            // Do not leak that connection or let it replace a newer retry.
-            if (abandoned) { db.close(); return; }
+            clearPendingOpen();
+            // Blocked or suspended opens can succeed late, even after the page resumes.
+            // Never let an older request replace the current page connection.
+            if (abandoned || suspended || generation !== connectionGeneration) {
+                db.close();
+                fail(suspendedError());
+                return;
+            }
             if (!hasAllRequiredStores(db)) {
                 db.close();
                 fail(new Error('IndexedDB stores are missing. Existing data was preserved; close other tabs and retry. If the problem persists, recovery is required.'));
@@ -73,6 +120,7 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
 
 export const openJsonToolDb = (): Promise<IDBDatabase> => {
     if (typeof window === 'undefined') return Promise.reject(new Error('IndexedDB not available'));
+    if (suspended) return Promise.reject(suspendedError());
     if (idbOpenPromise) return idbOpenPromise;
     const opening = doOpenJsonToolDb().catch((err) => {
         // Do not clear a newer retry when an old request finishes late.
@@ -84,7 +132,9 @@ export const openJsonToolDb = (): Promise<IDBDatabase> => {
 };
 
 export const idbGet = async <T>(storeName: string, key: IDBValidKey): Promise<T | undefined> => {
+    const generation = connectionGeneration;
     const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
     return await new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
@@ -96,7 +146,9 @@ export const idbGet = async <T>(storeName: string, key: IDBValidKey): Promise<T 
 
 // Request success only means the write was queued successfully, not committed.
 const writeTransaction = async (storeName: string, operation: (store: IDBObjectStore) => IDBRequest): Promise<void> => {
+    const generation = connectionGeneration;
     const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
     await new Promise<void>((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
         tx.oncomplete = () => resolve();
@@ -111,7 +163,9 @@ export const idbPut = (storeName: string, value: any): Promise<void> =>
     writeTransaction(storeName, (store) => store.put(value));
 
 export const idbCount = async (storeName: string): Promise<number> => {
+    const generation = connectionGeneration;
     const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
     return await new Promise<number>((resolve, reject) => {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
@@ -125,7 +179,9 @@ export const idbDelete = (storeName: string, key: IDBValidKey): Promise<void> =>
     writeTransaction(storeName, (store) => store.delete(key));
 
 export const idbGetAll = async <T>(storeName: string): Promise<T[]> => {
+    const generation = connectionGeneration;
     const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
     return await new Promise<T[]>((resolve, reject) => {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
@@ -137,7 +193,9 @@ export const idbGetAll = async <T>(storeName: string): Promise<T[]> => {
 
 /** GC 只需标签页键，避免把每个存档桶和 Diff 草稿的正文克隆到主线程。 */
 export const idbGetAllKeys = async (storeName: string): Promise<IDBValidKey[]> => {
+    const generation = connectionGeneration;
     const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
     return await new Promise<IDBValidKey[]>((resolve, reject) => {
         const tx = db.transaction(storeName, 'readonly');
         const req = tx.objectStore(storeName).getAllKeys();

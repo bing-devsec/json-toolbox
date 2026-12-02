@@ -5,6 +5,7 @@ import { getJsonToolManualChunk } from './scripts/vite/monaco-chunks.mjs';
 import { monacoLargeFoldingPlugin } from './scripts/vite/monaco-large-folding.mjs';
 import { monacoSingleEditorPlugin } from './scripts/vite/monaco-single-editor.mjs';
 
+import { monacoPasteGuardPlugin } from './scripts/vite/monaco-paste-guard.mjs';
 import { monacoSchemaDocumentationPlugin } from './scripts/vite/monaco-schema-documentation.mjs';
 import { monacoColorDocumentationPlugin } from './scripts/vite/monaco-color-documentation.mjs';
 import { monacoSvgPlugin } from './scripts/vite/monaco-svg.mjs';
@@ -17,7 +18,7 @@ import { elementButtonColorsPlugin } from './scripts/vite/element-button-colors.
 export default defineConfig({
     base: './',
     // Source verification precedes folding limits; JSON transforms form a checked chain.
-    plugins: [vue(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin()],
+    plugins: [vue(), monacoPasteGuardPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin()],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         dedupe: ['vue'],

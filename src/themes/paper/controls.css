@@ -1,7 +1,7 @@
 /* Paper control roles. Color literals belong exclusively to paperTokens.ts.
    Variables are assigned by role; rendering states below are shared by every button.
    Specific selectors bridge older component-scoped Element Plus overrides. */
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn) {
+body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn) {
     --paper-control-background: var(--paper-neutral-background);
     --paper-control-foreground: var(--paper-neutral-foreground);
     --paper-control-border: var(--paper-neutral-border);
@@ -46,24 +46,24 @@ body[data-interface-style="paper"] :is(.el-button.el-button--danger, .archive-he
     --paper-control-active-border: var(--paper-danger-active-border);
 }
 
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn) {
+body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn) {
     background: var(--paper-control-background) !important;
     color: var(--paper-control-foreground) !important;
     border-color: var(--paper-control-border) !important;
     box-shadow: none !important;
     filter: none !important;
 }
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn):hover:not(:disabled):not(.is-disabled) {
+body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn):hover:not(:disabled):not(.is-disabled) {
     background: var(--paper-control-hover-background) !important;
     color: var(--paper-control-hover-foreground) !important;
     border-color: var(--paper-control-hover-border) !important;
 }
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .diff-sync-btn, .panel-action, .demo-close-btn, .dialog-close-btn):active:not(:disabled):not(.is-disabled) {
+body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn):active:not(:disabled):not(.is-disabled) {
     background: var(--paper-control-active-background) !important;
     color: var(--paper-control-active-foreground) !important;
     border-color: var(--paper-control-active-border) !important;
 }
-body[data-interface-style="paper"] :is(.el-button.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled, .diff-sync-btn:disabled) {
+body[data-interface-style="paper"] :is(.el-button.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled:disabled) {
     background: var(--paper-disabled-background) !important;
     color: var(--paper-disabled-foreground) !important;
     border-color: var(--paper-disabled-border) !important;
@@ -132,7 +132,7 @@ body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.switc
 body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-desc { color: var(--json-tool-text-muted) !important; }
 
 body[data-interface-style="paper"] :is(.error-warning-icon, .error-nav-count) { color: var(--theme-danger); }
-body[data-interface-style="paper"] .diff-sync-btn-group.is-active .diff-sync-btn { background: var(--paper-selected-bg) !important; color: var(--paper-selected-fg) !important; }
+body[data-interface-style="paper"] .diff-sync-btn-group.is-active .diff-sync-btn { background: var(--paper-primary-background) !important; color: var(--paper-primary-foreground) !important; }
 body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch:not(.is-disabled):not(.is-checked):hover .el-switch__core { background: var(--paper-neutral-hover-background) !important; border-color: var(--paper-neutral-hover-border) !important; }
 body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch.is-checked:not(.is-disabled):hover .el-switch__core { background: var(--paper-primary-hover-background) !important; border-color: var(--paper-primary-hover-border) !important; }
 /* Secondary dialogs reuse the same paper surfaces and text roles. */
@@ -146,7 +146,6 @@ body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dia
 body[data-interface-style="paper"] .el-dialog .affix-section { background: var(--json-tool-surface-soft) !important; border-color: var(--json-tool-border) !important; }
 body[data-interface-style="paper"] .el-dialog .el-alert { background: var(--json-tool-surface-soft) !important; color: var(--json-tool-text-muted) !important; border-color: var(--json-tool-border) !important; }
 body[data-interface-style="paper"] .el-dialog .el-alert :is(.el-alert__title, .el-alert__description, .el-alert__icon) { color: var(--json-tool-text-muted) !important; }
-body[data-interface-style="paper"] .el-dialog .dialog-footer { border-top-color: var(--json-tool-border) !important; }
 body[data-interface-style="paper"] .el-dialog .add-field-path-error { color: var(--theme-danger); }
 body[data-interface-style="paper"] .el-message.el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
 body[data-interface-style="paper"] .el-message.el-message--info .el-message__content { color: var(--json-tool-text-muted) !important; }
@@ -255,4 +254,16 @@ body[data-interface-style="paper"] .json-tool-root[data-keyboard-navigation="tru
 body[data-interface-style="paper"] .json-tool-root .collapse-control .level-action-button:focus-visible {
     outline: 2px solid var(--paper-focus) !important;
     outline-offset: -3px;
+}
+
+/* Diff center gutter and arrows use the warm paper surface, not cool defaults. */
+body[data-interface-style="paper"] .diff-cell-center {
+    background: var(--paper-selected-bg) !important;
+    border-color: var(--json-tool-border) !important;
+}
+body[data-interface-style="paper"] .diff-sync-btn {
+    color: var(--json-tool-text-muted) !important;
+}
+body[data-interface-style="paper"] .diff-sync-btn:hover {
+    color: var(--paper-secondary-foreground) !important;
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { build } from 'esbuild';
 import ts from 'typescript';
+import { monacoPasteGuardPlugin, patchMonacoPasteGuard } from '../scripts/vite/monaco-paste-guard.mjs';
 import { monacoSchemaDocumentationPlugin, pruneMonacoSchemaDocumentation } from '../scripts/vite/monaco-schema-documentation.mjs';
 import { monacoLargeFoldingPlugin, patchMonacoEditorOptions } from '../scripts/vite/monaco-large-folding.mjs';
 import { monacoSingleEditorPlugin } from '../scripts/vite/monaco-single-editor.mjs';
@@ -70,7 +71,7 @@ test('actual Vite Monaco plugin order validates editor options and JSON lifecycl
         ts.forEachChild(node, visit);
     };
     visit(source);
-    const factories = { monacoSchemaDocumentationPlugin, monacoColorDocumentationPlugin, monacoLargeFoldingPlugin, monacoSingleEditorPlugin, monacoSvgPlugin, monacoJsonModeTypesPlugin, monacoJsonDiagnosticsPlugin, monacoJsonFoldingPlugin };
+    const factories = { monacoPasteGuardPlugin, monacoSchemaDocumentationPlugin, monacoColorDocumentationPlugin, monacoLargeFoldingPlugin, monacoSingleEditorPlugin, monacoSvgPlugin, monacoJsonModeTypesPlugin, monacoJsonDiagnosticsPlugin, monacoJsonFoldingPlugin };
     assert(pluginNames.indexOf('monacoSchemaDocumentationPlugin') < pluginNames.indexOf('monacoLargeFoldingPlugin'));
     assert.deepEqual(pluginNames.filter(name => ['monacoJsonModeTypesPlugin', 'monacoJsonDiagnosticsPlugin', 'monacoJsonFoldingPlugin'].includes(name)),
         ['monacoJsonModeTypesPlugin', 'monacoJsonDiagnosticsPlugin', 'monacoJsonFoldingPlugin']);
@@ -93,6 +94,9 @@ test('actual Vite Monaco plugin order validates editor options and JSON lifecycl
     const expectedJson = patchMonacoJsonFolding(patchMonacoJsonDiagnostics(pruneUnusedJsonModeTypes(jsonSource, jsonFile), jsonFile), jsonFile);
     assert.equal(applyPlugins(jsonSource, jsonFile), expectedJson);
     assert.throws(() => applyPlugins(jsonSource + '\n', jsonFile), /Review the installed Monaco/);
+    const inputFile = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/browser/controller/textAreaInput.js');
+    const inputSource = fs.readFileSync(inputFile, 'utf8');
+    assert.equal(applyPlugins(inputSource, inputFile), patchMonacoPasteGuard(inputSource));
 });
 
 test('adapter fails closed on unreviewed sources and leaves all other modules untouched', () => {

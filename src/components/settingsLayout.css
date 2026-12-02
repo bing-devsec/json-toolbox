@@ -5,10 +5,37 @@
     max-height: calc(100dvh - 67px); margin: 43px auto 24px !important;
 }
 .el-dialog.settings-dialog-wrapper > :is(.el-dialog__header, .el-dialog__footer) { flex: 0 0 auto; }
-.el-dialog.settings-dialog-wrapper > .el-dialog__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.el-dialog.settings-dialog-wrapper .settings-collapse-title { width: 100%; }
+.el-dialog.settings-dialog-wrapper > .el-dialog__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+.settings-dialog-wrapper .settings-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    --el-scrollbar-bg-color: var(--json-tool-text, var(--el-text-color-secondary));
+    --el-scrollbar-hover-bg-color: var(--el-scrollbar-bg-color);
+}
+.settings-scroll > .el-scrollbar__wrap { min-height: 0; height: auto; }
+.settings-scroll-content { padding: 20px; }
+/* Reserve a real flex column for the title and a fixed slot for the arrow. */
+.el-dialog.settings-dialog-wrapper .el-collapse-item__title {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+.el-dialog.settings-dialog-wrapper .settings-collapse-title { width: 100%; min-width: 0; }
+.el-dialog.settings-dialog-wrapper .settings-collapse-title > .el-icon { flex-shrink: 0; }
+.el-dialog.settings-dialog-wrapper .el-collapse-item__arrow { flex: 0 0 16px; margin: 0; }
 .el-dialog.settings-dialog-wrapper .settings-section-current {
-    margin-left: auto; margin-right: 14px; font-size: 12px; font-weight: 400;
+    margin-left: auto; margin-right: 0; min-width: 0; max-width: 50%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px; font-weight: 400;
     color: var(--json-tool-text-muted, var(--el-text-color-secondary));
 }
 

@@ -13,3 +13,15 @@ test('archive loads ignore old tabs, superseded reads and disposed completions',
 test('failed archive move never removes a concurrent insertion or resurrects removed object',async()=>{for(const removed of [false,true]){const c=setup(),a=item('a'),b=item('b'),d=item('d'),n=item('new');c.api.archives.value=[a,b,d];c.api.draggingArchiveId.value='a';c.api.dropIndicatorIndex.value=3;const pending=c.api.onArchiveDrop('d');c.api.archives.value.unshift(n);if(removed)c.api.archives.value.splice(c.api.archives.value.indexOf(a),1);c.writes[0].reject(Error('storage'));await pending;assert(c.api.archives.value.includes(n));assert.equal(c.api.archives.value.includes(a),!removed);}});
 test('archive move preserves successful order and restores original order on isolated failure',async()=>{for(const success of [false,true]){const c=setup(),a=item('a'),b=item('b'),d=item('d');c.api.archives.value=[a,b,d];c.api.draggingArchiveId.value='a';c.api.dropIndicatorIndex.value=3;const pending=c.api.onArchiveDrop('d');if(success)c.writes[0].resolve();else c.writes[0].reject(Error('storage'));await pending;assert.deepEqual(c.api.archives.value.map(x=>x.id),success?['b','d','a']:['a','b','d']);}});
 test('older failed move cannot undo a later move or mutate another tab',async()=>{for(const mode of ['move','tab']){const c=setup();c.api.archives.value=[item('a'),item('b'),item('d')];c.api.draggingArchiveId.value='a';c.api.dropIndicatorIndex.value=3;const first=c.api.onArchiveDrop('d');let second;if(mode==='move'){c.api.draggingArchiveId.value='b';c.api.dropIndicatorIndex.value=3;second=c.api.onArchiveDrop('a');}else c.tabId.value='two';const expected=[...c.api.archives.value];c.writes[0].reject(Error('storage'));await first;assert.deepEqual(c.api.archives.value,expected);if(second){c.writes[1].resolve();await second;}}});
+
+test('bfcache recovery saves the loaded archive snapshot without reading reclaimed storage', async () => {
+ const c=setup();const load=c.api.loadArchives();c.reads[0].resolve({archives:[item('kept')]});await load;
+ await c.api.loadArchives(true);assert.equal(c.reads.length,1);
+ const save=c.api.saveArchives(true);assert.equal(c.api.archives.value[0].id,'kept');c.writes[0].resolve();assert.equal(await save,true);
+});
+test('an interrupted initial archive read cannot clear memory or persist an unread empty snapshot', async () => {
+ const c=setup();const load=c.api.loadArchives();c.reads[0].reject(Object.assign(Error('suspended'),{name:'AbortError'}));await load;
+ assert.deepEqual(c.errors,[]);assert.equal(await c.api.saveArchives(true),false);assert.equal(c.writes.length,0);
+ const retry=c.api.loadArchives(true);c.reads[1].resolve({archives:[item('restored')]});await retry;
+ const save=c.api.saveArchives(true);c.writes[0].resolve();assert.equal(await save,true);assert.equal(c.api.archives.value[0].id,'restored');
+});

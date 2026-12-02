@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+
+const bundled = await build({ entryPoints: ['src/components/composables/useTabLifecycle.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+const importLifecycle = () => import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text + `\n// ${Math.random()}`).toString('base64')}`);
+const stores = ['tabHeartbeats', 'archivesByTab', 'diffDraftByTab'];
+
+function memoryLocalStorage() {
+    const values = new Map();
+    return {
+        get length() { return values.size; },
+        key: index => [...values.keys()][index] ?? null,
+        getItem: key => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, value),
+        removeItem: key => values.delete(key),
+    };
+}
+
+// This fake stages readwrite changes until transaction completion and records
+// scopes, so the tests can distinguish one atomic purge from three deletes.
+function createStorage(records, transactions) {
+    const request = (read) => {
+        const req = {};
+        queueMicrotask(() => { req.result = read(); req.onsuccess?.(); });
+        return req;
+    };
+    const db = {
+        objectStoreNames: { contains: (name) => records.has(name) },
+        close() {},
+        transaction(names, mode = 'readonly') {
+            const scope = Array.isArray(names) ? names : [names];
+            transactions.push({ scope, mode });
+            const changes = [];
+            let pending = 0, completion = 0;
+            const tx = {};
+            const complete = () => {
+                const version = ++completion;
+                queueMicrotask(() => {
+                    if (pending || version !== completion) return;
+                    for (const change of changes) change();
+                    tx.oncomplete?.();
+                });
+            };
+            const enqueue = (read) => {
+                pending++;
+                const req = {};
+                queueMicrotask(() => {
+                    req.result = read();
+                    req.onsuccess?.();
+                    pending--;
+                    complete();
+                });
+                return req;
+            };
+            tx.objectStore = (name) => {
+                assert(scope.includes(name), `Store ${name} must be inside the transaction`);
+                return {
+                    getAll: () => enqueue(() => structuredClone([...records.get(name).values()])),
+                    getAllKeys: () => enqueue(() => [...records.get(name).keys()]),
+                    get: (key) => enqueue(() => structuredClone(records.get(name).get(key))),
+                    put: (value) => enqueue(() => { changes.push(() => records.get(name).set(value.tabId, structuredClone(value))); }),
+                    delete: (key) => enqueue(() => { changes.push(() => records.get(name).delete(key)); }),
+                };
+            };
+            complete();
+            return tx;
+        },
+    };
+    return { open: () => request(() => db) };
+}
+
+async function setup(t, { orphan = false, onProbe } = {}) {
+    const stale = Date.now() - 600_000;
+    const records = new Map(stores.map(name => [name, new Map([['cached', name === 'tabHeartbeats'
+        ? { tabId: 'cached', updatedAt: stale }
+        : { tabId: 'cached', body: `preserved ${name}` }]])]));
+    if (orphan) records.get('tabHeartbeats').delete('cached');
+    const transactions = [];
+    const original = { window: globalThis.window, indexedDB: globalThis.indexedDB, BroadcastChannel: globalThis.BroadcastChannel };
+    t.after(() => Object.assign(globalThis, original));
+    globalThis.window = { localStorage: memoryLocalStorage() };
+    globalThis.indexedDB = createStorage(records, transactions);
+    const channels = [];
+    globalThis.BroadcastChannel = class {
+        constructor() { channels.push(this); }
+        addEventListener(_type, listener) { this.listener = listener; }
+        removeEventListener() { this.listener = undefined; }
+        close() { this.closed = true; }
+        postMessage(message) { onProbe?.(records, message); }
+    };
+    t.mock.method(globalThis, 'setTimeout', (callback) => { queueMicrotask(callback); return 1; });
+    const { useTabLifecycle } = await importLifecycle();
+    const tabId = { value: 'current' }, closing = { value: false };
+    const lifecycle = useTabLifecycle({ tabId, runtimeInstanceId: 'test-instance', isTabPageClosing: closing });
+    lifecycle.setupTabGcChannel();
+    t.after(() => lifecycle.suspendTabLifecycle());
+    return { lifecycle, records, transactions, channels, tabId, closing };
+}
+
+for (const orphan of [false, true]) {
+    test(`GC preserves a ${orphan ? 'previously orphaned' : 'stale'} tab whose heartbeat returns during the probe`, async (t) => {
+        const { lifecycle, records } = await setup(t, {
+            orphan,
+            onProbe(records) { records.get('tabHeartbeats').set('cached', { tabId: 'cached', updatedAt: Date.now() }); },
+        });
+        await lifecycle.garbageCollectClosedTabs();
+        for (const store of records.values()) assert(store.has('cached'));
+    });
+}
+
+test('GC deletes unchanged expired data in one three-store readwrite transaction', async (t) => {
+    const { lifecycle, records, transactions } = await setup(t);
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of records.values()) assert.equal(store.has('cached'), false);
+    assert.deepEqual(transactions.filter(tx => tx.mode === 'readwrite'), [{ scope: stores, mode: 'readwrite' }]);
+});
+
+test('GC preserves a changed heartbeat even if the replacement is still old', async (t) => {
+    const { lifecycle, records } = await setup(t, {
+        onProbe(records) { records.get('tabHeartbeats').get('cached').updatedAt -= 1; },
+    });
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of records.values()) assert(store.has('cached'));
+});
+
+test('suspending then resuming during a probe cancels the old GC generation', async (t) => {
+    let lifecycle;
+    const state = await setup(t, {
+        onProbe() { lifecycle.suspendTabLifecycle(); lifecycle.setupTabGcChannel(); },
+    });
+    lifecycle = state.lifecycle;
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of state.records.values()) assert(store.has('cached'));
+    assert.equal(state.channels[0].closed, true);
+    assert.equal(state.transactions.filter(tx => tx.mode === 'readwrite').length, 0);
+});
+
+test('refreshTabHeartbeat commits immediately and uses the current tab id', async (t) => {
+    const { lifecycle, records, tabId } = await setup(t);
+    await lifecycle.refreshTabHeartbeat();
+    assert(records.get('tabHeartbeats').get('current').updatedAt <= Date.now());
+    tabId.value = 'restored-unique-id';
+    await lifecycle.refreshTabHeartbeat();
+    assert(records.get('tabHeartbeats').has('restored-unique-id'));
+});
+
+
+test('suspended lifecycle ignores late queued GC and heartbeat work until setup resumes it', async (t) => {
+    const { lifecycle, records, transactions } = await setup(t);
+    lifecycle.suspendTabLifecycle();
+    await lifecycle.garbageCollectClosedTabs();
+    await lifecycle.refreshTabHeartbeat();
+    assert.equal(transactions.length, 0);
+    for (const store of records.values()) assert(store.has('cached'));
+    lifecycle.setupTabGcChannel();
+    await lifecycle.refreshTabHeartbeat();
+    assert(records.get('tabHeartbeats').has('current'));
+});
+
+
+test('GC preserves a retention lease created after candidate scanning, during the probe', async (t) => {
+    const { lifecycle, records } = await setup(t, {
+        onProbe() {
+            window.localStorage.setItem('json-tool:tab-retention:cached-runtime', JSON.stringify({
+                tabId: 'cached', runtimeInstanceId: 'cached-runtime', expiresAt: Date.now() + 86_400_000,
+            }));
+        },
+    });
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of records.values()) assert(store.has('cached'));
+});
+
+test('GC preserves unexpired retention and reclaims it after expiry', async (t) => {
+    const { lifecycle, records, transactions } = await setup(t);
+    const key = 'json-tool:tab-retention:cached-runtime';
+    const record = { tabId: 'cached', runtimeInstanceId: 'cached-runtime', expiresAt: Date.now() + 86_400_000 };
+    window.localStorage.setItem(key, JSON.stringify(record));
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of records.values()) assert(store.has('cached'));
+    assert.equal(transactions.filter(tx => tx.mode === 'readwrite').length, 0);
+    window.localStorage.setItem(key, JSON.stringify({ ...record, expiresAt: Date.now() - 1 }));
+    await lifecycle.garbageCollectClosedTabs();
+    for (const store of records.values()) assert.equal(store.has('cached'), false);
+    assert.equal(window.localStorage.getItem(key), null);
+});

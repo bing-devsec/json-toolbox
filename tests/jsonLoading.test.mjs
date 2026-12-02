@@ -15,8 +15,9 @@ function fakeStorage(records, calls) {
     };
     const db = {
         objectStoreNames: { contains: (name) => records.has(name) },
-        transaction: (name) => {
-            const tx = { objectStore: () => ({
+        transaction: (names) => {
+            const tx = { objectStore: (name = names) => ({
+            get(key) { return request(records.get(name).get(key)); },
             getAll() {
                 calls.push(['getAll', name]);
                 assert.equal(name, 'tabHeartbeats', 'GC must never clone archive or Diff bodies');
@@ -44,11 +45,11 @@ test('GC reads only keys for large bodies, preserves live tabs, removes expired 
     ]);
     t.mock.method(globalThis, 'setTimeout', (fn) => { queueMicrotask(fn); return 1; });
     const original={window:globalThis.window,indexedDB:globalThis.indexedDB,BroadcastChannel:globalThis.BroadcastChannel};
-    globalThis.window={};globalThis.indexedDB=fakeStorage(records,calls);
+    globalThis.window={localStorage:{length:0,key(){return null;},getItem(){return null;},removeItem(){}}};globalThis.indexedDB=fakeStorage(records,calls);
     globalThis.BroadcastChannel=class {
         addEventListener(_type,fn){this.listener=fn;}
         removeEventListener(){} close(){}
-        postMessage(message){if(message.tabId==='live')this.listener({data:{type:'tab-alive-pong',tabId:'live',requesterInstanceId:'test',responderInstanceId:'other'}});}
+        postMessage(message){if(message.tabId==='live')this.listener({data:{type:'tab-alive-pong',tabId:'live',requesterInstanceId:message.requesterInstanceId,responderInstanceId:'other'}});}
     };
     t.after(()=>Object.assign(globalThis,original));
     const {useTabLifecycle}=await importLifecycle();
@@ -65,7 +66,7 @@ test('GC stops if the page unmounts during a liveness probe', async (t) => {
     const closing={value:false}; const calls=[];
     const records=new Map(['tabHeartbeats','archivesByTab','diffDraftByTab'].map(name=>[name,new Map([['closed',{tabId:'closed',updatedAt:0}]])]));
     const original={window:globalThis.window,indexedDB:globalThis.indexedDB,BroadcastChannel:globalThis.BroadcastChannel};
-    globalThis.window={};globalThis.indexedDB=fakeStorage(records,calls);
+    globalThis.window={localStorage:{length:0,key(){return null;},getItem(){return null;},removeItem(){}}};globalThis.indexedDB=fakeStorage(records,calls);
     globalThis.BroadcastChannel=class {addEventListener(){}removeEventListener(){}close(){}postMessage(){closing.value=true;}};
     t.mock.method(globalThis,'setTimeout',(fn)=>{queueMicrotask(fn);return 1;});
     t.after(()=>Object.assign(globalThis,original));

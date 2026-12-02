@@ -3,7 +3,8 @@ import { JsonInputParseError } from './types';
 
 import { decodeUTF8Bytes, getUtf8SequenceLength, smartDecode } from '../decode';
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from './numberLiteral';
-import { preprocessSpecialJsonValues } from './preprocess';
+import { preprocessSpecialJsonValues, scanOutsideStringsAndComments } from './preprocess';
+import { getNextSignificantChar, isLineTerminator } from './scanner';
 import { ChunkedStringBuilder } from './stringBuilder';
 
 interface PendingHexByte {
@@ -20,7 +21,7 @@ export class JsonPlusFormatter {
     private escapePlaceholderPrefix: string;
     private indentCache: string[];
     private static readonly SIMPLE_STRING_ESCAPE_RE = /["\\\u0000-\u001f\u007f-\u009f\uD800-\uDFFF\uE000]/;
-    private static readonly NUMBER_LITERAL_PROTECTION_CANDIDATE_RE = /(?:\d\.|\.\d|\d[eE][+-]?\d|\d{16,})/;
+    private static readonly NUMBER_LITERAL_PROTECTION_CANDIDATE_RE = /(?:\d\.|\.\d|\d[eE][+-]?\d|\d{16,}|0[xX][\da-fA-F]{14})/;
     private static readonly ESCAPE_PLACEHOLDER_START = '\uE000';
     private static readonly ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 12;
     private static readonly ESCAPE_PLACEHOLDER_ID_LENGTH = 2;
@@ -237,7 +238,8 @@ export class JsonPlusFormatter {
                     data: this.encodingMode ? this.decodeParsedData(data) : data,
                     escapeMap,
                 };
-            } catch {
+            } catch (error) {
+                if (!(error instanceof SyntaxError)) throw error;
                 // 不是严格 JSON 时继续走兼容预处理路径。
             }
         }
@@ -253,7 +255,8 @@ export class JsonPlusFormatter {
             let data: any;
             try {
                 data = JSON.parse(processedInput);
-            } catch {
+            } catch (error) {
+                if (!(error instanceof SyntaxError)) throw error;
                 data = parseJSON5(processedInput);
             }
             if (this.encodingMode) {
@@ -267,24 +270,19 @@ export class JsonPlusFormatter {
     }
 
     private decodeParsedData(value: any): any {
-        if (typeof value === 'string') {
-            return smartDecode(value);
-        }
-        if (Array.isArray(value)) {
-            return value.map((item) => this.decodeParsedData(item));
-        }
-        if (value && typeof value === 'object') {
-            const result: Record<string, any> = {};
-            for (const key of Object.keys(value)) {
-                // JSON keys such as __proto__ must remain ordinary own data properties.
-                Object.defineProperty(result, key, {
-                    value: this.decodeParsedData(value[key]),
-                    enumerable: true,
-                    configurable: true,
-                    writable: true,
-                });
+        if (typeof value === 'string') return smartDecode(value);
+        if (value === null || typeof value !== 'object') return value;
+
+        // These are fresh parser-owned containers. Update existing own properties so keys
+        // such as __proto__ stay data properties and nesting does not consume the call stack.
+        const pending = [value];
+        while (pending.length) {
+            const container = pending.pop();
+            for (const key of Object.keys(container)) {
+                const child = container[key];
+                if (typeof child === 'string') container[key] = smartDecode(child);
+                else if (child !== null && typeof child === 'object') pending.push(child);
             }
-            return result;
         }
         return value;
     }
@@ -302,108 +300,30 @@ export class JsonPlusFormatter {
     }
 
     private preprocessHighPrecisionNumbers(input: string): string {
-        const result = new ChunkedStringBuilder();
-        let unchangedStart = 0;
-        let i = 0;
-        let inString = false;
-        let stringChar = '';
-        let inLineComment = false;
-        let inBlockComment = false;
+        const numberToken = /[+-]?(?:(0[xX][\da-fA-F]+)|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
+        return scanOutsideStringsAndComments(input, (source, index, previous) => {
+            if (previous && !':[,'.includes(previous)) return null;
+            const char = source[index];
+            if (!(char >= '0' && char <= '9') && char !== '.' && char !== '+' && char !== '-') return null;
 
-        const isIdentifierChar = (ch: string) => /[A-Za-z0-9_$]/.test(ch);
-
-        while (i < input.length) {
-            const char = input[i];
-            const next = input[i + 1] || '';
-
-            if (inLineComment) {
-                if (char === '\n') {
-                    inLineComment = false;
-                }
-                i++;
-                continue;
+            numberToken.lastIndex = index;
+            const match = numberToken.exec(source);
+            if (!match) return null;
+            let literal = match[0];
+            const hex = match[1];
+            if (hex) {
+                // The wrapper contains a strict JSON decimal, so every downstream format can read it.
+                if (Number.isSafeInteger(Number(hex))) return null;
+            } else if (!/[.eE]/.test(literal) && Number.isSafeInteger(Number(literal))) {
+                return null;
             }
 
-            if (inBlockComment) {
-                if (char === '*' && next === '/') {
-                    i += 2;
-                    inBlockComment = false;
-                    continue;
-                }
-                i++;
-                continue;
-            }
-
-            if (inString) {
-                if (char === '\\' && next) {
-                    i += 2;
-                    continue;
-                }
-                if (char === stringChar) {
-                    inString = false;
-                    stringChar = '';
-                }
-                i++;
-                continue;
-            }
-
-            if (char === '/' && next === '/') {
-                i += 2;
-                inLineComment = true;
-                continue;
-            }
-
-            if (char === '/' && next === '*') {
-                i += 2;
-                inBlockComment = true;
-                continue;
-            }
-
-            if (char === '"' || char === "'") {
-                inString = true;
-                stringChar = char;
-                i++;
-                continue;
-            }
-
-            const prevChar = i > 0 ? input[i - 1] : '';
-            if ((char === '+' || char === '-' || char === '.' || (char >= '0' && char <= '9')) && !isIdentifierChar(prevChar)) {
-                const slice = input.slice(i);
-                const match = slice.match(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
-                if (match && match[0]) {
-                    const token = match[0];
-                    const nextChar = input[i + token.length] || '';
-                    if (!isIdentifierChar(nextChar)) {
-                        const isFloat = token.includes('.') || token.includes('e') || token.includes('E');
-                        let needsProtection = isFloat;
-                        if (!needsProtection) {
-                            // 纯整数：若超出 JS 安全整数范围则同样需要保护，避免精度丢失
-                            // 例如 7634073368949850917 这类 64-bit ID 会被 JSON.parse 四舍五入
-                            const numValue = Number(token);
-                            if (!Number.isFinite(numValue) || !Number.isSafeInteger(numValue)) {
-                                needsProtection = true;
-                            }
-                        }
-                        if (needsProtection) {
-                            const wrapped = JSON.stringify(createHighPrecisionNumberWrapper(token));
-                            // Copy untouched spans only when a number actually needs protection.
-                            // A single decimal at the end must not create a node for every input character.
-                            result.append(input.slice(unchangedStart, i));
-                            result.append(wrapped);
-                            i += token.length;
-                            unchangedStart = i;
-                            continue;
-                        }
-                    }
-                }
-            }
-
-            i++;
-        }
-
-        if (unchangedStart === 0) return input;
-        result.append(input.slice(unchangedStart));
-        return result.toString();
+            const nextIndex = numberToken.lastIndex;
+            const next = getNextSignificantChar(source, nextIndex);
+            if (next && !',]}'.includes(next)) return null;
+            if (hex) literal = (literal.startsWith('-') ? '-' : '') + BigInt(hex).toString();
+            return { replacement: JSON.stringify(createHighPrecisionNumberWrapper(literal)), nextIndex };
+        });
     }
 
     // 生成转义占位符
@@ -428,7 +348,7 @@ export class JsonPlusFormatter {
                 // 单行注释 //
                 const start = i;
                 i += 2;
-                while (i < input.length && input[i] !== '\n') {
+                while (i < input.length && !isLineTerminator(input[i])) {
                     i++;
                 }
                 if (forRepair) result.append(input.slice(start, i));
@@ -450,7 +370,7 @@ export class JsonPlusFormatter {
                 // # 单行注释（扩展支持）
                 const start = i;
                 i++;
-                while (i < input.length && input[i] !== '\n') {
+                while (i < input.length && !isLineTerminator(input[i])) {
                     i++;
                 }
                 if (forRepair) result.append('//' + input.slice(start + 1, i));

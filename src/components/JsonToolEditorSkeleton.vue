@@ -42,6 +42,7 @@ const lineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
 
 <style scoped>
 .editor-skeleton {
+    box-sizing: border-box;
     width: 100%;
     height: 100%;
     min-height: 480px;

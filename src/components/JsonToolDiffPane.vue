@@ -182,7 +182,7 @@ body[data-interface-style="default"] .json-tool-root.theme-dark {
     position: relative;
     overflow: hidden;
     background: var(--json-tool-surface, #fff);
-    border-radius: 4px;
+    border-radius: 0 0 4px 4px;
 }
 
 .diff-row {

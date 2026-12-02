@@ -14,7 +14,7 @@
                 <button class="demo-close-btn" @click="visibleModel = false" :aria-label="settingsTxt.closeAria">✕</button>
             </div>
         </template>
-        <div class="settings-dialog-layout" :class="{ 'has-guide': walkthroughActive }">
+        <el-scrollbar class="settings-scroll" view-class="settings-scroll-content" :tabindex="walkthroughActive ? -1 : 0">
         <div class="settings-dialog-content" :inert="walkthroughActive">
             <el-collapse v-model="activeNameModel" accordion>
                 <el-collapse-item name="theme" data-guide-section="theme">
@@ -285,34 +285,9 @@
                     </div>
                 </el-collapse-item>
 
-                <!-- 存档设置（与通用设置同级，位于去除转义之后） -->
-                <el-collapse-item v-if="!isDiffMode" name="archive" data-guide-section="archive">
-                    <template #title>
-                        <div class="settings-collapse-title">
-                            <el-icon class="column-title-icon">
-                                <Edit />
-                            </el-icon>
-                            <span>{{ settingsTxt.sectionArchive }}</span>
-                        </div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <div class="settings-switch-grid">
-                            <!-- 存档命名方式 -->
-                            <div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ customArchiveNameModel ? settingsTxt.archiveNameTitleCustom : settingsTxt.archiveNameTitleAuto }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="customArchiveNameModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.archiveNameStaticDesc }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </el-collapse-item>
             </el-collapse>
         </div>
-        </div>
+        </el-scrollbar>
         <template #footer>
             <slot v-if="walkthroughActive" name="walkthrough" />
             <div v-if="!walkthroughActive" class="dialog-footer">
@@ -323,7 +298,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElDialog, ElIcon, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSwitch } from 'element-plus';
+import { ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElDialog, ElIcon, ElOption, ElRadio, ElRadioGroup, ElScrollbar, ElSelect, ElSwitch } from 'element-plus';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/checkbox/style/css';
 import 'element-plus/es/components/collapse/style/css';
@@ -333,6 +308,7 @@ import 'element-plus/es/components/icon/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
+import 'element-plus/es/components/scrollbar/style/css';
 import 'element-plus/es/components/select/style/css';
 import 'element-plus/es/components/switch/style/css';
 
@@ -373,7 +349,6 @@ interface Props {
     sortMethod: SortMethod;
     sortOrder: SortOrder;
     diffSortArrays: boolean;
-    customArchiveName: boolean;
 }
 
 type ModelKey = Exclude<keyof Props, 'locale' | 'settingsTxt' | 'isDiffMode' | 'wordWrapLocked'>;
@@ -407,7 +382,6 @@ const emit = defineEmits<{
     'update:sortMethod': [value: SortMethod];
     'update:sortOrder': [value: SortOrder];
     'update:diffSortArrays': [value: boolean];
-    'update:customArchiveName': [value: boolean];
     updateFontSize: [];
     updateWordWrap: [];
     updateMinimap: [];
@@ -439,7 +413,6 @@ const recursiveUnescapeModel = createModel('recursiveUnescape');
 const sortMethodModel = createModel('sortMethod');
 const sortOrderModel = createModel('sortOrder');
 const diffSortArraysModel = createModel('diffSortArrays');
-const customArchiveNameModel = createModel('customArchiveName');
 
 const sortMethodDynamicDesc = computed(() => {
     switch (props.sortMethod) {
@@ -530,16 +503,6 @@ const sortMethodDynamicDesc = computed(() => {
     flex-direction: column;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
-}
-
-/* 确保弹窗内容区域可以滚动 */
-.settings-dialog-wrapper :deep(.el-dialog__body) {
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
-    /* 重要：允许 flex 子元素缩小 */
-    max-height: 100%;
-    /* 确保不超过父容器高度 */
 }
 
 .settings-dialog-content {
@@ -895,6 +858,4 @@ const sortMethodDynamicDesc = computed(() => {
     max-height: 84dvh;
     margin: 6vh 0 0 max(24px, calc((100vw - 1180px) / 2)) !important;
 }
-:global(.el-dialog.settings-dialog-wrapper.has-guide > .el-dialog__body) { min-height: 0; overflow-y: auto; }
-.settings-dialog-layout.has-guide { display: block; }
 </style>

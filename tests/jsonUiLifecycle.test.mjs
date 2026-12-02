@@ -94,3 +94,9 @@ test('tab conflict results cannot rewrite storage after closing or channel dispo
         assert.equal(saved.get('json-tool:tab-id'), 'copied-tab');
     }
 });
+
+test('a restored document reasserts its session identity even without a live-tab conflict', async () => {
+ const {api,timers,saved}=tabFixture();saved.set('json-tool:tab-id','later-history-document');
+ const check=api.ensureUniqueTabIdForThisPage();timers.shift()();await check;
+ assert.equal(saved.get('json-tool:tab-id'),api.tabId.value);api.disposeTabIdChannel();
+});

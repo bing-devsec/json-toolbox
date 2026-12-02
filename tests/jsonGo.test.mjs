@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { build } from 'esbuild';
 import { goConversionCases } from './fixtures/jsonGoCases.mjs';
+import { goQualityGoals } from './fixtures/jsonGoQuality.mjs';
 
 const bundled = await build({
     stdin: { contents: `
@@ -20,6 +21,29 @@ const options = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: tru
 const convert = (input) => api.convertToGo(api.parseJsonInput(input, options).data);
 const outputFor = (id) => convert(goConversionCases.find((sample) => sample.id === id).input);
 
+test('a repeated tagged branch and interchangeable terminal children share a recursive type', () => {
+    const leaf = (n) => ({ tag: 'constant', n });
+    const branch = (first, second) => ({ tag: 'pair', first, second });
+    for (const input of [branch(branch(leaf(1), leaf(2)), leaf(0)), branch(leaf(0), branch(leaf(1), leaf(2)))]) {
+        const output = convert(JSON.stringify(input));
+        assert.equal((output.match(/struct \{/g) || []).length, 1);
+        for (const [name, key] of [['First','first'], ['Second','second']]) {
+            assert.ok(output.includes(`${name} *Root \`json:"${key},omitempty"\``));
+        }
+        assert.match(output, /N \*int `json:"n,omitempty"`/);
+    }
+});
+
+test('different role tags or an unrelated sibling do not establish interchangeable terminal children', () => {
+    const member = (n) => ({ role: 'member', n });
+    const owner = (n) => ({ role: 'owner', n });
+    const nested = { role: 'group', nested: member(1), contact: owner(2) };
+    const output = convert(JSON.stringify({ role: 'group', nested, contact: owner(3) }));
+    assert.doesNotMatch(output, /Contact \*Root/);
+    const fixed = convert(JSON.stringify({ primary: member(1), backup: member(2) }));
+    assert.doesNotMatch(fixed, /Primary \*Root|Backup \*Root/);
+});
+
 test('Go receives number literals without treating precision sentinels as strings', () => {
     assert.match(outputFor('29'), /ID int64/);
     assert.match(outputFor('30'), /ID uint64/);
@@ -28,6 +52,24 @@ test('Go receives number literals without treating precision sentinels as string
     assert.match(outputFor('34'), /Value json\.Number/);
     assert.match(outputFor('56'), /type Root = json\.Number/);
     assert.match(outputFor('52'), /\[\]json\.RawMessage/);
+    for (const literal of ['1000000000000000100', '-1000000000000000100', '1.0000000000000001e18']) {
+        assert.match(convert(`[${literal},0.5]`), /\[\]json\.Number/);
+        assert.match(convert(`[${literal},"x"]`), /\[\]json\.RawMessage/);
+    }
+    assert.match(convert('[1000000000000000128,0.5]'), /\[\]json\.Number/);
+    assert.match(convert('[9007199254740992,0.5]'), /\[\]float64/);
+    assert.equal(convert('-0'), 'type Root float64');
+    assert.equal(convert('[-0,1]'), 'type Root []float64');
+    assert.match(convert('[-0,9007199254740993]'), /type Root \[\]json\.Number/);
+});
+
+test('deep arrays and dictionaries convert through the normal parser without consuming the JS call stack', () => {
+    const levels = 3000;
+    const arrays = '['.repeat(levels) + '1' + ']'.repeat(levels);
+    assert.equal(convert(arrays), 'type Root ' + '[]'.repeat(levels) + 'int');
+    const nested = '{"0":['.repeat(levels / 2) + '"value"' + ']}'.repeat(levels / 2);
+    assert.equal(convert(nested), 'type Root ' + 'map[string][]'.repeat(levels / 2) + 'string');
+    assert.throws(() => convert('{"x":]'), SyntaxError);
 });
 
 test('recursive trees share one definition and directly recursive objects use pointers', () => {
@@ -61,13 +103,37 @@ test('schema names are scoped to their position and dictionary evidence is conse
     }
 });
 
-test('unrepresentable JSON tags use maps and legitimate user strings are untouched', () => {
-    for (const id of ['21', '22', '23', '24', '43', '44', '45', '46']) assert.match(outputFor(id), /type Root map\[string\]/);
+test('special record keys preserve ordinary field types and legitimate user strings', () => {
+    for (const id of ['21', '22', '23', '24', '44', '45', '46', '53', '69', '73']) {
+        const output = outputFor(id);
+        assert.match(output, /type Root struct/, id);
+        assert.match(output, /\bID int(?:64)? /, id);
+    }
+    for (const key of ['🎉', 'k,v', 'a"b', 'q\\r', 'a\nb']) {
+        const output = convert(JSON.stringify({ id: 1, [key]: 'value' }));
+        assert.match(output, /\bstring `json:"-"`/, key);
+    }
+    assert.match(outputFor('69'), /\bint `json:"-"`/);
+    assert.match(outputFor('70'), /type Root struct/);
     const collisions = outputFor('60');
     assert.match(collisions, /UserID3 int/);
     assert.match(collisions, /UserID2 int/);
     assert.match(outputFor('58'), /__HPN_START_7f3a9c__123__HPN_END_7f3a9c__/);
     assert.match(outputFor('59'), /Payload string/);
+});
+
+test('empty keys preserve named record fields and dictionary inference', () => {
+    assert.match(outputFor('43'), /type Root struct/);
+    const mixed = outputFor('72');
+    assert.match(mixed, /Big int64 /);
+    assert.match(mixed, /Sci float64 /);
+    assert.match(mixed, /Items \[\]Items /);
+    assert.match(mixed, /ArrWithNull \[\]\*ArrWithNull /);
+    for (const input of ['{"":1}', '{"0":2,"":1,"1":3}', '{"🎉":1,"🎈":2}', '{"0":2,"🎉":1,"1":3}']) {
+        assert.match(convert(input), /^type Root map\[string\]int$/);
+    }
+    assert.match(convert('{"":1,"id":2,"a,b":3}'), /type Root struct/);
+    assert.match(convert('{"doc,value":1,"a,b":true}'), /type Root struct/);
 });
 
 test('other converters retain their existing number and encoding path', async () => {
@@ -81,9 +147,13 @@ test('other converters retain their existing number and encoding path', async ()
     assert.deepEqual(JSON.parse(api.cookieToJSON('session=test; theme=dark')), { session: 'test', theme: 'dark' });
 });
 
-test('generated Go compiles, passes vet, and preserves all 68 JSON samples', { timeout: 180000 }, async (t) => {
+test(`generated Go compiles, passes vet, and preserves all ${goConversionCases.length} JSON samples`, { timeout: 180000 }, async (t) => {
     const version = spawnSync('go', ['version'], { encoding: 'utf8' });
-    if (version.error?.code === 'ENOENT') { t.skip('Go toolchain is unavailable; run this integration check where Go is installed.'); return; }
+    if (version.error?.code === 'ENOENT') {
+        if (process.env.npm_lifecycle_event === 'score:go') assert.fail('Go is required to measure model quality.');
+        t.skip('Go toolchain is unavailable; run this integration check where Go is installed.');
+        return;
+    }
     assert.equal(version.status, 0, version.stderr);
     const temporary = await mkdtemp(path.join(os.tmpdir(), 'json-go-regression-'));
     t.after(() => rm(temporary, { recursive: true, force: true }));
@@ -98,14 +168,29 @@ test('generated Go compiles, passes vet, and preserves all 68 JSON samples', { t
         process.on('error', (error) => { clearTimeout(timer); reject(error); });
         process.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
     });
+    const scores = new Map();
     let next = 0;
     const worker = async () => {
         while (next < goConversionCases.length) {
             const sample = goConversionCases[next++];
+            const goals = goQualityGoals(sample.id);
+            assert.ok(goals?.length, `Missing quality criteria for case ${sample.id}`);
+            const reference = sample.standard ?? sample.input;
+            const probes = goals.map(({ label, checks, variant, variantText }) => {
+                assert.ok(label && checks?.length, `Missing type check for ${sample.id}: ${label}`);
+                const input = typeof variant === 'function' ? variant(JSON.parse(reference)) : variant;
+                return {
+                    checks: checks.map(([path, expected]) => ({
+                        path, ...(typeof expected === 'string' ? { kind: expected } : expected),
+                    })),
+                    variant: variantText ?? JSON.stringify(input),
+                };
+            });
             const dir = path.join(temporary, sample.id);
             await mkdir(dir);
             await Promise.all([
-                writeFile(path.join(dir, 'input.json'), sample.standard || sample.input),
+                writeFile(path.join(dir, 'input.json'), reference),
+                writeFile(path.join(dir, 'quality.json'), JSON.stringify(probes)),
                 writeFile(path.join(dir, 'generated.go'), `package main\n\n${convert(sample.input)}\n`),
                 writeFile(path.join(dir, 'validator.go'), validator),
             ]);
@@ -117,10 +202,125 @@ test('generated Go compiles, passes vet, and preserves all 68 JSON samples', { t
             const execution = await run(path.join(dir, 'validate'), [], dir);
             assert.equal(execution.code, 0, `${message}\n${execution.stderr}`);
             const validation = JSON.parse(execution.stdout);
-            assert.equal(validation.unmarshalError, undefined, `${message}\n${validation.unmarshalError}`);
-            assert.equal(validation.marshalError, undefined, `${message}\n${validation.marshalError}`);
             assert.deepEqual(validation.roundTripDifferences, [], `${message}\n${JSON.stringify(validation.roundTripDifferences)}`);
+            assert.equal(validation.qualityIssues.length, goals.length);
+            const missed = goals.flatMap(({ label }, i) => validation.qualityIssues[i].length
+                ? [`${label} (${validation.qualityIssues[i].join(', ')})`] : []);
+            scores.set(sample.id, { fraction: (goals.length - missed.length) / goals.length, missed });
         }
     };
     await Promise.all([worker(), worker(), worker()]);
+    assert.equal(scores.size, goConversionCases.length);
+    const total = [...scores.values()].reduce((sum, score) => sum + score.fraction, 0);
+    t.diagnostic(`Go 模型质量 v1 · ${scores.size} 个用例等权平均 ${(100 * total / scores.size).toFixed(2)}/100`);
+    for (const { id, name } of goConversionCases) {
+        const { fraction, missed } = scores.get(id);
+        if (missed.length || process.env.npm_lifecycle_event === 'score:go') {
+            t.diagnostic(`${id} ${name} · ${(100 * fraction).toFixed(2)}/100${missed.length ? ' · ' + missed.join(' / ') : ''}`);
+        }
+    }
+    await t.test('Go reads the exact integer from both numeric and heterogeneous arrays', async () => {
+        const input = '{"numbers":[1000000000000000100,0.5],"mixed":[1000000000000000100,"x"]}';
+        const generated = `package main\n${convert(input)}
+func main() {
+    var root Root
+    if err := json.Unmarshal([]byte(${JSON.stringify(input)}), &root); err != nil { panic(err) }
+    n, err := root.Numbers[0].Int64()
+    if err != nil || n != 1000000000000000100 { panic("numeric array lost precision") }
+    if err := json.Unmarshal(root.Mixed[0], &n); err != nil || n != 1000000000000000100 { panic("mixed array lost precision") }
+}`;
+        await writeFile(path.join(temporary, 'precision.go'), generated);
+        const execution = await run('go', ['run', 'precision.go'], temporary);
+        assert.equal(execution.code, 0, execution.stderr);
+    });
+    await t.test('Go reads and edits records with empty keys and conflicting field names', async () => {
+        const input = '{"rows":[{"":9007199254740993,"id":1,"emptyKey":"named","marshalJSON":true,"unmarshalJSON":7},{"id":2,"":null},{"id":3},{"":false},{}]}';
+        const generated = `package main
+import "fmt"
+${convert(input)}
+func main() {
+    var root Root
+    if err := json.Unmarshal([]byte(${JSON.stringify(input)}), &root); err != nil { panic(err) }
+    rows := root.Rows
+    if rows[0].EmptyKey == nil || *rows[0].EmptyKey != "named" { panic("named field was lost") }
+    if string(rows[0].EmptyKey2) != "9007199254740993" { panic("empty key lost precision") }
+    if string(rows[1].EmptyKey2) != "null" || rows[2].EmptyKey2 != nil { panic("null and absent keys merged") }
+    *rows[0].ID = 17
+    rows[0].EmptyKey2 = json.RawMessage("9007199254740995")
+    output, err := json.Marshal(root)
+    if err != nil { panic(err) }
+    fmt.Print(string(output))
+}`;
+        await writeFile(path.join(temporary, 'emptykey.go'), generated);
+        const execution = await run('go', ['run', 'emptykey.go'], temporary);
+        assert.equal(execution.code, 0, execution.stderr);
+        const parseExact = (text) => JSON.parse(text, (key, value, context) =>
+            key === '' && typeof value === 'number' ? BigInt(context.source) : value);
+        const expected = parseExact(input);
+        expected.rows[0].id = 17;
+        expected.rows[0][''] = 9007199254740995n;
+        assert.deepEqual(parseExact(execution.stdout), expected);
+    });
+    await t.test('Go can edit typed values under special keys in a nested record array', async () => {
+        const original = { rows: [
+            {
+                ID: 10, id: 20, 'doc,value': { enabled: true }, '🎉': false, '-': 'dash',
+                'a,b': 1, 'a_b': 2, 'a"b': 3, 'a\\b': 4, 'a\nb': 5, 'a\x00b': 6,
+                'a`b': 7, 'maybe,value': null, 'array,field': [], 'marshalJSON': 'named',
+                'bom\uFEFFkey': 'bom', 'line\u2028break': 'separator', '\u{E0001}': 'format character',
+            },
+            { ID: 30, id: 40, 'doc,value': { enabled: false }, '🎉': true, 'maybe,value': 0 },
+            { ID: 50, id: 60, 'doc,value': { enabled: true } },
+        ] };
+        const input = JSON.stringify(original);
+        const generated = `package main
+import (
+    "fmt"
+    "os"
+)
+${convert(input)}
+func main() {
+    var root Root
+    if err := json.Unmarshal([]byte(os.Args[1]), &root); err != nil { panic(err) }
+    root.Rows[0].DocValue.Enabled = false
+    output, err := json.Marshal(root)
+    if err != nil { panic(err) }
+    fmt.Print(string(output))
+}`;
+        await writeFile(path.join(temporary, 'specialkeys.go'), generated);
+        const execution = await run('go', ['run', 'specialkeys.go', input], temporary);
+        assert.equal(execution.code, 0, execution.stderr);
+        original.rows[0]['doc,value'].enabled = false;
+        assert.deepEqual(JSON.parse(execution.stdout), original);
+    });
+});
+
+test('ancestor inference keeps concrete kinds regardless of nullable sample order', () => {
+    const parent = { x: 1, kids: [{ x: 'inner', kids: [] }] };
+    const nullableParent = { x: null, kids: [] };
+    for (const samples of [[parent, nullableParent], [nullableParent, parent]]) {
+        const result = convert(JSON.stringify(samples));
+        assert.match(result, /type Item struct \{\n    X \*int `json:"x"`\n    Kids \[\]Kids/);
+        assert.match(result, /type Kids struct \{\n    X string/);
+    }
+});
+
+test('one recursive-looking child does not pollute its parent with unrelated sibling fields', () => {
+    const result = convert('{"kids":[{"kids":[]},{"status":true}]}');
+    const parent = result.match(/type Root struct \{([^}]*)\}/)?.[1];
+    assert.ok(parent);
+    assert.match(parent, /Kids \[\]Kids/);
+    assert.doesNotMatch(parent, /Status|omitempty/);
+    assert.match(result, /Status \*bool `json:"status,omitempty"`/);
+});
+
+test('small keyed trees infer a recursive dictionary only with matching node identities and shapes', () => {
+    const node = (code, parts = {}) => ({ code, parts });
+    const fixed = (tree) => assert.doesNotMatch(convert(JSON.stringify(tree)), /map\[string\]/);
+    const keyed = node('root', { one: node('one'), two: node('two') });
+    assert.match(convert(JSON.stringify(keyed)), /Parts map\[string\]Root `json:"parts"`/);
+    fixed(node('root', { only: node('only') }));
+    fixed(node('root', { source: node('one'), target: node('two') }));
+    fixed(node('root', { one: node('one'), two: { code: 'two', enabled: true } }));
+    fixed({ parts: { source: node('source'), target: node('target') } });
 });

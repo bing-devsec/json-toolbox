@@ -4,8 +4,8 @@
 // 同一个 tabId。本 composable 在挂载时通过 BroadcastChannel 探活：若有其他 tab
 // 持有相同 tabId，则当前 tab 重新生成一个新的 tabId。
 //
-// 同时维护 isTabPageClosing 标志，由调用方在 pagehide / beforeunload / unmount
-// 时置为 true，避免在关闭过程中响应探活请求或参与 GC。
+// 同时维护 isTabPageClosing 标志，由调用方在真正离开页面 / unmount
+// 时置为 true（进入 bfcache 不算关闭），避免在关闭过程中响应探活请求或参与 GC。
 
 import { ref, type Ref } from 'vue';
 
@@ -123,8 +123,8 @@ export const useTabId = (): UseTabIdReturn => {
             })();
             if (!hasExistingTabId) return;
             const hasConflict = await probeExistingTabIdConflict();
-            if (!hasConflict || isTabPageClosing.value || generation !== channelGeneration || tabId.value !== checkedTabId) return;
-            setCurrentTabId(generateFreshTabId());
+            if (isTabPageClosing.value || generation !== channelGeneration || tabId.value !== checkedTabId) return;
+            setCurrentTabId(hasConflict ? generateFreshTabId() : checkedTabId);
         })();
         uniquenessCheck = check;
         void check.finally(() => {

@@ -3,6 +3,7 @@ import type { Ref } from 'vue';
 import { calculateByteSize } from './byteUtils';
 import { IDB_STORE_DIFF_DRAFTS, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT, idbCount, idbGet, idbPut } from './idb';
 import type { DiffEditorState } from './diffEditorState';
+import type { DiffLocaleState } from './jsonToolLocaleTransition';
 
 interface DiffDraftRecord {
     tabId: string;
@@ -16,6 +17,7 @@ type Editor = monaco.editor.IStandaloneCodeEditor;
 interface Options {
     tabId: Ref<string>;
     exactComparison?: Ref<boolean>;
+    localeState?: DiffLocaleState;
     onError: (message: string) => void;
     getEditors: () => readonly [Editor | null, Editor | null];
 }
@@ -24,21 +26,57 @@ interface Options {
 export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
     let generation = 0;
     let readRequest = 0;
+    let writeRequest = 0;
     let disposed = false;
-    const invalidate = () => { generation++; readRequest++; };
+    // A locale handoff is authoritative even when the user deliberately cleared both sides.
+    let leftReady = Boolean(opts.localeState);
+    let rightReady = Boolean(opts.localeState);
+    const invalidate = () => { generation++; readRequest++; writeRequest++; };
     const enabled = () => !disposed && !opts.exactComparison?.value && typeof window !== 'undefined' && Boolean(opts.tabId.value);
-    const captureDiffDraftFromEditors = () => {
+    // Monaco creates empty models at version 1 before the asynchronous draft restore.
+    // A user edit (including typing then clearing/undoing) advances that version.
+    const isEmptyPlaceholder = (editor: Editor, text: string) => text === '' && editor.getModel()?.getVersionId() === 1;
+    const captureDiffDraftFromEditors = (): boolean => {
         const [left, right] = opts.getEditors();
-        if (!left || !right) return;
-        state.diffDraftLeftText.value = left.getValue() ?? '';
-        state.diffDraftRightText.value = right.getValue() ?? '';
+        if (!left || !right) return false;
+        const leftText = left.getValue() ?? '', rightText = right.getValue() ?? '';
+        const captureLeft = !isEmptyPlaceholder(left, leftText), captureRight = !isEmptyPlaceholder(right, rightText);
+        if (captureLeft) {
+            state.diffDraftLeftText.value = leftText;
+            leftReady = true;
+        }
+        if (captureRight) {
+            state.diffDraftRightText.value = rightText;
+            rightReady = true;
+        }
+        return captureLeft || captureRight;
     };
     const saveDiffDraft = async (reason: string) => {
         if (!enabled()) return;
-        captureDiffDraftFromEditors();
+        const request = ++writeRequest;
+        const currentGeneration = generation;
+        const captured = captureDiffDraftFromEditors();
         const tabId = opts.tabId.value;
         const left = state.diffDraftLeftText.value ?? '';
         const right = state.diffDraftRightText.value ?? '';
+        // Do not persist an unread default empty state during navigation.
+        leftReady ||= left !== '';
+        rightReady ||= right !== '';
+        if (!leftReady && !rightReady) return;
+        const [leftEditor, rightEditor] = opts.getEditors();
+        const leftModel = leftEditor?.getModel(), rightModel = rightEditor?.getModel();
+        const leftVersion = leftModel?.getVersionId(), rightVersion = rightModel?.getVersionId();
+        // Saving untouched placeholders must not cancel the restore that will fill them.
+        if (captured || (!leftEditor && !rightEditor)) ++readRequest;
+        const current = () => {
+            const [nextLeft, nextRight] = opts.getEditors();
+            return enabled() && generation === currentGeneration && writeRequest === request && opts.tabId.value === tabId
+                && state.diffDraftLeftText.value === left && state.diffDraftRightText.value === right
+                && nextLeft === leftEditor && nextRight === rightEditor
+                && nextLeft?.getModel() === leftModel && nextRight?.getModel() === rightModel
+                && !leftModel?.isDisposed() && !rightModel?.isDisposed()
+                && leftModel?.getVersionId() === leftVersion && rightModel?.getVersionId() === rightVersion;
+        };
         const leftSize = calculateByteSize(left), rightSize = calculateByteSize(right);
         if (leftSize > MAX_DIFF_SIDE_SIZE || rightSize > MAX_DIFF_SIDE_SIZE) {
             opts.onError(`diff 草稿保存失败：左右任一侧内容大小不能超过 30MB（当前左 ${Math.round(leftSize / (1024 * 1024))}MB，右 ${Math.round(rightSize / (1024 * 1024))}MB）`);
@@ -46,27 +84,41 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         }
         try {
             const existing = await idbGet<DiffDraftRecord>(IDB_STORE_DIFF_DRAFTS, tabId);
-            if (!existing && await idbCount(IDB_STORE_DIFF_DRAFTS) >= MAX_DIFF_TAB_COUNT) {
-                opts.onError(`diff 草稿保存失败：已达到标签页数量上限（${MAX_DIFF_TAB_COUNT}个）`);
-                return;
+            if (!current()) return;
+            if (!existing) {
+                const count = await idbCount(IDB_STORE_DIFF_DRAFTS);
+                if (!current()) return;
+                if (count >= MAX_DIFF_TAB_COUNT) {
+                    opts.onError(`diff 草稿保存失败：已达到标签页数量上限（${MAX_DIFF_TAB_COUNT}个）`);
+                    return;
+                }
             }
-            await idbPut(IDB_STORE_DIFF_DRAFTS, { tabId, leftText: left, rightText: right, updatedAt: Date.now(), version: 1 });
+            // The other editor may still be a placeholder while its first restore is in flight.
+            await idbPut(IDB_STORE_DIFF_DRAFTS, {
+                tabId,
+                leftText: leftReady ? left : existing?.leftText ?? '',
+                rightText: rightReady ? right : existing?.rightText ?? '',
+                updatedAt: Date.now(),
+                version: 1,
+            });
         } catch (error: any) {
-            if (!disposed) opts.onError(`diff 草稿保存失败（${reason}）：${error?.message ?? String(error)}`);
+            if (current() && error?.name !== 'AbortError') opts.onError(`diff 草稿保存失败（${reason}）：${error?.message ?? String(error)}`);
         }
     };
-    const readSnapshot = async (restore: boolean) => {
+    const readSnapshot = async (restore: boolean, onlyIfMissing = false) => {
         if (!enabled()) return;
         const currentGeneration = generation;
         const request = ++readRequest;
         const tabId = opts.tabId.value;
         const leftText = state.diffDraftLeftText.value, rightText = state.diffDraftRightText.value;
+        const hadLeft = leftReady, hadRight = rightReady;
         const [left, right] = opts.getEditors();
         if (restore && (!left || !right)) return;
         const leftModel = left?.getModel(), rightModel = right?.getModel();
         const leftVersion = leftModel?.getVersionId(), rightVersion = rightModel?.getVersionId();
         const current = () => enabled() && generation === currentGeneration && readRequest === request && opts.tabId.value === tabId
-            && state.diffDraftLeftText.value === leftText && state.diffDraftRightText.value === rightText;
+            && state.diffDraftLeftText.value === leftText && state.diffDraftRightText.value === rightText
+            && leftReady === hadLeft && rightReady === hadRight;
         try {
             const record = await idbGet<DiffDraftRecord>(IDB_STORE_DIFF_DRAFTS, tabId);
             if (!current()) return;
@@ -76,19 +128,31 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                     || leftModel?.isDisposed() || rightModel?.isDisposed()
                     || leftModel?.getVersionId() !== leftVersion || rightModel?.getVersionId() !== rightVersion) return;
             }
-            state.diffDraftLeftText.value = record?.leftText ?? '';
-            state.diffDraftRightText.value = record?.rightText ?? '';
+            if (!onlyIfMissing || !leftReady) state.diffDraftLeftText.value = record?.leftText ?? '';
+            if (!onlyIfMissing || !rightReady) state.diffDraftRightText.value = record?.rightText ?? '';
+            leftReady = rightReady = true;
             if (restore) {
                 leftModel?.setValue(state.diffDraftLeftText.value);
                 rightModel?.setValue(state.diffDraftRightText.value);
             }
         } catch (error: any) {
-            if (current()) opts.onError(`diff 草稿${restore ? '恢复' : '加载'}失败：${error?.message ?? String(error)}`);
+            if (current() && error?.name !== 'AbortError') opts.onError(`diff 草稿${restore ? '恢复' : '加载'}失败：${error?.message ?? String(error)}`);
+        }
+    };
+    const loadDiffDraftSnapshot = async (onlyIfMissing = false) => {
+        const currentGeneration = generation;
+        if (!onlyIfMissing || !leftReady || !rightReady) await readSnapshot(false, onlyIfMissing);
+        if (!onlyIfMissing || !leftReady || !rightReady || !enabled() || generation !== currentGeneration) return;
+        // A page can freeze after model creation but before its first restore completes.
+        // Refill only untouched placeholders; never replace edits, selections or undo history.
+        const [left, right] = opts.getEditors();
+        for (const [editor, text] of [[left, state.diffDraftLeftText.value], [right, state.diffDraftRightText.value]] as const) {
+            if (editor && text && isEmptyPlaceholder(editor, editor.getValue() ?? '')) editor.getModel()?.setValue(text);
         }
     };
     return {
         captureDiffDraftFromEditors, saveDiffDraft,
-        loadDiffDraftSnapshot: () => readSnapshot(false),
+        loadDiffDraftSnapshot,
         restoreDiffDraftIntoEditors: () => readSnapshot(true),
         invalidate,
         dispose: () => { disposed = true; invalidate(); },

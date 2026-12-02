@@ -5,7 +5,7 @@ import { load as loadYaml } from 'js-yaml';
 
 const built = await build({
     stdin: { contents: `
-        export { convertToYAML, convertToXML, convertToTOML } from './src/components/utils/jsonConvert';
+        export { convertToGo, convertToYAML, convertToXML, convertToTOML } from './src/components/utils/jsonConvert';
         export { parseJsonInput, formatJsonInput } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
     `, resolveDir: process.cwd(), loader: 'ts' },
@@ -19,6 +19,46 @@ const convert = async (input, format = 'YAML') => {
     return prepared.restoreOutput(await api[`convertTo${format}`](prepared.data));
 };
 const oldMarker = '__HPN_START_7f3a9c__123__HPN_END_7f3a9c__';
+
+test('Go infers integer widths from exact JSON5 hex values through the conversion entry point', () => {
+    for (const [input, expected] of [
+        ['0x7fffffffffffffff', 'int64'], ['-0X8000000000000000', 'int64'],
+        ['+0xFFFFFFFFFFFFFFFF', 'uint64'], ['0x10000000000000000', 'json.Number'],
+        ['-0x8000000000000001', 'json.Number'], ['0x000000000000001', 'int'],
+    ]) {
+        const source = api.convertToGo(api.parseJsonInput('{id:' + input + '}', options).data);
+        assert.ok(source.includes('ID ' + expected + ' `json:"id"`'), input + '\n' + source);
+    }
+});
+
+test('precision protection converts hex values to exact JSON decimals without changing keys, strings or numeric options', async () => {
+    const input = `{
+        # ignored quote " and 0xffffffffffffffff
+        '0xffffffffffffffff': '0xffffffffffffffff',
+        café0xFFFFFFFFFFFFFFFF: 'key',
+        id: /* 0x7fffffffffffffff */ +0xFFFFFFFFFFFFFFFF,
+        small: -0x1a
+    }`;
+    const { formatted } = api.formatJsonInput(input, options);
+    assert.match(formatted, /"0xffffffffffffffff": "0xffffffffffffffff"/);
+    assert.match(formatted, /"café0xFFFFFFFFFFFFFFFF": "key"/);
+    assert.match(formatted, /"id": 18446744073709551615/);
+    assert.match(formatted, /"small": -26/);
+    assert.match(await convert(input), /id: 18446744073709551615/);
+    assert.match(await convert(input, 'TOML'), /id = 18446744073709551615/);
+    assert.match(await convert(input, 'XML'), /<id>18446744073709551615<\/id>/);
+    assert.equal(api.parseJsonInput('0x20000000000001', { ...options, preserveNumberLiterals: false }).data, Number('0x20000000000001'));
+    assert.equal(typeof api.parseJsonInput('0x1fffffffffffff', options).data, 'number');
+    assert.throws(() => api.parseJsonInput('{field:1,0xffffffffffffffff /* key */ : 0}', options));
+    assert.throws(() => api.parseJsonInput('{id:0xffffffffffffffffg}', options));
+});
+
+test('precision scanning and comment removal agree on JSON5 line endings', () => {
+    for (const end of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+        const input = '[// 0x7fffffffffffffff "' + end + '-0X8000000000000000 # ignored' + end + ',0x2]';
+        assert.equal(api.formatJsonInput(input, options).formatted, '[\n  -9223372036854775808,\n  2\n]');
+    }
+});
 
 test('normal strings resembling old number markers stay strings at root, nested and array positions', async () => {
     for (const data of [oldMarker, [oldMarker, 'prefix ' + oldMarker + ' suffix'], { text: oldMarker, nested: { text: 'prefix ' + oldMarker + ' suffix' } }]) {

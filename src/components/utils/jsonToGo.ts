@@ -1,4 +1,5 @@
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from './jsonEngine/numberLiteral';
+import { invalidGoJSONTagCharacter } from './goJsonTagCharacters';
 
 const INITIALISMS = new Map([
     'ACL', 'API', 'ASCII', 'CPU', 'CSS', 'DNS', 'EOF', 'GUID', 'HTML', 'HTTP', 'HTTPS', 'ID', 'IP',
@@ -32,7 +33,8 @@ interface Schema {
     ancestors: Schema[];
     samples: JsonObject[];
     seen: WeakSet<JsonObject>;
-    shapes: Shape[];
+    keySets: Map<string, string[]>;
+    fieldKinds: Map<string, Set<string>>;
     fields: Field[];
     queued: boolean;
 }
@@ -48,10 +50,22 @@ const exportedName = (value: string): string => {
     return /^\d/.test(name) ? `Field${name}` : name;
 };
 
-// Go's encoding/json reserves empty names, '-', commas, quotes and backslashes in tags.
-const canUseJsonTag = (key: string): boolean => key !== '' && key !== '-' && [...key].every((char) =>
-    '!#$%&()*+-./:;<=>?@[]^_{|}~ '.includes(char) || /^[\p{L}\p{Nd}]$/u.test(char),
-);
+// Use Go's character table so a newer browser cannot emit a tag that Go silently ignores.
+const canUseJsonTag = (key: string): boolean => key !== '' && key !== '-' && !invalidGoJSONTagCharacter.test(key);
+
+const createNameAllocator = (used: Set<string>, reserved?: ReadonlySet<string>) => {
+    const nextSuffix = new Map<string, number>();
+    return (base: string): string => {
+        let name = base;
+        if (used.has(name)) {
+            let suffix = nextSuffix.get(base) ?? 2;
+            do { name = `${base}${suffix++}`; } while (used.has(name) || reserved?.has(name));
+            nextSuffix.set(base, suffix);
+        }
+        used.add(name);
+        return name;
+    };
+};
 
 const decimalSignature = (literal: string): string => {
     const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal)!;
@@ -64,7 +78,10 @@ const decimalSignature = (literal: string): string => {
 };
 
 const readNumberLiteral = (value: unknown): string | null => {
-    if (typeof value === 'number') return Number.isFinite(value) ? String(value) : null;
+    if (typeof value === 'number') {
+        if (Object.is(value, -0)) return '-0';
+        return Number.isFinite(value) ? String(value) : null;
+    }
     if (typeof value === 'bigint') return String(value);
     if (typeof value !== 'string') return null;
     const protectedLiteral = tryParseHighPrecisionWrapper(value);
@@ -73,11 +90,16 @@ const readNumberLiteral = (value: unknown): string | null => {
 
 const floatPreservesNumber = (literal: string): boolean => {
     const number = Number(literal);
-    return Number.isFinite(number) && decimalSignature(literal) === decimalSignature(String(number));
+    if (!Number.isFinite(number)) return false;
+    const original = decimalSignature(literal);
+    if (original !== decimalSignature(String(number))) return false;
+    // Shortest-round-trip text can hide rounding in the stored integer (e.g. 1000000000000000100).
+    return !Number.isInteger(number) || Number.isSafeInteger(number) || original === decimalSignature(BigInt(number).toString());
 };
 
 const numericType = (literals: string[]): GoType => {
-    if (literals.some((literal) => /[.eE]/.test(literal))) {
+    // Go integer types cannot retain the sign of zero.
+    if (literals.some((literal) => literal === '-0' || /[.eE]/.test(literal))) {
         return primitive(literals.every(floatPreservesNumber) ? 'float64' : 'json.Number');
     }
     const integers = literals.map((literal) => BigInt(literal));
@@ -116,12 +138,8 @@ const shapeOf = (value: JsonObject): Shape => {
     const keys = Object.keys(value).sort();
     return { keys, kinds: keys.map((key) => valueKind(value[key])) };
 };
-const sameShape = (left: Shape, right: Shape) => left.keys.length === right.keys.length && left.keys.every((key, i) =>
-    key === right.keys[i] && (left.kinds[i] === right.kinds[i] || left.kinds[i] === 'unknown' || right.kinds[i] === 'unknown'),
-);
 
-const mapLike = (value: JsonObject): boolean => {
-    const keys = Object.keys(value);
+const mapLike = (value: JsonObject, keys = Object.keys(value)): boolean => {
     if (!keys.length) return false;
     const indexPatterns = [/^\d+$/, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i, /^[a-z]{2,3}(?:[-_](?:[A-Z]{2}|\d{3}|[A-Za-z]{4,8}))+$/];
     if (indexPatterns.some((pattern) => keys.every((key) => pattern.test(key)))) return true;
@@ -129,7 +147,7 @@ const mapLike = (value: JsonObject): boolean => {
     const suffixes = keys.filter((key) => suffixPattern.test(key)).length;
     // A few similarly shaped business properties (billing/shipping, source/target) are not dictionary evidence.
     if (keys.length < 8 && suffixes < 2) return false;
-    const values = Object.values(value).filter((child) => !isNull(child));
+    const values = keys.map((key) => value[key]).filter((child) => !isNull(child));
     if (!values.length) return false;
     let score = keys.length <= 2 ? -1 : keys.length <= 4 ? -2 : keys.length >= 8 ? 1 : 0;
     const count = (pattern: RegExp) => keys.filter((key) => pattern.test(key)).length;
@@ -149,22 +167,88 @@ const mapLike = (value: JsonObject): boolean => {
     return score >= 3;
 };
 
+const needsMapForRecords = (nonEmpty: JsonObject[]): boolean => {
+    return nonEmpty.length > 0 && nonEmpty.every((object) => {
+        // Symbol-only keys provide no naming evidence. A name such as "doc,value"
+        // still identifies a field, independently of Go's struct-tag syntax.
+        const namedKeys = Object.keys(object).filter((key) => /[\p{L}\p{N}]/u.test(key));
+        return !namedKeys.length || mapLike(object, namedKeys);
+    });
+};
+
 const nullable = (type: GoType): GoType =>
     type.kind === 'struct' || (type.kind === 'primitive' && !['any', 'json.RawMessage'].includes(type.name))
         ? { kind: 'pointer', element: type } : type;
 
 const typeText = (type: GoType): string => {
-    switch (type.kind) {
-        case 'primitive': return type.name;
-        case 'struct': return type.schema.name;
-        case 'slice': return `[]${typeText(type.element)}`;
-        case 'map': return `map[string]${typeText(type.element)}`;
-        case 'pointer': return `*${typeText(type.element)}`;
+    const prefixes = { slice: '[]', map: 'map[string]', pointer: '*' };
+    let prefix = '';
+    while (type.kind !== 'primitive' && type.kind !== 'struct') {
+        prefix += prefixes[type.kind];
+        type = type.element;
     }
+    return prefix + (type.kind === 'primitive' ? type.name : type.schema.name);
+};
+
+// Go's JSON decoder replaces lone UTF-16 surrogates with U+FFFD. Quote keys
+// for Go source as well as JSON (an unescaped BOM is illegal inside a Go file).
+const goKeyLiteral = (key: string): string =>
+    JSON.stringify(key.replace(/[\uD800-\uDFFF]/gu, '\uFFFD')).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
+        const point = char.codePointAt(0)!;
+        return point <= 0xffff ? '\\u' + point.toString(16).padStart(4, '0') : '\\U' + point.toString(16).padStart(8, '0');
+    });
+
+const customKeyMethods = (typeName: string, fields: Field[]): string => {
+    const writes = fields.map((field) => {
+        const assignment = `extra[${goKeyLiteral(field.key)}] = v.${field.name}`;
+        return field.optional
+            ? `    if v.${field.name} != nil {\n        ${assignment}\n    }`
+            : `    ${assignment}`;
+    });
+    const reads = fields.map((field) => `    if raw, ok := members[${goKeyLiteral(field.key)}]; ok {
+        if err := json.Unmarshal(raw, &v.${field.name}); err != nil {
+            return err
+        }
+    }`);
+    return `func (v ${typeName}) MarshalJSON() ([]byte, error) {
+    type plain ${typeName}
+    fields, err := json.Marshal(plain(v))
+    if err != nil {
+        return nil, err
+    }
+    extra := make(map[string]any, ${fields.length})
+${writes.join('\n')}
+    if len(extra) == 0 {
+        return fields, nil
+    }
+    encoded, err := json.Marshal(extra)
+    if err != nil {
+        return nil, err
+    }
+    if len(fields) == 2 { // No named fields were emitted.
+        return encoded, nil
+    }
+    // Join two encoded objects without decoding their values again.
+    fields[len(fields)-1] = ','
+    return append(fields, encoded[1:]...), nil
+}
+
+func (v *${typeName}) UnmarshalJSON(data []byte) error {
+    type plain ${typeName}
+    if err := json.Unmarshal(data, (*plain)(v)); err != nil {
+        return err
+    }
+    var members map[string]json.RawMessage
+    if err := json.Unmarshal(data, &members); err != nil {
+        return err
+    }
+${reads.join('\n')}
+    return nil
+}`;
 };
 
 export const convertJsonToGo = (input: unknown): string => {
-    const usedTypeNames = new Set(['Root']);
+    const allocateTypeName = createNameAllocator(new Set(['Root']));
     const slots = new Map<string, Schema>();
     const pending: Schema[] = [];
     const shapeCache = new WeakMap<JsonObject, Shape>();
@@ -173,88 +257,180 @@ export const convertJsonToGo = (input: unknown): string => {
         if (!result) { result = shapeOf(value); shapeCache.set(value, result); }
         return result;
     };
-    const uniqueTypeName = (preferred: string, root: boolean): string => {
-        const base = exportedName(preferred);
-        if (root) return 'Root';
-        let name = base, suffix = 2;
-        while (usedTypeNames.has(name)) name = `${base}${suffix++}`;
-        usedTypeNames.add(name);
-        return name;
-    };
     const appendSamples = (schema: Schema, objects: JsonObject[]): boolean => {
         let changed = false;
         for (const object of objects) {
             if (schema.seen.has(object)) continue;
             schema.seen.add(object);
             schema.samples.push(object);
-            const candidate = shape(object);
-            if (!schema.shapes.some((known) => sameShape(known, candidate))) schema.shapes.push(candidate);
+            const { keys, kinds } = shape(object);
+            schema.keySets.set(JSON.stringify(keys), keys);
+            keys.forEach((key, i) => {
+                const kind = kinds[i]!;
+                if (kind === 'unknown') return;
+                let known = schema.fieldKinds.get(key);
+                if (!known) { known = new Set(); schema.fieldKinds.set(key, known); }
+                known.add(kind);
+            });
             changed = true;
         }
         if (changed && !schema.queued) { schema.queued = true; pending.push(schema); }
         return changed;
     };
-    const appendRecursiveSamples = (schema: Schema, objects: JsonObject[]) => {
-        if (!appendSamples(schema, objects)) return;
-        // Gather matching descendants in one walk, avoiding a full rebuild for each recursion level.
-        const descendants: unknown[] = objects.flatMap((object) => Object.values(object));
-        const visited = new WeakSet<object>(objects);
-        while (descendants.length) {
-            const value = descendants.pop();
-            if (!value || typeof value !== 'object' || visited.has(value)) continue;
-            visited.add(value);
-            if (isObject(value) && schema.shapes.some((known) => sameShape(known, shape(value)))) appendSamples(schema, [value]);
-            for (const child of Object.values(value)) descendants.push(child);
+    const matchesAncestor = (schema: Schema, objects: JsonObject[], allowAdditionalKeys = true): boolean => {
+        let exactKeys = false;
+        for (const object of objects) {
+            const { keys, kinds } = shape(object);
+            if (!keys.length) return false;
+            if (schema.keySets.has(JSON.stringify(keys))) {
+                exactKeys = true;
+            } else {
+                // A sibling can extend a known node, but unrelated records stay out of the ancestor.
+                if (!allowAdditionalKeys) return false;
+                const extendsKnownKeys = Array.from(schema.keySets.values()).some((known) =>
+                    known.length > 0 && known.every((key) => Object.hasOwn(object, key)));
+                if (!extendsKnownKeys) return false;
+            }
+            for (const [index, key] of keys.entries()) {
+                const kind = kinds[index]!;
+                const known = schema.fieldKinds.get(key);
+                if (kind !== 'unknown' && known && !known.has(kind)) return false;
+            }
+        }
+        return exactKeys;
+    };
+    const appendTaggedLeaves = (schema: Schema, recursiveKey: string, next: JsonObject[]) => {
+        // A repeated branch can end in a differently shaped record. Require the same
+        // terminal on another child edge and a distinct, consistent tag for each shape.
+        if (schema.keySets.size !== 1 || !next.length) return;
+        const leaf = next.find((object) => Object.values(object).every((v) => v === null || typeof v !== 'object'));
+        if (!leaf) return;
+        const leafShape = shape(leaf);
+        const common = leafShape.keys.filter((key) => schema.fieldKinds.has(key));
+        if (common.length !== 1 || leafShape.keys.length < 2 || needsMapForRecords([leaf])) return;
+        const tag = common[0]!;
+        const branchTag = schema.samples[0]![tag];
+        if (valueKind(branchTag) !== 'string' || valueKind(leaf[tag]) !== 'string' || branchTag === leaf[tag]) return;
+
+        const signature = JSON.stringify(leafShape);
+        const leaves: JsonObject[] = [];
+        let otherEdge = false;
+        for (const branch of schema.samples) {
+            if (branch[tag] !== branchTag) return;
+            for (const [key, child] of Object.entries(branch)) {
+                if (!isObject(child)) continue;
+                if (child[tag] === branchTag && matchesAncestor(schema, [child], false)) continue;
+                if (child[tag] !== leaf[tag] || JSON.stringify(shape(child)) !== signature) return;
+                leaves.push(child);
+                if (key !== recursiveKey) otherEdge = true;
+            }
+        }
+        if (otherEdge) appendSamples(schema, leaves);
+    };
+    const appendRecursiveSamples = (schema: Schema, objects: JsonObject[], key: string, slot: string) => {
+        const fieldSlot = `${schema.slot}/${JSON.stringify(key)}`;
+        const arrayField = slot === `${fieldSlot}/[]`;
+        let level = objects;
+        while (appendSamples(schema, level) && (slot === fieldSlot || arrayField)) {
+            // Only accelerate the same recursive edge. Other fields get their own inference pass.
+            const values = level.map((object) => object[key]).filter((value) => !isNull(value));
+            if (arrayField && !values.every(Array.isArray)) break;
+            const next = arrayField ? values.flat().filter((value) => !isNull(value)) : values;
+            // Non-identical key sets still need the ordinary map and struct-tag checks.
+            if (!next.every(isObject)) break;
+            if (!matchesAncestor(schema, next, false)) {
+                if (!arrayField) appendTaggedLeaves(schema, key, next);
+                break;
+            }
+            if (needsMapForRecords(next)) break;
+            level = next;
         }
     };
     const unknownType = (values: unknown[]) => primitive(needsRawMessage(values) ? 'json.RawMessage' : 'any');
 
-    const infer = (values: unknown[], preferred: string, slot: string, ancestors: Schema[]): GoType => {
-        const nonNull = values.filter((value) => !isNull(value));
-        if (!nonNull.length) return primitive('any');
-        const kinds = new Set(nonNull.map(valueKind));
-        let type: GoType;
-        if (kinds.size !== 1) {
-            type = unknownType(values);
-        } else if (kinds.has('number')) {
-            type = numericType(nonNull.map((value) => readNumberLiteral(value)!));
-        } else if (kinds.has('string') || kinds.has('boolean')) {
-            type = primitive(kinds.has('string') ? 'string' : 'bool');
-        } else if (kinds.has('array')) {
-            const elements: unknown[] = [];
-            for (const array of nonNull as unknown[][]) for (const element of array) elements.push(element);
-            type = { kind: 'slice', element: infer(elements, slot === '$' ? 'Item' : preferred, `${slot}/[]`, ancestors) };
-        } else if (kinds.has('object')) {
-            const objects = nonNull as JsonObject[];
-            const nonEmpty = objects.filter((object) => Object.keys(object).length);
-            // Decide once for the whole sample group, and retain every key if any tag is unrepresentable.
-            if (objects.some((object) => Object.keys(object).some((key) => !canUseJsonTag(key))) || (nonEmpty.length > 0 && nonEmpty.every(mapLike))) {
-                const mapValues: unknown[] = [];
-                for (const object of objects) for (const value of Object.values(object)) mapValues.push(value);
-                type = { kind: 'map', element: infer(mapValues, `${preferred}Value`, `${slot}/{}`, ancestors) };
-            } else {
-                const ancestor = [...ancestors].reverse().find((schema) => objects.some((object) =>
-                    schema.shapes.some((known) => sameShape(known, shape(object))),
-                ));
-                let schema = ancestor || slots.get(slot);
-                if (ancestor) {
-                    appendRecursiveSamples(ancestor, objects);
-                } else {
-                    if (!schema) {
-                        schema = {
-                            name: uniqueTypeName(preferred, slot === '$'), slot, ancestors,
-                            samples: [], seen: new WeakSet(), shapes: [], fields: [], queued: false,
-                        };
-                        slots.set(slot, schema);
-                    }
-                    appendSamples(schema, objects);
-                }
-                type = { kind: 'struct', schema: schema! };
-            }
-        } else {
-            type = unknownType(values);
+    const inferStruct = (objects: JsonObject[], preferred: string, slot: string, ancestors: Schema[]): GoType => {
+        const ancestor = [...ancestors].reverse().find((schema) => matchesAncestor(schema, objects));
+        if (ancestor) {
+            appendRecursiveSamples(ancestor, objects, preferred, slot);
+            return { kind: 'struct', schema: ancestor };
         }
-        return values.some(isNull) ? nullable(type) : type;
+        let schema = slots.get(slot);
+        if (!schema) {
+            schema = {
+                name: slot === '$' ? 'Root' : allocateTypeName(exportedName(preferred)), slot, ancestors,
+                samples: [], seen: new WeakSet(), keySets: new Map(), fieldKinds: new Map(), fields: [], queued: false,
+            };
+            slots.set(slot, schema);
+        }
+        appendSamples(schema, objects);
+        return { kind: 'struct', schema };
+    };
+
+    // A short set of arbitrary keys can still index recursive nodes: each key must
+    // repeat the same identity field in a child with the parent's observed shape.
+    const isKeyedTree = (groups: JsonObject[], parent: Schema | undefined, field: string, slot: string): boolean => {
+        const first = groups[0];
+        if (!first || !parent || slot !== `${parent.slot}/${JSON.stringify(field)}`) return false;
+        const firstKey = Object.keys(first)[0]!;
+        const firstChild = first[firstKey];
+        if (!isObject(firstChild)) return false;
+        let identifiers = Object.keys(firstChild).filter((name) => firstChild[name] === firstKey);
+        if (!identifiers.length || !matchesAncestor(parent, [firstChild], false)) return false;
+        const expectedShape = JSON.stringify(shape(firstChild));
+        let multipleKeys = false;
+        for (const group of groups) {
+            for (const key of Object.keys(group)) {
+                const child = group[key];
+                if (!isObject(child) || JSON.stringify(shape(child)) !== expectedShape) return false;
+                identifiers = identifiers.filter((name) => child[name] === key);
+                if (!identifiers.length) return false;
+                if (key !== firstKey) multipleKeys = true;
+            }
+        }
+        return multipleKeys;
+    };
+
+    const infer = (values: unknown[], preferred: string, slot: string, ancestors: Schema[]): GoType => {
+        const containers: ('slice' | 'map')[] = [];
+        let type: GoType;
+        while (true) {
+            const nonNull = values.filter((value) => !isNull(value));
+            const kinds = new Set(nonNull.map(valueKind));
+            if (!nonNull.length) {
+                type = primitive('any');
+            } else if (kinds.size !== 1) {
+                type = unknownType(values);
+            } else if (kinds.has('number')) {
+                type = numericType(nonNull.map((value) => readNumberLiteral(value)!));
+            } else if (kinds.has('string') || kinds.has('boolean')) {
+                type = primitive(kinds.has('string') ? 'string' : 'bool');
+            } else if (kinds.has('array')) {
+                values = (nonNull as unknown[][]).flat();
+                containers.push('slice');
+                if (slot === '$') preferred = 'Item';
+                slot += '/[]';
+                continue;
+            } else if (kinds.has('object')) {
+                const objects = nonNull as JsonObject[];
+                const nonEmpty = objects.filter((object) => Object.keys(object).length);
+                if (needsMapForRecords(nonEmpty)
+                    || isKeyedTree(nonEmpty, ancestors.at(-1), preferred, slot)) {
+                    values = objects.flatMap((object) => Object.values(object));
+                    containers.push('map');
+                    preferred += 'Value';
+                    slot += '/{}';
+                    continue;
+                }
+                type = inferStruct(objects, preferred, slot, ancestors);
+            } else {
+                type = unknownType(values);
+            }
+            if (nonNull.length !== values.length) type = nullable(type);
+            break;
+        }
+        // Slices and maps already represent null. Only the innermost type needs nullable().
+        for (const kind of containers.reverse()) type = { kind, element: type };
+        return type;
     };
 
     const root = infer([input], 'Root', '$', []);
@@ -268,15 +444,12 @@ export const convertJsonToGo = (input: unknown): string => {
             if (!values) { values = []; fieldValues.set(key, values); }
             values.push(value);
         }
+        const hasEmptyKey = fieldValues.delete('');
         const reservedNames = new Set([...fieldValues.keys()].map(exportedName));
-        const names = new Set<string>();
+        const customJSON = hasEmptyKey || [...fieldValues.keys()].some((key) => !canUseJsonTag(key));
+        const allocateFieldName = createNameAllocator(new Set(customJSON ? ['MarshalJSON', 'UnmarshalJSON'] : []), reservedNames);
         schema.fields = [...fieldValues].map(([key, values]) => {
-            const base = exportedName(key);
-            let name = base, suffix = 2;
-            while (names.has(name)) {
-                do { name = `${base}${suffix++}`; } while (reservedNames.has(name) || names.has(name));
-            }
-            names.add(name);
+            const name = allocateFieldName(exportedName(key));
             const optional = values.length < samples.length;
             let type = infer(values, key, `${schema.slot}/${JSON.stringify(key)}`, [...schema.ancestors, schema]);
             if (optional) {
@@ -289,6 +462,9 @@ export const convertJsonToGo = (input: unknown): string => {
             }
             return { key, name, type, optional };
         });
+        if (hasEmptyKey) {
+            schema.fields.push({ key: '', name: allocateFieldName('EmptyKey'), type: primitive('json.RawMessage'), optional: true });
+        }
     }
 
     // Emit only reachable definitions; provisional map/struct choices may have left obsolete schemas.
@@ -329,11 +505,18 @@ export const convertJsonToGo = (input: unknown): string => {
     }
 
     const definitions = reachable.reverse().map((schema) => {
+        const customFields = schema.fields.filter((field) => !canUseJsonTag(field.key));
         const fields = schema.fields.map((field) => {
+            if (!canUseJsonTag(field.key)) {
+                return `    ${field.name} ${typeText(field.type)} \`json:"-"\` // JSON key ${goKeyLiteral(field.key)}`;
+            }
             const tag = JSON.stringify(`${field.key}${field.optional ? ',omitempty' : ''}`);
             return `    ${field.name} ${typeText(field.type)} \`json:${tag}\``;
         });
-        return `type ${schema.name} struct {\n${fields.length ? fields.join('\n') + '\n' : ''}}`;
+        const declaration = `type ${schema.name} struct {\n${fields.length ? fields.join('\n') + '\n' : ''}}`;
+        if (!customFields.length) return declaration;
+        importsJson = true;
+        return `${declaration}\n\n${customKeyMethods(schema.name, customFields)}`;
     });
     if (root.kind !== 'struct') {
         const externalAlias = root.kind === 'primitive' && root.name.startsWith('json.') ? '= ' : '';

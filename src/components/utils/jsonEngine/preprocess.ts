@@ -1,9 +1,9 @@
-import { getNextSignificantChar, isIdentifierChar } from './scanner';
+import { getNextSignificantChar, isIdentifierChar, isLineTerminator } from './scanner';
 import { ChunkedStringBuilder } from './stringBuilder';
 
 type ReplacementScanner = (input: string, index: number, previousSignificantChar: string) => { replacement: string; nextIndex: number } | null;
 
-const scanOutsideStringsAndComments = (input: string, scanner: ReplacementScanner): string => {
+export const scanOutsideStringsAndComments = (input: string, scanner: ReplacementScanner): string => {
     const result = new ChunkedStringBuilder();
     let unchangedStart = 0;
     let i = 0;
@@ -18,7 +18,7 @@ const scanOutsideStringsAndComments = (input: string, scanner: ReplacementScanne
         const next = input[i + 1] || '';
 
         if (inLineComment) {
-            if (char === '\n') inLineComment = false;
+            if (isLineTerminator(char)) inLineComment = false;
             i++;
             continue;
         }

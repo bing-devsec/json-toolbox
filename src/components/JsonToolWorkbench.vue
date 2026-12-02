@@ -46,7 +46,7 @@
                             </button>
                         </div>
                     </div>
-                    <el-button type="info" @click="exitComparisonMode">{{ settingsTxt.diffExit }}</el-button>
+                    <el-button type="info" class="diff-exit-button" @click="exitComparisonMode">{{ settingsTxt.diffExit }}</el-button>
                 </div>
 
                 <!-- 普通模式工具栏 -->
@@ -425,7 +425,6 @@
             v-model:sort-method="sortMethod"
             v-model:sort-order="sortOrder"
             v-model:diff-sort-arrays="diffSortArrays"
-            v-model:custom-archive-name="customArchiveName"
             :settings-txt="settingsTxt"
             :locale="props.locale"
             :is-diff-mode="diffMode.isDiffMode.value"
@@ -537,12 +536,14 @@ import { useInterfaceTheme } from '../themes/useInterfaceTheme';
 import { clearEarlyTheme } from '../themes/early';
 import { preloadThemeStyles } from '../themes/styles';
 import '../themes/actions.css';
+import '../themes/nonDefaultBase.css';
 import { useToolSettings } from './composables/useToolSettings';
 
 // 本地工具
 import { calculateByteSize, formatFileSize, calculateHash } from './utils/byteUtils';
 import { type EditorContentLanguage, debounce, detectInputLanguage, normalizeArchiveName } from './utils/common';
-import { IDB_STORE_TAB_HEARTBEATS, MAX_SINGLE_ARCHIVE_SIZE, idbDelete } from './utils/idb';
+import { IDB_STORE_TAB_HEARTBEATS, MAX_SINGLE_ARCHIVE_SIZE, idbDelete, resumeJsonToolDb, suspendJsonToolDb } from './utils/idb';
+import { retainTabData, releaseRetainedTabData } from './utils/tabRetention';
 import { SETTINGS_TXT_ZH, SETTINGS_TXT_EN, type SettingsTxt } from './utils/i18n';
 import { detectIndentSize as detectIndentSizeRaw, reformatJsonIndentation } from './utils/indentUtils';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from './utils/editorScrollbar';
@@ -738,7 +739,6 @@ const {
     sortMethod,
     sortOrder,
     diffSortArrays,
-    customArchiveName,
     stickyScroll,
     preferredStickyScroll,
     themeMode,
@@ -893,7 +893,7 @@ onBeforeUnmount(() => {
 // ==================== Tab/Storage（IndexedDB + 标签页隔离） ====================
 const { tabId, runtimeInstanceId, isTabPageClosing, setupTabIdChannel, ensureUniqueTabIdForThisPage, disposeTabIdChannel } = useTabId();
 
-const { setupTabGcChannel, startTabHeartbeat, stopTabHeartbeat, garbageCollectClosedTabs, disposeTabGcChannel } = useTabLifecycle({
+const { setupTabGcChannel, startTabHeartbeat, stopTabHeartbeat, refreshTabHeartbeat, suspendTabLifecycle, garbageCollectClosedTabs, disposeTabGcChannel } = useTabLifecycle({
     tabId,
     runtimeInstanceId,
     isTabPageClosing,
@@ -1253,7 +1253,6 @@ const walkthroughSession = createEditorDemoSession({
 });
 let walkthroughSnapshot: { output: typeof outputType.value; language: EditorContentLanguage; level: number; max: number; foldable: number | null; section: string | number; layout: [number, number, boolean, boolean] } | null = null;
 const walkthroughTopics = computed(() => getWalkthroughTopics(props.locale === 'en' ? 'en' : 'zh', true));
-const walkthroughFloatingOpen = ref(false);
 const loadWalkthroughSource = () => {
     cancelPendingLevelAnalysis();
     setInputEditorValue(getFirstUseSampleJson(props.locale));
@@ -1325,7 +1324,6 @@ const walkthrough = useJsonToolFirstUseGuide({
         isFoldOperationLocked = false;
         transferRequestSequence++;
         settingsDialogVisible.value = false;
-        walkthroughFloatingOpen.value = false;
         affixDialogVisible.value = false;
         const saved = walkthroughSnapshot;
         walkthroughSnapshot = null;
@@ -1349,7 +1347,6 @@ const walkthrough = useJsonToolFirstUseGuide({
         const topic = walkthroughTopics.value[step];
         if (!topic) throw new Error('Unknown walkthrough step');
         if (topic.action !== 'settings') settingsDialogVisible.value = false;
-        walkthroughFloatingOpen.value = false;
         inputEditor?.focus();
         if (topic.action === 'settings') {
             if (!inputEditor?.getValue()) loadWalkthroughSource();
@@ -1468,15 +1465,6 @@ const walkthrough = useJsonToolFirstUseGuide({
                     catch { return false; }
                 });
                 playback.check();
-            } else if (topic.action === 'floating') {
-                walkthroughFloatingOpen.value = false;
-                await nextTick();
-                const trigger = document.querySelector<HTMLElement>('.floating-trigger');
-                if (!trigger) throw new Error('Floating control unavailable');
-                explain(trigger, '点击这个悬浮入口，找到问题反馈和浏览器扩展。', 'Open this floating control to find feedback and the browser extension.');
-                await playback.point(trigger);
-                await playback.press(() => trigger.click());
-                playback.check(); walkthroughFloatingOpen.value = true;
             }
         } catch (error) {
             if (isCurrent()) clearWalkthroughPlayback();
@@ -1501,44 +1489,130 @@ watch(reviewUiBlocked, blocked => emit('review-blocked', blocked), { immediate: 
 let tabInitialization: Promise<void> | null = null;
 let startupGcScheduled = false;
 let cancelStartupGc: (() => void) | null = null;
+let pageSuspended = false;
+let pageLifecycleGeneration = 0;
+let pageLifecycleDisposed = false;
 
+const isPageActive = () => !pageLifecycleDisposed && !pageSuspended && !isTabPageClosing.value;
 const scheduleStartupGc = () => {
-    if (startupGcScheduled || isTabPageClosing.value) return;
+    if (startupGcScheduled || !isPageActive()) return;
     startupGcScheduled = true;
     cancelStartupGc = scheduleIdleTask(() => {
         cancelStartupGc = null;
         void tabInitialization?.then(() => {
-            if (!isTabPageClosing.value) return garbageCollectClosedTabs();
+            if (isPageActive()) return garbageCollectClosedTabs();
         }).catch(() => { /* 非关键清理不阻塞编辑 */ });
     });
 };
 
-onMounted(() => {
+// Hidden is also reached when a tab is closed on platforms without beforeunload.
+// It only saves drafts: a cancelled navigation must not disable the workbench.
+const persistPageDraft = () => {
+    if (!isPageActive()) return;
+    diffMode.captureDiffDraftFromEditors();
+    void diffMode.saveDiffDraft('页面隐藏');
+};
+const handlePageVisibility = () => {
+    if (document.visibilityState === 'hidden') persistPageDraft();
+};
+const handlePageHide = (event: PageTransitionEvent) => {
+    ++pageLifecycleGeneration;
+    diffMode.captureDiffDraftFromEditors();
+    if (cancelStartupGc) {
+        cancelStartupGc();
+        cancelStartupGc = null;
+        startupGcScheduled = false;
+    }
+    suspendTabLifecycle();
+    disposeTabIdChannel();
+    pageSuspended = event.persisted;
+    isTabPageClosing.value = !event.persisted;
+    if (event.persisted) {
+        retainTabData(tabId.value, runtimeInstanceId);
+        // Keep editor models, undo stacks and snapshots in the cached JS heap.
+        // Do not turn a suspended document into a permanently closed tab.
+        suspendJsonToolDb();
+    } else {
+        releaseRetainedTabData(runtimeInstanceId);
+        void diffMode.saveDiffDraft('页面离开');
+        if (tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
+    }
+};
+const handlePageShow = (event: PageTransitionEvent) => {
+    if (!event.persisted || pageLifecycleDisposed) return;
+    const generation = ++pageLifecycleGeneration;
+    const current = () => generation === pageLifecycleGeneration && isPageActive();
+    pageSuspended = false;
+    isTabPageClosing.value = false;
+    retainTabData(tabId.value, runtimeInstanceId);
+    resumeJsonToolDb();
     setupTabIdChannel();
     setupTabGcChannel();
+    void (async () => {
+        // Protect the existing ID immediately, before asynchronous identity probing.
+        await refreshTabHeartbeat();
+        if (!current()) return;
+        await tabInitialization?.catch(() => {});
+        if (!current()) return;
+        // If initial loading was interrupted, verify ownership before reading any
+        // bucket. A duplicated tab must never adopt another live tab's archives.
+        await ensureUniqueTabIdForThisPage();
+        if (!current()) return;
+        retainTabData(tabId.value, runtimeInstanceId);
+        await refreshTabHeartbeat();
+        if (!current()) return;
+        startTabHeartbeat();
+        if (!comparisonMode.value) {
+            await diffMode.loadDiffDraftSnapshot(true);
+            if (!current()) return;
+            await loadArchives(true);
+        }
+        if (!current()) return;
+        // A long-frozen page may have had its persisted bucket reclaimed. Restore
+        // the in-memory snapshot under the verified ID, never reload over editors.
+        if (!comparisonMode.value) {
+            await saveArchives(true);
+            if (!current()) return;
+            await diffMode.saveDiffDraft('往返缓存恢复');
+        }
+        if (current()) scheduleStartupGc();
+    })().catch(() => { /* 存储不可用时仍保留内存中的编辑内容 */ });
+};
+
+onMounted(() => {
+    retainTabData(tabId.value, runtimeInstanceId);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    document.addEventListener('visibilitychange', handlePageVisibility);
+    setupTabIdChannel();
+    setupTabGcChannel();
+    const initialGeneration = pageLifecycleGeneration;
+    const initializationIsCurrent = () => initialGeneration === pageLifecycleGeneration && isPageActive();
     tabInitialization = (async () => {
         await ensureUniqueTabIdForThisPage();
-        if (isTabPageClosing.value) return;
-        // 启动心跳，让其他 tab 知道本 tab 还活着
+        if (!initializationIsCurrent()) return;
+        retainTabData(tabId.value, runtimeInstanceId);
         startTabHeartbeat();
         if (!comparisonMode.value) {
             await diffMode.loadDiffDraftSnapshot();
-            await loadArchives();
+            if (initializationIsCurrent()) await loadArchives();
         }
     })();
+    void tabInitialization.catch(() => { /* 存储不可用时仍允许编辑 */ });
 });
 
 onBeforeUnmount(() => {
+    pageLifecycleDisposed = true;
+    ++pageLifecycleGeneration;
+    releaseRetainedTabData(runtimeInstanceId);
+    isTabPageClosing.value = true;
+    window.removeEventListener('pagehide', handlePageHide);
+    window.removeEventListener('pageshow', handlePageShow);
+    document.removeEventListener('visibilitychange', handlePageVisibility);
     cancelStartupGc?.();
     cancelStartupGc = null;
-    isTabPageClosing.value = true;
     stopTabHeartbeat();
-    // 同步删除自己的 heartbeat，让其他 tab 启动 GC 时能立刻清理本 tab 数据
-    if (tabId.value) {
-        void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {
-            /* ignore */
-        });
-    }
+    if (tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
     disposeTabIdChannel();
     disposeTabGcChannel();
 });
@@ -1971,7 +2045,10 @@ const updateEditorHeight = (editor: monaco.editor.IStandaloneCodeEditor | null) 
         return;
     }
 
-    // 使用容器高度和宽度
+    // window resize 和 ResizeObserver 可能在同一帧触发，尺寸未变时避免重复渲染。
+    const layout = editor.getLayoutInfo();
+    if (layout.width === containerWidth && layout.height === containerHeight) return;
+
     editor.layout({
         width: containerWidth,
         height: containerHeight,
@@ -3037,11 +3114,6 @@ const handleResize = () => {
     diffMode.scheduleDiffEditorLayout();
 };
 
-// 添加防抖函数
-
-// 使用防抖处理 resize 事件
-const debouncedResize = debounce(handleResize, 100);
-
 // 输入区和预览区必须各自维护防抖任务。若共用同一个防抖器，连续执行
 // “恢复输入内容 → 清空预览内容”时，预览区会取消输入区尚未执行的更新，
 // 使大文件恢复后仍沿用演示数据的窄行号栏。
@@ -3508,7 +3580,7 @@ const initializeEditorLayout = () => {
 // 设置窗口resize监听器
 const setupWindowResizeListener = () => {
     if (typeof window === 'undefined') return;
-    window.addEventListener('resize', debouncedResize);
+    window.addEventListener('resize', handleResize);
 };
 
 // 初始化容器宽度
@@ -3555,51 +3627,19 @@ const scrollToolBar = (direction: 'left' | 'right') => {
     });
 };
 
-// 设置ResizeObserver
 const setupResizeObservers = () => {
     if (typeof ResizeObserver === 'undefined') return;
 
-    // 监听输入编辑器容器
-    if (inputEditorContainer.value) {
-        const inputContainer = inputEditorContainer.value.parentElement; // .monaco-editor-container
-        if (inputContainer && !inputEditorResizeObserver) {
-            inputEditorResizeObserver = new ResizeObserver((entries) => {
-                // 立即同步 Monaco 布局，保证滚动条在拖动浏览器边界时紧贴容器边缘
-                if (inputEditor) {
-                    const entry = entries[0];
-                    const contentRect = entry?.contentRect;
-                    const width = contentRect ? contentRect.width : inputContainer.clientWidth;
-                    const height = contentRect ? contentRect.height : inputContainer.clientHeight;
-                    if (isUsableLayoutSize(width) && isUsableLayoutSize(height)) {
-                        inputEditor.layout({ width, height });
-                    }
-                }
-                // 继续触发其它与 resize 相关的防抖副作用（如尺寸状态、diff 布局等）
-                debouncedResize();
-            });
-            inputEditorResizeObserver.observe(inputContainer);
-        }
+    const inputContainer = inputEditorContainer.value?.parentElement;
+    if (inputContainer && !inputEditorResizeObserver) {
+        inputEditorResizeObserver = new ResizeObserver(handleResize);
+        inputEditorResizeObserver.observe(inputContainer);
     }
 
-    // 监听输出编辑器容器
-    if (outputEditorContainer.value) {
-        const outputContainer = outputEditorContainer.value.parentElement; // .monaco-editor-container
-        if (outputContainer && !outputEditorResizeObserver) {
-            outputEditorResizeObserver = new ResizeObserver((entries) => {
-                // 立即同步 Monaco 布局，保证滚动条在拖动浏览器边界时紧贴容器边缘
-                if (outputEditor) {
-                    const entry = entries[0];
-                    const contentRect = entry?.contentRect;
-                    const width = contentRect ? contentRect.width : outputContainer.clientWidth;
-                    const height = contentRect ? contentRect.height : outputContainer.clientHeight;
-                    if (isUsableLayoutSize(width) && isUsableLayoutSize(height)) {
-                        outputEditor.layout({ width, height });
-                    }
-                }
-                debouncedResize();
-            });
-            outputEditorResizeObserver.observe(outputContainer);
-        }
+    const outputContainer = outputEditorContainer.value?.parentElement;
+    if (outputContainer && !outputEditorResizeObserver) {
+        outputEditorResizeObserver = new ResizeObserver(handleResize);
+        outputEditorResizeObserver.observe(outputContainer);
     }
 };
 
@@ -3725,7 +3765,7 @@ onBeforeUnmount(() => {
     pendingAnimationFrames.clear();
 
     // 移除resize事件监听器
-    window.removeEventListener('resize', debouncedResize);
+    window.removeEventListener('resize', handleResize);
     window.removeEventListener('resize', checkToolBarScroll);
     window.removeEventListener('keydown', handleEscapeKey);
     window.removeEventListener('keydown', handleGlobalFind, true);
@@ -3802,19 +3842,19 @@ const handleConvert = async (command: string) => {
             return;
         }
 
-        // 处理其他格式转换（不启用高精度浮点数，即使用户开启了设置）
-        // 注意：转换到 YAML/TOML/XML/Go 是“语义转换”，需要按 JSON 规范解码字符串中的 \uXXXX。
-        // 否则 preprocessJSON 会用私有区占位符保护 \uXXXX，导致结果里出现 ... 这类占位符字符。
         let parsed;
         let numberConversion: ReturnType<typeof prepareHighPrecisionConversion> | undefined;
         try {
-            const result = preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: true });
-            // Go infers types from authenticated number literals, rather than output sentinels.
-            numberConversion = command === 'go' ? undefined : prepareHighPrecisionConversion(result.data);
+            // TypeScript only needs the number primitive. Go infers widths from the exact literal.
+            const result = preprocessJSON(value, { preserveNumberLiterals: command !== 'typescript', encodingMode: true });
+            if (command !== 'go' && command !== 'typescript') numberConversion = prepareHighPrecisionConversion(result.data);
             parsed = numberConversion?.data ?? result.data;
         } catch (error) {
-            showMessageError(settingsTxt.value.msgInvalidJson);
-            return;
+            if (error instanceof SyntaxError) {
+                showMessageError(settingsTxt.value.msgInvalidJson);
+                return;
+            }
+            throw error;
         }
 
         let result = '';
@@ -4374,88 +4414,24 @@ const handleSaveArchive = () => {
         return;
     }
 
-    if (customArchiveName.value) {
-        // 使用自定义弹窗
-        archiveNameDialogTitle.value = settingsTxt.value.dialogSaveArchive;
-        // 使用最小的未使用数字作为默认值
-        archiveNameDialogInputValue.value = `${findNextAvailableNumber()}`;
-        archiveNameDialogPlaceholder.value = settingsTxt.value.placeholderArchiveName;
-        archiveNameDialogExcludeId.value = ''; // 新增时不需要排除
-        archiveNameDialogCallback.value = (name: string) => {
-            void (async () => {
-                // 再次检查存档数量上限（防止在弹窗打开期间存档数量达到上限）
-                if (archives.value.length >= MAX_ARCHIVE_COUNT) {
-                    showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
-                    return;
-                }
-
-                const normalizedName = normalizeArchiveName(name);
-                if (!normalizedName) {
-                    showMessageError(settingsTxt.value.msgArchiveNameEmpty);
-                    return;
-                }
-
-                // 名称重复检查已在弹窗组件内完成，这里不再检查
-
-                const id = `${Date.now()}-${archives.value.length + 1}`;
-                const archive: JsonArchive = {
-                    id,
-                    name: normalizedName,
-                    size,
-                    content,
-                };
-
-                // 新存档放在最前面
-                archives.value.unshift(archive);
-                activeArchiveId.value = archive.id;
-                const saveSuccess = await saveArchives();
-
-                if (saveSuccess) {
-                    showMessageSuccess(settingsTxt.value.msgArchiveSavedWithSize(getArchivesTotalSizeInfo()));
-                } else {
-                    // 保存失败时，从内存数组中移除刚刚添加的存档
-                    const failedIndex = archives.value.indexOf(archive);
-                    if (failedIndex >= 0) archives.value.splice(failedIndex, 1);
-                    if (activeArchiveId.value === archive.id) {
-                        activeArchiveId.value = null;
-                    }
-                }
-            })();
-        };
-        archiveNameDialogVisible.value = true;
-    } else {
-        // 自动命名：使用最小的未使用数字
-        const nextNum = findNextAvailableNumber();
-        let name = normalizeArchiveName(`${nextNum}`);
-        if (!name) {
-            name = '1';
+    // Saving is direct: use the next number, then let the existing rename action edit it.
+    const nextNum = findNextAvailableNumber();
+    let name = normalizeArchiveName(`${nextNum}`);
+    if (!name) name = '1';
+    const id = `${Date.now()}-${archives.value.length + 1}`;
+    const archive: JsonArchive = { id, name, size, content };
+    archives.value.unshift(archive);
+    activeArchiveId.value = archive.id;
+    void (async () => {
+        const saveSuccess = await saveArchives();
+        if (saveSuccess) {
+            showMessageSuccess(settingsTxt.value.msgArchiveSavedWithSize(getArchivesTotalSizeInfo()));
+        } else {
+            const failedIndex = archives.value.indexOf(archive);
+            if (failedIndex >= 0) archives.value.splice(failedIndex, 1);
+            if (activeArchiveId.value === archive.id) activeArchiveId.value = null;
         }
-
-        const id = `${Date.now()}-${archives.value.length + 1}`;
-        const archive: JsonArchive = {
-            id,
-            name,
-            size,
-            content,
-        };
-
-        // 新存档放在最前面
-        archives.value.unshift(archive);
-        activeArchiveId.value = archive.id;
-        void (async () => {
-            const saveSuccess = await saveArchives();
-            if (saveSuccess) {
-                showMessageSuccess(settingsTxt.value.msgArchiveSavedWithSize(getArchivesTotalSizeInfo()));
-            } else {
-                // 保存失败时，从内存数组中移除刚刚添加的存档
-                const failedIndex = archives.value.indexOf(archive);
-                if (failedIndex >= 0) archives.value.splice(failedIndex, 1);
-                if (activeArchiveId.value === archive.id) {
-                    activeArchiveId.value = null;
-                }
-            }
-        })();
-    }
+    })();
 };
 
 const handleArchiveCommand = async (command: string) => {
@@ -5926,10 +5902,10 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message-box),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-popover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-popper.is-light) {
-    background: var(--json-tool-surface) !important;
-    border: 1px solid var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
-    transition: var(--json-tool-theme-transition) !important;
+    background: var(--json-tool-surface);
+    border: 1px solid var(--json-tool-border);
+    color: var(--json-tool-text);
+    transition: var(--json-tool-theme-transition);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-popper),
@@ -5943,15 +5919,15 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
     --el-text-color-regular: var(--json-tool-text);
     --el-text-color-secondary: var(--json-tool-text-muted);
     --el-color-primary-light-9: rgba(64, 158, 255, 0.16);
-    background: var(--json-tool-surface) !important;
-    border-color: var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
-    transition: var(--json-tool-theme-transition) !important;
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
+    transition: var(--json-tool-theme-transition);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-popper.is-light .el-popper__arrow::before) {
-    background: var(--json-tool-surface) !important;
-    border-color: var(--json-tool-border) !important;
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message),
@@ -5963,43 +5939,43 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
     --el-notification-border-color: var(--json-tool-border);
     --el-notification-title-color: var(--json-tool-text);
     --el-notification-content-color: var(--json-tool-text-muted);
-    background-color: var(--json-tool-surface-raised) !important;
-    border-color: var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
+    background-color: var(--json-tool-surface-raised);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message__content),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-notification__title) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-notification__content),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-notification__closeBtn) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message--success),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--success) {
-    background-color: rgba(38, 91, 57, 0.92) !important;
-    border-color: rgba(50, 122, 76, 0.95) !important;
+    background-color: rgba(38, 91, 57, 0.92);
+    border-color: rgba(50, 122, 76, 0.95);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message--warning),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--warning) {
-    background-color: rgba(118, 90, 24, 0.92) !important;
-    border-color: rgba(154, 116, 32, 0.95) !important;
+    background-color: rgba(118, 90, 24, 0.92);
+    border-color: rgba(154, 116, 32, 0.95);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message--error),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--error) {
-    background-color: rgba(116, 51, 51, 0.92) !important;
-    border-color: rgba(149, 67, 67, 0.95) !important;
+    background-color: rgba(116, 51, 51, 0.92);
+    border-color: rgba(149, 67, 67, 0.95);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message--info),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--info) {
-    background-color: rgba(36, 36, 36, 0.96) !important;
-    border-color: var(--json-tool-border-strong) !important;
+    background-color: rgba(36, 36, 36, 0.96);
+    border-color: var(--json-tool-border-strong);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message .el-message__icon) {
@@ -6008,26 +5984,24 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__header),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message-box__header) {
-    border-bottom: 1px solid var(--json-tool-border) !important;
-    background: linear-gradient(to bottom, #232323, #1f1f1f) !important;
+    background: linear-gradient(to bottom, #232323, #1f1f1f);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__body),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message-box__content) {
-    color: var(--json-tool-text) !important;
-    background: var(--json-tool-surface) !important;
+    color: var(--json-tool-text);
+    background: var(--json-tool-surface);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__footer),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-message-box__btns) {
-    border-top: 1px solid var(--json-tool-border) !important;
-    background: var(--json-tool-surface) !important;
+    background: var(--json-tool-surface);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .delete-archive-message-box .el-message-box__header),
 :global(body[data-interface-style="default"].json-tool-theme-dark .delete-archive-message-box .el-message-box__btns) {
-    background: var(--json-tool-surface) !important;
-    box-shadow: none !important;
+    background: var(--json-tool-surface);
+    box-shadow: none;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__title),
@@ -6037,7 +6011,7 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .section-title),
 :global(body[data-interface-style="default"].json-tool-theme-dark .saved-rule-name),
 :global(body[data-interface-style="default"].json-tool-theme-dark .field-path-label) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .form-label),
@@ -6046,20 +6020,20 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .rule-name-label),
 :global(body[data-interface-style="default"].json-tool-theme-dark .saved-rule-meta),
 :global(body[data-interface-style="default"].json-tool-theme-dark .delete-confirm-text) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .dialog-close-btn),
 :global(body[data-interface-style="default"].json-tool-theme-dark .demo-close-btn),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__headerbtn .el-dialog__close) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .dialog-close-btn:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .demo-close-btn:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dialog__headerbtn:hover .el-dialog__close) {
-    background: var(--json-tool-button-hover-bg) !important;
-    color: #f5f5f5 !important;
+    background: var(--json-tool-button-hover-bg);
+    color: #f5f5f5;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper),
@@ -6073,24 +6047,24 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
     --el-input-hover-border-color: var(--json-tool-input-hover-border);
     --el-input-focus-border-color: var(--el-color-primary);
     --el-fill-color-blank: var(--json-tool-input-bg);
-    background-color: var(--json-tool-input-bg) !important;
-    border-color: var(--json-tool-input-border) !important;
-    box-shadow: 0 0 0 1px var(--json-tool-input-border) inset !important;
-    color: var(--json-tool-text) !important;
+    background-color: var(--json-tool-input-bg);
+    border-color: var(--json-tool-input-border);
+    box-shadow: 0 0 0 1px var(--json-tool-input-border) inset;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select__wrapper:hover) {
-    box-shadow: 0 0 0 1px var(--json-tool-input-hover-border) inset !important;
+    box-shadow: 0 0 0 1px var(--json-tool-input-hover-border) inset;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper.is-focus),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input.is-focus .el-input__wrapper),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner:focus),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select__wrapper.is-focused) {
-    background-color: var(--json-tool-input-bg) !important;
-    box-shadow: 0 0 0 1px var(--el-color-primary) inset !important;
+    background-color: var(--json-tool-input-bg);
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__inner),
@@ -6100,21 +6074,21 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input .el-icon),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select .el-icon),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input-number .el-icon) {
-    background-color: transparent !important;
-    color: var(--json-tool-text) !important;
+    background-color: transparent;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill:focus) {
-    -webkit-text-fill-color: var(--json-tool-text) !important;
-    box-shadow: 0 0 0 1000px var(--json-tool-input-bg) inset !important;
-    caret-color: var(--json-tool-text) !important;
+    -webkit-text-fill-color: var(--json-tool-text);
+    box-shadow: 0 0 0 1000px var(--json-tool-input-bg) inset;
+    caret-color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__inner::placeholder),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner::placeholder) {
-    color: #71717a !important;
+    color: #71717a;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-input__count),
@@ -6122,128 +6096,128 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea .el-input__count),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea__word-limit),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-textarea__word-limit .el-input__count-inner) {
-    background: transparent !important;
-    color: var(--json-tool-text-muted) !important;
+    background: transparent;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert) {
-    background-color: var(--json-tool-surface-raised) !important;
-    border: 1px solid var(--json-tool-border) !important;
-    color: var(--json-tool-text-muted) !important;
+    background-color: var(--json-tool-surface-raised);
+    border: 1px solid var(--json-tool-border);
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert--info) {
-    background-color: #242424 !important;
-    border-color: #333333 !important;
+    background-color: #242424;
+    border-color: #333333;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert__title),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert__content),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert__description) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert__title strong) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-alert__icon) {
-    color: #9da0a6 !important;
+    color: #9da0a6;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button) {
-    background-color: var(--json-tool-button-bg) !important;
-    border-color: var(--json-tool-button-border) !important;
-    color: var(--json-tool-button-text) !important;
+    background-color: var(--json-tool-button-bg);
+    border-color: var(--json-tool-button-border);
+    color: var(--json-tool-button-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button:focus) {
-    background-color: var(--json-tool-button-hover-bg) !important;
-    border-color: var(--json-tool-button-hover-border) !important;
-    color: #f5f5f5 !important;
+    background-color: var(--json-tool-button-hover-bg);
+    border-color: var(--json-tool-button-hover-border);
+    color: #f5f5f5;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--primary) {
-    background-color: #1d4f73 !important;
-    border-color: #28658e !important;
-    color: #e8f4ff !important;
+    background-color: #1d4f73;
+    border-color: #28658e;
+    color: #e8f4ff;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--primary:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--primary:focus) {
-    background-color: #28658e !important;
-    border-color: #3478a5 !important;
+    background-color: #28658e;
+    border-color: #3478a5;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--success) {
-    background-color: #265b39 !important;
-    border-color: #327a4c !important;
-    color: #e8fff0 !important;
+    background-color: #265b39;
+    border-color: #327a4c;
+    color: #e8fff0;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--success:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--success:focus) {
-    background-color: #327a4c !important;
-    border-color: #409a61 !important;
-    color: #ffffff !important;
+    background-color: #327a4c;
+    border-color: #409a61;
+    color: #ffffff;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--success:active) {
-    background-color: #1f4a2f !important;
-    border-color: #327a4c !important;
-    color: #e8fff0 !important;
+    background-color: #1f4a2f;
+    border-color: #327a4c;
+    color: #e8fff0;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--warning) {
-    background-color: #765a18 !important;
-    border-color: #9a7420 !important;
-    color: #fff6d7 !important;
+    background-color: #765a18;
+    border-color: #9a7420;
+    color: #fff6d7;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--danger) {
-    background-color: #743333 !important;
-    border-color: #954343 !important;
-    color: #ffecec !important;
+    background-color: #743333;
+    border-color: #954343;
+    color: #ffecec;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:focus) {
-    background-color: #8b3c3c !important;
-    border-color: #ad4e4e !important;
-    color: #ffffff !important;
+    background-color: #8b3c3c;
+    border-color: #ad4e4e;
+    color: #ffffff;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:active) {
-    background-color: #5f2a2a !important;
-    border-color: #8b3c3c !important;
-    color: #ffecec !important;
+    background-color: #5f2a2a;
+    border-color: #8b3c3c;
+    color: #ffecec;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button.is-disabled),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-button.is-disabled:hover) {
-    background-color: #242424 !important;
-    border-color: #2f2f2f !important;
-    color: #6f6f6f !important;
+    background-color: #242424;
+    border-color: #2f2f2f;
+    color: #6f6f6f;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-radio-button__inner),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__inner) {
-    background-color: var(--json-tool-input-bg) !important;
-    border-color: var(--json-tool-input-border) !important;
-    color: var(--json-tool-text-muted) !important;
+    background-color: var(--json-tool-input-bg);
+    border-color: var(--json-tool-input-border);
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-radio-button__original-radio:checked + .el-radio-button__inner),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__input.is-checked .el-checkbox__inner) {
-    background-color: #1d4f73 !important;
-    border-color: #28658e !important;
-    color: #fff !important;
+    background-color: #1d4f73;
+    border-color: #28658e;
+    color: #fff;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__label),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-radio__label) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu),
@@ -6252,14 +6226,14 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__list),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion__wrap) {
-    background-color: var(--json-tool-surface) !important;
-    border-color: var(--json-tool-border) !important;
+    background-color: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item:hover),
@@ -6270,21 +6244,21 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li.highlighted) {
-    background-color: #2a2d35 !important;
+    background-color: #2a2d35;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-selected),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.selected),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item.is-active) {
-    background-color: rgba(64, 158, 255, 0.16) !important;
-    color: #e8f4ff !important;
+    background-color: rgba(64, 158, 255, 0.16);
+    color: #e8f4ff;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled.is-hovering) {
-    background-color: var(--json-tool-surface) !important;
-    color: #6f6f6f !important;
+    background-color: var(--json-tool-surface);
+    color: #6f6f6f;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table),
@@ -6298,9 +6272,9 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
     --el-table-header-bg-color: var(--json-tool-surface);
     --el-table-tr-bg-color: var(--json-tool-surface);
     --el-table-row-hover-bg-color: #2a2d35;
-    background-color: var(--json-tool-surface) !important;
-    color: var(--json-tool-text) !important;
-    border-color: var(--json-tool-border) !important;
+    background-color: var(--json-tool-surface);
+    color: var(--json-tool-text);
+    border-color: var(--json-tool-border);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table::before),
@@ -6310,74 +6284,74 @@ body[data-interface-style="default"] .json-tool-root.theme-dark :deep(.el-select
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table--border::before),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table--border::after),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table__border-left-patch) {
-    background-color: var(--json-tool-border) !important;
+    background-color: var(--json-tool-border);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell) {
-    background-color: #2a2d35 !important;
+    background-color: #2a2d35;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-empty__description),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-descriptions__label),
 :global(body[data-interface-style="default"].json-tool-theme-dark .el-descriptions__content) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .form-value-quote--compact),
 :global(body[data-interface-style="default"].json-tool-theme-dark .rule-item),
 :global(body[data-interface-style="default"].json-tool-theme-dark .field-path-item),
 :global(body[data-interface-style="default"].json-tool-theme-dark .saved-rule-item) {
-    background-color: var(--json-tool-surface-raised) !important;
-    border-color: var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
+    background-color: var(--json-tool-surface-raised);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .saved-rule-item:hover) {
-    background-color: #2a2d35 !important;
-    border-color: var(--json-tool-border-strong) !important;
+    background-color: #2a2d35;
+    border-color: var(--json-tool-border-strong);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .path-text),
 :global(body[data-interface-style="default"].json-tool-theme-dark .saved-rule-name) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .path-type) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .delete-confirm) {
-    background-color: rgba(116, 51, 51, 0.32) !important;
-    border-color: rgba(149, 67, 67, 0.72) !important;
+    background-color: rgba(116, 51, 51, 0.32);
+    border-color: rgba(149, 67, 67, 0.72);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .field-path-delete-btn) {
-    background-color: rgba(116, 51, 51, 0.42) !important;
-    color: #ffb4b4 !important;
+    background-color: rgba(116, 51, 51, 0.42);
+    color: #ffb4b4;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .field-path-delete-btn:hover) {
-    background-color: rgba(139, 60, 60, 0.62) !important;
+    background-color: rgba(139, 60, 60, 0.62);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark code),
 :global(body[data-interface-style="default"].json-tool-theme-dark [style*='background: #fff']) {
-    background: #2a2a2a !important;
-    color: #d4d4d4 !important;
+    background: #2a2a2a;
+    color: #d4d4d4;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark [style*='background-color: #fef0f0']) {
-    background-color: rgba(116, 51, 51, 0.32) !important;
-    color: #ffb4b4 !important;
+    background-color: rgba(116, 51, 51, 0.32);
+    color: #ffb4b4;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark [style*='color: #303133']) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark [style*='color: #606266']),
 :global(body[data-interface-style="default"].json-tool-theme-dark [style*='color: #909399']) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
 
 /* 响应式：小屏幕时调整布局 */
@@ -6697,6 +6671,27 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
     position: relative;
 }
 
+/* 预览区的右边界由 CSS 跟随窗口，而不是等待 Monaco 重排固定像素宽度。
+   滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right 约束右边界；
+   内容、缩略图和滚动范围仍由原有 layout API 更新。仅影响普通预览编辑器。 */
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor),
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard) {
+    width: 100% !important;
+}
+
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
+    right: 0;
+    width: auto !important;
+}
+
+/* Monaco 默认将滑块单独提升为 3D 图层。预览宽度随 CSS 更新时，让这块
+   小面积的滑块与轨道一起绘制，避免快速缩放窗口时独立图层位置滞后。
+   仅移除零位移的图层提示，滑块尺寸、位置与拖动仍由 Monaco 管理。 */
+.editor-panel-output :deep(.editor-scrollable > .scrollbar.vertical > .slider) {
+    transform: none !important;
+    contain: none !important;
+}
+
 /* 错误导航：内联于编辑区域底部状态栏 */
 .error-nav-inline {
     display: inline-flex;
@@ -6911,16 +6906,16 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
     --el-input-border-color: var(--json-tool-level-select-border);
     --el-input-hover-border-color: var(--json-tool-level-select-hover-border);
     --el-input-focus-border-color: var(--json-tool-level-select-hover-border);
-    border-color: var(--json-tool-level-select-border) !important;
-    box-shadow: 0 0 0 1px var(--json-tool-level-select-border) inset !important;
+    border-color: var(--json-tool-level-select-border);
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-border) inset;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper.is-focus),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper.is-focused) {
-    border-color: var(--json-tool-level-select-hover-border) !important;
-    box-shadow: 0 0 0 1px var(--json-tool-level-select-hover-border) inset !important;
+    border-color: var(--json-tool-level-select-hover-border);
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-hover-border) inset;
 }
 
 .collapse-control .level-select.is-disabled :deep(.el-input__wrapper),
@@ -6934,16 +6929,16 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select.is-disabled .el-select__wrapper),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper.is-disabled),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper.is-disabled) {
-    border-color: var(--json-tool-button-border) !important;
-    box-shadow: 0 0 0 1px var(--json-tool-button-border) inset !important;
+    border-color: var(--json-tool-button-border);
+    box-shadow: 0 0 0 1px var(--json-tool-button-border) inset;
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled:hover),
 :global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled:focus) {
-    background-color: #1d2d3a !important;
-    border-color: var(--json-tool-level-select-border) !important;
-    color: rgba(232, 244, 255, 0.56) !important;
+    background-color: #1d2d3a;
+    border-color: var(--json-tool-level-select-border);
+    color: rgba(232, 244, 255, 0.56);
     opacity: 1;
 }
 
@@ -7082,7 +7077,6 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
 
 :deep(.el-dialog__header) {
     padding: 16px 20px 12px;
-    border-bottom: 1px solid var(--json-tool-border, #e4e7ed);
 }
 
 :deep(.el-dialog__title) {
@@ -7097,7 +7091,6 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
 
 :deep(.el-dialog__footer) {
     padding: 12px 20px 16px;
-    border-top: 1px solid var(--json-tool-border, #e4e7ed);
 }
 
 :deep(.el-card) {
@@ -7433,6 +7426,21 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
 /* 编辑区与同步按钮等样式已下沉至 JsonToolDiffPane.vue */
 .diff-tool-bar {
     justify-content: flex-start;
+}
+
+/* Both diff-navigation dividers belong to the status cell, so hover cannot
+   create a one-sided border. */
+.json-tool-root .diff-nav-cluster .diff-nav-status {
+    border-right: 1px solid var(--json-tool-diff-nav-divider);
+}
+.json-tool-root .diff-nav-cluster .diff-nav-status + .diff-nav-action {
+    border-left: 0 !important;
+}
+
+/* Exit diff is a utility control; keep its frame neutral like settings. */
+.diff-tool-bar > .diff-exit-button:not(:disabled):hover,
+.diff-tool-bar > .diff-exit-button:not(:disabled):active {
+    border-color: var(--json-tool-button-border, var(--json-tool-border)) !important;
 }
 
 .diff-nav-group {

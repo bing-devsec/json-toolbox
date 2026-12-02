@@ -4,7 +4,7 @@
 // 与 useDiffEditors 的边界：
 //   - useDiffEditors 只负责 Monaco 双编辑器的实例 + diff 计算 / 装饰 / 同步滚动 / 草稿存取
 //   - useDiffMode 在它之上叠加：
-//       * isDiffMode / pagehide 监听 / 状态切换
+//       * isDiffMode / 状态切换
 //       * diffFormatJSON / diffSortJSON / diffCopy / diffClear / diffHandleUpload / diffDownload
 //       * sendInputContentToDiff / sendContentToDiff（普通模式 → diff 草稿）
 //
@@ -15,13 +15,12 @@
 
 import { type UploadFile } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { type Ref, type InjectionKey, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { type Ref, type InjectionKey, onBeforeUnmount, ref, watch } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
 import { replaceEditorValuePreservingUndo } from '../utils/editorEdits';
 import { type SettingsTxt } from '../utils/i18n';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
-import { IDB_DB_NAME, IDB_DB_VERSION, IDB_STORE_TAB_HEARTBEATS } from '../utils/idb';
 import { type SortOrder } from '../utils/jsonSort';
 import type { JsonToolThemeMode } from '../utils/monacoThemes';
 
@@ -121,7 +120,7 @@ export interface UseDiffModeReturn {
     destroyDiffEditor: () => void;
 
     // 草稿
-    loadDiffDraftSnapshot: () => Promise<void>;
+    loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     captureDiffDraftFromEditors: () => void;
     saveDiffDraft: (reason: string) => Promise<void>;
 
@@ -220,8 +219,9 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     const exitDiffMode = async () => {
         paneRequestId++;
         captureDiffDraftFromEditors();
-        void saveDiffDraft('退出 diff');
         destroyDiffEditor();
+        // Store the captured snapshot after disposal advances the editor generation.
+        void saveDiffDraft('退出 diff');
         isDiffMode.value = false;
         await ctx.restoreNormalEditors();
     };
@@ -417,42 +417,6 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             ctx.showMessageError(ctx.settingsTxt.value.msgDownloadFail);
         }
     };
-
-    // ==================== 页面级 pagehide 草稿持久化 ====================
-    const persistDiffDraftOnPageLeave = () => {
-        ctx.isTabPageClosing.value = true;
-        captureDiffDraftFromEditors();
-        void saveDiffDraft('页面离开');
-        // pagehide / beforeunload 时尽力（best-effort）同步删除自己的心跳，
-        // 这样其他正在运行的 tab 启动 GC 时能立即识别本 tab 已关闭。
-        if (typeof window !== 'undefined' && ctx.tabId.value) {
-            try {
-                const req = indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
-                req.onsuccess = () => {
-                    try {
-                        const db = req.result;
-                        const tx = db.transaction(IDB_STORE_TAB_HEARTBEATS, 'readwrite');
-                        tx.objectStore(IDB_STORE_TAB_HEARTBEATS).delete(ctx.tabId.value);
-                    } catch {
-                        // 静默失败：进入此分支说明 tab 已经在关闭，下次 GC 会兜底
-                    }
-                };
-            } catch {
-                // 忽略
-            }
-        }
-    };
-
-    if (typeof window !== 'undefined') {
-        onMounted(() => {
-            window.addEventListener('pagehide', persistDiffDraftOnPageLeave);
-            window.addEventListener('beforeunload', persistDiffDraftOnPageLeave);
-        });
-        onBeforeUnmount(() => {
-            window.removeEventListener('pagehide', persistDiffDraftOnPageLeave);
-            window.removeEventListener('beforeunload', persistDiffDraftOnPageLeave);
-        });
-    }
 
     return {
         comparisonBusy: diffEditors.comparisonBusy,

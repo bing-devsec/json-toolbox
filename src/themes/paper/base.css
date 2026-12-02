@@ -24,7 +24,6 @@ body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .el-
 }
 body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
     background: var(--json-tool-surface-header) !important;
-    border-bottom-color: var(--json-tool-border) !important;
 }
 body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-header h3) {
     color: var(--json-tool-text) !important;
@@ -32,10 +31,6 @@ body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(
 body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-content p) {
     color: var(--json-tool-text-muted) !important;
 }
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .demo-guide-footer {
-    border-top-color: var(--json-tool-border) !important;
-}
-
 /* Paper: the warm canvas and docked sections stay on one flat plane. */
 body[data-interface-style="paper"] :is(.json-tool-container, .editor-panel, .tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) { box-shadow: none !important; }
 body[data-interface-style="paper"] .el-button { box-shadow: none; }
@@ -47,9 +42,8 @@ body[data-interface-style="paper"] :is(.el-popper, .el-popover, .el-select__popp
 body[data-interface-style="paper"] :is(.el-dialog, .el-message-box, .review-invitation) {
     box-shadow: var(--paper-dialog-shadow) !important;
 }
-/* Element dialogs and message boxes have no real border; this fine rule leaves their geometry unchanged. */
 body[data-interface-style="paper"] :is(.el-dialog, .el-message-box) {
-    box-shadow: inset 0 0 0 1px var(--json-tool-border), var(--paper-dialog-shadow) !important;
+    border: 1px solid var(--json-tool-border) !important;
 }
 
 /* Settings remain on the dialog plane; drag feedback is a temporary floating hint. */

@@ -51,7 +51,32 @@ npm run package
 npm run verify-package
 ```
 
-`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.5.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
+`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.6.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
+
+### 设置面板滚动条回归
+
+用 Node.js 22.12+ 和本机 Chrome 验证设置面板展开前后的内容宽度。首次运行时安装独立的浏览器测试依赖。从插件仓库根目录执行：
+
+```sh
+npm ci --include=dev --prefix tests/browser
+npm run build
+npm run test:settings-scrollbar
+```
+
+默认在独立的 Chrome 会话中加载 `dist`。传入已解压的旧包目录可对照旧版本，也可用 `--url` 检查本地 JSON-Web：
+
+```sh
+npm run test:settings-scrollbar -- /path/to/unpacked-extension
+npm run test:settings-scrollbar -- --url http://127.0.0.1:3120
+```
+
+脚本先测量原生滚动条的占宽，再展开和收起设置分组，检查内容左右边缘及滚动操作。原生占宽为零时会报告环境不满足条件。Chrome 安装在非标准位置时，可用 `CHROME_PATH` 指定可执行文件。
+
+## JSON 转 Go 的回归评分
+
+安装 Go 后运行 `npm run score:go`，可查看每个用例的分数、失分原因和全套平均分。编译、`go vet` 或原始数据往返失败会直接报错。
+
+每个用例在 `tests/fixtures/jsonGoQuality.mjs` 中声明质量目标，例如保留字段类型、复用递归节点或接受新的字典键。包含变体的目标使用原样本生成的同一份 Go 类型解码并回写。一个目标的检查全部通过才得分。单例分数为通过目标数占比乘以 100，所有用例等权计算平均分。单项失分会列入报告，便于比较不同推断策略。比较修改前后时，应使用同一批样例和评分规则。
 
 ## 编辑器报错排查
 
@@ -220,3 +245,10 @@ tests/                     核心功能、修复、折叠、编辑性能和设�
 - 调整通知框居中、导入响应提示关闭按钮及主题控件细节，完善引导取消和编辑器生命周期处理。
 - 清理旧引导、排序面板的无效 CSS、无调用辅助代码和中英文旧文案，保留现有 JSON 处理语义与扩展权限。
 - 生成独立 1.2.5 安装包、构建记录及 SHA-256 文件；上传前运行 `npm run verify-package`。
+
+## 2026-12-02：1.2.6 网站改动同步与打包
+
+- 同步网站端的存档流程：移除“存档设置”，点击存档直接按递增数字创建，已有存档仍可重命名。
+- 同步主题共享层加载顺序、Diff 导航分隔线、退出按钮 hover、纸感中间栏与箭头高亮、复古 Diff 直角。
+- 同步默认深色样式收敛和脱敏保存项过渡优化；保留现有 JSON 处理语义、扩展权限与本地处理边界。
+- 生成独立 1.2.6 安装包、构建记录及 SHA-256 文件；保留 1.2.5 及全部历史安装包。

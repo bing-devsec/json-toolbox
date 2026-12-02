@@ -44,7 +44,6 @@ export interface PersistedSettings {
     sortMethod: SortMethod;
     sortOrder: SortOrder;
     diffSortArrays: boolean;
-    customArchiveName: boolean;
     stickyScroll: boolean;
     themeMode: JsonToolThemeMode;
     interfaceStyle: InterfaceStyle;
@@ -74,7 +73,6 @@ const defaultSettings: PersistedSettings = {
     sortMethod: 'dictionary',
     sortOrder: 'asc',
     diffSortArrays: false,
-    customArchiveName: false,
     stickyScroll: false,
     themeMode: 'light',
     interfaceStyle: 'default',
@@ -129,7 +127,6 @@ export interface UseToolSettingsReturn {
     sortMethod: Ref<SortMethod>;
     sortOrder: Ref<SortOrder>;
     diffSortArrays: Ref<boolean>;
-    customArchiveName: Ref<boolean>;
     stickyScroll: Ref<boolean>;
     preferredStickyScroll: Ref<boolean>;
     themeMode: Ref<JsonToolThemeMode>;
@@ -163,7 +160,6 @@ export const useToolSettings = (): UseToolSettingsReturn => {
     const sortMethod = ref<SortMethod>(savedSettings.sortMethod);
     const sortOrder = ref<SortOrder>(savedSettings.sortOrder);
     const diffSortArrays = ref(savedSettings.diffSortArrays ?? false);
-    const customArchiveName = ref<boolean>(savedSettings.customArchiveName ?? false);
     const stickyScroll = ref(savedSettings.stickyScroll ?? true);
     const preferredStickyScroll = ref(stickyScroll.value);
     const themeMode = ref<JsonToolThemeMode>(savedSettings.themeMode === 'dark' ? 'dark' : 'light');
@@ -188,7 +184,6 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             sortMethod: sortMethod.value,
             sortOrder: sortOrder.value,
             diffSortArrays: diffSortArrays.value,
-            customArchiveName: customArchiveName.value,
             stickyScroll: preferredStickyScroll.value,
             themeMode: themeMode.value,
             interfaceStyle: interfaceStyle.value,
@@ -218,7 +213,6 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             sortMethod.value,
             sortOrder.value,
             diffSortArrays.value,
-            customArchiveName.value,
             stickyScroll.value,
             themeMode.value,
             interfaceStyle.value,
@@ -247,7 +241,6 @@ export const useToolSettings = (): UseToolSettingsReturn => {
         sortMethod,
         sortOrder,
         diffSortArrays,
-        customArchiveName,
         stickyScroll,
         preferredStickyScroll,
         themeMode,

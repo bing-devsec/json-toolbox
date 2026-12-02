@@ -24,7 +24,6 @@ body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover .el-
 }
 body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
     background: var(--json-tool-surface-header) !important;
-    border-bottom-color: var(--json-tool-border) !important;
 }
 body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-header h3) {
     color: var(--json-tool-text) !important;
@@ -32,10 +31,6 @@ body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover :is(
 body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-content p) {
     color: var(--json-tool-text-muted) !important;
 }
-body[data-interface-style="retro"].json-tool-theme-dark .demo-guide-popover .demo-guide-footer {
-    border-top-color: var(--json-tool-border) !important;
-}
-
 /* Retro material: a 2010 desktop client shell around a blog-portal content area. */
 
 body[data-interface-style="retro"] {
@@ -53,12 +48,9 @@ body[data-interface-style="retro"] :is(.json-tool-container.fullscreen, .tool-ba
 body[data-interface-style="retro"] :is(.el-popper, .el-message, .el-notification) {
     box-shadow: var(--retro-popover-shadow) !important;
 }
-body[data-interface-style="retro"] :is(.el-dialog, .el-message-box) {
+body[data-interface-style="retro"] .el-overlay :is(.el-dialog, .el-message-box) {
+    border: 1px solid var(--retro-window-border) !important;
     box-shadow: var(--retro-dialog-shadow) !important;
-}
-/* Element dialogs and message boxes have no outer border; keep the window contour inside its bounds. */
-body[data-interface-style="retro"] :is(.el-dialog, .el-message-box) {
-    box-shadow: inset 0 0 0 1px var(--retro-window-border), var(--retro-dialog-shadow) !important;
 }
 
 body[data-interface-style="retro"] .tool-bar-wrapper {
@@ -121,7 +113,6 @@ body[data-interface-style="retro"] :is(.el-popover.el-popper, .el-select__popper
 }
 body[data-interface-style="retro"] :is(.el-dialog__header, .el-message-box__header) {
     background: var(--retro-title) !important;
-    border-bottom-color: var(--retro-title-border) !important;
     padding: 10px 12px;
 }
 body[data-interface-style="retro"] :is(.el-dialog__title, .el-message-box__title, .dialog-title-with-close) {
@@ -132,7 +123,6 @@ body[data-interface-style="retro"] :is(.el-dialog__headerbtn .el-dialog__close, 
     color: var(--retro-title-text) !important;
 }
 body[data-interface-style="retro"] :is(.el-dialog__footer, .el-message-box__btns) {
-    border-top-color: var(--retro-dotted) !important;
     background: var(--retro-window) !important;
 }
 body[data-interface-style="retro"] .el-overlay { background: var(--retro-scrim) !important; }
@@ -143,13 +133,11 @@ body[data-interface-style="retro"] .demo-guide-popover.el-popover {
 }
 body[data-interface-style="retro"] .demo-guide-popover .demo-guide-header {
     background: var(--retro-title) !important;
-    border-bottom-color: var(--retro-title-border) !important;
 }
 body[data-interface-style="retro"] .demo-guide-popover .demo-guide-header h3 {
     color: var(--retro-title-text) !important;
     font-weight: 700;
 }
-body[data-interface-style="retro"] .demo-guide-popover .demo-guide-footer { border-top-color: var(--retro-dotted) !important; }
 body[data-interface-style="retro"] .el-popper__arrow::before {
     background: var(--retro-window) !important;
     border-color: var(--retro-window-border) !important;
@@ -206,4 +194,9 @@ body[data-interface-style="retro"] .switch-card {
 }
 body[data-interface-style="retro"] .editor-drag-upload-card {
     box-shadow: var(--retro-popover-shadow);
+}
+
+/* The Diff editor is part of the retro desktop shell; its bottom edge is square. */
+body[data-interface-style="retro"] .diff-editor-container {
+    border-radius: 0;
 }

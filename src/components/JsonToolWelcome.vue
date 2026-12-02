@@ -33,7 +33,6 @@ const onVisibilityChange = (visible: boolean) => { if (!visible) emit('skip'); }
     gap: 12px;
     margin: 0;
     padding: 0;
-    border-bottom: 0;
 }
 :global(.el-dialog.json-tool-welcome-dialog .el-dialog__title) {
     flex: 1;
@@ -56,6 +55,5 @@ const onVisibilityChange = (visible: boolean) => { if (!visible) emit('skip'); }
 }
 :global(.el-dialog.json-tool-welcome-dialog > .el-dialog__footer) {
     padding: var(--el-dialog-padding-primary) 0 0;
-    border-top: 0;
 }
 </style>

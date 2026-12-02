@@ -141,7 +141,7 @@ export interface UseDiffEditorsReturn {
     // 草稿
     captureDiffDraftFromEditors: () => void;
     saveDiffDraft: (reason: string) => Promise<void>;
-    loadDiffDraftSnapshot: () => Promise<void>;
+    loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     restoreDiffDraftIntoEditors: () => Promise<void>;
 
     // 选项透传 / 布局

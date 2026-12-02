@@ -44,9 +44,18 @@ for (const [theme, original] of Object.entries(baseline)) {
         );
         assert.deepEqual(declarations(shared + base + controls, theme, true), declarations(original.base + expectedControls, theme));
         const imports = readFileSync(`src/themes/${theme}/styles.ts`, 'utf8').match(/import '[^']+';/g);
-        assert.deepEqual(imports, ["import '../nonDefaultBase.css';", "import './base.css';", "import './controls.css';"]);
+        assert.deepEqual(imports, ["import './base.css';", "import './controls.css';"]);
     });
 }
+test('the shared non-default foundation loads once before lazy theme modules', () => {
+    const workbench = readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
+    assert.match(workbench, /import '\.\.\/themes\/nonDefaultBase\.css';/);
+    for (const theme of ['ide', 'glass', 'retro', 'paper']) {
+        const styles = readFileSync(`src/themes/${theme}/styles.ts`, 'utf8');
+        assert.equal(styles.includes('nonDefaultBase.css'), false);
+    }
+});
+
 test('shared foundation does not widen its selectors to the default theme', () => {
     postcss.parse(shared).walkRules(rule => assert(rule.selector.includes(all) || rule.selector.includes(subset)));
     assert(!shared.includes('[data-interface-style="default"]'));

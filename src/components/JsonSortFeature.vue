@@ -396,12 +396,10 @@ const sortFieldNameModel = computed({
     flex: 0 0 auto;
     gap: 12px;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--json-tool-border, #f0f0f0);
     background: var(--json-tool-surface-header, transparent);
 }
 
 :global(body[data-interface-style="default"].json-tool-theme-dark .demo-guide-popover .demo-guide-header) {
-    border-bottom-color: #2b2b2b !important;
     background: linear-gradient(to bottom, #232323, #1f1f1f) !important;
 }
 
@@ -493,7 +491,6 @@ const sortFieldNameModel = computed({
     justify-content: space-between;
     gap: 8px;
     padding: 10px 14px;
-    border-top: 1px solid var(--json-tool-border, var(--el-border-color, #dcdfe6));
 }
 .demo-direction-summary {
     color: var(--json-tool-text-muted, var(--el-text-color-regular, #606266));
