@@ -449,7 +449,6 @@
             :settings-txt="settingsTxt"
             :locale="props.locale"
             :is-diff-mode="diffMode.isDiffMode.value"
-            :word-wrap-locked="isLongLineWrapLocked"
             @switch-locale="switchJsonToolLocale"
             @update-font-size="updateFontSize"
             @update-word-wrap="updateWordWrap"

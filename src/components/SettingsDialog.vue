@@ -105,18 +105,17 @@
                             </div><div class="switch-card">
                                 <div class="switch-card-head">
                                     <span class="switch-card-title">
-                                        {{ wordWrapLocked ? settingsTxt.wordWrapTitleForced : wordWrapModel ? settingsTxt.wordWrapTitleOff : settingsTxt.wordWrapTitleOn }}
+                                        {{ wordWrapModel ? settingsTxt.wordWrapTitleOff : settingsTxt.wordWrapTitleOn }}
                                     </span>
                                     <el-switch
                                         class="switch-card-toggle"
                                         v-model="wordWrapModel"
                                         :inactive-value="true"
                                         :active-value="false"
-                                        :disabled="wordWrapLocked"
                                         size="default"
                                         @change="$emit('updateWordWrap')" />
                                 </div>
-                                <span class="switch-card-desc">{{ wordWrapLocked ? settingsTxt.wordWrapLockedDesc : settingsTxt.wordWrapStaticDesc }}</span>
+                                <span class="switch-card-desc">{{ settingsTxt.wordWrapStaticDesc }}</span>
                             </div><div v-if="!isDiffMode" class="switch-card">
                                 <div class="switch-card-head">
                                     <span class="switch-card-title">
@@ -333,7 +332,6 @@ interface Props {
     activeName: string | number;
     settingsTxt: SettingsTxt;
     isDiffMode: boolean;
-    wordWrapLocked: boolean;
     buttonVisibility: ButtonVisibility;
     fontSize: number;
     indentSize: number;
@@ -351,7 +349,7 @@ interface Props {
     diffSortArrays: boolean;
 }
 
-type ModelKey = Exclude<keyof Props, 'locale' | 'settingsTxt' | 'isDiffMode' | 'wordWrapLocked'>;
+type ModelKey = Exclude<keyof Props, 'locale' | 'settingsTxt' | 'isDiffMode'>;
 
 const props = defineProps<Props>();
 const currentThemeSummary = computed(() => {
