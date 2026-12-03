@@ -204,7 +204,7 @@ const sortFieldNameModel = computed({
 <style scoped>
 /* Keep teleported dialog spacing local, below the themed title-bar rules. */
 :global(.el-dialog.field-sort-dialog-wrapper > :where(.el-dialog__header)) {
-    padding: 16px 20px 12px;
+    padding: 12px 20px;
 }
 
 :global(.el-dialog.field-sort-dialog-wrapper > :where(.el-dialog__body)) {

@@ -8,6 +8,9 @@ import type { ButtonVisibility } from './useToolSettings';
 
 export interface UseJsonToolSettingsDialogCtx {
     wordWrap: Ref<boolean>;
+    /** Effective single-line values per editor; optional for older callers. */
+    inputWordWrap?: Ref<boolean>;
+    outputWordWrap?: Ref<boolean>;
     fontSize: Ref<number>;
     indentSize: Ref<number>;
     arrayNewLine: Ref<boolean>;
@@ -35,9 +38,7 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
     const settingsCollapseActiveNames = ref<string | number>('');
 
     const updateWordWrap = () => {
-        const singleLineDisplay = ctx.wordWrap.value;
-        const options: monaco.editor.IEditorOptions = {
-            ...getJsonToolLongLineViewOptions(singleLineDisplay),
+        const baseOptions: monaco.editor.IEditorOptions = {
             padding: { bottom: 0 },
             scrollbar: {
                 horizontal: 'auto' as const,
@@ -46,10 +47,22 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
                 ignoreHorizontalScrollbarInContentHeight: true,
             },
         };
+        const inputOptions = {
+            ...baseOptions,
+            ...getJsonToolLongLineViewOptions((ctx.inputWordWrap ?? ctx.wordWrap).value),
+        };
+        const outputOptions = {
+            ...baseOptions,
+            ...getJsonToolLongLineViewOptions((ctx.outputWordWrap ?? ctx.wordWrap).value),
+        };
+        const diffOptions = {
+            ...baseOptions,
+            ...getJsonToolLongLineViewOptions(ctx.wordWrap.value),
+        };
 
-        ctx.getInputEditor()?.updateOptions(options);
-        ctx.getOutputEditor()?.updateOptions(options);
-        ctx.updateDiffEditorOptions(options);
+        ctx.getInputEditor()?.updateOptions(inputOptions);
+        ctx.getOutputEditor()?.updateOptions(outputOptions);
+        ctx.updateDiffEditorOptions(diffOptions);
 
         nextTick(() => {
             ctx.updateEditorLayout();

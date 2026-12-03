@@ -22,7 +22,7 @@ const reviewedExternalPackages = new Set([
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor',
 ]);
 // Reviewed 1.2.5 release metadata only; dependency records match the reviewed 1.2.4 lockfile.
-const LOCK_SHA = '93d55ff475a61db6847098c84d8c0b8913a6cc9bbe2dddfd12f6ea3dd312e4fd';
+const LOCK_SHA = '64906674d5e8e3d92983516cd1d6ab15c0cd08b366936f0b35aeed5c1b8c0daf';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

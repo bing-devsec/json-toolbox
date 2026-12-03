@@ -184,6 +184,7 @@ async function workbenchFixture() {
         inputEditor: editors[0], outputEditor: editors[1], indentSize: settings,
         detectIndentSizeRaw: detectIndentSize, getModelDisplayIndentSize: detect,
         inputContentLanguage: { value: 'json' }, inputEditorErrors: { value: [] }, currentErrorIndex: { value: -1 },
+        inputEffectiveSingleLine: { value: true }, outputEffectiveSingleLine: { value: true },
         currentInputLineCount: { value: 1 }, inputHasContent: { value: false }, inputEditorStatus: { value: '' }, outputEditorStatus: { value: '' },
         themeMode: { value: 'light' }, applyingFormatResult: true,
         ensureModelLanguage: () => {}, getJsonToolThemeForLanguage: () => '',

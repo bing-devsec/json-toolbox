@@ -139,8 +139,11 @@ body[data-interface-style="glass"] .el-popper {
     --el-bg-color-overlay: var(--glass-popover);
 }
 
-/* Inner dropdown wrappers must not add another translucent layer. */
-body[data-interface-style="glass"] .el-dropdown__popper .el-dropdown-menu,
+/* The dropdown menu needs its own popover surface: the original Element
+   popper arrow sits behind it, and a transparent menu exposes the full diamond. */
+body[data-interface-style="glass"] .el-dropdown__popper .el-dropdown-menu {
+    background: var(--glass-popover) !important;
+}
 body[data-interface-style="glass"] .el-select__popper .el-select-dropdown {
     background: transparent !important;
 }

@@ -64,11 +64,10 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
     };
     const updateLayout = () => {
         const layout = editor.getLayoutInfo();
-        const horizontalScrollbarHeight = editor.getScrollWidth() > layout.contentWidth ? layout.horizontalScrollbarHeight : 0;
-        viewportHeight = Math.max(0, layout.height - horizontalScrollbarHeight);
-        // contentWidth includes the vertical scrollbar track; paint underneath it
-        // so alignment gaps have the same full-width background as changed rows.
-        container.style.width = `${Math.max(0, layout.contentWidth)}px`;
+        // Keep the line-number gutter visible, but paint all the way to the right
+        // edge and full height so the gap matches the height of the missing row.
+        viewportHeight = Math.max(0, layout.height);
+        container.style.width = `${Math.max(0, layout.width - layout.contentLeft)}px`;
         container.style.setProperty('--json-tool-diff-scrollbar-width', `${layout.verticalScrollbarWidth}px`);
         container.style.height = `${viewportHeight}px`;
     };

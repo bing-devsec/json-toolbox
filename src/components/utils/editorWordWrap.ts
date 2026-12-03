@@ -22,8 +22,9 @@ export const getJsonToolWordWrapOptions = (singleLineDisplay: boolean): JsonTool
 };
 
 /**
- * The workbench supplies the effective setting: when an unsafe long line is
- * present it forces singleLineDisplay=false until both editor models are safe.
+ * The workbench supplies the effective setting. Detection alone preserves
+ * Monaco's native single-line preview + Show more; only an explicit expansion
+ * of an unsafe line forces singleLineDisplay=false until the line is removed.
  */
 export const getJsonToolLongLineViewOptions = (singleLineDisplay: boolean) => ({
     ...getJsonToolWordWrapOptions(singleLineDisplay),

@@ -27,7 +27,7 @@ function fixture() {
         getJsonToolThemeForLanguage: () => 'json-tool-light-theme',
         themeMode: { value: 'light' }, props: { locale: 'en' },
         showMinimap: { value: false }, stickyScroll: { value: false },
-        effectiveWordWrap: { value: false }, fontSize: { value: 12 },
+        effectiveWordWrap: { value: false }, wordWrap: { value: false }, fontSize: { value: 12 },
         getFoldingStrategyForLanguage: () => 'auto',
         getLargeFileOptions: () => ({}),
         getJsonToolLongLineViewOptions: () => ({}),

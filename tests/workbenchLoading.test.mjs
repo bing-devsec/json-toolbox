@@ -23,13 +23,14 @@ function runtime(style) {
     });
     return { api: module.exports, requested, resolve, get imports() { return imports; } };
 }
+const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 test('concurrent workbench requests share the editor and wait for its saved theme', async () => {
     const run = runtime('glass');
     const first = run.api.loadJsonToolWorkbench();
     const second = run.api.loadJsonToolWorkbench();
     assert.equal(first, second);
-    await Promise.resolve(); assert.deepEqual(run.requested, ['glass']);
+    await flush(); assert.deepEqual(run.requested, ['glass']);
     let ready = false; void first.then(() => { ready = true; });
     await Promise.resolve(); assert.equal(ready, false, 'editor must wait for its theme');
     run.resolve(); const editor = await first;
@@ -39,6 +40,6 @@ test('concurrent workbench requests share the editor and wait for its saved them
 
 test('a cold workbench waits for the saved theme without requiring a warm-up', async () => {
     const run = runtime('paper'); const mounted = run.api.loadJsonToolWorkbench();
-    await Promise.resolve(); assert.deepEqual(run.requested, ['paper']);
+    await flush(); assert.deepEqual(run.requested, ['paper']);
     run.resolve(); assert.equal((await mounted).kind, 'editor'); assert.equal(run.imports, 1);
 });

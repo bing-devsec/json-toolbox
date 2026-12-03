@@ -143,7 +143,7 @@
             </div>
 
             <!-- Diff 模式编辑区域：拆分到 JsonToolDiffPane 子组件 -->
-            <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" />
+            <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" :word-wrap="wordWrap" :enable-diagnostics="enableDiagnostics" />
 
             <!-- 普通编辑区域 -->
             <div v-else ref="mainEditorContainer" class="editor-container">
@@ -285,27 +285,38 @@
                             <div ref="inputEditorContainer" class="monaco-editor-instance"></div>
                         </div>
                         <!-- 编辑区域状态栏 -->
-                        <div class="editor-status-bar" v-if="inputEditorStatus || inputEditorErrors.length > 0">
+                        <div class="editor-status-bar" v-if="inputEditorStatus || inputEditorErrors.length > 0 || inputLongLineWrapRequested">
                             <span v-if="inputEditorStatus" class="status-text">{{ inputEditorStatus }}</span>
-                            <div v-if="inputEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
-                                <el-icon class="error-nav-icon error-warning-icon"><WarningFilled /></el-icon>
-                                <span class="error-nav-count">{{ inputEditorErrors.length }}</span>
+                            <div v-if="inputLongLineWrapRequested || inputEditorErrors.length > 0" class="editor-status-actions">
                                 <button
+                                    v-if="inputLongLineWrapRequested"
                                     type="button"
-                                    class="error-nav-btn"
-                                    @click="goToPrevError"
-                                    :aria-label="settingsTxt.errorNavPrev"
-                                    :title="settingsTxt.errorNavPrev">
-                                    <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp /></el-icon>
+                                    class="long-line-restore-btn"
+                                    @click="restoreLongLinePreview('input')"
+                                    :title="settingsTxt.longLineRestorePreview"
+                                    :aria-label="settingsTxt.longLineRestorePreview">
+                                    {{ settingsTxt.longLineRestorePreview }}
                                 </button>
-                                <button
-                                    type="button"
-                                    class="error-nav-btn"
-                                    @click="goToNextError"
-                                    :aria-label="settingsTxt.errorNavNext"
-                                    :title="settingsTxt.errorNavNext">
-                                    <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown /></el-icon>
-                                </button>
+                                <div v-if="inputEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
+                                    <el-icon class="error-nav-icon error-warning-icon"><WarningFilled /></el-icon>
+                                    <span class="error-nav-count">{{ inputEditorErrors.length }}</span>
+                                    <button
+                                        type="button"
+                                        class="error-nav-btn"
+                                        @click="goToPrevError"
+                                        :aria-label="settingsTxt.errorNavPrev"
+                                        :title="settingsTxt.errorNavPrev">
+                                        <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp /></el-icon>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="error-nav-btn"
+                                        @click="goToNextError"
+                                        :aria-label="settingsTxt.errorNavNext"
+                                        :title="settingsTxt.errorNavNext">
+                                        <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown /></el-icon>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -379,6 +390,16 @@
                         <!-- 预览区域状态栏 -->
                         <div class="editor-status-bar editor-status-bar--output">
                             <span v-if="outputEditorStatus" class="status-text">{{ outputEditorStatus }}</span>
+                            <div v-if="outputLongLineWrapRequested" class="editor-status-actions">
+                                <button
+                                    type="button"
+                                    class="long-line-restore-btn"
+                                    @click="restoreLongLinePreview('output')"
+                                    :title="settingsTxt.longLineRestorePreview"
+                                    :aria-label="settingsTxt.longLineRestorePreview">
+                                    {{ settingsTxt.longLineRestorePreview }}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -414,7 +435,7 @@
             v-model:font-size="fontSize"
             v-model:indent-size="indentSize"
             v-model:enable-diagnostics="enableDiagnostics"
-            v-model:word-wrap="effectiveWordWrap"
+            v-model:word-wrap="wordWrap"
             v-model:sync-scroll-enabled="syncScrollEnabled"
             v-model:sticky-scroll="stickyScroll"
             v-model:show-minimap="showMinimap"
@@ -759,15 +780,21 @@ const {
 const isLongLineWrapLocked = ref(false);
 const inputHasUnsafeLongLine = ref(false);
 const outputHasUnsafeLongLine = ref(false);
-// wordWrap=true 的历史语义是“单行显示”。保护状态只覆盖有效值，不改写用户的持久化偏好。
-const effectiveWordWrap = computed({
-    get: () => (isLongLineWrapLocked.value ? false : wordWrap.value),
-    set: (value: boolean) => {
-        if (!isLongLineWrapLocked.value) {
-            wordWrap.value = value;
-        }
-    },
-});
+// Detection alone keeps Monaco's native single-line + Show more behavior.
+// Wrapping is requested only when the user explicitly expands an unsafe line.
+const inputLongLineWrapRequested = ref(false);
+const outputLongLineWrapRequested = ref(false);
+// wordWrap=true 的历史语义是“单行显示”。保护状态只覆盖被展开的一侧，
+// 另一侧继续使用用户偏好；这也是左右状态栏独立恢复按钮的基础。
+const inputEffectiveSingleLine = computed(() => (inputLongLineWrapRequested.value ? false : wordWrap.value));
+const outputEffectiveSingleLine = computed(() => (outputLongLineWrapRequested.value ? false : wordWrap.value));
+
+const restoreLongLinePreview = (side: LongLineEditorSide) => {
+    const requested = side === 'input' ? inputLongLineWrapRequested : outputLongLineWrapRequested;
+    if (!requested.value) return;
+    requested.value = false;
+    syncLongLineWrapLock();
+};
 
 const switchJsonToolLocale = () => {
     emit('switchLocale');
@@ -1036,7 +1063,7 @@ const diffMode = useDiffMode({
     isTabPageClosing,
     showMinimap,
     fontSize,
-    wordWrap: effectiveWordWrap,
+    wordWrap: wordWrap,
     themeMode,
     diffSortArrays,
     sortOrder,
@@ -1201,7 +1228,9 @@ const applySort = async () => {
 };
 
 const jsonToolSettingsDialog = useJsonToolSettingsDialog({
-    wordWrap: effectiveWordWrap,
+    wordWrap: wordWrap,
+    inputWordWrap: inputEffectiveSingleLine,
+    outputWordWrap: outputEffectiveSingleLine,
     fontSize,
     indentSize,
     arrayNewLine,
@@ -1738,13 +1767,14 @@ const longLineDetectionRevision: Record<LongLineEditorSide, number> = { input: 0
 const longLineScannedModels: Record<LongLineEditorSide, monaco.editor.ITextModel | null> = { input: null, output: null };
 
 const syncLongLineWrapLock = () => {
-    const shouldLock = inputHasUnsafeLongLine.value || outputHasUnsafeLongLine.value;
-    if (shouldLock === isLongLineWrapLocked.value) return;
-
+    const shouldLock = inputLongLineWrapRequested.value || outputLongLineWrapRequested.value;
+    const wasLocked = isLongLineWrapLocked.value;
     isLongLineWrapLocked.value = shouldLock;
+    // Even when the global lock was already on, the newly requested side still
+    // needs its own forced-wrap options applied. Only the warning is transition-based.
     updateWordWrap();
 
-    if (shouldLock) {
+    if (shouldLock && !wasLocked) {
         const locale = props.locale === 'en' ? 'en-US' : 'zh-CN';
         showMessageWarning(settingsTxt.value.msgLongLineWrapForced(JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD.toLocaleString(locale)), 7000);
     }
@@ -1752,8 +1782,17 @@ const syncLongLineWrapLock = () => {
 
 const setUnsafeLongLinePresence = (side: LongLineEditorSide, hasUnsafeLongLine: boolean) => {
     const target = side === 'input' ? inputHasUnsafeLongLine : outputHasUnsafeLongLine;
-    if (target.value === hasUnsafeLongLine) return;
+    const requested = side === 'input' ? inputLongLineWrapRequested : outputLongLineWrapRequested;
+    const clearsRequest = !hasUnsafeLongLine && requested.value;
+    if (!hasUnsafeLongLine) requested.value = false;
+    if (target.value === hasUnsafeLongLine && !clearsRequest) return;
     target.value = hasUnsafeLongLine;
+    syncLongLineWrapLock();
+};
+
+const requestLongLineWrap = (side: LongLineEditorSide) => {
+    const requested = side === 'input' ? inputLongLineWrapRequested : outputLongLineWrapRequested;
+    requested.value = true;
     syncLongLineWrapLock();
 };
 
@@ -2101,12 +2140,20 @@ const handleUnsafeLongLineMouseDown = (event: MouseEvent, side: 'input' | 'outpu
     const mouseTarget = editor.getTargetAtClientPoint(event.clientX, event.clientY);
     const lineNumber = mouseTarget?.position?.lineNumber;
     const lineLength = lineNumber ? model.getLineLength(lineNumber) : model.getLineCount() === 1 ? model.getLineLength(1) : model.getValueLength();
-    if (lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
+    // Monaco's longLinesHelper does not expand only this line: it sets the
+    // editor-wide stopRenderingLineAfter option. If any line in this editor is
+    // unsafe, clicking *any* Show more must be intercepted; otherwise a short
+    // line's button can expand an unsafe line elsewhere without protection.
+    const editorHasUnsafeLine = side === 'input' ? inputHasUnsafeLongLine.value : outputHasUnsafeLongLine.value;
+    if (!editorHasUnsafeLine && lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
 
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
+    // Expanding this line is the explicit opt-in to wrapping. Until this click,
+    // the editor keeps Monaco's native single-line preview + Show more control.
     setUnsafeLongLinePresence(side, true);
+    requestLongLineWrap(side);
 };
 
 const ensureProcessingFeatureAvailable = () => {
@@ -2133,6 +2180,7 @@ const getEditorOptions = (
     lineCount: number = 1,
     contentLength: number = 0,
     isFocused: boolean = false,
+    singleLineDisplay: boolean = wordWrap.value,
 ) => {
     const isLargeEditor = isLargeEditorContent(lineCount, contentLength);
 
@@ -2191,7 +2239,7 @@ const getEditorOptions = (
         links: !isLargeEditor,
         tabSize: size, //  使用传入的大小作为Tab宽度
         indentSize: size, // 使用传入的大小作为缩进宽度
-        ...getJsonToolLongLineViewOptions(effectiveWordWrap.value),
+        ...getJsonToolLongLineViewOptions(singleLineDisplay),
         ...getJsonToolEditorTypography(fontSize.value),
         autoClosingBrackets: 'languageDefined' as const, // 根据语言自动闭合括号
         autoClosingQuotes: 'languageDefined' as const, // 根据语言自动闭合引号
@@ -2223,7 +2271,7 @@ const getEditorOptions = (
     };
 };
 
-const syncEditorLargeFileOptions = (editor: monaco.editor.IStandaloneCodeEditor | null, enableLargeFileFolding: boolean = false) => {
+const syncEditorLargeFileOptions = (editor: monaco.editor.IStandaloneCodeEditor | null, enableLargeFileFolding: boolean = false, singleLineDisplay: boolean = wordWrap.value) => {
     if (!editor) return;
     const lineCount = getEditorLineCount(editor);
     const contentLength = editor.getModel()?.getValueLength() ?? 0;
@@ -2236,7 +2284,7 @@ const syncEditorLargeFileOptions = (editor: monaco.editor.IStandaloneCodeEditor 
         smoothScrolling: !isLargeEditor,
         stickyScroll: { enabled: !isLargeEditor && stickyScroll.value },
         links: !isLargeEditor,
-        ...getJsonToolLongLineViewOptions(effectiveWordWrap.value),
+        ...getJsonToolLongLineViewOptions(singleLineDisplay),
         maxTokenizationLineLength: isLargeEditor ? 200000 : 20000000,
         selectionHighlight: !isLargeEditor,
         occurrencesHighlight: isLargeEditor ? ('off' as const) : ('singleFile' as const),
@@ -2286,6 +2334,7 @@ const updateInputEditorConfig = (language?: EditorContentLanguage) => {
             getEditorLineCount(inputEditor),
             inputEditor.getModel()?.getValueLength() ?? 0,
             inputEditor.hasWidgetFocus(),
+            inputEffectiveSingleLine.value,
         ),
     );
     syncEditorDisplayOptions(inputEditor, resolvedLanguage, indentSize.value);
@@ -2321,6 +2370,7 @@ const updateOutputEditorConfig = (language: string = 'json', enableLargeFileFold
             getEditorLineCount(outputEditor),
             outputEditor.getModel()?.getValueLength() ?? 0,
             outputEditor.hasWidgetFocus(),
+            outputEffectiveSingleLine.value,
         ),
     );
     syncEditorDisplayOptions(outputEditor, language, fallbackIndentSize);
@@ -3284,7 +3334,7 @@ const jumpToError = (error: monaco.editor.IMarker) => {
 const createInputEditor = () => {
     if (!inputEditorContainer.value) return;
 
-    const inputOptions = getEditorOptions(indentSize.value, false, inputContentLanguage.value, true, 1);
+    const inputOptions = getEditorOptions(indentSize.value, false, inputContentLanguage.value, true, 1, 0, false, inputEffectiveSingleLine.value);
     // Explicit model ownership lets walkthroughs detach it without Monaco disposing its undo history.
     const initialModel = monacoApi.editor.createModel('', inputContentLanguage.value);
     try { inputEditor = monacoApi.editor.create(inputEditorContainer.value, { ...inputOptions, model: initialModel }); }
@@ -3317,7 +3367,7 @@ const createOutputEditor = () => {
     if (!outputEditorContainer.value) return;
 
     // 默认启用大文件折叠优化（因为是输出编辑器，通常会处理较大的JSON）
-    const options = getEditorOptions(indentSize.value, true, 'json', true);
+    const options = getEditorOptions(indentSize.value, true, 'json', true, 1, 0, false, outputEffectiveSingleLine.value);
     const initialModel = monacoApi.editor.createModel('', 'json');
     try { outputEditor = monacoApi.editor.create(outputEditorContainer.value, { ...options, model: initialModel }); }
     catch (error) { initialModel.dispose(); throw error; }
@@ -3391,7 +3441,7 @@ const configureInputEditor: () => void = () => {
         currentInputLineCount.value = prevInputLineCount;
         refreshInputMarkersListener();
         syncInputEditorIndentFromContent();
-        syncEditorLargeFileOptions(inputEditor, true);
+        syncEditorLargeFileOptions(inputEditor, true, inputEffectiveSingleLine.value);
         debouncedUpdateInputLineNumberWidth();
     });
     inputEditor.onDidChangeModelContent((e) => {
@@ -3423,7 +3473,7 @@ const configureInputEditor: () => void = () => {
             syncInputEditorIndentFromContent();
         }
         prevInputLineCount = lineCount;
-        syncEditorLargeFileOptions(inputEditor, true);
+        syncEditorLargeFileOptions(inputEditor, true, inputEffectiveSingleLine.value);
 
         // 使用防抖更新行号宽度，避免频繁调用
         debouncedUpdateInputLineNumberWidth();
@@ -3455,7 +3505,7 @@ const configureOutputEditor: () => void = () => {
         scheduleUnsafeLongLineDetection('output', outputEditor);
         prevOutputLineCount = getEditorLineCount(outputEditor);
         syncOutputEditorIndentFromContent();
-        syncEditorLargeFileOptions(outputEditor, outputType.value === 'json');
+        syncEditorLargeFileOptions(outputEditor, outputType.value === 'json', outputEffectiveSingleLine.value);
         debouncedUpdateOutputLineNumberWidth();
     });
     outputEditor.onDidChangeModelContent((e) => {
@@ -3473,7 +3523,7 @@ const configureOutputEditor: () => void = () => {
         }
 
         prevOutputLineCount = lineCount;
-        syncEditorLargeFileOptions(outputEditor, outputType.value === 'json');
+        syncEditorLargeFileOptions(outputEditor, outputType.value === 'json', outputEffectiveSingleLine.value);
         debouncedUpdateOutputLineNumberWidth();
     });
 };
@@ -6591,6 +6641,19 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
     margin-left: 0 !important;
 }
 
+/* Monaco's inline Show more pill is normally taller than the editor line.
+   When two adjacent long lines are truncated, the pills overlap. Keep the
+   editor typography intact and fit only the overflow control to the line. */
+:global(.monaco-editor .mtkoverflow) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 1.25em;
+    padding: 0 4px;
+    line-height: 1;
+    vertical-align: top;
+}
+
 .editor-wrapper {
     flex: 1 1 0;
     min-height: 0;
@@ -6788,6 +6851,59 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
     color: var(--json-tool-text-muted);
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.02);
     transition: var(--json-tool-theme-transition);
+}
+
+.editor-status-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.editor-status-actions .error-nav-inline {
+    margin-left: 0;
+    padding-left: 0;
+}
+
+.long-line-restore-btn {
+    flex: 0 0 auto;
+    margin-left: 0;
+    height: 18px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--json-tool-text-muted);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        transform 60ms ease;
+}
+
+.long-line-restore-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.08);
+    color: var(--json-tool-text);
+}
+
+.long-line-restore-btn:active {
+    background: rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.12);
+    transform: translateY(0.5px);
+}
+
+.long-line-restore-btn:focus-visible {
+    outline: 2px solid rgba(245, 108, 108, 0.35);
+    outline-offset: 1px;
 }
 
 .editor-status-bar .status-text {
@@ -7076,13 +7192,21 @@ body[data-interface-style="default"] .json-tool-root.theme-dark .resizer.resizer
 }
 
 :deep(.el-dialog__header) {
-    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 12px 20px;
 }
 
 :deep(.el-dialog__title) {
     font-size: 16px;
     font-weight: 500;
     color: #303133;
+}
+
+:deep(.el-dialog__title),
+:deep(.el-message-box__title) {
+    line-height: 1.5;
 }
 
 :deep(.el-dialog__body) {

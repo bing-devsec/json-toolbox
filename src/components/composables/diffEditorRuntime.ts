@@ -656,8 +656,10 @@ export const createDiffEditorRuntime = (
             // 右 → 左：用 modified 的内容覆盖 original 的差异块
             const modContent = modEnd >= modStart ? modModel.getValueInRange(new monacoApi.Range(modStart, 1, modEnd, modModel.getLineMaxColumn(modEnd))) : '';
             if (origEnd < origStart) {
-                // 左侧是纯插入点（没有对应行）→ 在 origStart 所指行之后插入
-                if (modContent) {
+                // 左侧是纯插入点（没有对应行）→ 在 origStart 所指行之前插入。
+                // A single blank inserted line has modContent === '', so the change
+                // range, not the text, decides whether there is something to sync.
+                if (modEnd >= modStart) {
                     const insertLine = Math.max(1, origStart);
                     const totalLines = origModel.getLineCount();
                     const range =
@@ -667,7 +669,7 @@ export const createDiffEditorRuntime = (
                     const text = insertLine > totalLines ? '\n' + modContent : modContent + '\n';
                     diffLeftEditor.executeEdits('diff-sync-right-to-left', [{ range, text }]);
                 }
-            } else if (modContent) {
+            } else if (modEnd >= modStart) {
                 diffLeftEditor.executeEdits('diff-sync-right-to-left', [
                     {
                         range: new monacoApi.Range(origStart, 1, origEnd, origModel.getLineMaxColumn(origEnd)),
@@ -693,7 +695,7 @@ export const createDiffEditorRuntime = (
             const origContent =
                 origEnd >= origStart ? origModel.getValueInRange(new monacoApi.Range(origStart, 1, origEnd, origModel.getLineMaxColumn(origEnd))) : '';
             if (modEnd < modStart) {
-                if (origContent) {
+                if (origEnd >= origStart) {
                     const insertLine = Math.max(1, modStart);
                     const totalLines = modModel.getLineCount();
                     const range =
@@ -703,7 +705,7 @@ export const createDiffEditorRuntime = (
                     const text = insertLine > totalLines ? '\n' + origContent : origContent + '\n';
                     diffRightEditor.executeEdits('diff-sync-left-to-right', [{ range, text }]);
                 }
-            } else if (origContent) {
+            } else if (origEnd >= origStart) {
                 diffRightEditor.executeEdits('diff-sync-left-to-right', [
                     {
                         range: new monacoApi.Range(modStart, 1, modEnd, modModel.getLineMaxColumn(modEnd)),

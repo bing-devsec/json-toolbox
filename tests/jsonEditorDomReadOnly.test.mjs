@@ -12,7 +12,7 @@ const context = {
     walkthrough: { active: { value: false } },
     isLargeEditorContent: (lines, bytes) => lines > 10000 || bytes > 1000000,
     getJsonToolThemeForLanguage: () => 'theme', themeMode: { value: 'light' }, props: { locale: 'en' },
-    showMinimap: { value: true }, stickyScroll: { value: true }, effectiveWordWrap: { value: true }, fontSize: { value: 12 },
+    showMinimap: { value: true }, stickyScroll: { value: true }, effectiveWordWrap: { value: true }, wordWrap: { value: true }, fontSize: { value: 12 },
     getLineNumbersMinChars: () => 2, getFoldingStrategyForLanguage: () => 'auto',
     getLargeFileOptions: () => ({}), getJsonToolLongLineViewOptions: () => ({}),
     getJsonToolEditorTypography: () => ({}), getEditorGuideOptions: () => ({}),

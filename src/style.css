@@ -62,48 +62,114 @@ body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
 
 /* Element's default close button is pinned to the dialog top; center it
    inside the header so themed title bars keep the X vertically aligned. */
-.el-dialog__header { position: relative; }
-.el-dialog__headerbtn { top: 50% !important; transform: translateY(-50%); }
-
-/* Keep archive confirmation geometry independent of each theme's materials.
-   The close button belongs to the title row, rather than the outer box corner. */
-.delete-archive-message-box.el-message-box {
+.el-dialog {
+    padding: 12px;
+    overflow: hidden;
+}
+.el-dialog__header,
+.el-dialog__header.show-close {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 12px 20px;
+}
+:is(.el-dialog__title, .el-message-box__title) {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.5;
+}
+.el-dialog__headerbtn {
+    position: static !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
     padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--json-tool-text-muted);
+}
+.el-dialog__headerbtn .el-dialog__close {
+    color: inherit;
+    font-size: 14px;
+}
+.el-dialog__headerbtn:hover {
+    background: var(--json-tool-surface-soft);
+    color: var(--json-tool-text);
+}
+.el-dialog__headerbtn:focus-visible {
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
+    outline-offset: 2px;
+}
+
+/* Keep archive confirmation geometry aligned with the regular dialogs. */
+.delete-archive-message-box.el-message-box {
+    width: 450px;
+    max-width: calc(100vw - 32px);
+    padding: 12px;
 }
 .delete-archive-message-box .el-message-box__header,
 .delete-archive-message-box .el-message-box__header.show-close {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
+    box-sizing: border-box;
+    padding: 12px 20px;
+    margin: 0;
+    background: var(--json-tool-surface-header) !important;
 }
 .delete-archive-message-box .el-message-box__title {
     flex: 1;
     min-width: 0;
+    font-size: 16px;
+    line-height: 1.5;
 }
 .delete-archive-message-box .el-message-box__headerbtn {
     position: static;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 32px;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    transform: none;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--json-tool-text-muted);
+}
+.delete-archive-message-box .el-message-box__headerbtn .el-message-box__close {
+    color: var(--json-tool-text) !important;
+    font-size: 14px;
+}
+.delete-archive-message-box .el-message-box__headerbtn:hover {
+    background: var(--json-tool-surface-soft);
+    color: var(--json-tool-text);
+}
+.delete-archive-message-box .el-message-box__headerbtn:not(:disabled):hover .el-message-box__close {
+    color: var(--theme-accent, var(--el-color-primary)) !important;
 }
 .delete-archive-message-box .el-message-box__headerbtn:focus-visible {
     outline: 2px solid var(--el-color-primary);
     outline-offset: 2px;
 }
 .delete-archive-message-box .el-message-box__content {
-    padding: 12px 16px;
+    padding: 20px;
 }
 .delete-archive-message-box .el-message-box__btns {
-    gap: 12px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 16px 0 0;
+    background: transparent;
 }
 .delete-archive-message-box .el-message-box__btns .el-button + .el-button {
-    margin-left: 0;
+    margin-left: 12px;
 }
 
 /* Default dark: the review card is outside .json-tool-root, so theme it explicitly. */

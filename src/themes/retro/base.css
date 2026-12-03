@@ -53,20 +53,20 @@ body[data-interface-style="retro"] .el-overlay :is(.el-dialog, .el-message-box) 
     box-shadow: var(--retro-dialog-shadow) !important;
 }
 
-body[data-interface-style="retro"] .tool-bar-wrapper {
+body[data-interface-style="retro"] .json-tool-root .tool-bar-wrapper {
     background: var(--retro-face) !important;
     border-bottom-color: var(--retro-border) !important;
 }
 body[data-interface-style="retro"] .tool-bar { background: transparent !important; }
 
-body[data-interface-style="retro"] .panel-header {
+body[data-interface-style="retro"] .json-tool-root .panel-header {
     background: var(--retro-title) !important;
     border-bottom-color: var(--retro-title-border) !important;
     color: var(--retro-title-text) !important;
 }
 body[data-interface-style="retro"] .panel-title { color: var(--retro-title-text) !important; font-weight: 700; }
 
-body[data-interface-style="retro"] .editor-status-bar {
+body[data-interface-style="retro"] .json-tool-root .editor-status-bar {
     background: var(--retro-status) !important;
     border-top-color: var(--retro-border) !important;
     color: var(--json-tool-text-muted) !important;
@@ -113,7 +113,6 @@ body[data-interface-style="retro"] :is(.el-popover.el-popper, .el-select__popper
 }
 body[data-interface-style="retro"] :is(.el-dialog__header, .el-message-box__header) {
     background: var(--retro-title) !important;
-    padding: 10px 12px;
 }
 body[data-interface-style="retro"] :is(.el-dialog__title, .el-message-box__title, .dialog-title-with-close) {
     color: var(--retro-title-text) !important;
