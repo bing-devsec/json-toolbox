@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const encodeRoot = source => JSON.stringify(source).slice(1, -1);
 const payload = JSON.stringify({ name: 'Alice', permissions: ['read', 'write'] });
@@ -23,7 +23,7 @@ test('reported twice-escaped root restores the outer object while retaining payl
     assert.equal(result.repairEdits, undefined);
 });
 
-const { repairEscapedRoot } = await bundleModule('src/components/utils/contextualRepair/escapedRoot.ts');
+const { repairEscapedRoot } = await bundleModule('src/components/utils/repair/contextualRepair/escapedRoot.ts');
 function encodeLayers(source, count) {
     for (let layer = 0; layer < count; layer++) source = encodeRoot(source);
     return source;

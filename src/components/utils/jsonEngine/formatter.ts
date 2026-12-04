@@ -1,7 +1,7 @@
 import parseJSON5 from 'json5/lib/parse.js';
 import { JsonInputParseError } from './types';
 
-import { decodeUTF8Bytes, getUtf8SequenceLength, smartDecode } from '../decode';
+import { decodeUTF8Bytes, getUtf8SequenceLength, smartDecode } from '../convert/decode';
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from './numberLiteral';
 import { preprocessSpecialJsonValues, scanOutsideStringsAndComments } from './preprocess';
 import { getNextSignificantChar, isLineTerminator } from './scanner';

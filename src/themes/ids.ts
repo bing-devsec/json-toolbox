@@ -1,4 +1,4 @@
-export const INTERFACE_STYLE_IDS = ['default', 'ide', 'glass', 'retro', 'paper'] as const;
+export const INTERFACE_STYLE_IDS = ['default', 'ide', 'glass', 'brutal', 'paper'] as const;
 export type InterfaceStyle = (typeof INTERFACE_STYLE_IDS)[number];
 export type AppearanceMode = 'light' | 'dark';
 

@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { compareJsonNumberLiterals as compare } from '../src/components/utils/jsonEngine/compareNumberLiterals.ts';
 
 const bundled = await build({ stdin: { contents: `
-    export * from './src/components/utils/jsonDiffSort';
+    export * from './src/components/utils/sort/jsonDiffSort';
     export { createHighPrecisionNumberWrapper, tryParseHighPrecisionWrapper } from './src/components/utils/jsonEngine/numberLiteral';
 `, resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'esm' });
 const api = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);

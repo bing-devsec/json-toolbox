@@ -7,8 +7,7 @@ import ts from 'typescript';
 
 // Exercise the workbench's actual preparation function and playback cancellation.
 // Only the component/theme imports and browser timing are controlled by this test.
-const source = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
-const script = source.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)[1];
+const script = await readFile('src/components/workbench/useWorkbenchShellFeatures.ts', 'utf8');
 const ast = ts.createSourceFile('workbench.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 let expression;
 function find(node) {
@@ -16,11 +15,11 @@ function find(node) {
     ts.forEachChild(node, find);
 }
 find(ast); assert.ok(expression);
-assert(expression.includes("import('./SettingsDialog.vue')"));
-expression = expression.replace("import('./SettingsDialog.vue')", 'fixture.loadDialog()');
+assert(expression.includes("import('../dialogs/SettingsDialog.vue')"));
+expression = expression.replace("import('../dialogs/SettingsDialog.vue')", 'fixture.loadDialog()');
 const bundle = await build({
     stdin: { resolveDir: process.cwd(), loader: 'ts', contents:
-        "import { createWalkthroughPlayback } from './src/components/utils/walkthroughPlayback';\n"
+        "import { createWalkthroughPlayback } from './src/components/utils/walkthrough/walkthroughPlayback';\n"
         + 'const settingsCollapseActiveNames = fixture.activeName;\n'
         + 'const openSettingsDialog = () => { fixture.opens++; };\n'
         + 'const preloadThemeStyles = () => fixture.loadStyles();\n'

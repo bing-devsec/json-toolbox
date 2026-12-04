@@ -14,11 +14,12 @@ import { monacoJsonDiagnosticsPlugin } from './scripts/vite/monaco-json-diagnost
 import { monacoJsonFoldingPlugin } from './scripts/vite/monaco-json-folding.mjs';
 import { monacoWorkerResourcesPlugin } from './scripts/vite/monaco-worker-resources.mjs';
 import { elementButtonColorsPlugin } from './scripts/vite/element-button-colors.mjs';
+import { cssCascadeLayersPlugin } from './scripts/vite/css-cascade-layers.mjs';
 
 export default defineConfig({
     base: './',
     // Source verification precedes folding limits; JSON transforms form a checked chain.
-    plugins: [vue(), monacoPasteGuardPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin()],
+    plugins: [vue(), monacoPasteGuardPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin(), cssCascadeLayersPlugin()],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         dedupe: ['vue'],

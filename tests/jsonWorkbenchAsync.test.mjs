@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { build, transform } from 'esbuild';
-import { captureEditorSnapshot } from '../src/components/utils/editorSnapshot.ts';
-const source = await readFile('src/components/JsonToolWorkbench.vue','utf8');
+import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
+const source = await readFile('src/components/workbench/useWorkbenchActions.ts','utf8');
 const deferred = () => {let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 function editor(text='{}') {const model={version:1,disposed:false,getVersionId(){return this.version;},isDisposed(){return this.disposed;}};return {model,text,getModel(){return this.model;},getValue(){return this.text;}};}
 async function handler(start,end,name,ctx) {
@@ -12,7 +12,7 @@ async function handler(start,end,name,ctx) {
 }
 function context() {
  const writes=[],errors=[];
- return {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},outputType:{value:'json'},captureEditorSnapshot,
+ const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},outputType:{value:'json'},captureEditorSnapshot,
   ensureProcessingFeatureAvailable:()=>true,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
   preprocessJSON:()=>({data:{},escapeMap:new Map()}),prepareHighPrecisionConversion:data=>({data,restoreOutput:s=>s}),
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},
@@ -20,6 +20,8 @@ function context() {
   loadMonacoLanguageContribution:async()=>{},MAX_FILE_SIZE:100000,clearOutputFoldingInfo:()=>{},
   setInputEditorValue(text){writes.push(text);this.inputEditor.text=text;this.inputEditor.model.version++;},
  };
+ ctx.runtime = ctx;
+ return ctx;
 }
 
 test('snapshot uses identity/version/disposal and never copies editor text', () => {
@@ -40,7 +42,7 @@ test('actual conversion handler rejects older completions and does not publish a
 test('the workbench preserves exact hex values for data and Go and infers TypeScript number fields', async () => {
     const bundled = await build({
         stdin: { contents: `
-            export * from './src/components/utils/jsonConvert';
+            export * from './src/components/utils/convert/jsonConvert';
             export { parseJsonInput } from './src/components/utils/jsonEngine/service';
             export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
         `, resolveDir: process.cwd(), loader: 'ts' },

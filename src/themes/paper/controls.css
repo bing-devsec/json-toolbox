@@ -1,197 +1,157 @@
 /* Paper control roles. Color literals belong exclusively to paperTokens.ts.
-   Variables are assigned by role; rendering states below are shared by every button.
-   Specific selectors bridge older component-scoped Element Plus overrides. */
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn) {
-    --paper-control-background: var(--paper-neutral-background);
-    --paper-control-foreground: var(--paper-neutral-foreground);
-    --paper-control-border: var(--paper-neutral-border);
-    --paper-control-hover-background: var(--paper-neutral-hover-background);
-    --paper-control-hover-foreground: var(--paper-neutral-hover-foreground);
-    --paper-control-hover-border: var(--paper-neutral-hover-border);
-    --paper-control-active-background: var(--paper-neutral-active-background);
-    --paper-control-active-foreground: var(--paper-neutral-active-foreground);
-    --paper-control-active-border: var(--paper-neutral-active-border);
-}
-body[data-interface-style="paper"] .el-button.el-button--primary {
-    --paper-control-background: var(--paper-primary-background);
-    --paper-control-foreground: var(--paper-primary-foreground);
-    --paper-control-border: var(--paper-primary-border);
-    --paper-control-hover-background: var(--paper-primary-hover-background);
-    --paper-control-hover-foreground: var(--paper-primary-hover-foreground);
-    --paper-control-hover-border: var(--paper-primary-hover-border);
-    --paper-control-active-background: var(--paper-primary-active-background);
-    --paper-control-active-foreground: var(--paper-primary-active-foreground);
-    --paper-control-active-border: var(--paper-primary-active-border);
-}
-body[data-interface-style="paper"] :is(.tool-bar .el-button--primary, .panel-actions .el-button--primary, .el-button.transfer-button) {
-    --paper-control-background: var(--paper-secondary-background);
-    --paper-control-foreground: var(--paper-secondary-foreground);
-    --paper-control-border: var(--paper-secondary-border);
-    --paper-control-hover-background: var(--paper-secondary-hover-background);
-    --paper-control-hover-foreground: var(--paper-secondary-hover-foreground);
-    --paper-control-hover-border: var(--paper-secondary-hover-border);
-    --paper-control-active-background: var(--paper-secondary-active-background);
-    --paper-control-active-foreground: var(--paper-secondary-active-foreground);
-    --paper-control-active-border: var(--paper-secondary-active-border);
-}
-body[data-interface-style="paper"] :is(.el-button.el-button--danger, .archive-header-action.danger) {
-    --paper-control-background: var(--paper-danger-background);
-    --paper-control-foreground: var(--paper-danger-foreground);
-    --paper-control-border: var(--paper-danger-border);
-    --paper-control-hover-background: var(--paper-danger-hover-background);
-    --paper-control-hover-foreground: var(--paper-danger-hover-foreground);
-    --paper-control-hover-border: var(--paper-danger-hover-border);
-    --paper-control-active-background: var(--paper-danger-active-background);
-    --paper-control-active-foreground: var(--paper-danger-active-foreground);
-    --paper-control-active-border: var(--paper-danger-active-border);
+   Variables are assigned by role; shared rendering states live in controlContract.css. */
+@layer themes-variant {
+body[data-interface-style="paper"] {
+    --control-focus-color: var(--paper-focus);
+    --control-seam-border: var(--paper-secondary-border);
+    --control-neutral-bg: var(--paper-neutral-background);
+    --control-neutral-fg: var(--paper-neutral-foreground);
+    --control-neutral-border: var(--paper-neutral-border);
+    --control-neutral-hover-bg: var(--paper-neutral-hover-background);
+    --control-neutral-hover-fg: var(--paper-neutral-hover-foreground);
+    --control-neutral-hover-border: var(--paper-neutral-hover-border);
+    --control-neutral-active-bg: var(--paper-neutral-active-background);
+    --control-neutral-active-fg: var(--paper-neutral-active-foreground);
+    --control-neutral-active-border: var(--paper-neutral-active-border);
+    --control-primary-bg: var(--paper-primary-background);
+    --control-primary-fg: var(--paper-primary-foreground);
+    --control-primary-border: var(--paper-primary-border);
+    --control-primary-hover-bg: var(--paper-primary-hover-background);
+    --control-primary-hover-fg: var(--paper-primary-hover-foreground);
+    --control-primary-hover-border: var(--paper-primary-hover-border);
+    --control-primary-active-bg: var(--paper-primary-active-background);
+    --control-primary-active-fg: var(--paper-primary-active-foreground);
+    --control-primary-active-border: var(--paper-primary-active-border);
+    --control-secondary-bg: var(--paper-secondary-background);
+    --control-secondary-fg: var(--paper-secondary-foreground);
+    --control-secondary-border: var(--paper-secondary-border);
+    --control-secondary-hover-bg: var(--paper-secondary-hover-background);
+    --control-secondary-hover-fg: var(--paper-secondary-hover-foreground);
+    --control-secondary-hover-border: var(--paper-secondary-hover-border);
+    --control-secondary-active-bg: var(--paper-secondary-active-background);
+    --control-secondary-active-fg: var(--paper-secondary-active-foreground);
+    --control-secondary-active-border: var(--paper-secondary-active-border);
+    --control-danger-bg: var(--paper-danger-background);
+    --control-danger-fg: var(--paper-danger-foreground);
+    --control-danger-border: var(--paper-danger-border);
+    --control-danger-hover-bg: var(--paper-danger-hover-background);
+    --control-danger-hover-fg: var(--paper-danger-hover-foreground);
+    --control-danger-hover-border: var(--paper-danger-hover-border);
+    --control-danger-active-bg: var(--paper-danger-active-background);
+    --control-danger-active-fg: var(--paper-danger-active-foreground);
+    --control-danger-active-border: var(--paper-danger-active-border);
+    --control-disabled-bg: var(--paper-disabled-background);
+    --control-disabled-fg: var(--paper-disabled-foreground);
+    --control-disabled-border: var(--paper-disabled-border);
+
+    --control-input-shadow: inset 0 0 0 1px var(--paper-neutral-border);
+    --control-input-focus-shadow: inset 0 0 0 2px var(--paper-focus);
+    --control-option-selected-bg: var(--paper-selected-bg);
+    --control-option-selected-fg: var(--paper-selected-fg);
+
+    --control-check-checked-bg: var(--paper-primary-background);
+    --control-check-checked-border: var(--paper-primary-border);
+    --control-check-mark: var(--paper-primary-foreground);
+
+    --control-switch-off-bg: var(--paper-neutral-active-background);
+    --control-switch-off-border: var(--paper-neutral-border);
+    --control-switch-on-bg: var(--paper-primary-background);
+    --control-switch-on-border: var(--paper-primary-border);
+    --control-switch-thumb-bg: var(--paper-neutral-foreground);
+    --control-switch-thumb-on-bg: var(--paper-primary-foreground);
+
+    --control-pill-bg: var(--paper-neutral-background);
+    --control-pill-fg: var(--paper-neutral-foreground);
+    --control-pill-border: var(--paper-neutral-border);
+    --control-pill-checked-bg: var(--paper-selected-bg);
+    --control-pill-checked-fg: var(--paper-selected-fg);
+    --control-pill-checked-border: var(--paper-focus);
+
+    --collapse-bg: var(--paper-fold-background);
+    --collapse-inner-bg: var(--paper-fold-background);
+    --collapse-fg: var(--paper-fold-foreground);
+    --collapse-border: var(--paper-fold-border);
+    --collapse-hover-bg: var(--paper-fold-hover-background);
+    --collapse-active-bg: var(--paper-fold-active-background);
+    --collapse-active-shadow: var(--toolbar-active-shadow);
+    --collapse-divider: var(--paper-fold-border);
+    --collapse-divider-opacity: .55;
+    --collapse-disabled-bg: var(--paper-disabled-background);
+    --collapse-disabled-inner-bg: var(--paper-disabled-background);
+    --collapse-disabled-fg: var(--paper-disabled-foreground);
+    --collapse-disabled-border: var(--paper-disabled-border);
+
+    --archive-btn-fg: var(--json-tool-text-muted);
+    --archive-btn-hover-bg: var(--paper-neutral-hover-background);
+    --archive-btn-hover-fg: var(--json-tool-text);
+    --archive-btn-active-bg: var(--paper-neutral-active-background);
+    --archive-btn-danger-hover-bg: var(--paper-danger-bg);
+    --archive-btn-danger-hover-fg: var(--theme-danger);
+    --archive-btn-disabled-fg: var(--paper-disabled-foreground);
+
+    --dialog-collapse-bg: var(--json-tool-surface);
+    --dialog-collapse-border: var(--json-tool-border);
+    --dialog-collapse-hover-bg: var(--json-tool-surface-soft);
+    --dialog-card-bg: var(--json-tool-surface);
+    --dialog-card-border: var(--json-tool-border);
+    --dialog-card-hover-bg: var(--json-tool-surface-soft);
+    --dialog-card-hover-border: var(--paper-neutral-border);
+    --dialog-code-bg: var(--paper-selected-bg);
+    --dialog-code-fg: var(--paper-selected-fg);
+    --dialog-code-border: var(--json-tool-border);
+    --dialog-alert-fg: var(--json-tool-text-muted);
+    --diff-nav-action-bg: var(--theme-header);
+    --diff-sync-active-bg: var(--paper-primary-background);
+    --diff-sync-active-fg: var(--paper-primary-foreground);
 }
 
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn) {
-    background: var(--paper-control-background) !important;
-    color: var(--paper-control-foreground) !important;
-    border-color: var(--paper-control-border) !important;
-    box-shadow: none !important;
-    filter: none !important;
-}
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn):hover:not(:disabled):not(.is-disabled) {
-    background: var(--paper-control-hover-background) !important;
-    color: var(--paper-control-hover-foreground) !important;
-    border-color: var(--paper-control-hover-border) !important;
-}
-body[data-interface-style="paper"] :is(.el-button.el-button, .archive-header-action, .diff-nav-action, .panel-action, .demo-close-btn, .dialog-close-btn):active:not(:disabled):not(.is-disabled) {
-    background: var(--paper-control-active-background) !important;
-    color: var(--paper-control-active-foreground) !important;
-    border-color: var(--paper-control-active-border) !important;
-}
-body[data-interface-style="paper"] :is(.el-button.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled:disabled) {
-    background: var(--paper-disabled-background) !important;
-    color: var(--paper-disabled-foreground) !important;
-    border-color: var(--paper-disabled-border) !important;
-    opacity: 1 !important;
+body[data-interface-style="paper"] :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled) {
     cursor: not-allowed;
 }
-body[data-interface-style="paper"] :is(button, [role="button"]):focus-visible {
-    outline: 2px solid var(--paper-focus) !important;
+body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.column-title-icon, .settings-collapse-title .el-icon) {
+    color: var(--theme-accent);
+}
+body[data-interface-style="paper"] .el-switch:not(.is-disabled):not(.is-checked):hover .el-switch__core {
+    background: var(--paper-neutral-hover-background);
+    border-color: var(--paper-neutral-hover-border);
+}
+body[data-interface-style="paper"] .el-switch.is-checked:not(.is-disabled):hover .el-switch__core {
+    background: var(--paper-primary-hover-background);
+    border-color: var(--paper-primary-hover-border);
+}
+body[data-interface-style="paper"] .el-switch .el-switch__input:focus-visible ~ .el-switch__core {
+    outline: 2px solid var(--paper-focus);
     outline-offset: 2px;
 }
-body[data-interface-style="paper"] .el-button.transfer-button svg { color: inherit; }
-body[data-interface-style="paper"] .resizer::after { background: var(--json-tool-resizer-grip); }
-/* Selects, checkboxes and radio options are selection controls, not blue exceptions. */
-body[data-interface-style="paper"] :is(.el-select__wrapper.el-select__wrapper, .el-input__wrapper.el-input__wrapper) {
-    box-shadow: inset 0 0 0 1px var(--paper-neutral-border) !important;
-}
-body[data-interface-style="paper"] :is(.el-select__wrapper.is-focused, .el-input__wrapper.is-focus) { box-shadow: inset 0 0 0 2px var(--paper-focus) !important; }
-body[data-interface-style="paper"] .el-select__placeholder { color: var(--json-tool-text-muted) !important; }
-body[data-interface-style="paper"] .el-select-dropdown__item.is-selected { color: var(--paper-selected-fg) !important; background: var(--paper-selected-bg) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.column-title-icon, .settings-collapse-title .el-icon) { color: var(--theme-accent); }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card { border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .settings-dialog-content .switch-card:hover { background: var(--json-tool-surface-soft) !important; border-color: var(--paper-neutral-border) !important; }
-body[data-interface-style="paper"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered {
-    background: var(--paper-neutral-background) !important; border-color: var(--paper-neutral-border) !important; color: var(--paper-neutral-foreground) !important;
-}
-body[data-interface-style="paper"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked {
-    background: var(--paper-selected-bg) !important; border-color: var(--paper-focus) !important;
-}
-body[data-interface-style="paper"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio .el-radio__label { color: var(--json-tool-text) !important; }
-body[data-interface-style="paper"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-checked .el-radio__label { color: var(--paper-selected-fg) !important; }
-body[data-interface-style="paper"] :is(.el-checkbox__input.is-checked, .el-checkbox__input.is-indeterminate) .el-checkbox__inner {
-    background: var(--paper-primary-background) !important; border-color: var(--paper-primary-border) !important;
-}
-body[data-interface-style="paper"] .el-checkbox__input.is-checked .el-checkbox__inner::after { border-color: var(--paper-primary-foreground); }
-body[data-interface-style="paper"] .el-checkbox__input.is-indeterminate .el-checkbox__inner::before { background: var(--paper-primary-foreground); }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch .el-switch__core {
-    background: var(--paper-neutral-active-background) !important; border-color: var(--paper-neutral-border) !important;
-}
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch.is-checked .el-switch__core {
-    background: var(--paper-primary-background) !important; border-color: var(--paper-primary-border) !important;
-}
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch .el-switch__action {
-    background: var(--paper-neutral-foreground) !important;
-}
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch.is-checked .el-switch__action { background: var(--paper-primary-foreground) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch.is-disabled .el-switch__core { background: var(--paper-disabled-background) !important; border-color: var(--paper-disabled-border) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch .el-switch__input:focus-visible ~ .el-switch__core { outline: 2px solid var(--paper-focus) !important; outline-offset: 2px; }
+
 /* Teleported dialog sections and feedback keep the same material and semantic tones. */
-body[data-interface-style="paper"] :is(.el-dialog.el-dialog .el-dialog__header, .el-message-box.el-message-box .el-message-box__header) { background: var(--json-tool-surface-header) !important; }
-body[data-interface-style="paper"] .el-message.el-message { background: var(--el-message-bg-color, var(--json-tool-surface)) !important; border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .el-message.el-message--success { --el-message-bg-color: var(--paper-success-bg); --el-message-text-color: var(--theme-success); }
-body[data-interface-style="paper"] .el-message.el-message--warning { --el-message-bg-color: var(--paper-warning-bg); --el-message-text-color: var(--theme-warning); }
-body[data-interface-style="paper"] .el-message.el-message--error { --el-message-bg-color: var(--paper-danger-bg); --el-message-text-color: var(--theme-danger); }
-body[data-interface-style="paper"] .el-message.el-message--success .el-message__content { color: var(--theme-success) !important; }
-body[data-interface-style="paper"] .el-message.el-message--warning .el-message__content { color: var(--theme-warning) !important; }
-body[data-interface-style="paper"] .el-message.el-message--error .el-message__content { color: var(--theme-danger) !important; }
-
-body[data-interface-style="paper"] .el-message.el-message .el-message__icon { filter: none; }
-
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .settings-dialog-content :is(.el-collapse-item__header, .el-collapse-item__wrap, .el-collapse-item__content) {
-    background: var(--json-tool-surface) !important; color: var(--json-tool-text) !important; border-color: var(--json-tool-border) !important;
+body[data-interface-style="paper"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) {
+    background: var(--json-tool-surface-header);
 }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .settings-dialog-content .el-collapse-item__header:is(:hover, .is-active) { background: var(--json-tool-surface-soft) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .settings-subsection-title { color: var(--json-tool-text) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.switch-card-title, .el-checkbox__label) { color: var(--json-tool-text) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-desc { color: var(--json-tool-text-muted) !important; }
+body[data-interface-style="paper"] .el-message {
+    background: var(--el-message-bg-color, var(--json-tool-surface));
+    border-color: var(--json-tool-border);
+}
+body[data-interface-style="paper"] .el-message--success { --el-message-bg-color: var(--paper-success-bg); --el-message-text-color: var(--theme-success); }
+body[data-interface-style="paper"] .el-message--warning { --el-message-bg-color: var(--paper-warning-bg); --el-message-text-color: var(--theme-warning); }
+body[data-interface-style="paper"] .el-message--error { --el-message-bg-color: var(--paper-danger-bg); --el-message-text-color: var(--theme-danger); }
+body[data-interface-style="paper"] .el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
+body[data-interface-style="paper"] .el-message .el-message__content { color: var(--el-message-text-color, var(--json-tool-text)); }
+body[data-interface-style="paper"] .el-message .el-message__icon { filter: none; }
 
-body[data-interface-style="paper"] :is(.error-warning-icon, .error-nav-count) { color: var(--theme-danger); }
-body[data-interface-style="paper"] .diff-sync-btn-group.is-active .diff-sync-btn { background: var(--paper-primary-background) !important; color: var(--paper-primary-foreground) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch:not(.is-disabled):not(.is-checked):hover .el-switch__core { background: var(--paper-neutral-hover-background) !important; border-color: var(--paper-neutral-hover-border) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .switch-card-toggle.el-switch.is-checked:not(.is-disabled):hover .el-switch__core { background: var(--paper-primary-hover-background) !important; border-color: var(--paper-primary-hover-border) !important; }
-/* Secondary dialogs reuse the same paper surfaces and text roles. */
-body[data-interface-style="paper"] .el-dialog :is(.dialog-title, .section-title, .rule-name-label, .field-path-label, .field-label, .saved-rule-name, .affix-row-label) { color: var(--json-tool-text) !important; }
-body[data-interface-style="paper"] .el-dialog :is(.priority-hint, .saved-rule-meta) { color: var(--json-tool-text-muted) !important; }
-body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dialog-wrapper :is(.rule-item, .field-path-item, .saved-rule-item, .path-help-alert.el-alert--info) { background: var(--json-tool-surface-soft) !important; border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dialog-wrapper :is(.field-path-priority, .path-help-content code) { background: var(--paper-selected-bg) !important; color: var(--paper-selected-fg) !important; border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dialog-wrapper :is(.path-help-content, .el-alert__title, .path-help-alert .el-alert__icon) { color: var(--json-tool-text) !important; }
-body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dialog-wrapper .path-help-panel { border-left-color: var(--theme-accent) !important; background: var(--json-tool-surface-soft) !important; }
-body[data-interface-style="paper"] .data-masking-dialog-wrapper.data-masking-dialog-wrapper :is(.delete-warning-icon, .delete-confirm-text) { color: var(--theme-danger) !important; }
-body[data-interface-style="paper"] .el-dialog .affix-section { background: var(--json-tool-surface-soft) !important; border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .el-dialog .el-alert { background: var(--json-tool-surface-soft) !important; color: var(--json-tool-text-muted) !important; border-color: var(--json-tool-border) !important; }
-body[data-interface-style="paper"] .el-dialog .el-alert :is(.el-alert__title, .el-alert__description, .el-alert__icon) { color: var(--json-tool-text-muted) !important; }
-body[data-interface-style="paper"] .el-dialog .add-field-path-error { color: var(--theme-danger); }
-body[data-interface-style="paper"] .el-message.el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
-body[data-interface-style="paper"] .el-message.el-message--info .el-message__content { color: var(--json-tool-text-muted) !important; }
-
-/* Compound controls own one outer border; children never paint inset frames. */
-body[data-interface-style="paper"] .main-action-group > .data-convert-dropdown:not(:first-child) .el-button {
-    border-left: 1px solid var(--paper-secondary-border) !important;
-    margin-left: 0 !important;
+body[data-interface-style="paper"] .path-help-alert:is(.el-alert--info) :is(.el-alert__title, .el-alert__icon),
+body[data-interface-style="paper"] .path-help-content {
+    color: var(--json-tool-text);
 }
-body[data-interface-style="paper"] .json-tool-root .collapse-control {
-    height: 32px; box-sizing: border-box; gap: 0;
-    border: 1px solid var(--paper-fold-border);
-    border-radius: var(--theme-radius);
-    /* Clip square child fills to the outer frame, including disabled and hover states. */
-    overflow: hidden;
-    background: var(--paper-fold-background);
-}
-body[data-interface-style="paper"] .json-tool-root .collapse-control :is(.el-select__wrapper, .el-input__wrapper, .el-button.level-action-button) {
-    height: 30px; min-height: 30px; box-sizing: border-box;
-    background: var(--paper-fold-background) !important;
-    color: var(--paper-fold-foreground) !important;
-    border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
-    margin: 0 !important;
-}
-/* A short, low-contrast separator distinguishes the two actions without splitting the frame. */
-body[data-interface-style="paper"] .json-tool-root .collapse-control .level-action-button::before {
-    content: "";
-    position: absolute;
-    left: 0; top: 7px; bottom: 7px;
-    width: 1px;
-    background: var(--paper-fold-border);
-    opacity: .35;
-    pointer-events: none;
+body[data-interface-style="paper"] .path-help-panel {
+    border-left-color: var(--theme-accent);
 }
 body[data-interface-style="paper"] .json-tool-root .collapse-control .level-action-button:disabled::before {
     background: var(--paper-disabled-border);
     opacity: .65;
 }
-body[data-interface-style="paper"] .json-tool-root .collapse-control :is(.el-select__selected-item, .el-select__placeholder, .el-select__caret) { color: var(--paper-fold-foreground) !important; }
-body[data-interface-style="paper"] .json-tool-root .collapse-control :is(.el-select__wrapper:not(.is-disabled):hover, .level-action-button:not(:disabled):hover) { background: var(--paper-fold-hover-background) !important; }
-body[data-interface-style="paper"] .json-tool-root .collapse-control:has(.level-select .el-select__wrapper.is-disabled) { background: var(--paper-disabled-background); border-color: var(--paper-disabled-border); }
-body[data-interface-style="paper"] .json-tool-root .collapse-control :is(.el-select__wrapper.is-disabled, .el-button.level-action-button:disabled) { background: var(--paper-disabled-background) !important; color: var(--paper-disabled-foreground) !important; }
-body[data-interface-style="paper"] .json-tool-root .collapse-control .level-select:has(.el-select__wrapper.is-disabled) :is(.el-select__placeholder, .el-select__caret) { color: var(--paper-disabled-foreground) !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .el-dialog__header { box-shadow: none !important; }
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper .el-dialog__footer {
-    box-shadow: none !important;
+body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.el-dialog__header, .el-dialog__footer) {
+    box-shadow: none;
 }
 
 /* Autocomplete is teleported to body; highlighted paths use the same selection roles. */
@@ -204,66 +164,22 @@ body[data-interface-style="paper"] :is(.field-path-autocomplete, .sort-path-auto
 
 /* Keep the dark paper gutter distinct without changing editor geometry or hit targets. */
 body[data-interface-style="paper"] .json-tool-root.theme-dark .monaco-editor .margin {
-    background-color: var(--json-tool-gutter-bg) !important;
+    background-color: var(--json-tool-gutter-bg);
 }
 
-
-/* Archive title actions stay quiet; the sidebar header is not a toolbar. */
-body[data-interface-style="paper"] .archive-sidebar-header .archive-header-action {
-    border-radius: var(--archive-action-radius) !important;
-    background: transparent !important; border-color: transparent !important; box-shadow: none !important;
-    color: var(--json-tool-text-muted) !important;
-}
-body[data-interface-style="paper"] .archive-sidebar-header .archive-header-action:hover:not(:disabled):not(.is-disabled) {
-    background: var(--paper-neutral-hover-background) !important; color: var(--json-tool-text) !important;
-}
-body[data-interface-style="paper"] .archive-sidebar-header .archive-header-action:active:not(:disabled):not(.is-disabled) {
-    background: var(--paper-neutral-active-background) !important;
-}
-body[data-interface-style="paper"] .archive-sidebar-header .archive-header-action.danger:hover:not(:disabled):not(.is-disabled) {
-    background: var(--paper-danger-bg) !important; color: var(--theme-danger) !important;
-}
-body[data-interface-style="paper"] .archive-sidebar-header .archive-header-action:disabled {
-    background: transparent !important; border-color: transparent !important; color: var(--paper-disabled-foreground) !important; opacity: 1 !important;
-}
-
-/* Path help is a text link, not a button: no fill, border or hover background. */
-body[data-interface-style="paper"] .el-button.path-help-toggle-btn {
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    color: var(--theme-accent) !important;
-}
-body[data-interface-style="paper"] .el-button.path-help-toggle-btn:hover:not(:disabled):not(.is-disabled),
-body[data-interface-style="paper"] .el-button.path-help-toggle-btn:active:not(:disabled):not(.is-disabled) {
-    background: transparent !important;
-    color: var(--theme-accent) !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-
-/* Keep focus immediate: these frames never animate their geometry or focus shadow. */
-body[data-interface-style="paper"] .json-tool-root .collapse-control .el-select__wrapper {
-    transition-property: background-color, color;
-}
-
-/* Keyboard focus stays inside the compound control; pointer clicks add no ring. */
-body[data-interface-style="paper"] .json-tool-root[data-keyboard-navigation="true"] .collapse-control .el-select__wrapper:has(input:focus-visible) {
-    box-shadow: inset 0 0 0 2px var(--paper-focus) !important;
-}
-body[data-interface-style="paper"] .json-tool-root .collapse-control .level-action-button:focus-visible {
-    outline: 2px solid var(--paper-focus) !important;
-    outline-offset: -3px;
-}
-
-/* Diff center gutter and arrows use the warm paper surface, not cool defaults. */
+/* Diff center gutter belongs to the paper sheet, not a cool default panel. */
 body[data-interface-style="paper"] .diff-cell-center {
-    background: var(--paper-selected-bg) !important;
-    border-color: var(--json-tool-border) !important;
+    background: var(--paper-selected-bg);
+    border-color: var(--json-tool-border);
 }
-body[data-interface-style="paper"] .diff-sync-btn {
-    color: var(--json-tool-text-muted) !important;
+body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn { color: var(--json-tool-text-muted); }
+body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn:hover { color: var(--paper-secondary-foreground); }
+body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] {
+    background: var(--paper-selected-bg);
+    border-color: var(--paper-focus);
+    box-shadow: inset 0 0 0 1px var(--paper-focus);
 }
-body[data-interface-style="paper"] .diff-sync-btn:hover {
-    color: var(--paper-secondary-foreground) !important;
+body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] .appearance-style-name {
+    color: var(--paper-selected-fg);
+}
 }

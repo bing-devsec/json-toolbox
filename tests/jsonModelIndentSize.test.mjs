@@ -4,9 +4,9 @@ import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
-import { detectIndentSize } from '../src/components/utils/indentUtils.ts';
+import { detectIndentSize } from '../src/components/utils/monaco/indentUtils.ts';
 
-const bundled = await build({ entryPoints: ['src/components/utils/modelIndentSize.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
+const bundled = await build({ entryPoints: ['src/components/utils/monaco/modelIndentSize.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
 const module = { exports: {} };
 runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports });
 const { getModelDisplayIndentSize: detect } = module.exports;
@@ -195,7 +195,8 @@ async function workbenchFixture() {
         updateLineNumberWidth() {}, updateEditorHeight() {}, refreshMaxFoldableLevel: async () => {},
         shouldUsePreparedJsonModel: () => false, scheduleInputLevelAnalysis() {}, refreshEditorStatus() {},
     };
-    const functions = await vueDeclarations('src/components/JsonToolWorkbench.vue', [
+    context.runtime = context;
+    const functions = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', [
         'detectIndentSizeWrapper', 'getDisplayIndentSizeForContent', 'updateModelDisplayOptions',
         'updateEditorDisplayIndentOptions', 'syncEditorDisplayOptions', 'updateInputEditorConfig', 'updateOutputEditorConfig',
         'syncInputEditorIndentFromContent', 'syncOutputEditorIndentFromContent', 'setInputEditorValue', 'setOutputEditorValue',

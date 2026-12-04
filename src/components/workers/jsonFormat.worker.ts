@@ -1,5 +1,5 @@
-import { formatWithOptionalRepair } from '../utils/jsonRepair';
-import { saveRepairSnapshot } from '../utils/repairSnapshots';
+import { formatWithOptionalRepair } from '../utils/repair/jsonRepair';
+import { saveRepairSnapshot } from '../utils/repair/repairSnapshots';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 
 self.onmessage = async ({ data }: MessageEvent<{ input: string; options: JsonFormatterOptions; repairEnabled: boolean }>) => {

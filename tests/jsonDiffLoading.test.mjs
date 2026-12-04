@@ -6,10 +6,10 @@ import { runInNewContext } from 'node:vm';
 const bundled = await build({
     stdin: { contents: `
         export { useDiffEditors } from './src/components/composables/useDiffEditors';
-        export { createDiffDrafts } from './src/components/utils/diffDrafts';
-        export { createDiffEditorState } from './src/components/utils/diffEditorState';
+        export { createDiffDrafts } from './src/components/utils/diff/diffDrafts';
+        export { createDiffEditorState } from './src/components/utils/diff/diffEditorState';
         export { hooks } from 'vue';
-        export { io } from './src/components/utils/idb';
+        export { io } from './src/components/utils/storage/idb';
     `, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, write: false, format: 'cjs', platform: 'node',
     plugins: [{ name: 'diff-fixtures', setup(build) {

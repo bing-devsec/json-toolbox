@@ -1,4 +1,4 @@
-import type { FormatStage } from './jsonRepair';
+import type { FormatStage } from './repair/jsonRepair';
 import type { JsonFormatterOptions } from './jsonEngine/types';
 export interface FormatWorkerResult { formatted: string; comparisonId?: string }
 export interface FormatTask { promise: Promise<FormatWorkerResult>; cancel: () => void }

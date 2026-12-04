@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { parseMaskingInput, isMarkedNumberString } = await bundleModule('src/components/utils/jsonMaskingCodec.ts');
+const { parseMaskingInput, isMarkedNumberString } = await bundleModule('src/components/utils/convert/jsonMaskingCodec.ts');
 
 const assertNullPrototypeTree = value => {
     if (Array.isArray(value)) value.forEach(assertNullPrototypeTree);

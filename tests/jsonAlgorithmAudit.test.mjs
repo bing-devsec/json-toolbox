@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
-const sort = await bundleModule('src/components/utils/jsonSort.ts');
-const { detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/jsonStructure.ts');
+const sort = await bundleModule('src/components/utils/sort/jsonSort.ts');
+const { detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
 
 test('dictionary comparator matches localeCompare options including stable ties', () => {
     const words = ['中文', 'z', 'A', 'a', 'é', 'e', 'a10', 'a2', '🙂', '', 'Ö', 'o'];
@@ -38,7 +38,7 @@ test('escape level matching uses the nearest preceding structural quote', () => 
     assert.equal(detectInconsistentEscapeLevels(String.raw`{"ordinary":"\\u0041"}`), false);
 });
 
-const { decodeHex, smartDecode } = await import('../src/components/utils/decode.ts');
+const { decodeHex, smartDecode } = await import('../src/components/utils/convert/decode.ts');
 test('long unreadable hex runs remain verbatim and later readable runs still decode', () => {
     const run = String.raw`\x00\xFF\xC2\x80`.repeat(12000);
     assert.equal(decodeHex(run), null);
@@ -53,7 +53,7 @@ test('long backslash runs preserve original parity and decode only one layer', (
     assert.equal(smartDecode(String.raw`\u005Cu0041`), String.raw`\u0041`);
 });
 
-const { cookieToJSON } = await bundleModule('src/components/utils/jsonConvert.ts');
+const { cookieToJSON } = await bundleModule('src/components/utils/convert/jsonConvert.ts');
 test('cookie conversion retains prototype-named cookie keys as ordinary data', () => {
     const result = JSON.parse(cookieToJSON('__proto__=value; constructor=other; normal=ok'));
     assert.equal(Object.hasOwn(result, '__proto__'), true);
@@ -86,7 +86,7 @@ test('field sorting preserves empty paths, nested array branches and non-array s
 });
 
 test('single-encoding decoders do not accidentally activate the other encoding', async () => {
-    const { decodeUnicode, decodeHex } = await import('../src/components/utils/decode.ts');
+    const { decodeUnicode, decodeHex } = await import('../src/components/utils/convert/decode.ts');
     assert.equal(decodeUnicode(String.raw`\x41-\u0042`), String.raw`\x41-B`);
     assert.equal(decodeHex(String.raw`\x41-\u0042`), String.raw`A-\u0042`);
     assert.equal(decodeUnicode(String.raw`\x41`), null);

@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { parse, compileScript } from '@vue/compiler-sfc';
 import * as vue from 'vue';
 
-const componentPath = 'src/components/JsonToolWalkthrough.vue';
+const componentPath = 'src/components/dialogs/JsonToolWalkthrough.vue';
 const { descriptor } = parse(await readFile(componentPath, 'utf8'), { filename: componentPath });
 const compiled = compileScript(descriptor, { id: 'walkthrough-controls-test', inlineTemplate: true });
 const bundle = await build({

@@ -1,0 +1,291 @@
+/* 同步滚动按钮自定义为蓝色 */
+@layer workbench {
+.editor-container {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    padding: 0;
+}
+
+.editor-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: var(--json-tool-shadow);
+    margin: 0;
+    min-width: 0; /* 允许面板宽度为0以实现折叠效果 */
+    position: relative;
+    transition:
+        width 0.1s ease,
+        var(--json-tool-theme-transition);
+}
+
+/* 添加分隔线样式 */
+.resizer {
+    width: 20px;
+    background-color: var(--json-tool-surface-soft);
+    cursor: col-resize;
+    touch-action: none;
+    position: relative;
+    z-index: 10;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+    border-left: 1px solid var(--json-tool-border);
+    border-right: 1px solid var(--json-tool-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.resizer:hover:not(:has(.transfer-button:hover)),
+.resizer:active:not(:has(.transfer-button:active)) {
+    background-color: color-mix(in srgb, var(--json-tool-surface-soft) 92%, var(--json-tool-text) 8%);
+}
+
+.resizer::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 4px;
+    height: 40px;
+    background-color: var(--json-tool-resizer-grip, #c0c4cc);
+}
+
+:global(body[data-interface-style="default"] .json-tool-root.theme-dark .resizer::after) {
+    background-color: var(--json-tool-border-strong);
+}
+
+/* 演示模式下锁定分割线：
+   - 改为 not-allowed 光标，暗示"此刻不可拖动"
+   - hover/active 不再变色（避免误导用户以为还能拖）
+   - 核心的拖动拦截在 startResize 函数里做，这里只做视觉反馈 */
+.resizer.resizer-locked-during-demo {
+    cursor: not-allowed;
+}
+.resizer.resizer-locked-during-demo:hover,
+.resizer.resizer-locked-during-demo:active {
+    background-color: var(--json-tool-surface-soft);
+}
+.resizer.resizer-locked-during-demo::after {
+    background-color: var(--json-tool-resizer-grip, #dcdfe6);
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    height: 35px;
+    padding: 5px 15px;
+    background: var(--json-tool-surface-header);
+    border-bottom: 1px solid var(--json-tool-border);
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: none;
+}
+
+.panel-title {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: var(--json-tool-panel-title-weight, 600);
+    color: var(--json-tool-panel-title-color, var(--json-tool-text));
+    /* 防止标题换行，当宽度不足时按钮会立即隐藏 */
+    white-space: nowrap;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.panel-title i {
+    margin-right: 6px;
+    color: var(--theme-accent, #409eff);
+}
+
+.json-file-picker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.panel-actions {
+    display: flex;
+    gap: 12px;
+    /* 确保按钮显示/隐藏是瞬时的，无过渡动画，避免拖动时标题换行 */
+    transition: none;
+    /* 当按钮应该隐藏时，使用透明度和禁用事件而不是display none，保持空间占用 */
+    opacity: var(--panel-actions-opacity, 1);
+    pointer-events: var(--panel-actions-pointer-events, auto);
+}
+
+.editor-wrapper {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+}
+
+.editor-wrapper--drag-active .monaco-editor-container {
+    background:
+        linear-gradient(0deg, color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent), color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent)),
+        var(--json-tool-editor-bg, #ffffff);
+}
+
+.editor-drag-upload-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    pointer-events: none;
+    background: rgba(255, 255, 255, 0.72);
+}
+
+.editor-drag-upload-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    color: #2f5fae;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px dashed rgba(64, 158, 255, 0.55);
+    border-radius: 10px;
+    background: rgba(245, 250, 255, 0.96);
+    box-shadow: 0 6px 24px rgba(64, 158, 255, 0.1);
+}
+
+.editor-drag-upload-icon {
+    font-size: 16px;
+}
+
+.monaco-editor-container {
+    flex: 1;
+    min-height: 0;
+    background-color: var(--json-tool-editor-bg);
+    border-top: none;
+    border-bottom: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: background-color 160ms ease;
+}
+
+.monaco-editor-instance {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
+/* 预览区的右边界由 CSS 跟随窗口，而不是等待 Monaco 重排固定像素宽度。
+   滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right 约束右边界；
+   内容、缩略图和滚动范围仍由原有 layout API 更新。仅影响普通预览编辑器。 */
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor),
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard) {
+    width: 100% !important;
+}
+
+.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
+    right: 0;
+    width: auto !important;
+}
+
+/* Monaco 默认将滑块单独提升为 3D 图层。预览宽度随 CSS 更新时，让这块
+   小面积的滑块与轨道一起绘制，避免快速缩放窗口时独立图层位置滞后。
+   仅移除零位移的图层提示，滑块尺寸、位置与拖动仍由 Monaco 管理。 */
+.editor-panel-output :deep(.editor-scrollable > .scrollbar.vertical > .slider) {
+    transform: none !important;
+    contain: none !important;
+}
+
+/* Status bar base, error navigation, and restore button rules live in ./statusBar.css */
+.editor-status-bar--output {
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.editor-loading {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--json-tool-surface, #ffffff);
+    z-index: 1;
+}
+
+.loading-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+    animation: rotate 1.5s linear infinite;
+}
+
+@keyframes rotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.monaco-editor-instance {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    /* 添加相对定位 */
+}
+
+.transfer-button {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    transform: translate(-50%, 0);
+    background-color: var(--json-tool-transfer-bg, #e4e7ed);
+    color: var(--json-tool-transfer-fg, #409eff);
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.transfer-button svg {
+    width: 18px;
+    height: 18px;
+    color: inherit;
+    display: block;
+}
+}
+
+@layer roles {
+/* Keep panel action buttons free of button-wide transitions or +button margin even above Element/theme skins. */
+.panel-actions :deep(.el-button),
+.panel-actions :deep(.el-button *),
+.panel-actions :deep(.el-button span) {
+    transition: none;
+    animation: none;
+}
+
+.panel-actions :deep(.el-button + .el-button) {
+    margin-left: 0;
+}
+}

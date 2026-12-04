@@ -1,11 +1,11 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { monacoApi } from '../utils/monacoRuntime';
+import { monacoApi } from '../utils/monaco/monacoRuntime';
 import {
     findJsonFoldingSummaryIndexAtOrBefore,
     getJsonFoldingSummaryByIndex,
     type JsonFoldingSummary,
     type JsonFoldingSummaryIndex,
-} from '../utils/foldingInfo';
+} from '../utils/monaco/foldingInfo';
 
 const FOLDING_INFO_LOOK_BEHIND_LINES = 20;
 const FOLDING_INFO_VISIBLE_LINE_BUFFER = 50;

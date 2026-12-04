@@ -3,11 +3,20 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { transform } from 'esbuild';
 
-// Run selected real script-setup declarations, supplying external dependencies explicitly.
+// Run selected real declarations from a Vue SFC (<script setup>) or controller TS module, supplying external dependencies explicitly.
 export async function vueDeclarations(file, names, globals = {}) {
-    const source = readFileSync(file, 'utf8').split('<script setup lang="ts">')[1].split('</script>')[0];
+    const raw = readFileSync(file, 'utf8');
+    const source = file.endsWith('.vue') ? raw.split('<script setup lang="ts">')[1].split('</script>')[0] : raw;
     const tree = ts.createSourceFile(file + '.ts', source, ts.ScriptTarget.Latest, true);
-    const selected = tree.statements.filter(node => {
+    const statements = [];
+    for (const node of tree.statements) {
+        if (ts.isFunctionDeclaration(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) && node.body) {
+            statements.push(...node.body.statements);
+        } else {
+            statements.push(node);
+        }
+    }
+    const selected = statements.filter(node => {
         if (ts.isVariableStatement(node)) return node.declarationList.declarations.some(declaration => names.includes(declaration.name.getText(tree)));
         return ts.isFunctionDeclaration(node) && names.includes(node.name?.text);
     });

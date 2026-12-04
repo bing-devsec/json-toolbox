@@ -5,7 +5,7 @@ import { load as loadYaml } from 'js-yaml';
 
 const built = await build({
     stdin: { contents: `
-        export { convertToGo, convertToYAML, convertToXML, convertToTOML } from './src/components/utils/jsonConvert';
+        export { convertToGo, convertToYAML, convertToXML, convertToTOML } from './src/components/utils/convert/jsonConvert';
         export { parseJsonInput, formatJsonInput } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
     `, resolveDir: process.cwd(), loader: 'ts' },

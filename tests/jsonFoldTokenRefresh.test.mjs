@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 // fixture supplies only editor events, layout geometry, and a tiny test grammar.
 const bundled = await build({
     stdin: { contents: `
-        export { setupLargeEditorFoldTokenRefresh } from './src/components/utils/largeEditorFoldTokens';
+        export { setupLargeEditorFoldTokenRefresh } from './src/components/utils/monaco/largeEditorFoldTokens';
         export { AttachedViews, AttachedViewHandler } from 'monaco-editor/esm/vs/editor/common/model/tokens.js';
         export { TokenizerWithStateStoreAndTextModel } from 'monaco-editor/esm/vs/editor/common/model/textModelTokens.js';
         export { ContiguousMultilineTokensBuilder } from 'monaco-editor/esm/vs/editor/common/tokens/contiguousMultilineTokensBuilder.js';

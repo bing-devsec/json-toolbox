@@ -1,15 +1,38 @@
-/* Shared non-default foundation. :is() retains the original body+attribute
-   specificity; each theme's material and controls load after this stylesheet. */
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) {
+/* Shared non-default foundation. :is() retains the original class+attribute
+   specificity; controlContract.css and each theme's base/controls load after this
+   layer cleanly by cascade order. */
+@layer themes-foundation {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) {
     color: var(--json-tool-text);
     background: var(--json-tool-bg);
+    --json-tool-hover-bg: var(--dialog-card-hover-bg, var(--json-tool-surface-soft));
+    --json-tool-hover-border: var(--dialog-card-hover-border, var(--json-tool-border-strong));
+    --json-tool-accent-soft-bg: var(--theme-selected);
+    --json-tool-accent-soft-fg: var(--theme-accent);
+    --json-tool-accent-soft-border: color-mix(in srgb, var(--theme-accent) 42%, var(--json-tool-border));
+    --json-tool-code-bg: var(--dialog-code-bg, var(--json-tool-surface-soft));
+    --json-tool-danger-soft-bg: color-mix(in srgb, var(--theme-danger) 12%, var(--json-tool-surface));
+    --json-tool-danger-soft-hover-bg: color-mix(in srgb, var(--theme-danger) 20%, var(--json-tool-surface));
+    --json-tool-danger-soft-active-bg: color-mix(in srgb, var(--theme-danger) 28%, var(--json-tool-surface));
+    --json-tool-danger-soft-border: color-mix(in srgb, var(--theme-danger) 42%, var(--json-tool-border));
 }
 body:is([data-interface-style="ide"], [data-interface-style="paper"]) { --theme-on-accent: #ffffff; }
 body:is([data-interface-style="ide"], [data-interface-style="paper"]).json-tool-theme-dark { --theme-on-accent: #17202e; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.el-dialog, .el-message-box, .el-popper, .el-notification, .el-message) {
-    background: var(--json-tool-surface) !important;
-    color: var(--json-tool-text) !important;
-    border-color: var(--json-tool-border) !important;
+
+@media (prefers-reduced-motion: reduce) {
+    body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.json-tool-root, .json-tool-container, .el-button, .appearance-style-card) {
+        transition: none;
+    }
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button-group > .el-button { border-radius: 0; }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button-group > .el-button:first-child { border-radius: var(--theme-radius) 0 0 var(--theme-radius); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button-group > .el-button:last-child { border-radius: 0 var(--theme-radius) var(--theme-radius) 0; }
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-dialog, .el-message-box, .el-popper, .el-notification, .el-message) {
+    background: var(--json-tool-surface);
+    color: var(--json-tool-text);
+    border-color: var(--json-tool-border);
     border-radius: var(--theme-radius);
     --el-bg-color-overlay: var(--json-tool-surface);
     --el-fill-color-blank: var(--json-tool-surface);
@@ -22,48 +45,52 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --el-color-primary: var(--theme-accent);
     --el-color-primary-light-9: var(--theme-selected);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) {
-    background: var(--theme-header) !important;
-    border-color: var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.tool-bar-wrapper, .panel-header, .archive-sidebar-header) {
+    background: var(--theme-header);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.el-button, .el-select__wrapper, .el-input__wrapper, .el-textarea__inner) {
-    background: var(--json-tool-surface) !important;
-    color: var(--json-tool-text) !important;
-    border-color: var(--json-tool-border) !important;
-    border-radius: var(--theme-radius) !important;
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .editor-status-bar {
+    background: var(--json-tool-surface-status, var(--theme-header));
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text-muted, var(--json-tool-text));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .el-select__wrapper, .el-input__wrapper, .el-textarea__inner) {
+    background: var(--json-tool-surface);
+    color: var(--json-tool-text);
+    border-color: var(--json-tool-border);
+    border-radius: var(--theme-radius);
     --el-input-text-color: var(--json-tool-text);
     --el-select-input-color: var(--json-tool-text);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-button:not(.is-disabled):hover {
-    background: var(--theme-selected) !important; border-color: var(--theme-accent) !important;
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button:not(.is-disabled):hover {
+    background: var(--theme-selected); border-color: var(--theme-accent);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-button--primary {
-    background: var(--theme-accent) !important; color: var(--theme-on-accent) !important;
-    border-color: var(--theme-accent) !important;
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button--primary {
+    background: var(--theme-accent); color: var(--theme-on-accent);
+    border-color: var(--theme-accent);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-button--primary:not(.is-disabled):hover {
-    background: var(--theme-accent) !important; filter: brightness(1.08);
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button--primary:not(.is-disabled):hover {
+    background: var(--theme-accent); filter: brightness(1.08);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-button.is-disabled { opacity: .5; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.el-dialog__title, .el-message-box__title, .dialog-title-with-close, .switch-card-title, .settings-subsection-title, .el-checkbox__label, .el-radio__label, .el-select__selected-item, .el-dropdown-menu__item) { color: var(--json-tool-text) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.switch-card-desc, .el-dialog__body, .el-message-box__content) { color: var(--json-tool-text-muted) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.el-collapse-item__header, .el-collapse-item__wrap, .el-collapse-item__content, .switch-card, .el-dropdown-menu) {
-    background: var(--json-tool-surface) !important;
-    color: var(--json-tool-text) !important;
-    border-color: var(--json-tool-border) !important;
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.is-disabled { opacity: .5; }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-dialog__title, .el-message-box__title, .dialog-title, .dialog-title-with-close, .switch-card-title, .settings-subsection-title, .el-checkbox__label, .el-radio__label, .el-select__selected-item, .el-dropdown-menu__item) { color: var(--json-tool-text); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.switch-card-desc, .el-dialog__body, .el-message-box__content) { color: var(--json-tool-text-muted); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-collapse-item__header, .el-collapse-item__wrap, .el-collapse-item__content, .switch-card, .el-dropdown-menu) {
+    background: var(--json-tool-surface);
+    color: var(--json-tool-text);
+    border-color: var(--json-tool-border);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) :is(.switch-card:hover, .el-collapse-item__header:hover, .el-dropdown-menu__item:hover, .el-select-dropdown__item.is-hovering) { background: var(--theme-selected) !important; }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.switch-card:hover, .el-collapse-item__header:hover, .el-dropdown-menu__item:hover, .el-select-dropdown__item.is-hovering) { background: var(--theme-selected); }
 
 /* Feedback keeps data semantics while following the theme surface. */
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message.el-message { background-color: var(--json-tool-surface) !important; border-color: var(--json-tool-border) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message.el-message--success { --el-message-bg-color: color-mix(in srgb, var(--theme-success) 14%, var(--json-tool-surface)); --el-message-text-color: var(--theme-success); background-color: var(--el-message-bg-color) !important; border-color: color-mix(in srgb, var(--theme-success) 40%, var(--json-tool-border)) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message--success .el-message__content { color: var(--theme-success) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message.el-message--warning { --el-message-bg-color: color-mix(in srgb, var(--theme-warning) 16%, var(--json-tool-surface)); --el-message-text-color: var(--theme-warning); background-color: var(--el-message-bg-color) !important; border-color: color-mix(in srgb, var(--theme-warning) 40%, var(--json-tool-border)) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message--warning .el-message__content { color: var(--theme-warning) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message.el-message--error { --el-message-bg-color: color-mix(in srgb, var(--theme-danger) 14%, var(--json-tool-surface)); --el-message-text-color: var(--theme-danger); background-color: var(--el-message-bg-color) !important; border-color: color-mix(in srgb, var(--theme-danger) 40%, var(--json-tool-border)) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message--error .el-message__content { color: var(--theme-danger) !important; }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message.el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="retro"], [data-interface-style="paper"]) .el-message--info .el-message__content { color: var(--json-tool-text-muted) !important; }
-
-/* First-use guide follows theme surfaces in dark mode. */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message { background-color: var(--json-tool-surface); border-color: var(--json-tool-border); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--success { --el-message-bg-color: color-mix(in srgb, var(--theme-success) 14%, var(--json-tool-surface)); --el-message-text-color: var(--theme-success); background-color: var(--el-message-bg-color); border-color: color-mix(in srgb, var(--theme-success) 40%, var(--json-tool-border)); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--success .el-message__content { color: var(--theme-success); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--warning { --el-message-bg-color: color-mix(in srgb, var(--theme-warning) 16%, var(--json-tool-surface)); --el-message-text-color: var(--theme-warning); background-color: var(--el-message-bg-color); border-color: color-mix(in srgb, var(--theme-warning) 40%, var(--json-tool-border)); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--warning .el-message__content { color: var(--theme-warning); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--error { --el-message-bg-color: color-mix(in srgb, var(--theme-danger) 14%, var(--json-tool-surface)); --el-message-text-color: var(--theme-danger); background-color: var(--el-message-bg-color); border-color: color-mix(in srgb, var(--theme-danger) 40%, var(--json-tool-border)); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--error .el-message__content { color: var(--theme-danger); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--info .el-message__content { color: var(--json-tool-text-muted); }
+}

@@ -9,9 +9,9 @@ const bundle = (contents, plugins = []) => build({
     bundle: true, platform: 'node', format: 'cjs', write: false, plugins, external: ['vue'],
 });
 const pureBundle = await bundle(`
-    export * from './src/components/utils/jsonLevelAnalysis';
+    export * from './src/components/utils/sort/jsonLevelAnalysis';
     export { parseJsonInput } from './src/components/utils/jsonEngine/service';
-    export { calculateMaxLevel } from './src/components/utils/jsonStructure';`);
+    export { calculateMaxLevel } from './src/components/utils/sort/jsonStructure';`);
 const pureModule = { exports: {} };
 runInNewContext(pureBundle.outputFiles[0].text, { module: pureModule, exports: pureModule.exports, TextDecoder, TextEncoder });
 const api = pureModule.exports;

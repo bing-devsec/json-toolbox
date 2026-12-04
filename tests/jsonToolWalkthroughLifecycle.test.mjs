@@ -8,11 +8,11 @@ import { parse, compileScript } from '@vue/compiler-sfc';
 import * as vue from 'vue';
 
 const flush = async () => { for (let i = 0; i < 10; i++) await vue.nextTick(); };
-const componentPath = 'src/components/JsonToolWalkthrough.vue';
+const componentPath = 'src/components/dialogs/JsonToolWalkthrough.vue';
 const { descriptor } = parse(await readFile(componentPath, 'utf8'), { filename: componentPath });
 const compiled = compileScript(descriptor, { id: 'walkthrough-lifecycle-test' });
 const bundle = await build({
-    stdin: { contents: compiled.content, loader: 'ts', resolveDir: resolve('src/components') },
+    stdin: { contents: compiled.content, loader: 'ts', resolveDir: resolve('src/components/dialogs') },
     bundle: true, write: false, format: 'cjs', platform: 'node', external: ['vue'],
     plugins: [{ name: 'overlay-target', setup(builder) {
         builder.onResolve({ filter: /themes\/overlayTarget$/ }, () => ({ path: 'overlay-target', namespace: 'fixture' }));

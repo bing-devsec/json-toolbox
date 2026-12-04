@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
-import { FIRST_USE_SAMPLE_JSON_ZH, FIRST_USE_SAMPLE_JSON_EN, getFirstUseSampleJson } from '../src/components/utils/firstUseSampleJson.ts';
+import { FIRST_USE_SAMPLE_JSON_ZH, FIRST_USE_SAMPLE_JSON_EN, getFirstUseSampleJson } from '../src/components/utils/walkthrough/firstUseSampleJson.ts';
 import { getRecursiveUnescapeSampleJson } from './fixtures/recursiveUnescapeSample.ts';
 import { getFirstUseRegressionSampleJson } from './fixtures/firstUseRegressionSample.ts';
 
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/index.ts');
-const { unescapeJsonText } = await bundleModule('src/components/utils/jsonUnescape.ts');
+const { unescapeJsonText } = await bundleModule('src/components/utils/convert/jsonUnescape.ts');
 const users = [
     { id: 3, name: 'Charlie', score: 88.5, tags: ['json', 'json5', 'comment'], extra: null },
     { id: 1, name: 'Alice', score: 100, tags: ['alpha', 'beta'], extra: null },

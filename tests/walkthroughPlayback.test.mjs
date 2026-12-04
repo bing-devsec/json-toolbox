@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
 const bundle = await build({
-    entryPoints: ['src/components/utils/walkthroughPlayback.ts'],
+    entryPoints: ['src/components/utils/walkthrough/walkthroughPlayback.ts'],
     bundle: true, write: false, format: 'cjs', platform: 'node',
 });
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };

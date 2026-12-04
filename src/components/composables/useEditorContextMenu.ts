@@ -9,12 +9,12 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 import { onBeforeUnmount, type Ref } from 'vue';
-import { captureEditorSnapshot } from '../utils/editorSnapshot';
+import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { runCancellableExtractionPrompt } from '../utils/cancellableExtractionPrompt';
 
 import type { SettingsTxt } from '../utils/i18n';
-import { sortJsonArrayByCanonicalKey } from '../utils/jsonDiffSort';
-import { sortStringLines, type SortMethod, type SortOrder } from '../utils/jsonSort';
+import { sortJsonArrayByCanonicalKey } from '../utils/sort/jsonDiffSort';
+import { sortStringLines, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
 
 type Base64Module = typeof import('js-base64');
 

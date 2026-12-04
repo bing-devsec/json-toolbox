@@ -4,8 +4,11 @@ import { readFileSync } from 'node:fs';
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 
-const file = 'src/components/JsonToolWorkbench.vue';
-const source = readFileSync(file, 'utf8');
+const file = 'src/components/workbench/useWorkbenchActions.ts';
+const paneFile = 'src/components/workbench/JsonToolNormalPane.vue';
+const source = readFileSync(paneFile, 'utf8');
+const normalCss = readFileSync('src/components/workbench/styles/normalPane.css', 'utf8');
+const workbenchShell = readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
 const declarations = ['inputFilePicker', 'openInputFilePicker', 'handleFileUpload'];
 async function fixture(process = async () => {}) {
     const ctx = { ref: value => ({ value }), repair: { repairing: { value: false } }, isTabPageClosing: { value: false }, processInputFileUpload: process };
@@ -81,10 +84,10 @@ test('actual change adapter resets the input even when processing rejects', asyn
 });
 
 test('real workbench template compiles with a native single-file input and the existing styled keyboard button', () => {
-    const { descriptor, errors } = parse(source, { filename: file });
+    const { descriptor, errors } = parse(source, { filename: paneFile });
     assert.deepEqual(errors, []);
     const script = compileScript(descriptor, { id: 'file-picker-test' });
-    const result = compileTemplate({ source: descriptor.template.content, filename: file, id: 'file-picker-test', compilerOptions: { bindingMetadata: script.bindings } });
+    const result = compileTemplate({ source: descriptor.template.content, filename: paneFile, id: 'file-picker-test', compilerOptions: { bindingMetadata: script.bindings } });
     assert.deepEqual(result.errors, []);
     const inputs = [];
     const buttons = [];
@@ -108,6 +111,6 @@ test('real workbench template compiles with a native single-file input and the e
     const button = buttons.find(node => node.props.some(prop => prop.type === 7 && prop.arg?.content === 'click' && prop.exp?.content === 'openInputFilePicker'));
     assert.ok(button, 'native ElButton click handles mouse, Enter and Space');
     assert.ok(button.props.some(prop => prop.type === 7 && prop.arg?.content === 'disabled' && prop.exp?.content === 'repair.repairing.value'));
-    assert.match(source, /\.json-file-picker\s*\{\s*display: inline-flex;\s*align-items: center;\s*justify-content: center;/);
-    assert.doesNotMatch(descriptor.scriptSetup.content, /\bElUpload\b|\bUploadFile\b|element-plus\/es\/components\/upload/);
+    assert.match(normalCss, /\.json-file-picker\s*\{\s*display: inline-flex;\s*align-items: center;\s*justify-content: center;/);
+    assert.doesNotMatch(descriptor.scriptSetup.content + '\n' + workbenchShell, /\bElUpload\b|\bUploadFile\b|element-plus\/es\/components\/upload/);
 });

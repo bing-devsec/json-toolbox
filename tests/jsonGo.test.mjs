@@ -10,7 +10,7 @@ import { goQualityGoals } from './fixtures/jsonGoQuality.mjs';
 
 const bundled = await build({
     stdin: { contents: `
-        export * from './src/components/utils/jsonConvert';
+        export * from './src/components/utils/convert/jsonConvert';
         export { parseJsonInput } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
     `, resolveDir: process.cwd(), loader: 'ts' },

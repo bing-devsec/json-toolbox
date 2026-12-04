@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { parseTree, visit } from 'jsonc-parser';
-import { findJsonStringRangeByPrefix } from '../src/components/utils/jsonStringHitTest.ts';
+import { findJsonStringRangeByPrefix } from '../src/components/utils/monaco/jsonStringHitTest.ts';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 
-const workbench = 'src/components/JsonToolWorkbench.vue';
+const workbench = 'src/components/workbench/useWorkbenchEditors.ts';
 const names = ['findStringRangeByAst', 'findStringRangeByScan', 'findStringRange'];
 const globals = { parseTree, monacoApi: { Range: api.Range }, findJsonStringRangeByPrefix };
 const actual = await vueDeclarations(workbench, names, globals);
@@ -20,7 +20,7 @@ const rangeOffsets = (model, range) => range && {
 };
 
 test('bounded local gate never starts a second parse for numeric/boolean/null hits or long minified lines', async () => {
-    const source = readFileSync('src/components/utils/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
+    const source = readFileSync('src/components/utils/monaco/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
     const { code } = await transform(source, { loader: 'ts', format: 'cjs' });
     const module = { exports: {} };
     runInNewContext(code, { module, exports: module.exports, visit: () => assert.fail('gate must not start a prefix parse') });
@@ -59,7 +59,7 @@ test('prefix budget preserves complete boundary tokens and falls back for crossi
             assert.deepEqual(actual.findStringRangeByAst(model, position), baseline.findStringRangeByAst(model, position));
         } finally { model.dispose(); }
     }
-    const source = readFileSync('src/components/utils/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
+    const source = readFileSync('src/components/utils/monaco/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
     const { code } = await transform(source, { loader: 'ts', format: 'cjs' });
     const module = { exports: {} }, scannedLengths = [];
     runInNewContext(code, { module, exports: module.exports, visit: (text, ...args) => {
@@ -209,6 +209,7 @@ test('existing double-click selects/copies exact UTF-16 source text on its origi
     const Position = class { constructor(lineNumber, column) { this.lineNumber = lineNumber; this.column = column; } };
     const runtime = await vueDeclarations(workbench, [...names, 'setupDoubleClickSelectString'], {
         ...globals, monacoApi: { Range: api.Range, Position },
+        settingsTxt: { value: { msgStringCopied: 'copied' } },
         setTimeout: (callback, delay) => pending.push({ callback, delay }),
         copyToClipboard: value => copied.push(value), showMessageSuccess: value => messages.push(value),
     });

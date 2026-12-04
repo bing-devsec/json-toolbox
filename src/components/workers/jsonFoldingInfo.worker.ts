@@ -1,4 +1,4 @@
-import { buildJsonFoldingSummaryIndex } from '../utils/foldingInfo';
+import { buildJsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
 
 interface FoldingInfoRequest {
     id: number;

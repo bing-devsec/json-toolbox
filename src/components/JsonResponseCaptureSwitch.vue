@@ -64,9 +64,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+@layer dialogs {
 .switch-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .switch-card-toggle { flex-shrink: 0; }
-.switch-card-title { font-size: 14px; font-weight: 600; color: #303133; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.switch-card-title { font-size: 14px; font-weight: 600; color: var(--json-tool-text, #303133); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .switch-card-desc { font-size: 12px; color: var(--json-tool-text-muted, #606266); line-height: 1.55; display: block; white-space: normal; overflow-wrap: anywhere; min-height: calc(12px * 1.55 * 2); }
 .capture-error { font-size: 12px; line-height: 1.55; color: var(--el-color-danger, #f56c6c); overflow-wrap: anywhere; }
+}
 </style>

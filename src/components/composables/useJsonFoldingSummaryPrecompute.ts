@@ -1,6 +1,6 @@
 import { onBeforeUnmount } from 'vue';
 import JsonFoldingInfoWorker from '../workers/jsonFoldingInfo.worker?worker';
-import { buildJsonFoldingSummaryIndex, createEmptyJsonFoldingSummaryIndex, type JsonFoldingSummaryIndex } from '../utils/foldingInfo';
+import { buildJsonFoldingSummaryIndex, createEmptyJsonFoldingSummaryIndex, type JsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
 
 const FOLDING_PRECOMPUTE_MAX_CHARS = 256 * 1024 * 1024;
 const FOLDING_INFO_WORKER_MIN_CHARS = 10 * 1024 * 1024;

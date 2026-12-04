@@ -346,7 +346,7 @@ test('real JSON Worker entry preserves foreign API, diagnostics, completion, hov
 });
 
 test('actual runtime import graph excludes every native diff caller but retains all product contribution and fallback paths', async () => {
-    const contents = "export * from './src/components/utils/monacoRuntimeImpl.ts'; export * from './src/components/composables/useMonacoLanguageRegistry.ts';";
+    const contents = "export * from './src/components/utils/monaco/monacoRuntimeImpl.ts'; export * from './src/components/composables/useMonacoLanguageRegistry.ts';";
     const result = await build({
         stdin: { contents, resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'browser', metafile: true,
         loader: { '.css': 'empty', '.ttf': 'empty' }, external: ['vue'],

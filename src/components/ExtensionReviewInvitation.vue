@@ -121,6 +121,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@layer dialogs {
 .review-invitation { position: fixed; right: 16px; bottom: 44px; z-index: 1800; width: min(370px, calc(100vw - 32px)); box-sizing: border-box; padding: 18px; border: 1px solid var(--el-border-color, #dcdfe6); border-radius: 5px; background: var(--el-bg-color, #fff); color: var(--el-text-color-primary, #303133); box-shadow: 0 5px 22px rgb(0 0 0 / 13%); font-size: 13px; line-height: 1.6; }
 .review-heading { display: flex; align-items: center; gap: 9px; padding-right: 20px; }
 .review-heading h2 { font-size: 14px; line-height: 1.5; margin: 0; font-weight: 600; }
@@ -137,4 +138,5 @@ onBeforeUnmount(() => {
 .review-close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .review-invitation p.review-error { margin: 10px 0 0; color: var(--el-color-danger, #f56c6c); font-size: 12px; }
 @media (max-height: 400px) { .review-invitation { bottom: 12px; padding: 12px; } }
+}
 </style>

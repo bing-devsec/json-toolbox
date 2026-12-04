@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { detectIllegalEscapes } = await bundleModule('src/components/utils/jsonStructure.ts');
+const { detectIllegalEscapes } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
 const jsonCheck = source => detectIllegalEscapes(source, 'json');
 
 const comments = [

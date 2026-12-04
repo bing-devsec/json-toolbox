@@ -5,7 +5,7 @@ import { transform } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
 // Execute the real workbench lifecycle and mode state machine, not a mirrored implementation.
-const workbench = readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
+const workbench = readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
 const mode = readFileSync('src/components/composables/useDiffMode.ts', 'utf8').replace(/^import[\s\S]*?;\n/gm, '');
 const lifecycle = workbench.slice(workbench.indexOf('const getOutputEditorLanguage ='), workbench.indexOf('// ==================== Diff 模式 composable'));
 const state = workbench.slice(workbench.indexOf('let normalModeInputSnapshot ='), workbench.indexOf('// ==================== Tab/Storage'));
@@ -13,7 +13,7 @@ const code = (await transform(`${mode}\n${state}\n${lifecycle}\n
 const diffMode = useDiffMode({ isFullscreen: ref(false), isTabPageClosing, cacheNormalEditorsState, destroyNormalEditors, restoreNormalEditors });
 globalThis.api = { diffMode, cacheNormalEditorsState, restoreNormalEditors,
     snapshots: () => [normalModeInputSnapshot, normalModeOutputSnapshot],
-    editors: () => [inputEditor, outputEditor],
+    editors: () => [runtime.inputEditor, runtime.outputEditor],
 };`, { loader: 'ts', format: 'cjs' })).code;
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
@@ -35,6 +35,7 @@ function fixture(localeTransitionState) {
         useDiffEditors: () => new Proxy({ diffDraftLeftText: ref(''), diffDraftRightText: ref(''), diffCount: ref(0), activeDiffIndex: ref(0) }, { get: (target, key) => target[key] ?? (() => {}) }),
     };
     for (const name of ['configureInputEditor', 'configureOutputEditor', 'initializeEditorLayout', 'setupResizeObservers', 'refreshInputEditorErrors', 'updateLineNumberWidth', 'updateEditorHeight', 'refreshEditorStatus']) context[name] = () => {};
+    context.runtime = context;
     runInNewContext(code, context);
     return { ...context.api, context, calls, loads, ticks, hooks, async languages(start = 0, fail = false) { loads.slice(start).forEach(d => fail ? d.reject(Error('offline')) : d.resolve()); await flush(); }, async tick() { while (ticks.length) { const item = ticks.shift(); if (typeof item === 'function') item(); else item?.resolve(); } await flush(); } };
 }

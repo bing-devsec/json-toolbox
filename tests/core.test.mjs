@@ -12,9 +12,9 @@ const bundle = path.join(directory, 'core.mjs');
 await build({
     stdin: {
         contents: `export * from './src/components/utils/jsonEngine/index.ts';
-export * from './src/components/utils/jsonSort.ts';
-export * from './src/components/utils/jsonConvert.ts';
-export * from './src/components/utils/diffEngine.ts';`,
+export * from './src/components/utils/sort/jsonSort.ts';
+export * from './src/components/utils/convert/jsonConvert.ts';
+export * from './src/components/utils/diff/diffEngine.ts';`,
         resolveDir: process.cwd(), loader: 'ts',
     },
     bundle: true, platform: 'browser', format: 'esm', outfile: bundle,

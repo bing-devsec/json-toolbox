@@ -28,11 +28,11 @@ function run(stored) {
 }
 
 test('stored appearance is applied before the workbench renders', () => {
-    const result = run(JSON.stringify({ interfaceStyle: 'retro', themeMode: 'dark' }));
-    assert.equal(result.body.dataset.interfaceStyle, 'retro');
+    const result = run(JSON.stringify({ interfaceStyle: 'brutal', themeMode: 'dark' }));
+    assert.equal(result.body.dataset.interfaceStyle, 'brutal');
     assert.equal(result.classes.get('json-tool-theme-dark'), true);
-    assert.equal(result.variables.get('--json-tool-surface'), '#1b2d42');
-    assert.equal(result.variables.get('--theme-accent'), '#a9d0ff');
+    assert.equal(result.variables.get('--json-tool-surface'), '#21211e');
+    assert.equal(result.variables.get('--theme-accent'), '#8fd4ae');
     assert.equal([...result.variables.keys()].some(key => key.startsWith('--glass-')), false);
 });
 

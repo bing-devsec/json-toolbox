@@ -6,8 +6,8 @@ import { runInNewContext } from 'node:vm';
 
 const bundled = await build({
     stdin: { contents: `
-        export { optimizeLargeEditorVisibleRendering } from './src/components/utils/largeEditorVisibleRendering';
-        export { ChunkedLineSums } from './src/components/utils/chunkedLineSums';
+        export { optimizeLargeEditorVisibleRendering } from './src/components/utils/monaco/largeEditorVisibleRendering';
+        export { ChunkedLineSums } from './src/components/utils/monaco/chunkedLineSums';
         export { createModelLineProjection } from 'monaco-editor/esm/vs/editor/common/viewModel/modelLineProjection.js';
         export { ModelLineProjectionData } from 'monaco-editor/esm/vs/editor/common/modelLineProjectionData.js';
         export { GuidesTextModelPart } from 'monaco-editor/esm/vs/editor/common/model/guidesTextModelPart.js';

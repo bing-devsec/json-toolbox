@@ -1,0 +1,45 @@
+/* Shared layout for card-based settings. Theme files continue to own colors. */
+@layer dialogs {
+.el-dialog.settings-dialog-wrapper,
+.el-dialog.settings-dialog-wrapper *,
+.el-dialog.settings-dialog-wrapper *::before,
+.el-dialog.settings-dialog-wrapper *::after {
+    box-sizing: border-box;
+}
+.el-dialog.settings-dialog-wrapper {
+    display: flex; flex-direction: column; max-width: calc(100vw - 32px);
+    /* Align the dialog top with the editor header boundary (toolbar height 43px). */
+    max-height: calc(100dvh - 67px); margin: 43px auto 24px;
+}
+.el-dialog.settings-dialog-wrapper > :is(.el-dialog__header, .el-dialog__footer) { flex: 0 0 auto; }
+.el-dialog.settings-dialog-wrapper > .el-dialog__header {
+    padding: 12px 20px;
+}
+.el-dialog.settings-dialog-wrapper > .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 20px;
+    overflow-y: auto;
+}
+.el-dialog.settings-dialog-wrapper > .el-dialog__footer {
+    padding: 12px 20px 16px;
+}
+/* Reserve a real flex column for the title and a fixed slot for the arrow. */
+.el-dialog.settings-dialog-wrapper .el-collapse-item__title {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+.el-dialog.settings-dialog-wrapper .settings-collapse-title { width: 100%; min-width: 0; }
+.el-dialog.settings-dialog-wrapper .settings-collapse-title > .el-icon { flex-shrink: 0; }
+.el-dialog.settings-dialog-wrapper .el-collapse-item__arrow { flex: 0 0 16px; margin: 0; }
+.el-dialog.settings-dialog-wrapper .settings-section-current {
+    margin-left: auto; margin-right: 0; min-width: 0; max-width: 50%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px; font-weight: 400;
+    color: var(--json-tool-text-muted, var(--el-text-color-secondary));
+}
+
+.el-dialog.settings-dialog-wrapper .interface-settings-content { display: grid; gap: 20px; }
+.el-dialog.settings-dialog-wrapper .toolbar-settings-options { container-type: inline-size; }
+.el-dialog.settings-dialog-wrapper .appearance-settings { margin: 0; }
+}

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
-const { repairJsonWithContext } = await bundleModule('src/components/utils/contextualRepair/parser.ts');
-const { applyRepairEdits } = await bundleModule('src/components/utils/contextualRepair/edits.ts');
+const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
+const { applyRepairEdits } = await bundleModule('src/components/utils/repair/contextualRepair/edits.ts');
 
 const input = String.raw`{
   "request": {

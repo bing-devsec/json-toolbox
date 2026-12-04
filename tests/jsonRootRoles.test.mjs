@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const body = await readFile(new URL('./fixtures/jsonRepairPrimaryRoot.txt', import.meta.url), 'utf8');
 const full = JSON.parse(formatJsonInput(body.replace('\n  enabled:', ',\n  enabled:'), options).formatted);

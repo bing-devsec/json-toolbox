@@ -7,10 +7,11 @@ import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 // Exercise collision registration directly without adding a production export.
 const utils = new URL('../src/components/utils/', import.meta.url);
-const source = await readFile(new URL('jsonUnescape.ts', utils), 'utf8');
-const built = await build({stdin: {contents: source + '\nexport { registerParsedEscapes, stringifyJsonValue };', loader: 'ts', resolveDir: fileURLToPath(utils)}, bundle: true, write: false, platform: 'node', format: 'esm'});
+const convertUtils = new URL('convert/', utils);
+const source = await readFile(new URL('jsonUnescape.ts', convertUtils), 'utf8');
+const built = await build({stdin: {contents: source + '\nexport { registerParsedEscapes, stringifyJsonValue };', loader: 'ts', resolveDir: fileURLToPath(convertUtils)}, bundle: true, write: false, platform: 'node', format: 'esm'});
 const {registerParsedEscapes, stringifyJsonValue, unescapeJsonText} = await import('data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64'));
-const sort = await bundleModule('src/components/utils/jsonSort.ts');
+const sort = await bundleModule('src/components/utils/sort/jsonSort.ts');
 const options = {recursive: true, indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true};
 const token = n => '\uE000' + '\uE900'.repeat(12) + String.fromCharCode(0xea00 + n);
 const firstAllocation = '\uE000' + '\uE001'.repeat(13);

@@ -1,4 +1,7 @@
 /*! JetBrains Mono 2.304 — SIL OFL 1.1: /fonts/LICENSE.JetBrainsMono.txt */
+@layer reset, vendor, base, dialogs, workbench, themes-foundation, themes-contract, themes-variant, roles;
+@import './themes/default/workbench.css';
+
 @font-face {
     font-family: 'JetBrains Mono';
     src: url('../assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
@@ -6,68 +9,190 @@
     font-weight: 400;
     font-display: swap;
 }
-* { box-sizing: border-box; }
-/* Monaco's find buttons need a 16px content box plus 3px padding, as on Web.
-   The replace toggle keeps Monaco's explicit border-box sizing. */
-.monaco-editor .find-widget .button:not(.toggle) {
-    box-sizing: content-box;
+
+@layer reset {
+    *, *::before, *::after { box-sizing: border-box; }
+    .monaco-editor .find-widget .button:not(.toggle) { box-sizing: content-box; }
+    :root {
+        --json-tool-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+        --json-tool-font-code: 'JetBrains Mono', Menlo, Monaco, Consolas, 'Droid Sans Mono', 'Liberation Mono', 'Courier New', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', monospace;
+    }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html, body, #app { height: 100%; margin: 0; padding: 0; }
+    body {
+        margin: 0;
+        font: 14px/1.6 var(--json-tool-font-ui);
+        color: #303133;
+        background: #f0f2f5;
+        --el-font-family: var(--json-tool-font-ui);
+        font-family: var(--json-tool-font-ui);
+    }
+    h1, h2, h3, h4, h5, h6, p, ul, ol, pre { margin: 0; padding: 0; }
+    button, input, textarea, select { font: inherit; }
+    body :where(button, input, select, textarea) { font-family: var(--json-tool-font-ui); }
 }
-html, body, #app { width: 100%; height: 100%; margin: 0; }
+
+@layer base {
 body {
-    overflow: hidden;
-    background: #f0f2f5;
-    line-height: 1.6;
+    --json-tool-bg: #f0f2f5;
+    --json-tool-surface: #ffffff;
+    --json-tool-surface-soft: #f5f7fa;
+    --json-tool-surface-raised: #fafbfc;
+    --json-tool-surface-header: linear-gradient(to bottom, #fafbfc, #f6f8fa);
+    --json-tool-surface-status: linear-gradient(to bottom, #fafbfc, #f5f7fa);
+    --json-tool-border: #e4e7ed;
+    --json-tool-border-strong: #c0c4cc;
+    --json-tool-toolbar-border: rgba(160, 170, 180, 0.18);
+    --json-tool-text: #303133;
+    --json-tool-text-muted: #606266;
+    --json-tool-placeholder: #909399;
+    --json-tool-editor-bg: #ffffff;
+    --json-tool-current-line: rgba(103, 194, 58, 0.08);
+    --json-tool-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+    --json-tool-hover-bg: #f5f9ff;
+    --json-tool-hover-border: #c6e2ff;
+    --json-tool-accent-soft-bg: #ecf5ff;
+    --json-tool-accent-soft-fg: var(--theme-accent, #409eff);
+    --json-tool-accent-soft-border: #b3d8ff;
+    --json-tool-code-bg: #f4f4f5;
+    --json-tool-danger-soft-bg: #fef0f0;
+    --json-tool-danger-soft-hover-bg: #fde2e2;
+    --json-tool-danger-soft-active-bg: #fcdddd;
+    --json-tool-danger-soft-border: #fbc4c4;
+    --json-tool-input-bg: #ffffff;
+    --json-tool-input-border: #dcdfe6;
+    --json-tool-input-hover-border: #c0c4cc;
+    --json-tool-archive-hover: #f7faff;
+    --json-tool-archive-active: var(--el-color-primary-light-9, #ecf5ff);
+    --json-tool-archive-active-hover: var(--el-color-primary-light-8, #d9ecff);
+    --json-tool-archive-drag: #eef5ff;
+    --json-tool-archive-scrollbar: rgba(144, 147, 153, 0.42);
+    --json-tool-archive-scrollbar-hover: rgba(96, 98, 102, 0.58);
+    --json-tool-button-bg: #ffffff;
+    --json-tool-button-border: #dcdfe6;
+    --json-tool-button-text: #606266;
+    --json-tool-button-hover-bg: #f4f4f5;
+    --json-tool-button-hover-border: #c8c9cc;
+    --json-tool-button-disabled-bg: #f5f7fa;
+    --json-tool-button-disabled-border: #e4e7ed;
+    --json-tool-button-disabled-text: #a8abb2;
+    --toolbar-hover-bg: #79bbff;
+    --toolbar-hover-fg: #ffffff;
+    --toolbar-active-bg: #337ecc;
+    --toolbar-active-fg: #ffffff;
+    --toolbar-hover-shadow: none;
+    --toolbar-active-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+    --toolbar-active-transform: none;
+    --toolbar-border: #409eff;
+    --toolbar-divider: rgba(255, 255, 255, 0.5);
+    --json-tool-diff-nav-bg: rgba(244, 246, 248, 0.94);
+    --json-tool-diff-nav-border: rgba(205, 212, 220, 0.92);
+    --json-tool-diff-nav-divider: rgba(205, 212, 220, 0.92);
+    --json-tool-diff-nav-text: #4f5663;
+    --json-tool-diff-nav-status-bg: rgba(232, 237, 242, 0.96);
+    --json-tool-diff-nav-action-hover: rgba(234, 238, 243, 0.96);
+    --json-tool-diff-nav-action-active: rgba(224, 229, 236, 0.98);
+    --json-tool-diff-nav-action-disabled: rgba(159, 167, 178, 0.58);
+    --json-tool-theme-transition: background-color 120ms ease, color 100ms ease, border-color 120ms ease;
 }
-html {
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
+
+body[data-interface-style="default"].json-tool-theme-dark {
+    background: #181818;
+    color: #cccccc;
+    --json-tool-bg: #181818;
+    --json-tool-surface: #1f1f1f;
+    --json-tool-surface-soft: #181818;
+    --json-tool-surface-raised: #242424;
+    --json-tool-surface-header: linear-gradient(to bottom, #232323, #1f1f1f);
+    --json-tool-surface-status: linear-gradient(to bottom, #1f1f1f, #181818);
+    --json-tool-border: #2b2b2b;
+    --json-tool-border-strong: #3a3a3a;
+    --json-tool-toolbar-border: rgba(204, 204, 204, 0.12);
+    --json-tool-text: #cccccc;
+    --json-tool-text-muted: #9da0a6;
+    --json-tool-placeholder: #71717a;
+    --json-tool-editor-bg: #1e1e1e;
+    --json-tool-current-line: rgba(90, 97, 114, 0.34);
+    --json-tool-shadow: 0 2px 18px rgba(0, 0, 0, 0.32);
+    --json-tool-hover-bg: #2a2d35;
+    --json-tool-hover-border: #3a3a3a;
+    --json-tool-accent-soft-bg: #1d4f73;
+    --json-tool-accent-soft-fg: #e8f4ff;
+    --json-tool-accent-soft-border: #3478a5;
+    --json-tool-code-bg: #2d2f34;
+    --json-tool-danger-soft-bg: rgba(116, 51, 51, 0.32);
+    --json-tool-danger-soft-hover-bg: rgba(139, 60, 60, 0.62);
+    --json-tool-danger-soft-active-bg: rgba(95, 42, 42, 0.72);
+    --json-tool-danger-soft-border: rgba(149, 67, 67, 0.72);
+    --json-tool-input-bg: #252525;
+    --json-tool-input-border: #3a3a3a;
+    --json-tool-input-hover-border: #4a4a4a;
+    --json-tool-archive-hover: rgba(255, 255, 255, 0.06);
+    --json-tool-archive-active: rgba(64, 158, 255, 0.16);
+    --json-tool-archive-active-hover: rgba(64, 158, 255, 0.22);
+    --json-tool-archive-drag: rgba(255, 255, 255, 0.08);
+    --json-tool-archive-scrollbar: rgba(121, 121, 121, 0.45);
+    --json-tool-archive-scrollbar-hover: rgba(166, 166, 166, 0.62);
+    --json-tool-button-bg: #2a2a2a;
+    --json-tool-button-border: #3a3a3a;
+    --json-tool-button-text: #d4d4d4;
+    --json-tool-button-hover-bg: #333333;
+    --json-tool-button-hover-border: #4a4a4a;
+    --json-tool-button-disabled-bg: #242424;
+    --json-tool-button-disabled-border: #2f2f2f;
+    --json-tool-button-disabled-text: #6f6f6f;
+    --toolbar-hover-bg: #28658e;
+    --toolbar-hover-fg: #e8f4ff;
+    --toolbar-active-bg: #143a55;
+    --toolbar-active-fg: #e8f4ff;
+    --toolbar-hover-shadow: none;
+    --toolbar-active-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    --toolbar-active-transform: none;
+    --toolbar-border: #28658e;
+    --toolbar-divider: rgba(255, 255, 255, 0.28);
+    --json-tool-diff-nav-bg: rgba(40, 40, 40, 0.94);
+    --json-tool-diff-nav-border: rgba(72, 72, 72, 0.96);
+    --json-tool-diff-nav-divider: rgba(78, 78, 78, 0.96);
+    --json-tool-diff-nav-text: #b2b6bd;
+    --json-tool-diff-nav-status-bg: rgba(52, 52, 52, 0.98);
+    --json-tool-diff-nav-action-hover: rgba(55, 55, 55, 0.98);
+    --json-tool-diff-nav-action-active: rgba(64, 64, 64, 1);
+    --json-tool-diff-nav-action-disabled: rgba(120, 120, 120, 0.62);
 }
-/* 保留基础排版；字体平滑与当前 Web 端一致，交由浏览器默认渲染。 */
-body, th, td, button, input, select, textarea {
-    font-size: 14px;
-    color: #333;
-    font-family:
-        -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', STXihei, 'SimSun', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial',
-        sans-serif;
-    font-feature-settings: 'tnum';
-    font-variant-numeric: tabular-nums;
-}
-/* Default depth belongs to the workbench as a whole and to temporary overlays.
-   Docked panes share one plane, so their seams do not accumulate shadows. */
+
+/* Default depth belongs to the workbench as a whole and to temporary overlays. */
 body[data-interface-style="default"] .json-tool-container {
     box-shadow: var(--default-workbench-shadow);
 }
-body[data-interface-style="default"] .json-tool-container.fullscreen,
 body[data-interface-style="default"] .editor-panel {
     box-shadow: none;
 }
 body[data-interface-style="default"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
-    box-shadow: var(--default-popover-shadow) !important;
+    box-shadow: var(--default-popover-shadow);
 }
 body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
-    box-shadow: var(--default-dialog-shadow) !important;
+    box-shadow: var(--default-dialog-shadow);
 }
 
 /* Word-limit counters must inherit the input surface, not paint a second block. */
-.el-input__count,
-.el-input__count .el-input__count-inner,
-.el-input__count.is-outside .el-input__count-inner,
-.el-textarea .el-input__count,
-.el-textarea__word-limit,
-.el-textarea__word-limit .el-input__count-inner {
-    background: transparent !important;
+body .el-input__count,
+body .el-input__count .el-input__count-inner,
+body .el-input__count.is-outside .el-input__count-inner,
+body .el-textarea .el-input__count,
+body .el-textarea__word-limit,
+body .el-textarea__word-limit .el-input__count-inner {
+    background: transparent;
 }
 
-:where(.el-dialog:not(.is-fullscreen)) { max-width: calc(100% - 32px); }
+body :where(.el-dialog:not(.is-fullscreen)) { max-width: calc(100% - 32px); }
 
-/* Element's default close button is pinned to the dialog top; center it
-   inside the header so themed title bars keep the X vertically aligned. */
-.el-dialog {
+body .el-dialog {
     padding: 12px;
+    border: 1px solid var(--json-tool-border);
     overflow: hidden;
 }
-.el-dialog__header,
-.el-dialog__header.show-close {
+body .el-dialog__header,
+body .el-dialog__header.show-close {
     position: relative;
     display: flex;
     align-items: center;
@@ -75,222 +200,88 @@ body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
     margin: 0;
     padding: 12px 20px;
 }
-:is(.el-dialog__title, .el-message-box__title) {
+body :is(.el-dialog__title, .el-message-box__title) {
     flex: 1;
     min-width: 0;
     line-height: 1.5;
 }
-.el-dialog__headerbtn {
-    position: static !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
-    margin-left: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--json-tool-text-muted);
-}
-.el-dialog__headerbtn .el-dialog__close {
-    color: inherit;
-    font-size: 14px;
-}
-.el-dialog__headerbtn:hover {
-    background: var(--json-tool-surface-soft);
-    color: var(--json-tool-text);
-}
-.el-dialog__headerbtn:focus-visible {
-    outline: 2px solid var(--theme-accent, var(--el-color-primary));
-    outline-offset: 2px;
-}
 
 /* Keep archive confirmation geometry aligned with the regular dialogs. */
-.delete-archive-message-box.el-message-box {
+body .delete-archive-message-box.el-message-box {
     width: 450px;
     max-width: calc(100vw - 32px);
     padding: 12px;
 }
-.delete-archive-message-box .el-message-box__header,
-.delete-archive-message-box .el-message-box__header.show-close {
+body .delete-archive-message-box .el-message-box__header,
+body .delete-archive-message-box .el-message-box__header.show-close {
     position: relative;
     display: flex;
     align-items: center;
     box-sizing: border-box;
     padding: 12px 20px;
     margin: 0;
-    background: var(--json-tool-surface-header) !important;
+    background: var(--json-tool-surface-header);
 }
-.delete-archive-message-box .el-message-box__title {
+body .delete-archive-message-box .el-message-box__title {
     flex: 1;
     min-width: 0;
     font-size: 16px;
+    font-weight: 600;
     line-height: 1.5;
 }
-.delete-archive-message-box .el-message-box__headerbtn {
-    position: static;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
-    margin-left: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--json-tool-text-muted);
-}
-.delete-archive-message-box .el-message-box__headerbtn .el-message-box__close {
-    color: var(--json-tool-text) !important;
-    font-size: 14px;
-}
-.delete-archive-message-box .el-message-box__headerbtn:hover {
-    background: var(--json-tool-surface-soft);
-    color: var(--json-tool-text);
-}
-.delete-archive-message-box .el-message-box__headerbtn:not(:disabled):hover .el-message-box__close {
-    color: var(--theme-accent, var(--el-color-primary)) !important;
-}
-.delete-archive-message-box .el-message-box__headerbtn:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: 2px;
-}
-.delete-archive-message-box .el-message-box__content {
+body .delete-archive-message-box .el-message-box__content {
     padding: 20px;
 }
-.delete-archive-message-box .el-message-box__btns {
+body .delete-archive-message-box .el-message-box__btns {
     gap: 10px;
-    padding: 16px 0 0;
+    padding: 12px 20px 16px;
     background: transparent;
 }
-.delete-archive-message-box .el-message-box__btns .el-button + .el-button {
-    margin-left: 12px;
+body .delete-archive-message-box .el-message-box__btns .el-button + .el-button {
+    margin-left: 0;
+}
 }
 
-/* Default dark: the review card is outside .json-tool-root, so theme it explicitly. */
+@layer workbench {
 body[data-interface-style="default"].json-tool-theme-dark .review-invitation {
-    background: #242424 !important;
-    border-color: #3a3a3a !important;
-    color: #d4d4d4 !important;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation h2 {
-    color: #f5f5f5 !important;
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
+    box-shadow: var(--json-tool-shadow);
 }
 body[data-interface-style="default"].json-tool-theme-dark .review-invitation p {
-    color: #a3a6ad !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-icon {
-    stroke: #79bbff !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-close {
-    color: #a3a6ad !important;
+    color: var(--json-tool-text-muted);
 }
 body[data-interface-style="default"].json-tool-theme-dark .review-invitation button {
-    background: #2a2a2a !important;
-    border-color: #3a3a3a !important;
-    color: #d4d4d4 !important;
+    background: var(--json-tool-button-bg);
+    border-color: var(--json-tool-button-border);
+    color: var(--json-tool-button-text);
 }
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation button:hover:not(:disabled) {
-    background: #333333 !important;
-    border-color: #4a4a4a !important;
-    color: #f5f5f5 !important;
+body[data-interface-style="default"].json-tool-theme-dark .review-invitation button:hover {
+    background: var(--json-tool-button-hover-bg);
+    border-color: var(--json-tool-button-hover-border);
+    color: #e8f4ff;
 }
 body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-primary {
-    background: #1d4f73 !important;
-    border-color: #28658e !important;
-    color: #e8f4ff !important;
+    background: #1d4f73;
+    border-color: #28658e;
+    color: #e8f4ff;
 }
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-primary:hover:not(:disabled) {
-    background: #28658e !important;
-    border-color: #3478a5 !important;
+body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-never,
+body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-close {
+    background: transparent;
+    border-color: transparent;
 }
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-never {
-    border-color: transparent !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation p.review-error {
-    color: #f56c6c !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation button:focus-visible {
-    outline-color: #79bbff !important;
 }
 
-/* 代码字体优先使用扩展内置 JetBrains Mono，与 editorTypography.ts 保持一致。 */
-:root {
-    --json-tool-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
-    --json-tool-font-code: 'JetBrains Mono', Menlo, Monaco, Consolas, 'Droid Sans Mono', 'Liberation Mono', 'Courier New', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', monospace;
-}
-/* body 上的作用域也覆盖传送到 body 的设置弹窗、下拉菜单和提示框。 */
-body {
-    --el-font-family: var(--json-tool-font-ui);
-    font-family: var(--json-tool-font-ui);
-}
-body :where(button, input, select, textarea) {
-    font-family: var(--json-tool-font-ui);
-}
-/* 沿用原网站的标题和段落默认排版，组件样式可覆盖这些默认值。 */
-h1, h2, h3, h4, h5, h6, p {
-    margin: 0;
-    padding: 0;
-    font-style: normal;
-}
-h1, h2, h3, h4, h5, h6 {
-    margin-top: 10px;
-    margin-bottom: 10px;
-    font-weight: 400;
-    line-height: 1;
-    color: inherit;
-}
-h1 { font-size: 36px; }
-h2 { font-size: 30px; }
-h3 { font-size: 24px; }
-h4 { font-size: 18px; }
-p { margin-bottom: 10px; }
-button { cursor: pointer; }
-button:disabled { cursor: default; }
-body[data-interface-style="default"].json-tool-theme-dark { background: #181818; color: #cccccc; }
-
-
-/* Default-theme legacy: the pre-workbench error panel follows the stored dark mode. */
+/* Unlayered: SHA-locked App.vue scoped styles for .extension-load-state are unlayered. */
 body[data-interface-style="default"].json-tool-theme-dark .extension-load-state {
-    color: #cccccc;
-    background: #1f1f1f;
-    border-color: #2b2b2b;
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text-muted);
 }
 body[data-interface-style="default"].json-tool-theme-dark .extension-load-state button {
-    color: #79b8ff;
-    background: #1f1f1f;
-    border-color: currentColor;
-}
-
-/* Default dark: appearance cards and mode switch belong to the dark settings dialog. */
-body[data-interface-style="default"].json-tool-theme-dark .appearance-style-card {
-    background: #242424 !important;
-    border-color: #3a3a3a !important;
-    color: #d4d4d4 !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .appearance-style-card:hover {
-    background: #2f2f2f !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .appearance-style-card[aria-pressed="true"] {
-    border-color: #409eff !important;
-    box-shadow: inset 0 0 0 1px #409eff !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .appearance-style-description {
-    color: #a3a6ad !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .appearance-mode button {
-    background: #242424 !important;
-    border-color: #3a3a3a !important;
-    color: #d4d4d4 !important;
-}
-body[data-interface-style="default"].json-tool-theme-dark .appearance-mode button[aria-pressed="true"] {
-    background: #1f2a36 !important;
-    border-color: #409eff !important;
-    color: #79b8ff !important;
+    background: var(--json-tool-button-bg);
+    color: #79bbff;
+    border-color: #3478a5;
 }

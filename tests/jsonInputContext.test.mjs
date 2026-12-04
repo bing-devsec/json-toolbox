@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const bundled = await build({
     stdin: { contents: `
-        export { optimizeLargeEditorInputContext } from './src/components/utils/largeEditorInputContext';
+        export { optimizeLargeEditorInputContext } from './src/components/utils/monaco/largeEditorInputContext';
         export { PagedScreenReaderStrategy, TextAreaState } from 'monaco-editor/esm/vs/editor/browser/controller/textAreaState.js';
         export { Range } from 'monaco-editor/esm/vs/editor/common/core/range.js';
         export { Selection } from 'monaco-editor/esm/vs/editor/common/core/selection.js';

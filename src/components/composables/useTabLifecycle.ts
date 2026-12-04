@@ -12,9 +12,9 @@
 //      GC 删除前在同一事务内复查心跳，避免误删正在恢复的页面。
 
 import type { Ref } from 'vue';
-import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, type TabHeartbeatRecord, idbGetAll, idbGetAllKeys, idbPut } from '../utils/idb';
-import { purgeTabDataIfUnchanged } from '../utils/tabDataGc';
-import { isTabDataRetained } from '../utils/tabRetention';
+import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, type TabHeartbeatRecord, idbGetAll, idbGetAllKeys, idbPut } from '../utils/storage/idb';
+import { purgeTabDataIfUnchanged } from '../utils/storage/tabDataGc';
+import { isTabDataRetained } from '../utils/storage/tabRetention';
 
 const TAB_HEARTBEAT_INTERVAL_MS = 30_000; // 30 秒刷一次心跳
 const TAB_HEARTBEAT_EXPIRE_MS = 5 * 60_000; // 5 分钟没刷新认为可能已关

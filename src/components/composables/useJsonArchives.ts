@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { formatFileSize } from '../utils/byteUtils';
 import { measureTextWidth } from '../utils/common';
-import { IDB_STORE_ARCHIVES, idbGet, idbPut } from '../utils/idb';
+import { IDB_STORE_ARCHIVES, idbGet, idbPut } from '../utils/storage/idb';
 import type { SettingsTxt } from '../utils/i18n';
 import { showMessageError } from '@/utils/jsonToolMessage';
 

@@ -1,4 +1,4 @@
-import { computeLineDiff, computeInlineDiff, refineRepairLineChanges, type DiffLineChange } from '../utils/diffEngine';
+import { computeLineDiff, computeInlineDiff, refineRepairLineChanges, type DiffLineChange } from '../utils/diff/diffEngine';
 let left: string[] = [], right: string[] = [], changes: DiffLineChange[] = [];
 let navigationIndexes: number[] = [];
 self.onmessage = ({ data }) => {

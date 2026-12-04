@@ -1,36 +1,36 @@
 .swatch-glass {
-    background:
-        radial-gradient(120% 90% at 18% 0%, #ffffff 0%, transparent 58%),
-        linear-gradient(120deg, #dce9fb, #e9ddff 55%, #dcf4ef);
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    border-radius: 10px;
-    box-shadow: inset 0 1px 0 #fff, 0 3px 9px rgba(70, 90, 130, 0.18);
+    --swatch-bg: radial-gradient(110% 90% at 15% 0%, rgba(255, 255, 255, 0.92) 0%, transparent 56%), linear-gradient(125deg, #d7e5fb, #ebe0ff 54%, #d7f2ec);
+    --swatch-border: rgba(136, 160, 202, 0.58);
+    --swatch-radius: 8px;
+    --swatch-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 4px rgba(70, 95, 140, 0.12);
+    --swatch-bar-bg: rgba(255, 255, 255, 0.56);
+    --swatch-bar-border: rgba(255, 255, 255, 0.78);
+    --swatch-btn-bg: rgba(255, 255, 255, 0.72);
+    --swatch-btn-border: rgba(140, 164, 206, 0.65);
+    --swatch-btn-radius: 3px;
+    --swatch-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --swatch-btn-primary-bg: rgba(255, 255, 255, 0.72);
+    --swatch-btn-primary-border: #5a82d6;
+    --swatch-pane-bg: rgba(255, 255, 255, 0.42);
+    --swatch-divider: rgba(140, 164, 206, 0.42);
+    --swatch-line-1: rgba(65, 104, 200, 0.58);
+    --swatch-line-2: rgba(102, 126, 174, 0.46);
+    --swatch-line-3: rgba(118, 142, 186, 0.36);
 }
-.swatch-glass::before {
-    content: "";
-    position: absolute;
-    left: 5px;
-    right: 5px;
-    top: 5px;
-    height: 16px;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow: inset 0 1px 0 #fff;
+.swatch-glass[data-mode="dark"] {
+    --swatch-bg: linear-gradient(125deg, #213a5c, #312850 54%, #1a4344);
+    --swatch-border: rgba(126, 152, 196, 0.55);
+    --swatch-shadow: inset 0 1px 0 rgba(190, 210, 245, 0.25), 0 1px 4px rgba(0, 0, 0, 0.28);
+    --swatch-bar-bg: rgba(52, 72, 104, 0.52);
+    --swatch-bar-border: rgba(154, 180, 222, 0.28);
+    --swatch-btn-bg: rgba(110, 138, 178, 0.36);
+    --swatch-btn-border: rgba(158, 184, 224, 0.52);
+    --swatch-btn-shadow: inset 0 1px 0 rgba(210, 226, 250, 0.22);
+    --swatch-btn-primary-bg: rgba(110, 138, 178, 0.36);
+    --swatch-btn-primary-border: #8eb3fa;
+    --swatch-pane-bg: rgba(16, 28, 46, 0.48);
+    --swatch-divider: rgba(140, 166, 208, 0.32);
+    --swatch-line-1: rgba(160, 192, 246, 0.62);
+    --swatch-line-2: rgba(138, 164, 208, 0.42);
+    --swatch-line-3: rgba(124, 150, 192, 0.32);
 }
-.swatch-glass i {
-    background: rgba(255, 255, 255, 0.68);
-    border: 1px solid rgba(150, 170, 210, 0.72);
-    border-radius: 4px;
-    box-shadow: inset 0 1px 0 #fff;
-}
-.swatch-glass i:first-child {
-    background: linear-gradient(180deg, #7fa8f5, #4a78d6);
-    border-color: #3f6cc4;
-}
-
-.swatch-glass i:first-child { background: linear-gradient(#416bc4, #345bb0); border-color: #3054a5; }
-.swatch-glass[data-mode="dark"] { background: linear-gradient(120deg, #243f61, #352c54 55%, #1e4847); border-color: #596d91; box-shadow: inset 0 1px 0 #7988a1, 0 3px 9px #00000040; }
-.swatch-glass[data-mode="dark"]::before { background: #7b91b540; border-color: #a7bcda60; box-shadow: inset 0 1px 0 #a7bcda40; }
-.swatch-glass[data-mode="dark"] i { background: #7189aa50; border-color: #94acd280; box-shadow: inset 0 1px 0 #b7c9e530; }
-.swatch-glass[data-mode="dark"] i:first-child { background: linear-gradient(#9ebcff, #6f95ef); border-color: #5b80d0; }

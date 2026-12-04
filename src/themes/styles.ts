@@ -7,7 +7,7 @@ const loaders: Record<InterfaceStyle, () => Promise<unknown>> = {
     default: async () => {},
     ide: createRetryableModuleLoader(() => import('./ide/styles')),
     glass: createRetryableModuleLoader(() => import('./glass/styles')),
-    retro: createRetryableModuleLoader(() => import('./retro/styles')),
+    brutal: createRetryableModuleLoader(() => import('./brutal/styles')),
     paper: createRetryableModuleLoader(() => import('./paper/styles')),
 };
 export const loadThemeStyles = async (style: InterfaceStyle): Promise<void> => { await loaders[style](); };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 
 // The request is literal text, including its backslashes, not a parsed JS string.
@@ -19,7 +19,7 @@ test('repair accepts the reported root with missing escapes on a value closer an
     assert.equal(result.repairEdits, undefined);
 });
 
-const { repairMixedEscapedRoot } = await bundleModule('src/components/utils/contextualRepair/escapedRoot.ts');
+const { repairMixedEscapedRoot } = await bundleModule('src/components/utils/repair/contextualRepair/escapedRoot.ts');
 const encodeRoot = source => JSON.stringify(source).slice(1, -1);
 
 // Damage only known JSON token delimiters in a known original document. Quotes

@@ -39,6 +39,7 @@ export const paperControls = {
 export const paperLight: Palette = {
     bg: '#eae5da', surface: '#faf7ef', soft: '#f1ecdf', text: '#3d3931', muted: '#706657',
     border: '#d6cdbd', borderStrong: '#958674', accent: '#805735', editor: '#fffcf4',
+    gutter: '#f6f1e5', currentLine: '#f6efe0',
     selected: '#eee2ca', header: '#f6f1e5', radius: '2px', shadow: 'none',
 };
 export const paperDark: Palette = {
@@ -83,8 +84,9 @@ export function getPaperControlVariables(mode: 'light' | 'dark'): Record<string,
         '--json-tool-shadow': 'var(--paper-popover-shadow)',
         '--el-box-shadow-light': 'var(--paper-popover-shadow)',
         '--paper-focus': tokens.focus,
-        '--paper-fold-background': tokens.selectedBackground, '--paper-fold-foreground': tokens.selectedForeground,
-        '--paper-fold-border': tokens.focus, '--paper-fold-hover-background': tokens.secondary.hoverBackground,
+        '--paper-fold-background': tokens.secondary.background, '--paper-fold-foreground': tokens.secondary.foreground,
+        '--paper-fold-border': tokens.secondary.border, '--paper-fold-hover-background': tokens.secondary.hoverBackground,
+        '--paper-fold-active-background': tokens.secondary.activeBackground,
         '--el-button-divide-border-color': tokens.secondary.border, '--paper-selected-bg': tokens.selectedBackground, '--paper-selected-fg': tokens.selectedForeground,
         '--json-tool-border-strong': tokens.borderStrong, '--json-tool-resizer-grip': tokens.grip,
         '--json-tool-transfer-fg': tokens.secondary.foreground,

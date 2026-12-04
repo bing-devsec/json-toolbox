@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { unescapeJsonText } = await bundleModule('src/components/utils/jsonUnescape.ts');
+const { unescapeJsonText } = await bundleModule('src/components/utils/convert/jsonUnescape.ts');
 const options = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true };
 const positions = {
     root: { wrap: value => JSON.stringify(value), read: value => value },

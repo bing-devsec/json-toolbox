@@ -25,7 +25,7 @@ async function setup(t, stores = ['archivesByTab', 'diffDraftByTab', 'tabHeartbe
         deleteDatabase() { deletes++; return {}; },
     };
     t.after(() => { delete globalThis.window; delete globalThis.indexedDB; });
-    const source = await readFile('src/components/utils/idb.ts', 'utf8');
+    const source = await readFile('src/components/utils/storage/idb.ts', 'utf8');
     const compiled = await transform(source, { loader: 'ts', format: 'esm' });
     const api = await import(`data:text/javascript;base64,${Buffer.from(compiled.code + `\n// instance ${generation++}`).toString('base64')}`);
     return { api, db, requests, transactions, get deletes() { return deletes; } };

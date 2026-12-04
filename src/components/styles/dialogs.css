@@ -1,0 +1,151 @@
+/* Shared dialog & guide popover chrome. Element Plus teleports .el-dialog into
+   body outside component scopes, so shared geometry and header/footer
+   primitives belong here rather than duplicated inside individual dialog SFCs. */
+@layer dialogs {
+body :is(.el-dialog, .el-message-box) {
+    --el-text-color-primary: var(--json-tool-text);
+    --el-text-color-regular: var(--json-tool-text);
+    --el-text-color-secondary: var(--json-tool-text-muted);
+    --el-text-color-placeholder: var(--json-tool-placeholder, var(--json-tool-text-muted));
+    --el-border-color: var(--json-tool-border);
+    --el-border-color-light: var(--json-tool-border);
+    --el-border-color-lighter: var(--json-tool-border);
+    --el-border: var(--el-border-width) var(--el-border-style) var(--json-tool-border);
+    --el-border-radius-base: var(--theme-radius, 4px);
+    --el-fill-color-blank: var(--json-tool-surface);
+    --el-fill-color-light: var(--json-tool-surface-soft);
+    --el-bg-color: var(--json-tool-surface);
+    --el-disabled-bg-color: var(--json-tool-surface-soft);
+    --el-disabled-text-color: var(--json-tool-text-muted);
+    --el-disabled-border-color: var(--json-tool-border);
+}
+
+body .el-dialog.json-tool-dialog {
+    padding: 12px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - var(--el-dialog-margin-top, 12vh) - 24px);
+    max-height: calc(100dvh - var(--el-dialog-margin-top, 12vh) - 24px);
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+body .el-dialog.is-align-center,
+body .el-dialog.json-tool-dialog.is-align-center {
+    margin: auto;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+}
+body .json-tool-dialog > .el-dialog__header {
+    flex: none;
+    margin: 0;
+    padding: 12px 20px;
+    background: var(--json-tool-surface-header);
+}
+body .json-tool-dialog > .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px;
+}
+body .json-tool-dialog > .el-dialog__footer {
+    flex: none;
+    padding: 12px 20px 16px;
+}
+
+body :is(.el-dialog, .demo-guide-popover) :is(.dialog-header, .dialog-header-with-close) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 16px;
+}
+body :is(.el-dialog, .demo-guide-popover) :is(.dialog-title, .dialog-title-with-close) {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--json-tool-text);
+}
+body .el-message-box__header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+body .el-message-box__title {
+    flex: 1;
+    min-width: 0;
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn) {
+    position: static;
+    flex: 0 0 var(--dialog-close-size, 30px);
+    width: var(--dialog-close-size, 30px);
+    height: var(--dialog-close-size, 30px);
+    margin: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--dialog-close-radius, 6px);
+    background: transparent;
+    color: var(--dialog-close-fg, var(--json-tool-text-muted));
+    box-shadow: none;
+    cursor: pointer;
+    transform: none;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+body :is(.el-dialog, .el-message-box) :is(.el-dialog__headerbtn, .el-message-box__headerbtn) {
+    margin-left: auto;
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn) :is(.dialog-close-icon, .el-dialog__close, .el-message-box__close) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--dialog-close-icon-size, 18px);
+    height: var(--dialog-close-icon-size, 18px);
+    font-size: var(--dialog-close-icon-size, 18px);
+    line-height: 1;
+    color: inherit;
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn) svg {
+    width: var(--dialog-close-icon-size, 18px);
+    height: var(--dialog-close-icon-size, 18px);
+    display: block;
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn) svg path {
+    stroke: currentColor;
+    stroke-width: 24;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn):not(:disabled):hover {
+    background: var(--dialog-close-hover-bg, color-mix(in srgb, var(--json-tool-text) 10%, transparent));
+    color: var(--dialog-close-hover-fg, var(--json-tool-text));
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn):not(:disabled):active {
+    background: var(--dialog-close-active-bg, color-mix(in srgb, var(--json-tool-text) 16%, transparent));
+    color: var(--dialog-close-hover-fg, var(--json-tool-text));
+}
+body :is(.el-dialog, .el-message-box, .demo-guide-popover) :is(.dialog-close-btn, .el-dialog__headerbtn, .el-message-box__headerbtn):focus-visible {
+    outline: 2px solid var(--control-focus-color, var(--theme-accent, var(--el-color-primary)));
+    outline-offset: 2px;
+}
+
+body .el-dialog .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+body .el-dialog :is(.dialog-footer, .delete-confirm-actions) > .el-button + .el-button {
+    margin-left: 0;
+}
+
+body .json-tool-dialog .el-input__count {
+    color: var(--json-tool-text-muted);
+}
+}

@@ -1,0 +1,161 @@
+/* Shared editor status bar, long-line preview restore action, and inline error navigation. */
+@layer workbench {
+.json-tool-root .editor-status-bar {
+    background: var(--json-tool-surface-status, linear-gradient(to bottom, #fafbfc, #f5f7fa));
+    border-top: 1px solid var(--json-tool-border, #e4e7ed);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--json-tool-text-muted, #606266);
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.02);
+    transition: var(--json-tool-theme-transition);
+}
+
+.json-tool-root .editor-status-bar .status-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+    white-space: nowrap;
+    font-family: var(--json-tool-font-code);
+}
+
+.json-tool-root .editor-status-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.json-tool-root .editor-status-actions .error-nav-inline {
+    margin-left: 0;
+    padding-left: 0;
+}
+
+.json-tool-root .long-line-restore-btn {
+    flex: 0 0 auto;
+    margin-left: 0;
+    height: 18px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--json-tool-text-muted, #606266);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        transform 60ms ease;
+}
+
+.json-tool-root .long-line-restore-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.08);
+    color: var(--json-tool-text, #303133);
+}
+
+.json-tool-root .long-line-restore-btn:active {
+    background: rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.12);
+    transform: translateY(0.5px);
+}
+
+.json-tool-root .long-line-restore-btn:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
+    outline-offset: 1px;
+}
+
+.json-tool-root .error-nav-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding-left: 8px;
+    user-select: none;
+    line-height: 1;
+}
+
+.json-tool-root .error-nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.json-tool-root .error-warning-icon {
+    color: var(--theme-danger, #f56c6c);
+    font-size: 13px;
+}
+
+.json-tool-root .error-nav-count {
+    min-width: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--theme-danger, #f56c6c);
+    text-align: left;
+}
+
+.json-tool-root .error-nav-btn {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        transform 60ms ease;
+}
+
+.json-tool-root .error-nav-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.08);
+}
+
+.json-tool-root .error-nav-btn:active {
+    background: rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.12);
+    transform: translateY(0.5px);
+}
+
+.json-tool-root .error-nav-btn:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
+    outline-offset: 1px;
+}
+
+.json-tool-root .error-nav-arrow {
+    color: var(--json-tool-text-muted, #606266);
+    font-size: 12px;
+}
+
+.json-tool-root .error-nav-btn:hover .error-nav-arrow {
+    color: var(--json-tool-text, #303133);
+}
+
+.json-tool-root .error-nav-arrow svg {
+    width: 12px;
+    height: 12px;
+}
+
+.json-tool-root .error-nav-arrow svg path,
+.json-tool-root .error-nav-arrow svg polyline,
+.json-tool-root .error-nav-arrow svg line {
+    stroke-width: 2.6;
+}
+}

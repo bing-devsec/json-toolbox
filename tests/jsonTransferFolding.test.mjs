@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { build, transform } from 'esbuild';
 import { patchMonacoFoldingRanges, monacoLargeFoldingPlugin } from '../scripts/vite/monaco-large-folding.mjs';
 import { assertMonacoTransferFoldingSource, verifyMonacoTransferFoldingContract } from '../scripts/vite/monaco-transfer-folding-contract.mjs';
-import { captureEditorSnapshot } from '../src/components/utils/editorSnapshot.ts';
-import { reformatJsonIndentation } from '../src/components/utils/indentUtils.ts';
+import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
+import { reformatJsonIndentation } from '../src/components/utils/monaco/indentUtils.ts';
 
 const bundled = await build({ stdin: { contents: `
-    export * from './src/components/utils/editorTransferFolding';
+    export * from './src/components/utils/monaco/editorTransferFolding';
     export { useJsonFoldingLevels } from './src/components/composables/useJsonFoldingLevels';
     export { TextModel } from 'monaco-editor/esm/vs/editor/common/model/textModel.js';
     export { UndoRedoService } from 'monaco-editor/esm/vs/platform/undoRedo/common/undoRedoService.js';
@@ -73,7 +73,7 @@ test('installed folding source contract fails closed and runs in the existing bu
     monacoLargeFoldingPlugin().buildStart();
     assert.throws(() => assertMonacoTransferFoldingSource('folding.js', controllerSource + '\n'), /Review the installed Monaco/);
     assert.throws(() => assertMonacoTransferFoldingSource('unknown.js', controllerSource), /Review the installed Monaco/);
-    const helper = readFileSync('src/components/utils/editorTransferFolding.ts', 'utf8');
+    const helper = readFileSync('src/components/utils/monaco/editorTransferFolding.ts', 'utf8');
     assert.equal(/^import (?!type).*monaco/m.test(helper), false, 'no eager Monaco runtime dependency');
 });
 
@@ -249,8 +249,8 @@ test('malformed source mementos cannot cross the snapshot trust boundary', () =>
     } finally { source.dispose(); }
 });
 
-const workbench = readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
-const handlerCode = (await transform(workbench.slice(workbench.indexOf('let transferRequestSequence ='), workbench.indexOf('</script>', workbench.indexOf('let transferRequestSequence ='))), { loader: 'ts', format: 'cjs' })).code;
+const workbench = readFileSync('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
+const handlerCode = (await transform(workbench.slice(workbench.indexOf('let transferRequestSequence ='), workbench.indexOf('// End transferToInput', workbench.indexOf('let transferRequestSequence ='))), { loader: 'ts', format: 'cjs' })).code;
 function handlerFixture() {
     const ticks = [], unmount = [], messages = [], pending = deferred();
     const editor = (value = '{}') => {
@@ -271,6 +271,7 @@ function handlerFixture() {
         setOutputEditorValue(value) { this.outputEditor.value = value; this.outputEditor.model.version++; },
     };
     const run = new Function('ctx', `with(ctx){${handlerCode};return transferToInput;}`)(ctx);
+    ctx.runtime = ctx;
     return { ctx, run: () => run({ stopPropagation() {} }), ticks, unmount, pending, messages };
 }
 

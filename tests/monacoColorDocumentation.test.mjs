@@ -95,7 +95,7 @@ async function loadRuntime(patched) {
         export const themingRegistry = Registry.as(ThemingExtensions.ThemingContribution);
         export { StandaloneTheme } from 'monaco-editor/esm/vs/editor/standalone/browser/standaloneThemeService.js';
         export { vs, vs_dark, hc_black, hc_light } from 'monaco-editor/esm/vs/editor/standalone/common/themes.js';
-        export { defineJsonToolMonacoThemes } from './src/components/utils/monacoThemes.ts';
+        export { defineJsonToolMonacoThemes } from './src/components/utils/monaco/monacoThemes.ts';
     `;
     const result = await build({
         stdin: { contents, resolveDir: root }, bundle: true, write: false, format: 'esm', platform: 'node',

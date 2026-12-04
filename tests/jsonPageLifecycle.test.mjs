@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
-const source = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
+const source = await readFile('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
 const start = source.indexOf('let tabInitialization:');
-const end = source.indexOf('const detectIndentSizeWrapper', start);
+const end = source.indexOf('// End page lifecycle', start);
 const code = (await transform(source.slice(start, end), { loader: 'ts' })).code;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture() {
@@ -13,7 +13,7 @@ function fixture() {
     const ctx = {
         window: target(events), document: { ...target(documentEvents), visibilityState: 'visible' },
         onMounted: fn => mounts.push(fn), onBeforeUnmount: fn => unmounts.push(fn),
-        isTabPageClosing: { value: false }, comparisonMode: { value: false },
+        isTabPageClosing: { value: false }, comparisonMode: { value: false }, restoringLocaleDiff: false,
         runtimeInstanceId: 'instance', retainTabData: () => calls.push('retain'), releaseRetainedTabData: () => calls.push('release'),
         tabId: { value: 'original' }, IDB_STORE_TAB_HEARTBEATS: 'heartbeat',
         setupTabIdChannel: () => calls.push('id-open'), disposeTabIdChannel: () => calls.push('id-close'),

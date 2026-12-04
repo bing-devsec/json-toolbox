@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createJsonLanguageActivation } from '../src/components/utils/jsonLanguageActivation.ts';
+import { createJsonLanguageActivation } from '../src/components/utils/monaco/jsonLanguageActivation.ts';
 
 function event() {
     const listeners = new Set();

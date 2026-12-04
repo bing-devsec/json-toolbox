@@ -1,0 +1,222 @@
+/* brutal controls: zero hardcoded colors and zero layout-shifting metrics; all slot tokens come from tokens.ts. */
+@layer themes-variant {
+body[data-interface-style="brutal"] {
+    --control-focus-color: var(--brutal-focus);
+    --control-radius: var(--brutal-radius);
+    --control-base-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --control-primary-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --control-active-shadow: var(--brutal-ring-sm);
+    --control-seam-border: var(--brutal-seam);
+    --control-neutral-bg: var(--brutal-neutral-bg);
+    --control-neutral-fg: var(--brutal-neutral-fg);
+    --control-neutral-border: var(--brutal-neutral-border);
+    --control-neutral-hover-bg: var(--brutal-neutral-hover-bg);
+    --control-neutral-hover-fg: var(--brutal-neutral-hover-fg);
+    --control-neutral-hover-border: var(--brutal-neutral-hover-border);
+    --control-neutral-active-bg: var(--brutal-neutral-active-bg);
+    --control-primary-bg: var(--brutal-primary-bg);
+    --control-primary-fg: var(--brutal-primary-fg);
+    --control-primary-border: var(--brutal-primary-border);
+    --control-primary-hover-bg: var(--brutal-primary-hover-bg);
+    --control-primary-hover-fg: var(--brutal-primary-hover-fg);
+    --control-primary-hover-border: var(--brutal-primary-hover-border);
+    --control-primary-active-bg: var(--brutal-primary-active-bg);
+    --control-secondary-bg: var(--brutal-secondary-bg);
+    --control-secondary-fg: var(--brutal-secondary-fg);
+    --control-secondary-border: var(--brutal-secondary-border);
+    --control-secondary-hover-bg: var(--brutal-secondary-hover-bg);
+    --control-secondary-hover-fg: var(--brutal-secondary-hover-fg);
+    --control-secondary-hover-border: var(--brutal-secondary-hover-border);
+    --control-secondary-active-bg: var(--brutal-secondary-active-bg);
+    --control-danger-bg: var(--brutal-danger-bg);
+    --control-danger-fg: var(--brutal-danger-fg);
+    --control-danger-border: var(--brutal-danger-border);
+    --control-danger-hover-bg: var(--brutal-danger-hover-bg);
+    --control-danger-hover-fg: var(--brutal-danger-hover-fg);
+    --control-danger-hover-border: var(--brutal-danger-hover-border);
+    --control-danger-active-bg: var(--brutal-danger-active-bg);
+    --control-success-fg: var(--brutal-success-fg);
+    --control-warning-fg: var(--brutal-warning-fg);
+    --control-disabled-bg: var(--brutal-neutral-disabled-bg);
+    --control-disabled-fg: var(--brutal-neutral-disabled-fg);
+    --control-disabled-border: var(--brutal-neutral-disabled-border);
+
+    --control-input-bg: var(--brutal-input);
+    --control-input-radius: var(--brutal-radius-sm);
+    --control-input-shadow: inset 0 0 0 1.5px var(--brutal-ink);
+    --control-input-focus-shadow: inset 0 0 0 2px var(--brutal-focus);
+    --control-option-hover-bg: var(--brutal-selected-bg);
+    --control-option-hover-fg: var(--brutal-selected-fg);
+    --control-option-selected-bg: var(--brutal-selected-bg);
+    --control-option-selected-fg: var(--brutal-selected-fg);
+
+    --control-check-bg: var(--brutal-input);
+    --control-check-border: var(--brutal-ink);
+    --control-check-radius: 2px;
+    --control-check-checked-bg: var(--brutal-focus);
+    --control-check-checked-border: var(--brutal-ink);
+    --control-check-mark: var(--brutal-on-accent);
+
+    --control-switch-off-bg: var(--brutal-switch-track);
+    --control-switch-off-border: var(--brutal-switch-track-border);
+    --control-switch-on-bg: var(--brutal-primary-bg);
+    --control-switch-on-border: var(--brutal-ink);
+    --control-switch-thumb-bg: var(--brutal-switch-thumb);
+    --control-switch-thumb-on-bg: var(--brutal-switch-thumb);
+    --control-switch-thumb-border: var(--brutal-switch-thumb-border);
+    --control-switch-thumb-shadow: none;
+
+    --control-pill-bg: var(--brutal-surface-card);
+    --control-pill-fg: var(--brutal-neutral-fg);
+    --control-pill-border: var(--brutal-ink);
+    --control-pill-radius: var(--brutal-radius-sm);
+    --control-pill-hover-bg: var(--brutal-neutral-hover-bg);
+    --control-pill-checked-bg: var(--brutal-selected-bg);
+    --control-pill-checked-fg: var(--brutal-selected-fg);
+    --control-pill-checked-border: var(--brutal-ink);
+
+    --diff-nav-divider: var(--brutal-seam);
+    --diff-nav-radius: var(--brutal-radius);
+    --diff-nav-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --diff-nav-status-shadow: none;
+
+    --collapse-bg: var(--brutal-fold-bg);
+    --collapse-inner-bg: transparent;
+    --collapse-fg: var(--brutal-fold-fg);
+    --collapse-border: var(--brutal-fold-border);
+    --collapse-radius: var(--brutal-radius);
+    --collapse-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --collapse-hover-bg: var(--brutal-fold-hover-bg);
+    --collapse-active-bg: var(--brutal-fold-active-bg);
+    --collapse-active-shadow: inset 0 2px 0 var(--brutal-inset-shadow);
+    --collapse-divider: var(--brutal-fold-divider);
+    --collapse-divider-inset: 5px;
+    --collapse-disabled-bg: var(--brutal-neutral-disabled-bg);
+    --collapse-disabled-inner-bg: transparent;
+    --collapse-disabled-fg: var(--brutal-neutral-disabled-fg);
+    --collapse-disabled-border: var(--brutal-neutral-disabled-border);
+
+    --archive-btn-fg: var(--json-tool-text-muted);
+    --archive-btn-hover-bg: var(--brutal-selected-bg);
+    --archive-btn-hover-border: var(--brutal-ink);
+    --archive-btn-hover-fg: var(--json-tool-text);
+    --archive-btn-active-bg: var(--brutal-neutral-active-bg);
+    --archive-btn-danger-hover-bg: var(--brutal-danger-hover-bg);
+    --archive-btn-danger-hover-border: var(--brutal-ink);
+    --archive-btn-danger-hover-fg: var(--brutal-danger-hover-fg);
+    --archive-btn-disabled-fg: var(--brutal-neutral-disabled-fg);
+
+    --dialog-collapse-bg: var(--brutal-surface);
+    --dialog-collapse-border: var(--brutal-ink);
+    --dialog-collapse-hover-bg: var(--brutal-selected-bg);
+    --dialog-collapse-hover-fg: var(--brutal-selected-fg);
+    --dialog-card-bg: var(--brutal-surface-card);
+    --dialog-card-border: var(--brutal-ink);
+    --dialog-card-radius: var(--brutal-radius);
+    --dialog-card-hover-bg: var(--brutal-selected-bg);
+    --dialog-card-hover-border: var(--brutal-ink);
+    --dialog-card-hover-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --dialog-panel-bg: var(--brutal-soft);
+    --dialog-panel-border: var(--brutal-ink);
+    --dialog-panel-radius: var(--brutal-radius);
+    --dialog-code-bg: var(--brutal-selected-bg);
+    --dialog-code-fg: var(--brutal-selected-fg);
+    --dialog-code-border: var(--brutal-ink);
+    --dialog-heading-fg: var(--brutal-link);
+    --dialog-alert-bg: var(--brutal-soft);
+    --dialog-alert-border: var(--brutal-ink);
+    --dialog-alert-fg: var(--json-tool-text);
+    --dialog-delete-bg: var(--brutal-danger-bg);
+    --dialog-delete-border: var(--brutal-danger-border);
+    --diff-sync-active-bg: var(--brutal-selected-bg);
+    --diff-sync-active-fg: var(--brutal-selected-fg);
+}
+
+body[data-interface-style="brutal"] .main-action-group > :is(.el-button, .el-dropdown .el-button) {
+    box-shadow: none;
+}
+body[data-interface-style="brutal"] .panel-action {
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
+    transition: background-color .1s ease, transform .07s ease, box-shadow .07s ease;
+}
+body[data-interface-style="brutal"] .panel-action:active:not(:disabled):not(.is-disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: var(--brutal-ring-sm);
+}
+body[data-interface-style="brutal"] .el-button:not(.is-text):not(.path-help-toggle-btn):not(.panel-action):not(.archive-header-action) {
+    transition: background-color .12s ease, transform .08s ease, box-shadow .08s ease;
+}
+body[data-interface-style="brutal"] :is(.tool-bar, .el-dialog, .el-message-box) .el-button:not(.is-text):not(.path-help-toggle-btn):not(.level-action-button):active:not(:disabled):not(.is-disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: var(--brutal-ring-sm);
+}
+body[data-interface-style="brutal"] .main-action-group > .el-button:active:not(:disabled):not(.is-disabled),
+body[data-interface-style="brutal"] .main-action-group > .el-dropdown > .el-button:active:not(:disabled):not(.is-disabled) {
+    transform: translateY(1px);
+    box-shadow: var(--toolbar-active-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+    body[data-interface-style="brutal"] :is(.el-button, .panel-action, .appearance-style-card):active {
+        transform: none;
+    }
+}
+
+body[data-interface-style="brutal"] .el-button--primary:not(.is-text):not(.tool-bar .el-button--primary):not(.panel-actions .el-button--primary):not(.transfer-button) {
+    --control-disabled-bg: var(--brutal-primary-disabled-bg);
+    --control-disabled-fg: var(--brutal-primary-disabled-fg);
+    --control-disabled-border: var(--brutal-primary-disabled-border);
+}
+body[data-interface-style="brutal"] .el-dialog.settings-dialog-wrapper {
+    background: var(--brutal-surface);
+}
+body[data-interface-style="brutal"] .appearance-style-card {
+    border: 1px solid var(--brutal-ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    transition: background-color .12s ease, transform .08s ease, box-shadow .08s ease;
+}
+body[data-interface-style="brutal"] .appearance-style-card:active {
+    transform: translate(2px, 2px);
+    box-shadow: var(--brutal-ring-sm);
+}
+body[data-interface-style="brutal"] .appearance-style-card[aria-pressed="true"] {
+    background: var(--brutal-selected-bg);
+    border-color: var(--brutal-ink);
+    box-shadow: var(--brutal-ring-md), var(--brutal-shadow-sm);
+}
+body[data-interface-style="brutal"] .appearance-style-card[aria-pressed="true"] .appearance-style-name {
+    color: var(--brutal-selected-fg);
+}
+body[data-interface-style="brutal"] :is(.el-switch__core, .el-checkbox__inner, .el-radio__inner) {
+    box-shadow: var(--brutal-ring-sm);
+}
+body[data-interface-style="brutal"] .el-dialog.settings-dialog-wrapper .switch-card-radio-group .el-radio.is-bordered {
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
+}
+body[data-interface-style="brutal"] .appearance-mode button {
+    border: 1px solid var(--brutal-ink);
+    border-radius: var(--brutal-radius-sm);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
+}
+body[data-interface-style="brutal"] .path-help-panel {
+    border-left-color: var(--brutal-focus);
+}
+body[data-interface-style="brutal"] .diff-cell-center {
+    background: var(--json-tool-diff-center-bg);
+    border-color: var(--json-tool-diff-center-border);
+}
+body[data-interface-style="brutal"] .el-message {
+    border: 1px solid var(--brutal-ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-popover-shadow);
+}
+body[data-interface-style="brutal"] .el-message--success {
+    background-color: var(--brutal-success-bg);
+}
+body[data-interface-style="brutal"] .el-message--warning {
+    background-color: var(--brutal-warning-bg);
+}
+body[data-interface-style="brutal"] .el-message--error {
+    background-color: var(--brutal-danger-bg);
+}
+}

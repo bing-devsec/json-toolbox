@@ -1,14 +1,14 @@
-import { getRootPathSuggestions, getFieldPathSuggestions, type PathSuggestion } from '../utils/jsonSortSuggestions';
-export type { PathSuggestion } from '../utils/jsonSortSuggestions';
+import { getRootPathSuggestions, getFieldPathSuggestions, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
+export type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { getCurrentScope, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue';
-import { createEditorDemoSession } from '../utils/editorDemoSession';
+import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
 
-import { replaceEditorValuePreservingUndo } from '../utils/diffMonaco';
+import { replaceEditorValuePreservingUndo } from '../utils/diff/diffMonaco';
 import type { SettingsTxt } from '../utils/i18n';
-import { isValidJsonPath } from '../utils/jsonPath';
-import { resolveFieldSortTargets } from '../utils/jsonSortScope';
-import { sortJsonByField, sortJsonObject, type SortMethod, type SortOrder } from '../utils/jsonSort';
+import { isValidJsonPath } from '../utils/sort/jsonPath';
+import { resolveFieldSortTargets } from '../utils/sort/jsonSortScope';
+import { sortJsonByField, sortJsonObject, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
 
 export type FieldSortTarget = 'input' | 'diff-left' | 'diff-right';
 export type DemoPopoverPlacement = 'right-start' | 'left-start' | 'bottom-start' | 'top-start';

@@ -1,0 +1,239 @@
+/* 存档侧边栏样式 */
+@layer workbench {
+.archive-sidebar {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--json-tool-surface-soft);
+    padding: 0 0 10px;
+    container-type: inline-size;
+    box-sizing: border-box;
+    transition:
+        width 0.1s ease,
+        var(--json-tool-theme-transition);
+    flex-shrink: 0;
+}
+
+.archive-sidebar.collapsed .archive-name {
+    text-align: center;
+}
+
+.archive-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(2px, var(--archive-header-gap, 0px), 6px);
+    height: 35px;
+    min-height: 35px;
+    padding: 0;
+    box-sizing: border-box;
+    margin-bottom: 4px;
+    background: var(--json-tool-surface-header, transparent);
+    border-bottom: 1px solid var(--json-tool-border);
+    cursor: default;
+    user-select: none;
+}
+
+.archive-header-action-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.archive-header-action {
+    --archive-action-radius: 4px;
+    --archive-action-size: 30px;
+    width: var(--archive-action-size);
+    height: var(--archive-action-size);
+    padding: 0;
+    box-sizing: border-box;
+    border: none;
+    border-radius: var(--archive-action-radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--json-tool-text-muted);
+    cursor: pointer;
+    transition:
+        background-color 0.12s ease,
+        color 0.12s ease,
+        opacity 0.12s ease;
+    overflow: visible;
+}
+
+.archive-header-action :deep(.el-icon) {
+    font-size: 17px;
+    line-height: 1;
+}
+
+.archive-header-action:focus-visible {
+    outline: 2px solid var(--theme-accent, #409eff);
+    outline-offset: 1px;
+}
+
+.archive-header-action:hover:not(:disabled) {
+    color: var(--theme-accent, #409eff);
+    background: var(--json-tool-archive-drag);
+}
+
+.archive-header-action.danger:hover:not(:disabled) {
+    color: #f56c6c;
+    background: color-mix(in srgb, #f56c6c 16%, transparent);
+}
+
+.archive-header-action:disabled {
+    color: color-mix(in srgb, var(--json-tool-text-muted) 58%, transparent);
+    cursor: not-allowed;
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+@container (max-width: 114px) {
+    .archive-sidebar-header {
+        gap: 2px;
+    }
+    .archive-sidebar-header .archive-header-action {
+        --archive-action-size: 26px;
+    }
+    .archive-header-action :deep(.el-icon) {
+        font-size: 15px;
+    }
+}
+@container (max-width: 90px) {
+    .archive-sidebar-header {
+        gap: 1px;
+    }
+}
+
+/* 存档侧边栏分割线 */
+.archive-resizer {
+    width: 3px;
+    background-color: var(--json-tool-border);
+    cursor: col-resize;
+    touch-action: none;
+    flex-shrink: 0;
+    position: relative;
+    transition: background-color 0.2s;
+}
+
+.archive-resizer:hover {
+    background-color: var(--theme-accent, #409eff);
+}
+
+.archive-resizer:active {
+    background-color: var(--theme-accent, #409eff);
+}
+
+.archive-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 5px;
+    box-sizing: border-box;
+    scrollbar-width: none;
+    scrollbar-color: transparent transparent;
+}
+
+/* Scroll containers may retain :focus-visible after a pointer click.
+   Keep the list keyboard-scrollable, but show its ring only for keyboard use. */
+.archive-list:focus {
+    outline: none;
+}
+
+.json-tool-root[data-keyboard-navigation="true"] .archive-list:focus-visible {
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
+    outline-offset: -2px;
+}
+
+.archive-sidebar:hover .archive-list,
+.archive-list:focus-within {
+    scrollbar-width: thin;
+    scrollbar-color: var(--json-tool-archive-scrollbar) transparent;
+}
+
+.archive-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.archive-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.archive-list::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+}
+
+.archive-sidebar:hover .archive-list::-webkit-scrollbar-thumb,
+.archive-list:focus-within::-webkit-scrollbar-thumb {
+    background: var(--json-tool-archive-scrollbar);
+}
+
+.archive-sidebar:hover .archive-list::-webkit-scrollbar-thumb:hover,
+.archive-list:focus-within::-webkit-scrollbar-thumb:hover {
+    background: var(--json-tool-archive-scrollbar-hover);
+}
+
+.archive-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0px;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--json-tool-text-muted);
+    transition:
+        color 0.12s ease,
+        opacity 0.12s ease;
+}
+
+.archive-item:hover {
+    background-color: var(--json-tool-archive-hover);
+}
+
+.archive-item.is-active {
+    background-color: var(--json-tool-archive-active);
+    color: var(--el-color-primary, #409eff);
+}
+
+.archive-item.is-active:hover {
+    background-color: var(--json-tool-archive-active-hover);
+}
+
+.archive-item.is-active .archive-name {
+    color: inherit;
+}
+
+.archive-item.drag-ready {
+    background-color: var(--json-tool-archive-hover);
+}
+
+.archive-name {
+    flex: 0 1 auto;
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    user-select: none;
+}
+
+.archive-item.dragging {
+    opacity: 0.7;
+    background-color: var(--json-tool-archive-drag);
+}
+
+.archive-item.drag-over {
+    background-color: var(--json-tool-archive-hover);
+}
+
+.archive-drop-indicator {
+    height: 2px;
+    background: var(--theme-accent, #409eff);
+    margin: 2px 0;
+    border-radius: 1px;
+    pointer-events: none;
+}
+}

@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
+import { getGuideTxt } from '../utils/i18n/guide';
 
 const FIRST_USE_GUIDE_STORAGE_KEY = 'json-tool:first-use-guide-dismissed:v1';
 
@@ -13,6 +14,7 @@ interface GuideOptions {
     beginDemo: () => boolean;
     restoreDemo: () => void;
     prepareStep: (step: number, isCurrent: () => boolean) => void | Promise<void>;
+    autoPlayStep?: (step: number) => boolean;
     // Returning false pauses this step until the user explicitly continues.
     performStep: (step: number, isCurrent: () => boolean) => void | false | Promise<void | false>;
     getTarget: (step: number) => HTMLElement | null;
@@ -50,6 +52,7 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
             if (!active.value) (returnFocus?.isConnected ? returnFocus : document.querySelector<HTMLElement>('.settings-tool-button'))?.focus({ preventScroll: true });
         });
     }
+    /** 串行执行一次引导动作；busy 期间拒绝重入，旧 token 的结果直接丢弃。 */
     async function run(operation: (isCurrent: () => boolean) => void | Promise<void>) {
         if (!active.value || busy.value) return;
         const token = ++generation;
@@ -61,18 +64,29 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
             await nextTick();
             if (isCurrent()) target.value = options.getTarget(step.value);
         } catch {
-            if (isCurrent()) error.value = options.locale.value === 'en' ? 'This step could not finish. Try again, or skip it.' : '这一步未完成，可以重试或跳过。';
+            if (isCurrent()) error.value = getGuideTxt(options.locale.value).stepFailed;
         } finally {
             if (isCurrent()) busy.value = false;
         }
     }
+    async function performCurrentStep(isCurrent: () => boolean) {
+        const completed = await options.performStep(step.value, isCurrent);
+        if (isCurrent()) done.value = completed !== false;
+    }
+    /** 切到指定步骤，并在同一 token 内执行准备与自动演示动作。 */
     async function goTo(next: number) {
         if (!active.value || busy.value || !Number.isInteger(next)) return;
         if (next >= stepCount) { finish(); return; }
         step.value = Math.max(0, next);
         done.value = false;
         target.value = null;
-        await run(isCurrent => options.prepareStep(step.value, isCurrent));
+        await run(async isCurrent => {
+            await options.prepareStep(step.value, isCurrent);
+            if (isCurrent() && options.autoPlayStep?.(step.value)) {
+                target.value = options.getTarget(step.value);
+                await performCurrentStep(isCurrent);
+            }
+        });
     }
     async function start() {
         if (!shouldShowFirstUseGuide.value) return;
@@ -83,10 +97,7 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
         await goTo(0);
     }
     async function action() {
-        await run(async isCurrent => {
-            const completed = await options.performStep(step.value, isCurrent);
-            if (isCurrent()) done.value = completed !== false;
-        });
+        await run(performCurrentStep);
     }
     onMounted(() => {
         try { dismissed.value = localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY) === '1'; }

@@ -3,8 +3,8 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 import { getDefaultFoldLevel } from './useJsonFoldingLevels';
 import { type EditorContentLanguage, detectInputLanguage } from '../utils/common';
-import { calculateMaxLevel } from '../utils/jsonStructure';
-import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/jsonLevelAnalysis';
+import { calculateMaxLevel } from '../utils/sort/jsonStructure';
+import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 
 interface UseJsonLevelAnalysisOptions {

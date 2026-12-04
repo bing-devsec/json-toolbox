@@ -6,8 +6,8 @@ import { runInNewContext } from 'node:vm';
 const bundled = await build({
     stdin: {
         contents: `
-            export { optimizeLargeEditorTokenCaches } from './src/components/utils/largeEditorTokenCaches';
-            export { isChunkedArray } from './src/components/utils/chunkedArray';
+            export { optimizeLargeEditorTokenCaches } from './src/components/utils/monaco/largeEditorTokenCaches';
+            export { isChunkedArray } from './src/components/utils/monaco/chunkedArray';
             export { FixedArray } from 'monaco-editor/esm/vs/editor/common/model/fixedArray.js';
             export { ContiguousTokensStore } from 'monaco-editor/esm/vs/editor/common/tokens/contiguousTokensStore.js';`,
         resolveDir: process.cwd(),

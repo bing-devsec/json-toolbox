@@ -1,12 +1,12 @@
 import { onBeforeUnmount, type Ref } from 'vue';
-import { monacoApi, createMonacoWorker } from '../utils/monacoRuntime';
-import { createOptionalLanguageLoader } from '../utils/optionalLanguageLoader';
-import { createJsonLanguageActivation } from '../utils/jsonLanguageActivation';
+import { monacoApi, createMonacoWorker } from '../utils/monaco/monacoRuntime';
+import { createOptionalLanguageLoader } from '../utils/monaco/optionalLanguageLoader';
+import { createJsonLanguageActivation } from '../utils/monaco/jsonLanguageActivation';
 import {
     defineJsonToolMonacoThemes,
     getJsonToolThemeForLanguage,
     type JsonToolThemeMode,
-} from '../utils/monacoThemes';
+} from '../utils/monaco/monacoThemes';
 
 /**
  * 集中管理 JSON 工具的 Monaco Worker、主题与可选语言贡献。
@@ -21,11 +21,11 @@ export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>) => 
     };
     onBeforeUnmount(() => jsonLanguageActivation?.dispose());
     const languageLoader = createOptionalLanguageLoader(() => monacoApi, {
-        yaml: () => import('../utils/languages/yaml'),
-        xml: () => import('../utils/languages/xml'),
-        html: () => import('../utils/languages/html'),
-        css: () => import('../utils/languages/css'),
-        toml: () => import('../utils/languages/toml'),
+        yaml: () => import('../utils/monaco/languages/yaml'),
+        xml: () => import('../utils/monaco/languages/xml'),
+        html: () => import('../utils/monaco/languages/html'),
+        css: () => import('../utils/monaco/languages/css'),
+        toml: () => import('../utils/monaco/languages/toml'),
         go: () => import('monaco-editor/esm/vs/basic-languages/go/go.contribution').then(() => ({ register() {} })),
         typescript: () => import('monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution').then(() => ({ register() {} })),
     });

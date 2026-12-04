@@ -3,11 +3,11 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
-import { ChunkedLineSums } from '../src/components/utils/chunkedLineSums.ts';
-import { getChangedLineRanges } from '../src/components/utils/changedLineRanges.ts';
-import { getVisibleLineRuns } from '../src/components/utils/visibleLineRuns.ts';
-import { optimizeLargeEditorFolding } from '../src/components/utils/largeEditorFolding.ts';
-import { createChunkedArray, isChunkedArray } from '../src/components/utils/chunkedArray.ts';
+import { ChunkedLineSums } from '../src/components/utils/monaco/chunkedLineSums.ts';
+import { getChangedLineRanges } from '../src/components/utils/monaco/changedLineRanges.ts';
+import { getVisibleLineRuns } from '../src/components/utils/monaco/visibleLineRuns.ts';
+import { optimizeLargeEditorFolding } from '../src/components/utils/monaco/largeEditorFolding.ts';
+import { createChunkedArray, isChunkedArray } from '../src/components/utils/monaco/chunkedArray.ts';
 
 const verify = (index, values) => {
     let sum = 0;
@@ -100,7 +100,7 @@ test('visible ranges preserve wrapped rows and skip arbitrarily large folded gap
 
 test('guarded adapters match the installed Monaco operations for folds, tokens, states and visibility', async () => {
     const bundled = await build({ stdin: { contents: `
-        export { optimizeLargeEditorLineMapping } from './src/components/utils/largeEditorLineMapping';
+        export { optimizeLargeEditorLineMapping } from './src/components/utils/monaco/largeEditorLineMapping';
         export { ConstantTimePrefixSumComputer } from 'monaco-editor/esm/vs/editor/common/model/prefixSumComputer.js';
         export { FixedArray } from 'monaco-editor/esm/vs/editor/common/model/fixedArray.js';
         export { ContiguousTokensStore } from 'monaco-editor/esm/vs/editor/common/tokens/contiguousTokensStore.js';

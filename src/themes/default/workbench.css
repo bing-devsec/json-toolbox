@@ -1,0 +1,464 @@
+@layer base {
+body[data-interface-style="default"].json-tool-theme-dark .el-overlay {
+    background-color: rgba(0, 0, 0, 0.64);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dialog,
+body[data-interface-style="default"].json-tool-theme-dark .el-message-box,
+body[data-interface-style="default"].json-tool-theme-dark .el-popover,
+body[data-interface-style="default"].json-tool-theme-dark .el-popper.is-light {
+    background: var(--json-tool-surface);
+    border: 1px solid var(--json-tool-border);
+    color: var(--json-tool-text);
+    transition: var(--json-tool-theme-transition);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-popper,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__popper,
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown__popper {
+    --el-bg-color-overlay: var(--json-tool-surface);
+    --el-fill-color-light: #2a2d35;
+    --el-fill-color-lighter: #252525;
+    --el-fill-color-blank: var(--json-tool-surface);
+    --el-border-color-light: var(--json-tool-border);
+    --el-text-color-regular: var(--json-tool-text);
+    --el-text-color-secondary: var(--json-tool-text-muted);
+    --el-color-primary-light-9: rgba(64, 158, 255, 0.16);
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
+    transition: var(--json-tool-theme-transition);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-popper.is-light .el-popper__arrow::before {
+    background: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message,
+body[data-interface-style="default"].json-tool-theme-dark .el-notification {
+    --el-message-bg-color: var(--json-tool-surface-raised);
+    --el-message-border-color: var(--json-tool-border);
+    --el-message-text-color: var(--json-tool-text);
+    --el-notification-bg-color: var(--json-tool-surface-raised);
+    --el-notification-border-color: var(--json-tool-border);
+    --el-notification-title-color: var(--json-tool-text);
+    --el-notification-content-color: var(--json-tool-text-muted);
+    background-color: var(--json-tool-surface-raised);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message__content,
+body[data-interface-style="default"].json-tool-theme-dark .el-notification__title {
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-notification__content,
+body[data-interface-style="default"].json-tool-theme-dark .el-notification__closeBtn {
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message--success,
+body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--success {
+    background-color: rgba(38, 91, 57, 0.92);
+    border-color: rgba(50, 122, 76, 0.95);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message--warning,
+body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--warning {
+    background-color: rgba(118, 90, 24, 0.92);
+    border-color: rgba(154, 116, 32, 0.95);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message--error,
+body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--error {
+    background-color: rgba(116, 51, 51, 0.92);
+    border-color: rgba(149, 67, 67, 0.95);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message--info,
+body[data-interface-style="default"].json-tool-theme-dark .json-tool-message.el-message--info {
+    background-color: rgba(36, 36, 36, 0.96);
+    border-color: var(--json-tool-border-strong);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-message .el-message__icon {
+    filter: brightness(1.12);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dialog__header,
+body[data-interface-style="default"].json-tool-theme-dark .el-message-box__header {
+    background: var(--json-tool-surface-header);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dialog__body,
+body[data-interface-style="default"].json-tool-theme-dark .el-message-box__content {
+    color: var(--json-tool-text);
+    background: var(--json-tool-surface);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dialog__footer,
+body[data-interface-style="default"].json-tool-theme-dark .el-message-box__btns {
+    background: var(--json-tool-surface);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .delete-archive-message-box .el-message-box__header,
+body[data-interface-style="default"].json-tool-theme-dark .delete-archive-message-box .el-message-box__btns {
+    background: var(--json-tool-surface);
+    box-shadow: none;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dialog__title,
+body[data-interface-style="default"].json-tool-theme-dark .el-message-box__title {
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__wrapper,
+body[data-interface-style="default"].json-tool-theme-dark .el-input-number__decrease,
+body[data-interface-style="default"].json-tool-theme-dark .el-input-number__increase {
+    --el-input-bg-color: var(--json-tool-input-bg);
+    --el-input-text-color: var(--json-tool-text);
+    --el-input-border-color: var(--json-tool-input-border);
+    --el-input-hover-border-color: var(--json-tool-input-hover-border);
+    --el-input-focus-border-color: var(--el-color-primary);
+    --el-fill-color-blank: var(--json-tool-input-bg);
+    background-color: var(--json-tool-input-bg);
+    border-color: var(--json-tool-input-border);
+    box-shadow: 0 0 0 1px var(--json-tool-input-border) inset;
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__wrapper:hover {
+    box-shadow: 0 0 0 1px var(--json-tool-input-hover-border) inset;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__wrapper.is-focus,
+body[data-interface-style="default"].json-tool-theme-dark .el-input.is-focus .el-input__wrapper,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner:focus,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__wrapper.is-focused {
+    background-color: var(--json-tool-input-bg);
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__selected-item,
+body[data-interface-style="default"].json-tool-theme-dark .el-select__placeholder,
+body[data-interface-style="default"].json-tool-theme-dark .el-input .el-icon,
+body[data-interface-style="default"].json-tool-theme-dark .el-select .el-icon,
+body[data-interface-style="default"].json-tool-theme-dark .el-input-number .el-icon {
+    background-color: transparent;
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill,
+body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-input__inner:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--json-tool-text);
+    box-shadow: 0 0 0 1000px var(--json-tool-input-bg) inset;
+    caret-color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__inner::placeholder,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__inner::placeholder {
+    color: var(--json-tool-placeholder);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-input__count,
+body[data-interface-style="default"].json-tool-theme-dark .el-input__count-inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea .el-input__count,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__word-limit,
+body[data-interface-style="default"].json-tool-theme-dark .el-textarea__word-limit .el-input__count-inner {
+    background: transparent;
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-alert {
+    background-color: var(--json-tool-surface-raised);
+    border: 1px solid var(--json-tool-border);
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-alert--info {
+    background-color: #242424;
+    border-color: #333333;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-alert__title,
+body[data-interface-style="default"].json-tool-theme-dark .el-alert__content,
+body[data-interface-style="default"].json-tool-theme-dark .el-alert__description {
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-alert__title strong {
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-alert__icon {
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button {
+    background-color: var(--json-tool-button-bg);
+    border-color: var(--json-tool-button-border);
+    color: var(--json-tool-button-text);
+    box-shadow: none;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button:focus {
+    background-color: var(--json-tool-button-hover-bg);
+    border-color: var(--json-tool-button-hover-border);
+    color: #f5f5f5;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--primary {
+    background-color: #1d4f73;
+    border-color: #28658e;
+    color: #e8f4ff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--primary:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button--primary:focus {
+    background-color: #28658e;
+    border-color: #3478a5;
+    color: #ffffff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--primary:active {
+    background-color: #194765;
+    border-color: #28658e;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--success {
+    background-color: #265b39;
+    border-color: #327a4c;
+    color: #e8fff0;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--success:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button--success:focus {
+    background-color: #327a4c;
+    border-color: #409a61;
+    color: #ffffff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--success:active {
+    background-color: #1f4a2f;
+    border-color: #327a4c;
+    color: #e8fff0;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--warning {
+    background-color: #765a18;
+    border-color: #9a7420;
+    color: #fff6d7;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--warning:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button--warning:focus {
+    background-color: #8b6a1d;
+    border-color: #b48524;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--danger {
+    background-color: #743333;
+    border-color: #954343;
+    color: #ffecec;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:focus {
+    background-color: #8b3c3c;
+    border-color: #ad4e4e;
+    color: #ffffff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--danger:active {
+    background-color: #5f2a2a;
+    border-color: #8b3c3c;
+    color: #ffecec;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--info {
+    background-color: #3a3a3a;
+    border-color: #4a4a4a;
+    color: #e0e0e0;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button--info:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button--info:focus {
+    background-color: #464646;
+    border-color: #5a5a5a;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button-group .el-button:not(:first-child) {
+    border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-button.is-disabled,
+body[data-interface-style="default"].json-tool-theme-dark .el-button.is-disabled:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-button.is-disabled:focus {
+    background-color: var(--json-tool-button-disabled-bg);
+    border-color: var(--json-tool-button-disabled-border);
+    color: var(--json-tool-button-disabled-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-radio-button__inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__inner {
+    background-color: var(--json-tool-input-bg);
+    border-color: var(--json-tool-input-border);
+    color: var(--json-tool-text-muted);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-radio-button__original-radio:checked + .el-radio-button__inner,
+body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__input.is-checked .el-checkbox__inner {
+    background-color: #1d4f73;
+    border-color: #28658e;
+    color: #fff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-checkbox__label,
+body[data-interface-style="default"].json-tool-theme-dark .el-radio__label {
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.el-switch {
+    --el-switch-on-color: #1d4f73;
+    --el-switch-off-color: #30343c;
+    --el-switch-border-color: #4a505a;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle .el-switch__core {
+    background-color: #30343c;
+    border-color: #4a505a;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle:not(.is-disabled):hover .el-switch__core {
+    background-color: #363b45;
+    border-color: #5a6370;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-checked .el-switch__core {
+    background-color: #1d4f73;
+    border-color: #3478a5;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-checked:not(.is-disabled):hover .el-switch__core {
+    background-color: #28658e;
+    border-color: #4091c2;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle .el-switch__action {
+    background-color: #d7dce4;
+    color: #30343c;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-checked .el-switch__action {
+    background-color: #e8f4ff;
+    color: #28658e;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle .el-switch__input:focus-visible ~ .el-switch__core {
+    outline: 2px solid rgba(64, 145, 194, 0.42);
+    outline-offset: 2px;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-disabled .el-switch__core {
+    background-color: #26282d;
+    border-color: #363a42;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-disabled.is-checked .el-switch__core {
+    background-color: #173c58;
+    border-color: #245879;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .switch-card-toggle.is-disabled .el-switch__action {
+    background-color: #8c939d;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__wrap,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__list,
+body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion,
+body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion__wrap {
+    background-color: var(--json-tool-surface);
+    border-color: var(--json-tool-border);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item,
+body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li {
+    color: var(--json-tool-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item:focus,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-hovering,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item:focus,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-autocomplete-suggestion li.highlighted {
+    background-color: var(--json-tool-hover-bg);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-selected,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.selected,
+body[data-interface-style="default"].json-tool-theme-dark .el-dropdown-menu__item.is-active {
+    background-color: rgba(64, 158, 255, 0.16);
+    color: #e8f4ff;
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled:hover,
+body[data-interface-style="default"].json-tool-theme-dark .el-select-dropdown__item.is-disabled.is-hovering {
+    background-color: var(--json-tool-surface);
+    color: var(--json-tool-button-disabled-text);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-table,
+body[data-interface-style="default"].json-tool-theme-dark .el-table tr,
+body[data-interface-style="default"].json-tool-theme-dark .el-table th.el-table__cell,
+body[data-interface-style="default"].json-tool-theme-dark .el-table td.el-table__cell {
+    --el-table-border-color: var(--json-tool-border);
+    --el-table-border: 1px solid var(--json-tool-border);
+    --el-table-text-color: var(--json-tool-text);
+    --el-table-header-text-color: var(--json-tool-text);
+    --el-table-header-bg-color: var(--json-tool-surface);
+    --el-table-tr-bg-color: var(--json-tool-surface);
+    --el-table-row-hover-bg-color: var(--json-tool-hover-bg);
+    background-color: var(--json-tool-surface);
+    color: var(--json-tool-text);
+    border-color: var(--json-tool-border);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-table::before,
+body[data-interface-style="default"].json-tool-theme-dark .el-table::after,
+body[data-interface-style="default"].json-tool-theme-dark .el-table__inner-wrapper::before,
+body[data-interface-style="default"].json-tool-theme-dark .el-table__inner-wrapper::after,
+body[data-interface-style="default"].json-tool-theme-dark .el-table--border::before,
+body[data-interface-style="default"].json-tool-theme-dark .el-table--border::after,
+body[data-interface-style="default"].json-tool-theme-dark .el-table__border-left-patch {
+    background-color: var(--json-tool-border);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+    background-color: var(--json-tool-hover-bg);
+}
+
+body[data-interface-style="default"].json-tool-theme-dark .el-empty__description,
+body[data-interface-style="default"].json-tool-theme-dark .el-descriptions__label,
+body[data-interface-style="default"].json-tool-theme-dark .el-descriptions__content {
+    color: var(--json-tool-text-muted);
+}
+}

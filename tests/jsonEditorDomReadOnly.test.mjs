@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { transform } from 'esbuild';
-const source = fs.readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
+const source = fs.readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
 const start = source.indexOf('const getEditorOptions = (');
 const end = source.indexOf('\nconst syncEditorLargeFileOptions', start);
 assert(start > 0 && end > start);
@@ -12,6 +12,7 @@ const context = {
     walkthrough: { active: { value: false } },
     isLargeEditorContent: (lines, bytes) => lines > 10000 || bytes > 1000000,
     getJsonToolThemeForLanguage: () => 'theme', themeMode: { value: 'light' }, props: { locale: 'en' },
+    settingsTxt: { value: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' } },
     showMinimap: { value: true }, stickyScroll: { value: true }, effectiveWordWrap: { value: true }, wordWrap: { value: true }, fontSize: { value: 12 },
     getLineNumbersMinChars: () => 2, getFoldingStrategyForLanguage: () => 'auto',
     getLargeFileOptions: () => ({}), getJsonToolLongLineViewOptions: () => ({}),

@@ -1,4 +1,5 @@
 /* Settings and field sorting share the same compact, keyboard-accessible options. */
+@layer dialogs {
 :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group {
     display: flex;
     flex-wrap: nowrap;
@@ -11,12 +12,9 @@
     height: 28px;
     margin-right: 0;
     border-radius: 6px;
-}
-
-body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered {
-    background: #252525 !important;
-    border-color: #3a3a3a !important;
-    color: #cccccc !important;
+    background: var(--json-tool-surface-raised);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
 }
 
 /* 只在视觉上隐藏圆点，保留原生 radio 的 Tab、方向键和空格键行为。 */
@@ -31,33 +29,23 @@ body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-w
 }
 
 :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio:has(input:focus-visible) {
-    outline: 2px solid #337ecc;
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
     outline-offset: 2px;
-}
-
-body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio:has(input:focus-visible) {
-    outline-color: #79bbff;
 }
 
 :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio__label {
     font-size: 12px;
     padding-left: 0;
-}
-
-body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio__label {
-    color: #cccccc !important;
+    color: var(--json-tool-text);
 }
 
 /* 选中态：整颗胶囊高亮，强化"已选中"的视觉权重 */
 :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked {
-    background: #ecf5ff;
+    background: var(--json-tool-accent-soft-bg);
+    border-color: var(--json-tool-accent-soft-border);
 }
 
-body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked {
-    background: #1d4f73 !important;
-    border-color: #3478a5 !important;
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
+    color: var(--json-tool-accent-soft-fg);
 }
-
-body[data-interface-style="default"].json-tool-theme-dark :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
-    color: #e8f4ff !important;
 }

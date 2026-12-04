@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const encodeRoot = source => JSON.stringify(source).slice(1, -1);
 

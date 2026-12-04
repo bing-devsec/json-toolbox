@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getModelUtf8ByteLength as count } from '../src/components/utils/modelUtf8ByteLength.ts';
+import { getModelUtf8ByteLength as count } from '../src/components/utils/monaco/modelUtf8ByteLength.ts';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 
@@ -78,7 +78,7 @@ test('numeric per-model cache invalidates on edit, undo, redo, EOL and setValue,
 
 test('Workbench full-selection status avoids text extraction and Blob, including repeated and edited selections', async () => {
     const txt = new Proxy({}, { get: (_, name) => (...args) => `${name}:${args.join(',')}` });
-    const { updateEditorStatus } = await vueDeclarations('src/components/JsonToolWorkbench.vue', ['updateEditorStatus'], {
+    const { updateEditorStatus } = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', ['updateEditorStatus'], {
         getModelUtf8ByteLength: count, settingsTxt: { value: txt }, formatFileSize: value => `${value}bytes`,
         countSelectionMatches: () => assert.fail('full selection must not search'),
         Blob: class { constructor() { assert.fail('full selection must not encode a Blob'); } },

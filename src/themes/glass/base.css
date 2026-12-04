@@ -1,82 +1,72 @@
-/* glass: theme-specific material after nonDefaultBase.css. */
-
-@media (prefers-reduced-motion: reduce) {
-    body[data-interface-style="glass"] :is(.json-tool-root, .json-tool-container, .el-button, .appearance-style-card) { transition: none !important; }
-}
-body[data-interface-style="glass"] .el-button-group > .el-button { border-radius: 0 !important; }
-body[data-interface-style="glass"] .el-button-group > .el-button:first-child { border-radius: var(--theme-radius) 0 0 var(--theme-radius) !important; }
-body[data-interface-style="glass"] .el-button-group > .el-button:last-child { border-radius: 0 var(--theme-radius) var(--theme-radius) 0 !important; }
-
-/* Teleported poppers and the demo guide follow the theme surface in dark mode. */
+/* glass: theme-specific material after controlContract.css. */
+@layer themes-variant {
+/* Teleported poppers and the demo guide follow the theme surface. */
 body[data-interface-style="glass"] .el-popper__arrow::before {
-    background: var(--glass-popover) !important;
-    border-color: var(--glass-popover-border) !important;
+    background: var(--glass-popover);
+    border-color: var(--glass-popover-border);
 }
 body[data-interface-style="glass"].json-tool-theme-dark .demo-guide-popover.el-popover {
-    background: var(--glass-popover) !important;
-    border-color: var(--json-tool-border) !important;
-    color: var(--json-tool-text) !important;
-    box-shadow: var(--json-tool-shadow) !important;
+    background: var(--glass-popover);
+    border-color: var(--json-tool-border);
+    color: var(--json-tool-text);
+    box-shadow: var(--json-tool-shadow);
 }
 body[data-interface-style="glass"].json-tool-theme-dark .demo-guide-popover .el-popper__arrow::before {
-    background: var(--glass-popover) !important;
-    border-color: var(--json-tool-border) !important;
+    background: var(--glass-popover);
+    border-color: var(--json-tool-border);
 }
 body[data-interface-style="glass"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
-    background: var(--json-tool-surface-header) !important;
+    background: var(--json-tool-surface-header);
 }
 body[data-interface-style="glass"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-header h3) {
-    color: var(--json-tool-text) !important;
+    color: var(--json-tool-text);
 }
 body[data-interface-style="glass"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-content p) {
-    color: var(--json-tool-text-muted) !important;
+    color: var(--json-tool-text-muted);
 }
-/* Glass material. Blur only decorates static chrome; editors stay solid. */
 
-body[data-interface-style="glass"] {
+/* Paint the glass backdrop on the real workbench box; transparent splitters reveal
+   this continuous surface. */
+body[data-interface-style="glass"] .json-tool-container {
     background: var(--json-tool-bg);
     background-attachment: fixed;
-}
-
-body[data-interface-style="glass"] .json-tool-container {
-    background: transparent;
     box-shadow: var(--glass-workbench-shadow);
 }
 
-body[data-interface-style="glass"] .json-tool-container.fullscreen { box-shadow: none; }
-
 body[data-interface-style="glass"] :is(.tool-bar-wrapper, .panel-header) {
-    background: var(--glass-chrome) !important;
-    border-color: var(--glass-chrome-border) !important;
-    box-shadow: none;
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+    border-color: var(--glass-chrome-border);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
 }
-
-body[data-interface-style="glass"] .tool-bar {
-    background: transparent !important;
+body[data-interface-style="glass"] .tool-bar-wrapper {
+    background: var(--glass-chrome);
+    box-shadow: var(--glass-chrome-highlight);
 }
+body[data-interface-style="glass"] .panel-header {
+    background: var(--glass-panel-header);
+    box-shadow: var(--glass-header-highlight);
+}
+body[data-interface-style="glass"] .tool-bar { background: transparent; }
 
 body[data-interface-style="glass"] .editor-status-bar {
-    background: var(--json-tool-surface-status) !important;
-    border-top-color: var(--glass-divider) !important;
-    color: var(--json-tool-text-muted) !important;
+    background: var(--json-tool-surface-status);
+    border-top-color: var(--glass-divider);
+    color: var(--json-tool-text-muted);
     box-shadow: var(--glass-status-shadow);
-    backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
 }
 
 body[data-interface-style="glass"] .archive-sidebar {
     position: relative;
-    background: var(--glass-panel) !important;
-    border-right: 0 !important;
-    backdrop-filter: blur(var(--glass-blur));
+    background: var(--glass-panel);
+    border-right: 0;
     -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
 }
-
 body[data-interface-style="glass"] .archive-item.is-active {
-    background: var(--glass-selected-bg) !important;
-    color: var(--glass-selected-fg) !important;
+    background: var(--glass-selected-bg);
+    color: var(--glass-selected-fg);
 }
 
 body[data-interface-style="glass"] .editor-panel {
@@ -87,139 +77,130 @@ body[data-interface-style="glass"] .editor-panel {
 }
 
 /* Docked panes are square; only floating surfaces keep the soft radius. */
-body[data-interface-style="glass"] .diff-editor-container {
-    border-radius: 0 !important;
-}
-body[data-interface-style="glass"] .editor-skeleton {
-    border-radius: 0 !important;
+body[data-interface-style="glass"] :is(.diff-editor-container, .editor-skeleton) {
+    border-radius: 0;
 }
 
 body[data-interface-style="glass"] .resizer {
     background: transparent;
     border-color: var(--glass-divider);
 }
-
 body[data-interface-style="glass"] .resizer::after {
     background: var(--json-tool-resizer-grip);
-    border-radius: 999px;
+    border-radius: var(--glass-radius);
 }
-
 body[data-interface-style="glass"] .monaco-editor .margin {
-    background: var(--json-tool-gutter-bg) !important;
+    background: var(--json-tool-gutter-bg);
 }
 
 /* Modal sheets need a denser frosted surface than the surrounding chrome.
    Blur is bounded by the panel, keeping the form readable over JSON text. */
 body[data-interface-style="glass"] :is(.el-dialog, .el-message-box) {
-    background: var(--glass-dialog) !important;
-    box-shadow: var(--glass-dialog-shadow) !important;
-    border-color: var(--glass-dialog-border) !important;
-    backdrop-filter: blur(var(--glass-dialog-blur));
-    -webkit-backdrop-filter: blur(var(--glass-dialog-blur));
+    background: var(--glass-dialog);
+    box-shadow: var(--glass-dialog-shadow);
+    border-color: var(--glass-dialog-border);
+    -webkit-backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
+    backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
     --el-bg-color-overlay: var(--glass-dialog);
     overflow: hidden;
 }
-
 body[data-interface-style="glass"] .el-overlay .el-dialog {
-    border: 1px solid var(--glass-dialog-border) !important;
+    border: 1px solid var(--glass-dialog-border);
 }
 
 body[data-interface-style="glass"] :is(.el-popover.el-popper, .el-select__popper, .el-dropdown__popper) {
-    background: var(--glass-popover) !important;
-    border: 1px solid var(--glass-popover-border) !important;
-    border-radius: var(--glass-radius) !important;
-    box-shadow: var(--glass-popover-shadow) !important;
-    backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
+    background: var(--glass-popover);
+    border: 1px solid var(--glass-popover-border);
+    border-radius: var(--glass-radius);
+    box-shadow: var(--glass-popover-shadow);
     -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
+    backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
 }
-
 body[data-interface-style="glass"] .el-popper {
-    background: var(--glass-popover) !important;
-    border-color: var(--glass-popover-border) !important;
+    background: var(--glass-popover);
+    border-color: var(--glass-popover-border);
     --el-bg-color-overlay: var(--glass-popover);
 }
 
 /* The dropdown menu needs its own popover surface: the original Element
    popper arrow sits behind it, and a transparent menu exposes the full diamond. */
-body[data-interface-style="glass"] .el-dropdown__popper .el-dropdown-menu {
-    background: var(--glass-popover) !important;
-}
-body[data-interface-style="glass"] .el-select__popper .el-select-dropdown {
-    background: transparent !important;
-}
+body[data-interface-style="glass"] .el-dropdown__popper .el-dropdown-menu { background: var(--glass-popover); }
+body[data-interface-style="glass"] .el-select__popper .el-select-dropdown { background: transparent; }
 
 body[data-interface-style="glass"] :is(.el-dialog__header, .el-message-box__header) {
-    background: var(--glass-chrome) !important;
+    background: var(--glass-dialog-header);
+    box-shadow: inset 0 -1px 0 var(--glass-divider);
 }
+body[data-interface-style="glass"] .el-overlay { background: var(--glass-scrim); }
 
-/* A flat scrim avoids stacking a full-screen blur over the editor. */
-body[data-interface-style="glass"] .el-overlay {
-    background: var(--glass-scrim) !important;
-}
-
-body[data-interface-style="glass"] .el-message.el-message {
-    border-radius: var(--glass-radius-small) !important;
-    box-shadow: var(--glass-shadow-soft) !important;
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-}
-
-body[data-interface-style="glass"] .demo-guide-popover.el-popover {
-    background: var(--glass-popover) !important;
-}
-
-body[data-interface-style="glass"] .demo-guide-popover .demo-guide-header {
-    background: var(--glass-chrome) !important;
-}
-
-body[data-interface-style="glass"] .level-select-dropdown .el-select-dropdown__item.is-selected,
-body[data-interface-style="glass"] .el-select-dropdown__item.is-selected {
-    background: var(--glass-selected-bg) !important;
-    color: var(--glass-selected-fg) !important;
-}
-
-body[data-interface-style="glass"] .folding-info-text {
-    color: var(--json-tool-text-muted) !important;
-}
-
-
-/* App-level surfaces outside the workbench (capture notice, review invitation). */
-body[data-interface-style="glass"] .capture-notice {
-    background: var(--glass-panel-soft) !important;
-    border-bottom-color: var(--glass-divider) !important;
-    color: var(--json-tool-text) !important;
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-}
-body[data-interface-style="glass"] .capture-notice button {
-    /* Shared notice controls use the theme button tokens for every state. */
+body[data-interface-style="glass"] .el-message {
     border-radius: var(--glass-radius-small);
+    box-shadow: var(--glass-shadow-soft);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
 }
+
+body[data-interface-style="glass"] .demo-guide-popover.el-popover { background: var(--glass-popover); }
+body[data-interface-style="glass"] .demo-guide-popover .demo-guide-header { background: var(--glass-chrome); }
+
+body[data-interface-style="glass"] :is(.level-select-dropdown .el-select-dropdown__item.is-selected, .el-select-dropdown__item.is-selected) {
+    background: var(--glass-selected-bg);
+    color: var(--glass-selected-fg);
+}
+body[data-interface-style="glass"] .folding-info-text { color: var(--json-tool-text-muted); }
+
+/* Extension review invitation (ExtensionReviewInvitation.vue lives in @layer dialogs). */
 body[data-interface-style="glass"] .review-invitation {
-    background: var(--glass-dialog) !important;
-    border: 1px solid var(--glass-dialog-border) !important;
-    border-radius: var(--glass-radius) !important;
-    box-shadow: var(--glass-shadow) !important;
-    color: var(--json-tool-text) !important;
-    backdrop-filter: blur(calc(var(--glass-blur) + 4px));
-    -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px));
+    background: var(--glass-dialog);
+    border-color: var(--glass-dialog-border);
+    border-radius: var(--glass-radius);
+    box-shadow: var(--glass-dialog-shadow);
+    color: var(--json-tool-text);
+    -webkit-backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
+    backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
 }
-body[data-interface-style="glass"] .review-invitation :is(h2, p) { color: var(--json-tool-text) !important; }
+body[data-interface-style="glass"] .review-invitation p { color: var(--json-tool-text-muted); }
 body[data-interface-style="glass"] .review-invitation button {
-    background: var(--glass-neutral-bg) !important;
-    color: var(--glass-neutral-fg) !important;
-    border: 1px solid var(--glass-neutral-border) !important;
+    background: var(--glass-neutral-bg);
+    border-color: var(--glass-neutral-border);
+    color: var(--glass-neutral-fg);
     border-radius: var(--glass-radius-small);
+}
+body[data-interface-style="glass"] .review-invitation button:hover {
+    background: var(--glass-neutral-hover-bg);
+    border-color: var(--glass-neutral-hover-border);
+    color: var(--theme-accent);
 }
 body[data-interface-style="glass"] .review-invitation .review-primary {
-    background: var(--glass-primary-bg) !important;
-    color: var(--glass-primary-fg) !important;
-    border-color: var(--glass-primary-border) !important;
+    background: var(--glass-primary-bg);
+    border-color: var(--glass-primary-border);
+    color: var(--glass-primary-fg);
 }
-body[data-interface-style="glass"] .review-invitation .review-never {
-    background: transparent !important; border-color: transparent !important; color: var(--json-tool-text-muted) !important;
+body[data-interface-style="glass"] .review-invitation .review-never,
+body[data-interface-style="glass"] .review-invitation .review-close {
+    background: transparent;
+    border-color: transparent;
 }
-body[data-interface-style="glass"] .review-invitation :is(.review-icon, .review-close) { color: var(--theme-accent) !important; stroke: currentColor; }
-body[data-interface-style="glass"] .review-invitation p.review-error { color: var(--theme-danger) !important; }
+}
 
-
+/* Unlayered: SHA-locked App.vue scoped styles for .capture-notice are unlayered. */
+body[data-interface-style="glass"] .capture-notice {
+    background: var(--glass-chrome);
+    border-bottom-color: var(--glass-chrome-border);
+    color: var(--json-tool-text);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+}
+body[data-interface-style="glass"] .capture-notice button {
+    background: var(--glass-neutral-bg);
+    border-color: var(--glass-neutral-border);
+    color: var(--glass-neutral-fg);
+    border-radius: var(--glass-radius-small);
+}
+body[data-interface-style="glass"] .capture-notice button:hover:not(:disabled) {
+    background: var(--glass-neutral-hover-bg);
+    border-color: var(--glass-neutral-hover-border);
+}
+body[data-interface-style="glass"] .capture-notice button:active:not(:disabled) {
+    background: var(--glass-neutral-active-bg);
+}

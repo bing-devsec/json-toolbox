@@ -124,9 +124,9 @@ async function main() {
     if (jsonIndex >= 0 && !args[jsonIndex + 1]) throw new Error('--json requires an output path');
     const corpus = await loadCorpus({ mutations: !noMutations });
     const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
-    const legacy = await bundleModule('src/components/utils/legacyJsonRepair.ts');
+    const legacy = await bundleModule('src/components/utils/repair/legacyJsonRepair.ts');
     const engines = [['legacy', legacy.formatWithOptionalRepair]];
-    if (!baselineOnly) engines.push(['contextual', (await bundleModule('src/components/utils/jsonRepair.ts')).formatWithOptionalRepair]);
+    if (!baselineOnly) engines.push(['contextual', (await bundleModule('src/components/utils/repair/jsonRepair.ts')).formatWithOptionalRepair]);
     const report = { scope: 'Node integration: complete formatting output and original text fidelity; timing is not browser UI or peak memory. Expected-value tests are a bounded regression corpus, not a claim about all malformed JSON.', seed: '0x51a7c0de', engines: {} };
     for (const [name, engine] of engines) report.engines[name] = await evaluateEngine(engine, corpus, formatJsonInput);
     const largeArg = args.find(arg => arg === '--large' || arg.startsWith('--large='));

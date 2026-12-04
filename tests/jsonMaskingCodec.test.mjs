@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
-const { parseMaskingInput, isMarkedNumberString, extractMarkedNumber } = await bundleModule('src/components/utils/jsonMaskingCodec.ts');
+const { parseMaskingInput, isMarkedNumberString, extractMarkedNumber } = await bundleModule('src/components/utils/convert/jsonMaskingCodec.ts');
 
 test('masking an unrelated field preserves long integers, decimal spelling, exponent and negative zero', () => {
     const codec = parseMaskingInput('{"id":9007199254740993,"decimal":1.2300,"exp":1e+40,"zero":-0,"secret":"private"}', 4);

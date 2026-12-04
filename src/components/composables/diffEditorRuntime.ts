@@ -21,25 +21,25 @@
 // 与主文件 JsonTool.client.vue 保持同一入口，确保 Vite 不会因为另一个 'monaco-editor'
 // 入口而合并出完整产物 chunk。
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { monacoApi } from '../utils/monacoRuntime';
+import { monacoApi } from '../utils/monaco/monacoRuntime';
 import type { Ref } from 'vue';
-import type { DiffEditorState } from '../utils/diffEditorState';
-import type { createDiffDrafts } from '../utils/diffDrafts';
+import type { DiffEditorState } from '../utils/diff/diffEditorState';
+import type { createDiffDrafts } from '../utils/diff/diffDrafts';
 
-import { getJsonToolEditorTypography } from '../utils/editorTypography';
-import type { DiffLineChange } from '../utils/diffEngine';
-import { getDiffLineRangeInfo } from '../utils/diffLineRange';
+import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
+import type { DiffLineChange } from '../utils/diff/diffEngine';
+import { getDiffLineRangeInfo } from '../utils/diff/diffLineRange';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
-import { buildDiffViewZoneSpecs, getDiffChangeTop, layoutOneDiffEditor, replaceDiffViewZones } from '../utils/diffMonaco';
-import { withPreservedDiffScroll } from '../utils/diffScroll';
-import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/editorScrollbar';
-import { getJsonToolWordWrapOptions } from '../utils/editorWordWrap';
-import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker, type DiffNavigationBounds } from '../utils/diffNavigation';
-import { getJsonToolThemeForLanguage, type JsonToolThemeMode } from '../utils/monacoThemes';
-import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monacoTextareaAttrs';
-import { getModelDisplayIndentSize } from '../utils/modelIndentSize';
+import { buildDiffViewZoneSpecs, getDiffChangeTop, layoutOneDiffEditor, replaceDiffViewZones } from '../utils/diff/diffMonaco';
+import { withPreservedDiffScroll } from '../utils/diff/diffScroll';
+import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
+import { getJsonToolWordWrapOptions } from '../utils/monaco/editorWordWrap';
+import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker, type DiffNavigationBounds } from '../utils/diff/diffNavigation';
+import { getJsonToolThemeForLanguage, type JsonToolThemeMode } from '../utils/monaco/monacoThemes';
+import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monaco/monacoTextareaAttrs';
+import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
 
-type DiffEngineModule = Pick<typeof import('../utils/diffEngine'), 'computeLineDiff' | 'computeInlineDiff'>;
+type DiffEngineModule = Pick<typeof import('../utils/diff/diffEngine'), 'computeLineDiff' | 'computeInlineDiff'>;
 interface RepairComparisonChanges {
     changes: DiffLineChange[];
     navigationChanges: DiffLineChange[];
@@ -49,7 +49,7 @@ let diffEnginePromise: Promise<DiffEngineModule> | null = null;
 
 const loadDiffEngine = (): Promise<DiffEngineModule> => {
     if (!diffEnginePromise) {
-        diffEnginePromise = import('../utils/diffEngine')
+        diffEnginePromise = import('../utils/diff/diffEngine')
             .then(({ computeLineDiff, computeInlineDiff }) => ({ computeLineDiff, computeInlineDiff }))
             .catch(error => { diffEnginePromise = null; throw error; });
     }

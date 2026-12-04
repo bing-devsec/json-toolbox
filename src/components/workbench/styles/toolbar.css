@@ -1,0 +1,505 @@
+/* 工具栏结构与交互样式 */
+@layer workbench {
+/* 工具栏包装器 */
+.tool-bar-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--json-tool-toolbar-border);
+    background: var(--json-tool-surface);
+}
+
+.tool-bar {
+    border: 0;
+    box-shadow: none;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background-color: var(--json-tool-surface);
+    position: relative;
+    flex: 1;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    transition: var(--json-tool-theme-transition);
+    -ms-overflow-style: none;
+}
+
+/* Scrollbar adapters preserve the explicit tabindex above. Keep keyboard focus
+   on the controls; pointer focus on this scroll container needs no outer ring. */
+.tool-bar:focus {
+    outline: none;
+}
+
+.tool-bar::-webkit-scrollbar {
+    display: none;
+}
+
+/* 滚动指示器 */
+.scroll-indicator {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    height: 100%;
+}
+
+.scroll-indicator-left {
+    left: 0;
+    padding-left: 4px;
+}
+
+.scroll-indicator-right {
+    right: 0;
+    padding-right: 4px;
+}
+
+/* 滚动按钮 */
+.scroll-btn {
+    pointer-events: auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    z-index: 11;
+    position: relative;
+}
+
+.scroll-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.scroll-btn:active {
+    transform: scale(0.95);
+}
+
+/* 渐变遮罩 */
+.gradient-mask {
+    width: 50px;
+    height: 100%;
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    z-index: 9;
+}
+
+.gradient-mask-left {
+    left: 0;
+    background: linear-gradient(to right, var(--json-tool-surface) 0%, color-mix(in srgb, var(--json-tool-surface) 85%, transparent) 40%, transparent 100%);
+}
+
+.gradient-mask-right {
+    right: 0;
+    background: linear-gradient(to left, var(--json-tool-surface) 0%, color-mix(in srgb, var(--json-tool-surface) 85%, transparent) 40%, transparent 100%);
+}
+
+/* 按钮组之间紧挨着，但单个按钮和按钮组之间要有间距 */
+.tool-bar > .el-button,
+.tool-bar > .el-button-group,
+.tool-bar > .el-dropdown,
+.tool-bar > .collapse-control {
+    margin-left: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.tool-bar > .el-button:first-child,
+.tool-bar > .el-button-group:first-child,
+.tool-bar > .el-dropdown:first-child,
+.tool-bar > .collapse-control:first-child {
+    margin-left: 0;
+}
+
+.settings-tool-button .el-icon {
+    font-size: 16px;
+}
+
+/* Match the gear's visual weight to the adjacent semibold toolbar labels. */
+.settings-tool-button :deep(svg) {
+    stroke: currentColor;
+    stroke-width: 24;
+    stroke-linejoin: round;
+}
+
+.main-action-group {
+    display: inline-flex;
+    align-items: stretch;
+}
+
+.main-action-group > .data-convert-dropdown {
+    position: relative;
+}
+
+.tool-bar .main-action-group > .el-button,
+.tool-bar .main-action-group > .el-dropdown > .el-button {
+    transition: background-color .12s ease-out, color .12s ease-out, box-shadow .12s ease-out, transform .10s ease-out;
+}
+.tool-bar .main-action-group > .el-button:hover,
+.tool-bar .main-action-group > .el-button:focus,
+.tool-bar .main-action-group > .el-button:active {
+    z-index: auto;
+}
+
+.tool-bar .main-action-group > .el-dropdown > .el-button .el-icon--right {
+    transition: transform .14s ease-out;
+}
+.tool-bar .main-action-group > .el-dropdown > .el-button[aria-expanded="true"] .el-icon--right {
+    transform: rotate(180deg);
+}
+
+/* Keyboard focus is a separate state from hover: a real 2px ring. */
+.tool-bar .main-action-group > .el-button:focus-visible,
+.tool-bar .main-action-group > .el-dropdown > .el-button:focus-visible {
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
+    outline-offset: 2px;
+}
+
+.tool-bar .main-action-group > .el-button:active,
+.tool-bar .main-action-group > .el-dropdown > .el-button:active,
+.tool-bar .main-action-group > .el-button[aria-expanded="true"] {
+    transition-duration: .04s;
+}
+
+/* 层级控制 */
+.collapse-control {
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+
+.collapse-control .level-select {
+    /* 为“第 99 层”预留完整文字、箭头和边距，所有层级及语言保持同宽。 */
+    width: 88px;
+    flex-shrink: 0;
+    --json-tool-level-select-border: var(--theme-accent, var(--el-color-primary, #409eff));
+    --json-tool-level-select-hover-border: color-mix(in srgb, var(--theme-accent, var(--el-color-primary-dark-2, #337ecc)) 82%, var(--json-tool-text, #303133));
+    --json-tool-level-select-disabled-border: color-mix(in srgb, var(--theme-accent, var(--el-color-primary-light-5, #a0cfff)) 42%, var(--json-tool-surface, #ffffff));
+}
+
+:global(body[data-interface-style="default"] .json-tool-root.theme-dark .collapse-control .level-select) {
+    --json-tool-level-select-border: #28658e;
+    --json-tool-level-select-hover-border: #3478a5;
+}
+
+.collapse-control .level-action-button {
+    margin-left: -1px;
+    border-radius: 0 var(--theme-radius, 4px) var(--theme-radius, 4px) 0;
+    position: relative;
+}
+
+.collapse-control .level-action-button:hover,
+.collapse-control .level-action-button:focus {
+    z-index: 1;
+}
+
+/* 响应式：小屏幕时调整布局 */
+@media screen and (max-width: 1200px) {
+    .tool-bar > .el-button,
+    .tool-bar > .el-button-group,
+    .tool-bar > .el-dropdown,
+    .tool-bar > .collapse-control {
+        margin-left: 8px;
+    }
+}
+
+/* 演示模式下的通用锁定遮罩层 */
+.demo-locked-area {
+    pointer-events: none;
+    opacity: 0.55;
+    filter: grayscale(0.2);
+    user-select: none;
+    transition:
+        opacity 0.2s,
+        filter 0.2s;
+}
+
+/* 工具栏内部的"功能按钮分组"容器 */
+.tool-bar > .toolbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 10px;
+}
+
+.tool-bar > .toolbar-actions > .el-button,
+.tool-bar > .toolbar-actions > .el-button-group,
+.tool-bar > .toolbar-actions > .el-dropdown,
+.tool-bar > .toolbar-actions > .collapse-control {
+    margin-left: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.tool-bar > .toolbar-actions > .el-button:first-child,
+.tool-bar > .toolbar-actions > .el-button-group:first-child,
+.tool-bar > .toolbar-actions > .el-dropdown:first-child,
+.tool-bar > .toolbar-actions > .collapse-control:first-child {
+    margin-left: 0;
+}
+
+.collapse-control .level-select :deep(.el-input__wrapper:hover),
+.collapse-control .level-select :deep(.el-select__wrapper:hover),
+.collapse-control .level-select :deep(.el-input__wrapper.is-focus),
+.collapse-control .level-select :deep(.el-select__wrapper.is-focused) {
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-hover-border) inset;
+}
+
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper) {
+    --el-input-border-color: var(--json-tool-level-select-border);
+    --el-input-hover-border-color: var(--json-tool-level-select-hover-border);
+    --el-input-focus-border-color: var(--json-tool-level-select-hover-border);
+    border-color: var(--json-tool-level-select-border);
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-border) inset;
+}
+
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper:hover),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper:hover),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper.is-focus),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper.is-focused) {
+    border-color: var(--json-tool-level-select-hover-border);
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-hover-border) inset;
+}
+
+.collapse-control .level-select.is-disabled :deep(.el-input__wrapper),
+.collapse-control .level-select.is-disabled :deep(.el-select__wrapper),
+.collapse-control .level-select :deep(.el-input__wrapper.is-disabled),
+.collapse-control .level-select :deep(.el-select__wrapper.is-disabled) {
+    box-shadow: 0 0 0 1px var(--json-tool-level-select-disabled-border) inset;
+}
+
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select.is-disabled .el-input__wrapper),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select.is-disabled .el-select__wrapper),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-input__wrapper.is-disabled),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-select .el-select__wrapper.is-disabled) {
+    border-color: var(--json-tool-button-border);
+    box-shadow: 0 0 0 1px var(--json-tool-button-border) inset;
+}
+
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled:hover),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root.theme-dark .collapse-control .level-action-button.level-action-button-disabled-by-level.is-disabled:focus) {
+    background-color: #1d2d3a;
+    border-color: var(--json-tool-level-select-border);
+    color: rgba(232, 244, 255, 0.56);
+    opacity: 1;
+}
+
+/* ==================== Diff 模式样式（仅工具栏） ==================== */
+.diff-tool-bar {
+    justify-content: flex-start;
+}
+
+.diff-nav-group {
+    display: flex;
+    align-items: center;
+    margin-left: 12px;
+}
+
+.diff-nav-cluster {
+    min-width: 280px;
+    height: 32px;
+    display: inline-grid;
+    grid-template-columns: minmax(88px, auto) minmax(124px, auto) minmax(88px, auto);
+    align-items: stretch;
+    box-sizing: border-box;
+    border: 1px solid var(--json-tool-diff-nav-border);
+    border-radius: var(--control-radius, var(--theme-radius, 4px));
+    background: var(--json-tool-diff-nav-bg);
+    color: var(--json-tool-diff-nav-text);
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: var(--json-tool-theme-transition);
+}
+
+.diff-nav-action {
+    height: 100%;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    font: inherit;
+    transition: var(--json-tool-theme-transition);
+}
+
+.diff-nav-action + .diff-nav-status,
+.diff-nav-status + .diff-nav-action {
+    border-left: 1px solid var(--json-tool-diff-nav-divider);
+}
+
+.diff-nav-action:hover:not(:disabled) {
+    background: var(--json-tool-diff-nav-action-hover);
+}
+
+.diff-nav-action:active:not(:disabled) {
+    background: var(--json-tool-diff-nav-action-active);
+}
+
+.diff-nav-action:disabled {
+    color: var(--json-tool-diff-nav-action-disabled);
+    cursor: not-allowed;
+}
+
+.diff-nav-action:focus-visible {
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
+    outline-offset: -3px;
+}
+
+.diff-nav-status {
+    min-width: 124px;
+    height: 100%;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--json-tool-diff-nav-status-bg);
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+    box-sizing: border-box;
+}
+}
+
+@layer roles {
+/* Reserve the label's width while the loading icon occupies its center. No toolbar/editor reflow. */
+.json-format-button { position: relative; }
+.json-format-button.is-loading :deep(> .el-icon.is-loading) { position: absolute; left: calc(50% - 7px); top: calc(50% - 7px); }
+.json-format-button.is-loading :deep(> span) { opacity: 0; margin-left: 0; }
+
+.settings-tool-button {
+    width: 32px;
+    padding: 8px;
+    border-radius: var(--control-radius, var(--theme-radius, 4px));
+}
+
+.tool-bar :deep(.el-button:not(.settings-tool-button)) {
+    padding: 6px 12px;
+}
+
+.main-action-group > .data-convert-dropdown:not(:first-child) :deep(.el-button) {
+    border-left-color: var(--el-button-divide-border-color);
+}
+
+/* Joined toolbar group: only the outer edges keep the theme radius.
+   Middle buttons stay square, and adjacent borders overlap by 1px.
+   Living in @layer roles keeps joined group geometry above theme button skins. */
+:global(.json-tool-root .tool-bar .main-action-group > .el-button),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown) {
+    position: relative;
+    margin-left: -1px;
+    /* Element also applies margin-right: -1px; keep only one border overlap. */
+    margin-right: 0;
+    border-radius: 0;
+}
+:global(.json-tool-root .tool-bar .main-action-group > :first-child) {
+    margin-left: 0;
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown .el-button) {
+    margin-left: 0;
+    border-radius: 0;
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:first-child),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:first-child .el-button) {
+    border-top-left-radius: var(--control-radius, var(--theme-radius, var(--el-border-radius-base, 4px)));
+    border-bottom-left-radius: var(--control-radius, var(--theme-radius, var(--el-border-radius-base, 4px)));
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:last-child),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:last-child .el-button) {
+    border-top-right-radius: var(--control-radius, var(--theme-radius, var(--el-border-radius-base, 4px)));
+    border-bottom-right-radius: var(--control-radius, var(--theme-radius, var(--el-border-radius-base, 4px)));
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:first-child:last-child),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:first-child:last-child .el-button) {
+    border-radius: var(--control-radius, var(--theme-radius, var(--el-border-radius-base, 4px)));
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown > .el-button:not(:disabled):not(.is-disabled)) {
+    background: var(--toolbar-main-bg, var(--action-panel-bg));
+    color: var(--toolbar-main-fg, var(--action-primary-fg));
+    border-color: var(--toolbar-border);
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:first-child):not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:first-child) > .el-button:not(:disabled):not(.is-disabled)) {
+    border-left-color: var(--toolbar-divider);
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:last-child):not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:last-child) > .el-button:not(:disabled):not(.is-disabled)) {
+    border-right-color: var(--toolbar-divider);
+}
+
+/* Interaction never recolors the group's outer border or shared seams. */
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:is(:hover, :active):not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:hover > .el-button:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)) {
+    border-color: var(--toolbar-border);
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:is(:hover, :active):not(:first-child):not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:first-child):hover > .el-button:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:first-child) > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)) {
+    border-left-color: var(--toolbar-divider);
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:is(:hover, :active):not(:last-child):not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:last-child):hover > .el-button:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:not(:last-child) > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)) {
+    border-right-color: var(--toolbar-divider);
+}
+
+/* Hover is a state layer, never an outline. Geometry and borders stay put. */
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:disabled):not(.is-disabled):hover),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:hover > .el-button:not(:disabled):not(.is-disabled)) {
+    background: var(--toolbar-hover-bg);
+    color: var(--toolbar-main-hover-fg, var(--action-primary-fg));
+    box-shadow: var(--toolbar-hover-shadow);
+}
+
+/* Pressed state; the dropdown keeps this while its menu is open. */
+:global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:disabled):not(.is-disabled):active),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown > .el-button:not(:disabled):not(.is-disabled):active) {
+    background: var(--toolbar-active-bg);
+    color: var(--toolbar-main-active-fg, var(--action-primary-fg));
+    box-shadow: var(--toolbar-active-shadow);
+    transform: var(--toolbar-active-transform, none);
+}
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)),
+:global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:hover > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)) {
+    background: var(--toolbar-active-bg);
+    color: var(--toolbar-main-active-fg, var(--action-primary-fg));
+    box-shadow: var(--toolbar-active-shadow);
+}
+
+/* Diff navigation owns its internal separators. Both boundaries are painted by
+   the status cell, so hovering either arrow cannot introduce a one-sided line. */
+:global(.json-tool-root .diff-nav-cluster .diff-nav-status) {
+    border-right: 1px solid var(--json-tool-diff-nav-divider);
+}
+:global(.json-tool-root .diff-nav-cluster .diff-nav-status + .diff-nav-action) {
+    border-left: 0;
+}
+
+/* The exit action is a utility control, like the settings gear: keep its frame neutral on hover. */
+.diff-tool-bar > .diff-exit-button:not(:disabled):hover,
+.diff-tool-bar > .diff-exit-button:not(:disabled):active {
+    border-color: var(--control-border, var(--json-tool-button-border, var(--json-tool-border)));
+}
+}

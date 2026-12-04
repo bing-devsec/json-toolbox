@@ -1,17 +1,32 @@
 .swatch-default {
-    background: linear-gradient(180deg, #fbfcfd 0 28%, #f1f4f8 28%);
-    border: 1px solid #b8c3cf;
-    border-radius: 3px;
+    --swatch-bg: #ffffff;
+    --swatch-border: #c2ccd6;
+    --swatch-radius: 4px;
+    --swatch-bar-bg: linear-gradient(180deg, #fbfcfd, #eef2f7);
+    --swatch-bar-border: #d5dde6;
+    --swatch-btn-bg: #1d6fcc;
+    --swatch-btn-border: #1a62b5;
+    --swatch-btn-radius: 2px;
+    --swatch-btn-primary-bg: #1d6fcc;
+    --swatch-btn-primary-border: #1a62b5;
+    --swatch-pane-bg: #ffffff;
+    --swatch-divider: #dce3ec;
+    --swatch-line-1: #94a9c4;
+    --swatch-line-2: #c5d1e0;
+    --swatch-line-3: #d7e0ea;
 }
-.swatch-default i {
-    background: linear-gradient(180deg, #66b1ff, #409eff);
-    border: 1px solid #337ecc;
-    border-radius: 3px;
+.swatch-default[data-mode="dark"] {
+    --swatch-bg: #1e1e1e;
+    --swatch-border: #4a4a4a;
+    --swatch-bar-bg: #252526;
+    --swatch-bar-border: #3c3c3c;
+    --swatch-btn-bg: #1d4f73;
+    --swatch-btn-border: #3478a5;
+    --swatch-btn-primary-bg: #1d4f73;
+    --swatch-btn-primary-border: #3478a5;
+    --swatch-pane-bg: #1e1e1e;
+    --swatch-divider: #383838;
+    --swatch-line-1: #5c8ab0;
+    --swatch-line-2: #50565c;
+    --swatch-line-3: #43484d;
 }
-.swatch-default i:first-child {
-    background: linear-gradient(180deg, #79bbff, #409eff);
-}
-
-.swatch-default i, .swatch-default i:first-child { background: #1d6fcc; border-color: #1a62b5; }
-.swatch-default[data-mode="dark"] { background: linear-gradient(180deg, #232323 0 28%, #1f1f1f 28%); border-color: #4a4a4a; }
-.swatch-default[data-mode="dark"] i { background: #1d4f73; border-color: #3478a5; }

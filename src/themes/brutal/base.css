@@ -1,0 +1,207 @@
+/* brutal: Neo-Brutalism editorial shell with zero layout shift. All colors come from tokens.ts. */
+@layer themes-variant {
+/* Teleported poppers and the demo guide follow the theme surface in dark mode. */
+body[data-interface-style="brutal"].json-tool-theme-dark .el-popper__arrow::before {
+    background: var(--json-tool-surface);
+    border-color: var(--brutal-ink);
+}
+body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover.el-popover {
+    background: var(--brutal-surface);
+    border-color: var(--brutal-ink);
+    color: var(--json-tool-text);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-popover-shadow);
+}
+body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover .el-popper__arrow::before {
+    background: var(--brutal-surface);
+    border-color: var(--brutal-ink);
+}
+body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
+    background: var(--brutal-header);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover .demo-guide-header h3 {
+    color: var(--json-tool-text);
+}
+body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover .demo-guide-content p {
+    color: var(--json-tool-text-muted);
+}
+
+/* Neo-Brutalism canvas & structured ink partitions (preserve 1px box metrics; add visual thickness via box-shadow) */
+body[data-interface-style="brutal"] {
+    background: var(--brutal-bg);
+}
+body[data-interface-style="brutal"] .json-tool-container {
+    background: var(--brutal-bg);
+    box-shadow: none;
+}
+body[data-interface-style="brutal"] .json-tool-root .tool-bar-wrapper {
+    background: var(--brutal-header);
+    border-bottom-color: var(--brutal-ink);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] .tool-bar {
+    background: transparent;
+}
+body[data-interface-style="brutal"] .main-action-group {
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+}
+
+body[data-interface-style="brutal"] .json-tool-root .panel-header {
+    background: var(--brutal-header);
+    border-bottom-color: var(--brutal-ink);
+    color: var(--json-tool-text);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] .panel-title {
+    color: var(--json-tool-panel-title-color);
+    font-weight: var(--json-tool-panel-title-weight);
+}
+body[data-interface-style="brutal"] .editor-status-bar {
+    background: var(--brutal-status);
+    border-top-color: var(--brutal-ink);
+    color: var(--json-tool-text-muted);
+    box-shadow: var(--brutal-seam-top);
+}
+
+body[data-interface-style="brutal"] .archive-sidebar {
+    background: var(--brutal-surface);
+}
+body[data-interface-style="brutal"] .archive-sidebar-header {
+    background: var(--brutal-header);
+    border-bottom-color: var(--brutal-ink);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] .archive-item.is-active {
+    background: var(--brutal-selected-bg);
+    color: var(--brutal-selected-fg);
+}
+body[data-interface-style="brutal"] .editor-panel {
+    background: var(--json-tool-editor-bg);
+    box-shadow: none;
+}
+body[data-interface-style="brutal"] .resizer {
+    background: var(--brutal-header);
+    border-left-color: var(--brutal-seam);
+    border-right-color: var(--brutal-seam);
+}
+body[data-interface-style="brutal"] .resizer::after {
+    background: var(--brutal-ink);
+}
+body[data-interface-style="brutal"] .monaco-editor .margin {
+    background: var(--json-tool-gutter-bg);
+}
+
+/* Floating sheets: crisp ink/chalk outlines + zero-blur hard offset shadows via non-layout box-shadow */
+body[data-interface-style="brutal"] :is(.el-dialog, .el-message-box) {
+    overflow: hidden;
+}
+body[data-interface-style="brutal"] .el-overlay :is(.el-dialog, .el-message-box) {
+    background: var(--brutal-surface);
+    border: 1px solid var(--brutal-ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-md), var(--brutal-dialog-shadow);
+}
+body[data-interface-style="brutal"] :is(.el-dialog__header, .el-message-box__header) {
+    background: var(--brutal-header);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] :is(.el-dialog__title, .el-message-box__title, .dialog-title, .dialog-title-with-close) {
+    color: var(--json-tool-text);
+}
+body[data-interface-style="brutal"] :is(.el-dialog__footer, .el-message-box__btns) {
+    background: var(--brutal-surface);
+    box-shadow: var(--brutal-footer-seam);
+}
+body[data-interface-style="brutal"] .el-overlay {
+    background: var(--brutal-scrim);
+}
+body[data-interface-style="brutal"] :is(.el-popper, .el-popover.el-popper, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
+    background: var(--brutal-surface);
+    border: 1px solid var(--brutal-ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-popover-shadow);
+}
+body[data-interface-style="brutal"] .demo-guide-popover.el-popover {
+    background: var(--brutal-surface);
+    border-color: var(--brutal-ink);
+}
+body[data-interface-style="brutal"] .demo-guide-popover .demo-guide-header {
+    background: var(--brutal-header);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] .demo-guide-popover .demo-guide-header h3 {
+    color: var(--json-tool-text);
+}
+body[data-interface-style="brutal"] .el-popper__arrow::before {
+    background: var(--brutal-surface);
+    border-color: var(--brutal-ink);
+}
+
+body[data-interface-style="brutal"] .switch-card {
+    box-shadow: var(--brutal-ring-sm);
+}
+body[data-interface-style="brutal"] .editor-drag-upload-card {
+    border: 1px solid var(--brutal-ink);
+    box-shadow: var(--brutal-ring-md), var(--brutal-popover-shadow);
+}
+body[data-interface-style="brutal"] .diff-editor-container {
+    border-radius: 0;
+}
+
+/* Extension review invitation (ExtensionReviewInvitation.vue lives in @layer dialogs). */
+body[data-interface-style="brutal"] .review-invitation {
+    background: var(--brutal-surface);
+    border-color: var(--brutal-ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-md), var(--brutal-dialog-shadow);
+    color: var(--json-tool-text);
+}
+body[data-interface-style="brutal"] .review-invitation p {
+    color: var(--json-tool-text-muted);
+}
+body[data-interface-style="brutal"] .review-invitation button {
+    background: var(--brutal-neutral-bg);
+    border-color: var(--brutal-neutral-border);
+    color: var(--brutal-neutral-fg);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
+}
+body[data-interface-style="brutal"] .review-invitation button:hover {
+    background: var(--brutal-neutral-hover-bg);
+    border-color: var(--brutal-neutral-hover-border);
+}
+body[data-interface-style="brutal"] .review-invitation .review-primary {
+    background: var(--brutal-primary-bg);
+    border-color: var(--brutal-primary-border);
+    color: var(--brutal-primary-fg);
+}
+body[data-interface-style="brutal"] .review-invitation .review-never,
+body[data-interface-style="brutal"] .review-invitation .review-close {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+}
+
+/* Unlayered: SHA-locked App.vue scoped styles for .capture-notice are unlayered. */
+body[data-interface-style="brutal"] .capture-notice {
+    background: var(--brutal-header);
+    border-bottom-color: var(--brutal-ink);
+    color: var(--json-tool-text);
+    box-shadow: var(--brutal-seam-bottom);
+}
+body[data-interface-style="brutal"] .capture-notice button {
+    background: var(--brutal-neutral-bg);
+    border-color: var(--brutal-neutral-border);
+    color: var(--brutal-neutral-fg);
+    border-radius: var(--brutal-radius);
+    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
+}
+body[data-interface-style="brutal"] .capture-notice button:hover:not(:disabled) {
+    background: var(--brutal-neutral-hover-bg);
+    border-color: var(--brutal-neutral-hover-border);
+}
+body[data-interface-style="brutal"] .capture-notice button:active:not(:disabled) {
+    background: var(--brutal-neutral-active-bg);
+}

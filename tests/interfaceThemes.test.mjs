@@ -11,7 +11,7 @@ const bundle = await build({
 export * from './src/themes/ids';
 export * from './src/themes/ide/index.ts';
 export * from './src/themes/paper/index.ts';
-export * from './src/components/utils/monacoThemes';`,
+export * from './src/components/utils/monaco/monacoThemes';`,
         resolveDir: process.cwd(),
         loader: 'ts',
     },
@@ -26,7 +26,7 @@ const document = { body: { dataset: {} } };
 runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, document });
 const api = module.exports;
 
-const STYLE_IDS = ['default', 'ide', 'glass', 'retro', 'paper'];
+const STYLE_IDS = ['default', 'ide', 'glass', 'brutal', 'paper'];
 const NON_DEFAULT = STYLE_IDS.filter(id => id !== 'default');
 const REQUIRED_VARIABLES = [
     '--json-tool-bg', '--json-tool-surface', '--json-tool-surface-soft', '--json-tool-surface-raised',
@@ -123,7 +123,7 @@ test('all style/mode/language combinations resolve to registered editor themes',
 
 test('each theme folder is self-contained and does not reference another theme', async () => {
     const themeRoot = path.join(process.cwd(), 'src/themes');
-    const tokenPrefixes = { ide: '--ide-', paper: '--paper-', glass: '--glass-', retro: '--retro-' };
+    const tokenPrefixes = { ide: '--ide-', paper: '--paper-', glass: '--glass-', brutal: '--brutal-' };
     for (const style of NON_DEFAULT) {
         const directory = path.join(themeRoot, style);
         const files = (await readdir(directory)).filter(name => name.endsWith('.css') || name.endsWith('.ts'));
@@ -146,10 +146,10 @@ test('each theme folder is self-contained and does not reference another theme',
 test('legacy dark rules are owned by the default theme only', async () => {
     const files = [
         'src/components/JsonToolWorkbench.vue',
-        'src/components/SettingsDialog.vue',
-        'src/components/DataMaskingDialog.vue',
-        'src/components/JsonSortFeature.vue',
-        'src/components/JsonToolDiffPane.vue',
+        'src/components/dialogs/SettingsDialog.vue',
+        'src/components/dialogs/DataMaskingDialog.vue',
+        'src/components/dialogs/JsonSortFeature.vue',
+        'src/components/workbench/JsonToolDiffPane.vue',
     ];
     for (const file of files) {
         const source = await readFile(file, 'utf8');
@@ -166,8 +166,8 @@ test('theme styles keep colors in their own tokens', async () => {
         'src/themes/paper/controls.css',
         'src/themes/glass/base.css',
         'src/themes/glass/controls.css',
-        'src/themes/retro/base.css',
-        'src/themes/retro/controls.css',
+        'src/themes/brutal/base.css',
+        'src/themes/brutal/controls.css',
     ]) {
         const css = await readFile(file, 'utf8');
         assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(css), false, `${file} must consume tokens`);
@@ -176,13 +176,13 @@ test('theme styles keep colors in their own tokens', async () => {
 
 test('each theme owns its deferred styles and settings owns the preview swatches', async () => {
     const styles = await readFile('src/themes/styles.ts', 'utf8');
-    const appearance = await readFile('src/components/AppearanceSettings.vue', 'utf8');
+    const appearance = await readFile('src/components/dialogs/AppearanceSettings.vue', 'utf8');
     for (const style of NON_DEFAULT) {
         assert.ok(styles.includes(`import('./${style}/styles')`), `${style} has no deferred loader`);
         const entry = await readFile(`src/themes/${style}/styles.ts`, 'utf8');
         const cssFiles = (await readdir(`src/themes/${style}`)).filter(name => name.endsWith('.css'));
         for (const name of cssFiles) {
-            if (name === 'swatch.css') assert.equal(appearance.split(`'../themes/${style}/${name}'`).length - 1, 1);
+            if (name === 'swatch.css') assert.equal(appearance.split(`'../../themes/${style}/${name}'`).length - 1, 1);
             else assert.equal(entry.split(`'./${name}'`).length - 1, 1, `${style}/${name} must be imported once`);
         }
     }

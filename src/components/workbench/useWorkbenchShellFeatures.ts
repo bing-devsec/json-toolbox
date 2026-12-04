@@ -1,0 +1,652 @@
+import type { ComputedRef, Ref } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { monacoApi } from '../utils/monaco/monacoRuntime';
+import type { DemoPopoverPlacement, PathSuggestion, UseJsonSortReturn } from '../composables/useJsonSort';
+import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
+import { getFirstUseSampleJson } from '../utils/walkthrough/firstUseSampleJson';
+import { getWalkthroughTopics, type WalkthroughTopic } from '../utils/walkthrough/jsonToolWalkthroughContent';
+import { getMonacoMenuItems } from '../utils/monaco/monacoMenuItems';
+import { createWalkthroughPlayback, type DemoPointer } from '../utils/walkthrough/walkthroughPlayback';
+import { useJsonToolFirstUseGuide } from '../composables/useJsonToolFirstUseGuide';
+import { useJsonToolSettingsDialog } from '../composables/useJsonToolSettingsDialog';
+import { preloadThemeStyles } from '../../themes/styles';
+import { type EditorContentLanguage } from '../utils/common';
+import { getJsonToolThemeForLanguage } from '../utils/monaco/monacoThemes';
+import type { ExternalJsonImport } from '../../extension/externalImport';
+import type { UseDiffModeReturn } from '../composables/useDiffMode';
+import type { useJsonEngine } from '../composables/useJsonEngine';
+import type { useJsonRepair } from '../composables/useJsonRepair';
+import type { ButtonVisibility, JsonToolThemeMode, SortMethod, SortOrder } from '../composables/useToolSettings';
+import type { JsonParseResult } from '../utils/jsonEngine';
+import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
+import type { SettingsTxt } from '../utils/i18n';
+import { getGuideTxt } from '../utils/i18n/guide';
+import type { WorkbenchRuntimeState } from './context';
+import type { useWorkbenchActions } from './useWorkbenchActions';
+import type { useWorkbenchEditors } from './useWorkbenchEditors';
+
+type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
+type ActionsApi = ReturnType<typeof useWorkbenchActions>;
+
+export interface UseWorkbenchShellFeaturesDeps {
+    props: { locale?: 'zh' | 'en'; externalImport?: ExternalJsonImport | null };
+    onSwitchLocale: () => void;
+    runtime: WorkbenchRuntimeState;
+    settingsTxt: ComputedRef<SettingsTxt>;
+    diffMode: UseDiffModeReturn;
+    outputType: Ref<JsonToolOutputType>;
+    repair: ReturnType<typeof useJsonRepair>;
+    selectedLevel: Ref<number>;
+    maxLevel: Ref<number>;
+    maxFoldableLevel: Ref<number | null>;
+    sortMethod: Ref<SortMethod>;
+    sortOrder: Ref<SortOrder>;
+    encodingMode: Ref<boolean>;
+    jsonEngine: ReturnType<typeof useJsonEngine>;
+    preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => JsonParseResult;
+    wordWrap: Ref<boolean>;
+    fontSize: Ref<number>;
+    indentSize: Ref<number>;
+    arrayNewLine: Ref<boolean>;
+    showMinimap: Ref<boolean>;
+    stickyScroll: Ref<boolean>;
+    enableDiagnostics: Ref<boolean>;
+    preferredStickyScroll: Ref<boolean>;
+    preferredEnableDiagnostics: Ref<boolean>;
+    buttonVisibility: Ref<ButtonVisibility>;
+    editorsInitialized: Ref<boolean>;
+    isInputDragActive: Ref<boolean>;
+    editorRuntimeError: Ref<boolean>;
+    inputContentLanguage: Ref<EditorContentLanguage>;
+    leftPanelWidth: Ref<number>;
+    stableLeftPanelWidth: Ref<number>;
+    isInputMaximized: Ref<boolean>;
+    isOutputMaximized: Ref<boolean>;
+    affixDialogVisible: Ref<boolean>;
+    themeMode: Ref<JsonToolThemeMode>;
+    isTabPageClosing: Ref<boolean>;
+    updateEditorLayout: EditorsApi['updateEditorLayout'];
+    configureJsonSchemaSupport: EditorsApi['configureJsonSchemaSupport'];
+    refreshInputEditorErrors: EditorsApi['refreshInputEditorErrors'];
+    clearOutputFoldingInfo: EditorsApi['clearOutputFoldingInfo'];
+    ensureProcessingFeatureAvailable: EditorsApi['ensureProcessingFeatureAvailable'];
+    setOutputEditorValue: EditorsApi['setOutputEditorValue'];
+    shouldPrecomputeFoldingInfo: EditorsApi['shouldPrecomputeFoldingInfo'];
+    schedulePrecomputeFoldingInfo: EditorsApi['schedulePrecomputeFoldingInfo'];
+    getFoldingInfoPrecomputeDelay: EditorsApi['getFoldingInfoPrecomputeDelay'];
+    updateEditorHeight: EditorsApi['updateEditorHeight'];
+    updateLineNumberWidth: EditorsApi['updateLineNumberWidth'];
+    inputEffectiveSingleLine: EditorsApi['inputEffectiveSingleLine'];
+    outputEffectiveSingleLine: EditorsApi['outputEffectiveSingleLine'];
+    cancelPendingLevelAnalysis: EditorsApi['cancelPendingLevelAnalysis'];
+    setInputEditorValue: EditorsApi['setInputEditorValue'];
+    cancelPendingExtraction: EditorsApi['cancelPendingExtraction'];
+    onCancelPendingFold: () => void;
+    onCancelPendingTransfer: () => void;
+    onCheckToolBarScroll: () => void;
+    formatJSON: ActionsApi['formatJSON'];
+    stringifyJsonValueForCurrentSettings: ActionsApi['stringifyJsonValueForCurrentSettings'];
+}
+
+export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
+    const {
+        props,
+        onSwitchLocale,
+        runtime,
+        settingsTxt,
+        diffMode,
+        outputType,
+        repair,
+        selectedLevel,
+        maxLevel,
+        maxFoldableLevel,
+        sortMethod,
+        sortOrder,
+        preprocessJSON,
+        jsonEngine,
+        wordWrap,
+        fontSize,
+        indentSize,
+        arrayNewLine,
+        showMinimap,
+        stickyScroll,
+        enableDiagnostics,
+        preferredStickyScroll,
+        preferredEnableDiagnostics,
+        buttonVisibility,
+        editorsInitialized,
+        isInputDragActive,
+        editorRuntimeError,
+        inputContentLanguage,
+        leftPanelWidth,
+        stableLeftPanelWidth,
+        isInputMaximized,
+        isOutputMaximized,
+        affixDialogVisible,
+        themeMode,
+        isTabPageClosing,
+        updateEditorLayout,
+        configureJsonSchemaSupport,
+        refreshInputEditorErrors,
+        clearOutputFoldingInfo,
+        ensureProcessingFeatureAvailable,
+        setOutputEditorValue,
+        shouldPrecomputeFoldingInfo,
+        schedulePrecomputeFoldingInfo,
+        getFoldingInfoPrecomputeDelay,
+        updateEditorHeight,
+        updateLineNumberWidth,
+        inputEffectiveSingleLine,
+        outputEffectiveSingleLine,
+        cancelPendingLevelAnalysis,
+        setInputEditorValue,
+        cancelPendingExtraction,
+        onCancelPendingFold,
+        onCancelPendingTransfer,
+        onCheckToolBarScroll,
+        formatJSON,
+        stringifyJsonValueForCurrentSettings,
+    } = deps;
+
+const switchJsonToolLocale = () => {
+    onSwitchLocale();
+};
+
+const repairDiffToken = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('repairDiff') || '' : '';
+const comparisonMode = ref(Boolean(repairDiffToken));
+const comparisonLoading = ref(false);
+let comparisonLoadId = 0;
+const loadComparison = async () => {
+    const id = ++comparisonLoadId;
+    comparisonLoading.value = true;
+    diffMode.cancelComparison();
+    try {
+        const { loadRepairSnapshot } = await import('../utils/repair/repairSnapshots');
+        const result = await loadRepairSnapshot(repairDiffToken, 'repair');
+        if (id !== comparisonLoadId || !comparisonMode.value || isTabPageClosing.value) return;
+        diffMode.getDiffLeftEditor()?.setValue(result.original);
+        diffMode.getDiffRightEditor()?.setValue(result.result);
+        diffMode.scheduleDiffRecompute();
+    } catch {
+        if (id === comparisonLoadId && comparisonMode.value && !isTabPageClosing.value) {
+            showMessageError(settingsTxt.value.repairCompareFailed);
+        }
+    } finally { if (id === comparisonLoadId) comparisonLoading.value = false; }
+};
+const exitComparisonMode = async () => {
+    if (comparisonMode.value) {
+        comparisonLoadId++;
+        // Keep audit mode active while exiting so the original snapshot is never saved as an ordinary Diff draft.
+        await diffMode.exitDiffMode();
+        diffMode.diffDraftLeftText.value = '';
+        diffMode.diffDraftRightText.value = '';
+        comparisonMode.value = false;
+        const url = new URL(window.location.href);
+        url.searchParams.delete('repairDiff');
+        history.replaceState(history.state, '', url);
+        return;
+    }
+    await diffMode.exitDiffMode();
+};
+const openRepairComparisonById = (comparisonId: string) => {
+    if (repair.repairing.value || !comparisonId || isTabPageClosing.value) return false;
+    const url = new URL(window.location.href);
+    url.searchParams.set('repairDiff', comparisonId);
+    // Open synchronously from the user's click; input and result are never included in the URL.
+    const tab = window.open(url.href, '_blank');
+    if (tab) {
+        tab.opener = null;
+        return true;
+    }
+    showMessageWarning(settingsTxt.value.repairPopupBlocked);
+    return false;
+};
+
+let sortDemoSnapshot: { output: typeof outputType.value; level: number; max: number; foldable: number | null } | null = null;
+let jsonSortOwnerDisposed = false;
+let jsonSort: UseJsonSortReturn | null = null;
+let jsonSortPromise: Promise<UseJsonSortReturn> | null = null;
+
+const fieldSortDialogVisible = ref(false);
+const sortRootPath = ref('');
+const sortFieldName = ref('');
+const fieldSortTarget = ref<'input' | 'diff-left' | 'diff-right'>('input');
+const isDemoMode = ref(false);
+const demoGuideVisible = ref(false);
+const currentDemoStepData = ref<any>(null);
+const demoPopoverAnchor = ref<HTMLElement | null>(null);
+const demoPopoverPlacement = ref<DemoPopoverPlacement>('right-start');
+const currentDemoStep = ref(0);
+
+type PathSuggestionCallback = (suggestions: PathSuggestion[]) => void;
+
+const createJsonSort = async (): Promise<UseJsonSortReturn> => {
+    const jsonSortModule = await import('../composables/useJsonSort');
+    return jsonSortModule.useJsonSort({
+        onDemoSessionStart: () => { sortDemoSnapshot = { output: outputType.value, level: selectedLevel.value, max: maxLevel.value, foldable: maxFoldableLevel.value }; },
+        onDemoSessionRestore: () => {
+            if (sortDemoSnapshot) {
+                outputType.value = sortDemoSnapshot.output; selectedLevel.value = sortDemoSnapshot.level;
+                maxLevel.value = sortDemoSnapshot.max; maxFoldableLevel.value = sortDemoSnapshot.foldable;
+                sortDemoSnapshot = null;
+            }
+            inputHasContent.value = Boolean(runtime.inputEditor?.getValue());
+            clearOutputFoldingInfo();
+        },
+        settingsTxt,
+        sortMethod,
+        sortOrder,
+        getInputEditor: () => runtime.inputEditor,
+        getOutputEditor: () => runtime.outputEditor,
+        getDiffSideEditor: (side: 'left' | 'right') => diffMode.getDiffSideEditor(side),
+        isDiffMode: diffMode.isDiffMode,
+        enterDiffMode: () => diffMode.enterDiffMode(),
+        exitDiffMode: () => diffMode.exitDiffMode(),
+        ensureProcessingFeatureAvailable: () => ensureProcessingFeatureAvailable(),
+        showMessageSuccess: (msg: string) => showMessageSuccess(msg),
+        showMessageError: (msg: string) => showMessageError(msg),
+        preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => preprocessJSON(input, options),
+        formatJsonResult: (data: any, escapeMap: any) => {
+            const formatted = jsonEngine.stringify(data, escapeMap, {
+                arrayNewLine: true,
+                encodingMode: false,
+            });
+            return formatted.replace(/\\u([0-9a-fA-F]{4})/g, '\\u$1');
+        },
+        formatDemoResult: (data: any, _originalData: any) => {
+            const formatted = stringifyJsonValueForCurrentSettings(data, 2, { preserveNumberLiterals: true });
+            return formatted.replace(/\\u([0-9a-fA-F]{4})/g, '\\\\u$1');
+        },
+        writeOutputJson: (content: string) => {
+            setOutputEditorValue(content, 'json', true);
+            if (shouldPrecomputeFoldingInfo(content.length)) {
+                schedulePrecomputeFoldingInfo(undefined, getFoldingInfoPrecomputeDelay(content.length)).catch(() => {
+                    /* 静默处理 */
+                });
+            } else {
+                clearOutputFoldingInfo();
+            }
+        },
+        setOutputTypeJson: () => {
+            outputType.value = 'json';
+        },
+        clearOutputEditor: () => {
+            clearOutputFoldingInfo();
+            setOutputEditorValue('', 'json', true);
+        },
+        updateEditorHeight: (editor: monaco.editor.IStandaloneCodeEditor) => updateEditorHeight(editor),
+        updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => updateLineNumberWidth(editor),
+        state: {
+            fieldSortDialogVisible,
+            sortRootPath,
+            sortFieldName,
+            fieldSortTarget,
+            isDemoMode,
+            demoGuideVisible,
+            currentDemoStepData,
+            demoPopoverAnchor,
+            demoPopoverPlacement,
+            currentDemoStep,
+        },
+    });
+};
+
+const ensureJsonSort = async (): Promise<UseJsonSortReturn> => {
+    if (jsonSort) return jsonSort;
+    if (!jsonSortPromise) {
+        jsonSortPromise = createJsonSort().then((instance) => {
+            if (jsonSortOwnerDisposed) instance.dispose();
+            else jsonSort = instance;
+            return instance;
+        }).catch(error => {
+            jsonSortPromise = null;
+            throw error;
+        });
+    }
+    return jsonSortPromise;
+};
+
+// The dialog only opens after ensureJsonSort has resolved. Keep queries synchronous.
+const queryRootPaths = (query: string, cb: PathSuggestionCallback) => {
+    if (!fieldSortDialogVisible.value || !jsonSort) return cb([]);
+    jsonSort.queryRootPaths(query, cb);
+};
+const queryFieldPathsFromScope = (query: string, cb: PathSuggestionCallback) => {
+    if (!fieldSortDialogVisible.value || !jsonSort) return cb([]);
+    jsonSort.queryFieldPathsFromScope(query, cb);
+};
+const getTypeLabel = (type?: string) => jsonSort?.getTypeLabel(type ?? '') ?? '';
+const showFieldSortDemo = () => {
+    void ensureJsonSort().then((sort) => sort.showFieldSortDemo());
+};
+const executeFieldSort = () => {
+    void ensureJsonSort().then((sort) => sort.executeFieldSort());
+};
+const endDemoMode = () => {
+    void ensureJsonSort().then((sort) => sort.endDemoMode());
+};
+const applySort = async () => {
+    const sort = await ensureJsonSort();
+    sort.applySort();
+};
+
+const jsonToolSettingsDialog = useJsonToolSettingsDialog({
+    wordWrap: wordWrap,
+    inputWordWrap: inputEffectiveSingleLine,
+    outputWordWrap: outputEffectiveSingleLine,
+    fontSize,
+    indentSize,
+    arrayNewLine,
+    showMinimap,
+    stickyScroll,
+    enableDiagnostics,
+    preferredStickyScroll,
+    preferredEnableDiagnostics,
+    buttonVisibility,
+    selectedLevel,
+    getInputEditor: () => runtime.inputEditor,
+    getOutputEditor: () => runtime.outputEditor,
+    isDiffMode: diffMode.isDiffMode,
+    updateDiffEditorOptions: (options) => diffMode.updateDiffEditorOptions(options),
+    scheduleDiffEditorLayout: () => diffMode.scheduleDiffEditorLayout(),
+    scheduleDiffRecompute: () => diffMode.scheduleDiffRecompute(),
+    updateEditorLayout: () => updateEditorLayout(),
+    configureJsonSchemaSupport: () => configureJsonSchemaSupport(),
+    refreshInputEditorErrors: () => refreshInputEditorErrors(),
+    checkToolBarScroll: () => onCheckToolBarScroll(),
+});
+
+const { settingsDialogVisible, settingsCollapseActiveNames, updateWordWrap, updateFontSize, updateMinimap, updateStickyScroll, openSettingsDialog } =
+    jsonToolSettingsDialog;
+
+// The walkthrough owns temporary models; the user's actual models keep their undo history.
+const walkthroughViewportAvailable = ref(typeof window !== 'undefined' && window.innerWidth > 900);
+const updateWalkthroughViewport = () => { walkthroughViewportAvailable.value = window.innerWidth > 900; };
+onMounted(() => window.addEventListener('resize', updateWalkthroughViewport, { passive: true }));
+onBeforeUnmount(() => window.removeEventListener('resize', updateWalkthroughViewport));
+const walkthroughSession = createEditorDemoSession({
+    getInputEditor: () => runtime.inputEditor,
+    getOutputEditor: () => runtime.outputEditor,
+    createModel: (value, language) => monacoApi.editor.createModel(value, language),
+});
+let walkthroughSnapshot: { output: typeof outputType.value; language: EditorContentLanguage; level: number; max: number; foldable: number | null; section: string | number; layout: [number, number, boolean, boolean] } | null = null;
+const walkthroughTopics = computed(() => getWalkthroughTopics(props.locale === 'en' ? 'en' : 'zh', true));
+const loadWalkthroughSource = () => {
+    cancelPendingLevelAnalysis();
+    setInputEditorValue(getFirstUseSampleJson(props.locale));
+    outputType.value = 'json';
+    setOutputEditorValue('', 'json', true);
+    runtime.inputEditor?.setScrollTop(0);
+};
+const walkthroughPointer = ref<DemoPointer>({ x: 0, y: 0, visible: false, pressing: false });
+const walkthroughLiveTarget = ref<HTMLElement | null>(null);
+const walkthroughCaption = ref('');
+const walkthroughAwaitingFold = ref(false);
+const guideTxt = computed(() => getGuideTxt(props.locale));
+const walkthroughGuideCaption = computed(() => walkthroughCaption.value || (walkthroughAwaitingFold.value
+    ? guideTxt.value.captionCompareFormatted
+    : ''));
+const walkthroughPlayback = createWalkthroughPlayback(pointer => { walkthroughPointer.value = pointer; });
+const prepareWalkthroughExtraction = () => {
+    loadWalkthroughSource();
+    setInputEditorValue(JSON.stringify({ team: [{ name: 'Alice', role: 'Design' }, { name: 'Bob', profile: { name: 'Charlie' } }] }, null, 2));
+    runtime.inputEditor?.setPosition({ lineNumber: 4, column: 8 });
+    runtime.inputEditor?.setScrollTop(0);
+};
+const clearWalkthroughPlayback = () => {
+    walkthroughPlayback.cancel();
+    document.querySelector('[data-guide-tool="fold"] input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    cancelPendingExtraction();
+    walkthroughLiveTarget.value = null;
+    walkthroughCaption.value = '';
+    // Closing via Monaco's focused menu preserves its own cleanup/focus handling.
+    const menu = getMonacoMenuItems()[0];
+    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+};
+const showWalkthroughSettings = async (topic: WalkthroughTopic, isCurrent: () => boolean) => {
+    await Promise.all([import('../dialogs/SettingsDialog.vue'), preloadThemeStyles()]);
+    if (!isCurrent()) return;
+    settingsCollapseActiveNames.value = topic.settingsSection || 'format';
+    openSettingsDialog();
+    const preparation = walkthroughPlayback.start(isCurrent);
+    try {
+        const section = await preparation.waitFor(() => {
+            const element = document.querySelector<HTMLElement>(topic.target);
+            return element?.getClientRects().length ? element : null;
+        });
+        preparation.check();
+        section.scrollIntoView({ block: 'nearest' });
+    } finally { preparation.finish(); }
+};
+const walkthrough = useJsonToolFirstUseGuide({
+    stepCount: walkthroughTopics.value.length,
+    locale: computed(() => props.locale), editorsInitialized, isDiffMode: diffMode.isDiffMode, isInputDragActive,
+    unavailable: computed(() => !walkthroughViewportAvailable.value || editorRuntimeError.value || comparisonMode.value || isDemoMode.value),
+    suppressAutomaticInvitation: computed(() => Boolean(props.externalImport)),
+    beginDemo: () => {
+        if (repair.busy.value) return false;
+        walkthroughSnapshot = { output: outputType.value, language: inputContentLanguage.value, level: selectedLevel.value,
+            max: maxLevel.value, foldable: maxFoldableLevel.value, section: settingsCollapseActiveNames.value, layout: [leftPanelWidth.value, stableLeftPanelWidth.value, isInputMaximized.value, isOutputMaximized.value] };
+        if (!walkthroughSession.begin()) return false;
+        leftPanelWidth.value = 50; stableLeftPanelWidth.value = 50; isInputMaximized.value = false; isOutputMaximized.value = false;
+        void nextTick(() => updateEditorLayout());
+        return true;
+    },
+    restoreDemo: () => {
+        clearWalkthroughPlayback();
+        walkthroughAwaitingFold.value = false;
+        repair.cancel();
+        cancelPendingLevelAnalysis();
+        onCancelPendingFold();
+        runtime.isFoldOperationLocked = false;
+        onCancelPendingTransfer();
+        settingsDialogVisible.value = false;
+        affixDialogVisible.value = false;
+        const saved = walkthroughSnapshot;
+        walkthroughSnapshot = null;
+        if (saved) { outputType.value = saved.output; inputContentLanguage.value = saved.language; }
+        walkthroughSession.restore();
+        monacoApi.editor.setTheme(getJsonToolThemeForLanguage(runtime.outputEditor?.getModel()?.getLanguageId() || 'json', themeMode.value));
+        if (saved) {
+            selectedLevel.value = saved.level; maxLevel.value = saved.max; maxFoldableLevel.value = saved.foldable;
+            settingsCollapseActiveNames.value = saved.section;
+            [leftPanelWidth.value, stableLeftPanelWidth.value, isInputMaximized.value, isOutputMaximized.value] = saved.layout;
+            void nextTick(() => updateEditorLayout());
+        }
+        inputHasContent.value = Boolean(runtime.inputEditor?.getValue());
+        clearOutputFoldingInfo();
+        refreshInputEditorErrors();
+        updateLineNumberWidth(runtime.inputEditor); updateLineNumberWidth(runtime.outputEditor);
+    },
+    prepareStep: async (step, isCurrent) => {
+        clearWalkthroughPlayback();
+        walkthroughAwaitingFold.value = false;
+        const topic = walkthroughTopics.value[step];
+        if (!topic) throw new Error('Unknown walkthrough step');
+        if (topic.action !== 'settings') settingsDialogVisible.value = false;
+        runtime.inputEditor?.focus();
+        if (topic.action === 'settings') {
+            if (!runtime.inputEditor?.getValue()) loadWalkthroughSource();
+            await showWalkthroughSettings(topic, isCurrent);
+        } else if (topic.action === 'extract') prepareWalkthroughExtraction();
+        else if (topic.action === 'format') loadWalkthroughSource();
+        await nextTick();
+        if (isCurrent() && topic.action === 'format') document.querySelector(topic.target)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
+    autoPlayStep: () => false,
+    performStep: async (step, isCurrent) => {
+        const topic = walkthroughTopics.value[step];
+        if (!topic) throw new Error('Unknown walkthrough step');
+        const playback = walkthroughPlayback.start(isCurrent, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const explain = (target: HTMLElement, caption: string) => {
+            playback.check(); walkthroughLiveTarget.value = target; walkthroughCaption.value = caption;
+        };
+        try {
+            if (topic.action === 'format') {
+                if (!walkthroughAwaitingFold.value) {
+                    // Replay starts with the original demo, before any folding or transfer.
+                    loadWalkthroughSource();
+                    const button = document.querySelector<HTMLElement>(topic.target);
+                    if (!button) throw new Error('Format button unavailable');
+                    explain(button, guideTxt.value.captionClickFormat);
+                    await playback.point(button);
+                    let formatting: Promise<void> | undefined;
+                    await playback.press(() => { formatting = formatJSON(); });
+                    await formatting;
+                    playback.check();
+                    if (!runtime.outputEditor?.getValue()) throw new Error('No formatted result');
+                    walkthroughAwaitingFold.value = true;
+                    return false;
+                }
+                const preview = document.querySelector<HTMLElement>('.editor-panel-output');
+                if (!preview) throw new Error('Preview unavailable');
+                const levelSelect = document.querySelector<HTMLElement>('[data-guide-tool="fold"] .el-select__wrapper');
+                if (!levelSelect) throw new Error('Folding selector unavailable');
+                levelSelect.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                explain(levelSelect, guideTxt.value.captionOpenFoldLevels);
+                await playback.point(levelSelect);
+                await playback.press(() => levelSelect.click());
+                const levelTwo = await playback.waitFor(() => {
+                    const option = document.querySelector<HTMLElement>('.level-select-dropdown [data-guide-fold-level="2"]');
+                    return option?.getClientRects().length && !option.classList.contains('is-disabled') ? option : null;
+                });
+                explain(levelTwo, guideTxt.value.captionChooseLevelTwo);
+                await playback.point(levelTwo);
+                await playback.press(() => levelTwo.click());
+                await playback.waitFor(() => selectedLevel.value === 2);
+                const foldButton = document.querySelector<HTMLButtonElement>('[data-guide-tool="fold"] .level-action-button');
+                if (!foldButton || foldButton.disabled) throw new Error('Fold button unavailable');
+                explain(foldButton, guideTxt.value.captionClickFold);
+                await playback.point(foldButton);
+                await playback.press(() => foldButton.click());
+
+                // Both toolbar actions finish asynchronously. Observe the actual folds,
+                // rather than treating the click or an animation delay as completion.
+                const foldedRanges = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
+                    const ranges = editor?.saveViewState()?.contributionsState?.['editor.contrib.folding']?.collapsedRegions;
+                    return Array.isArray(ranges) ? ranges.map((range: { startLineNumber: number; endLineNumber: number }) =>
+                        [range.startLineNumber, range.endLineNumber]) : [];
+                };
+                const previewFolds = await playback.waitFor(() => {
+                    const ranges = foldedRanges(runtime.outputEditor);
+                    return !runtime.isFoldOperationLocked && ranges.length ? ranges : null;
+                });
+                playback.check();
+                const previewText = runtime.outputEditor!.getValue();
+                explain(preview, guideTxt.value.captionLevelTwoFolded);
+                await playback.pause(1000);
+                const transferButton = document.querySelector<HTMLButtonElement>('[data-guide-tool="transfer"]');
+                if (!transferButton || transferButton.disabled) throw new Error('Transfer button unavailable');
+                explain(transferButton, guideTxt.value.captionClickTransfer);
+                await playback.point(transferButton);
+                await playback.press(() => transferButton.click());
+                await playback.waitFor(() => runtime.inputEditor?.getValue() === previewText && !runtime.outputEditor?.getValue()
+                    && JSON.stringify(foldedRanges(runtime.inputEditor)) === JSON.stringify(previewFolds));
+                playback.check();
+                walkthroughAwaitingFold.value = false;
+            } else if (topic.action === 'extract' && runtime.inputEditor) {
+                prepareWalkthroughExtraction();
+                const editor = runtime.inputEditor;
+                const node = editor.getDomNode();
+                if (!node) throw new Error('Editor unavailable');
+                const rect = node.getBoundingClientRect();
+                const caret = editor.getScrolledVisiblePosition(editor.getPosition()!);
+                explain(node, guideTxt.value.captionOpenContextMenu);
+                await playback.point({ x: rect.left + (caret?.left || 130), y: rect.top + (caret?.top || 80) + 8 });
+                await playback.press(() => { editor.focus(); void editor.getAction('editor.action.showContextMenu')?.run(); });
+                const item = await playback.waitFor(() => getMonacoMenuItems().find(element => element.textContent?.trim() === settingsTxt.value.ctxExtractValuesByKey));
+                explain(item.closest<HTMLElement>('.monaco-menu-container') || item, guideTxt.value.captionChooseExtractByKey);
+                await playback.pause(450);
+                await playback.point(item);
+                await playback.press(() => {
+                    // Use Monaco's synchronous activation path so cancellation owns the action immediately.
+                    item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window }));
+                    item.focus({ preventScroll: true });
+                    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, view: window }));
+                });
+                const input = await playback.waitFor(() => document.querySelector<HTMLInputElement>('.json-tool-extract-values-prompt input'));
+                explain(input.closest<HTMLElement>('.el-message-box') || input, guideTxt.value.captionEnterFieldName);
+                await playback.point(input);
+                await playback.press(() => input.focus());
+                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+                if (!setter) throw new Error('Input setter unavailable');
+                for (const value of ['n', 'na', 'nam', 'name']) {
+                    playback.check(); setter.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true }));
+                    await playback.pause(150);
+                }
+                const confirm = await playback.waitFor(() => document.querySelector<HTMLElement>('.json-tool-extract-values-prompt .json-tool-extract-confirm'));
+                await playback.pause(350);
+                await playback.point(confirm);
+                await playback.press(() => confirm.click());
+                await playback.waitFor(() => {
+                    try { return JSON.stringify(JSON.parse(runtime.outputEditor?.getValue() || '')) === '["Alice","Bob","Charlie"]'; }
+                    catch { return false; }
+                });
+                playback.check();
+            }
+        } catch (error) {
+            if (isCurrent()) clearWalkthroughPlayback();
+            throw error;
+        } finally {
+            playback.finish();
+            if (isCurrent()) { walkthroughLiveTarget.value = null; walkthroughCaption.value = ''; }
+        }
+    },
+    getTarget: step => {
+        const topic = walkthroughTopics.value[step];
+        if (topic?.action === 'format' && walkthrough.done.value) return document.querySelector<HTMLElement>('.editor-panel-input');
+        if (['format', 'extract'].includes(topic?.action || '') && runtime.outputEditor?.getValue()) return document.querySelector<HTMLElement>('.editor-panel-output');
+        return topic ? document.querySelector<HTMLElement>(topic.target) : null;
+    },
+});
+const { inputHasContent, shouldShowFirstUseGuide, dismissFirstUseGuide } = walkthrough;
+
+    onBeforeUnmount(() => {
+        walkthrough.finish(false);
+        jsonSortOwnerDisposed = true;
+        jsonSort?.dispose();
+    });
+
+    return {
+        switchJsonToolLocale,
+        comparisonMode,
+        comparisonLoading,
+        loadComparison,
+        exitComparisonMode,
+        openRepairComparisonById,
+        fieldSortDialogVisible,
+        sortRootPath,
+        sortFieldName,
+        isDemoMode,
+        demoGuideVisible,
+        currentDemoStepData,
+        demoPopoverAnchor,
+        demoPopoverPlacement,
+        currentDemoStep,
+        queryRootPaths,
+        queryFieldPathsFromScope,
+        getTypeLabel,
+        showFieldSortDemo,
+        executeFieldSort,
+        endDemoMode,
+        applySort,
+        settingsDialogVisible,
+        settingsCollapseActiveNames,
+        updateWordWrap,
+        updateFontSize,
+        updateMinimap,
+        updateStickyScroll,
+        openSettingsDialog,
+        walkthroughTopics,
+        walkthroughPointer,
+        walkthroughLiveTarget,
+        walkthroughGuideCaption,
+        walkthroughAwaitingFold,
+        walkthrough,
+        inputHasContent,
+        shouldShowFirstUseGuide,
+        dismissFirstUseGuide,
+    };
+}

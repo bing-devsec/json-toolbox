@@ -19,10 +19,10 @@ const feedback: Record<AppearanceMode, Record<string, string>> = {
 
 const ideTheme: ThemeDefinition = {
     id: 'ide',
-    zh: '专业 IDE',
-    en: 'Professional IDE',
-    descriptionZh: 'VS Code 式中性灰、扁平控件，长时间处理更安静。',
-    descriptionEn: 'VS Code-like neutral greys and flat controls for long, quiet sessions.',
+    zh: '极简 IDE',
+    en: 'Minimal IDE',
+    descriptionZh: '中性灰与扁平控件，克制安静，排查更专注。',
+    descriptionEn: 'Neutral grays and flat controls for quiet, focused work.',
     palettes,
     getVariables(mode) {
         const p = palettes[mode];

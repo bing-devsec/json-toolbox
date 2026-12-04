@@ -1,0 +1,226 @@
+import { interfaceStyles, getInterfacePalette, normalizeInterfaceStyle } from '../../../themes/registry';
+import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
+
+export const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';
+export const JSON_TOOL_DARK_THEME = 'json-tool-dark-theme';
+export const JSON_TOOL_TOML_THEME = 'json-tool-toml-theme';
+export const JSON_TOOL_TOML_DARK_THEME = 'json-tool-toml-dark-theme';
+
+export type JsonToolThemeMode = 'light' | 'dark';
+
+const currentLineHighlightColors = {
+    'editor.lineHighlightBackground': '#EAF8EF',
+    'editor.lineHighlightBorder': '#00000000',
+};
+
+const darkCurrentLineHighlightColors = {
+    'editor.lineHighlightBackground': '#2A2D35',
+    'editor.lineHighlightBorder': '#00000000',
+    'editor.background': '#1E1E1E',
+    'editor.foreground': '#CCCCCC',
+    'editorGutter.background': '#181818',
+    'editorLineNumber.foreground': '#858585',
+    'editorLineNumber.activeForeground': '#C6C6C6',
+    'editorCursor.foreground': '#AEAFAD',
+    'editor.selectionBackground': '#264F78',
+    'editor.inactiveSelectionBackground': '#3A3D41',
+    'editorIndentGuide.background1': '#404040',
+    'editorIndentGuide.activeBackground1': '#707070',
+};
+
+export const getJsonToolThemeForLanguage = (language: string, mode: JsonToolThemeMode = 'light') => {
+    const style = normalizeInterfaceStyle(typeof document === 'undefined' ? undefined : document.body.dataset.interfaceStyle);
+    if (style !== 'default') return `json-tool-${style}-${mode}-${language === 'toml' ? 'toml' : 'code'}`;
+    if (language === 'toml') {
+        return mode === 'dark' ? JSON_TOOL_TOML_DARK_THEME : JSON_TOOL_TOML_THEME;
+    }
+    return mode === 'dark' ? JSON_TOOL_DARK_THEME : JSON_TOOL_LIGHT_THEME;
+};
+
+export const defineJsonToolMonacoThemes = (monacoApi: typeof Monaco) => {
+    monacoApi.editor.defineTheme(JSON_TOOL_LIGHT_THEME, {
+        base: 'vs',
+        inherit: true,
+        rules: [],
+        colors: currentLineHighlightColors,
+    });
+
+    monacoApi.editor.defineTheme(JSON_TOOL_DARK_THEME, {
+        base: 'vs-dark',
+        inherit: true,
+        rules: [],
+        colors: darkCurrentLineHighlightColors,
+    });
+
+    monacoApi.editor.defineTheme(JSON_TOOL_TOML_THEME, {
+        base: 'vs',
+        inherit: true,
+        rules: [
+            { token: 'comment', foreground: '6A9955' },
+            { token: 'variable', foreground: '0011FF' },
+            { token: 'type.identifier', foreground: 'AF00DB' },
+            { token: 'string', foreground: 'A31515' },
+            { token: 'string.date', foreground: '098658' },
+            { token: 'number', foreground: '098658' },
+            { token: 'keyword', foreground: '0000FF' },
+        ],
+        colors: currentLineHighlightColors,
+    });
+
+    monacoApi.editor.defineTheme(JSON_TOOL_TOML_DARK_THEME, {
+        base: 'vs-dark',
+        inherit: true,
+        rules: [
+            { token: 'comment', foreground: '6A9955' },
+            { token: 'variable', foreground: '9CDCFE' },
+            { token: 'type.identifier', foreground: '4EC9B0' },
+            { token: 'string', foreground: 'CE9178' },
+            { token: 'string.date', foreground: 'B5CEA8' },
+            { token: 'number', foreground: 'B5CEA8' },
+            { token: 'keyword', foreground: '569CD6' },
+        ],
+        colors: darkCurrentLineHighlightColors,
+    });
+
+    type SyntaxPalette = {
+        key: string;
+        string: string;
+        number: string;
+        keyword: string;
+        comment: string;
+        delimiter: string;
+        type: string;
+    };
+
+    const THEME_SYNTAX_PALETTES: Partial<Record<string, Record<JsonToolThemeMode, SyntaxPalette>>> = {
+        paper: {
+            light: {
+                key: '7A4B2A',
+                string: '3C6B47',
+                number: '9C4A2D',
+                keyword: '2F5D7C',
+                comment: '7A6F5E',
+                delimiter: '766A5A',
+                type: '6E4E7E',
+            },
+            dark: {
+                key: 'DFBE8F',
+                string: 'A8C99B',
+                number: 'E3A283',
+                keyword: '9CC2D9',
+                comment: '9E927F',
+                delimiter: 'B0A38F',
+                type: 'CBB1D6',
+            },
+        },
+        glass: {
+            light: {
+                key: '2E54A3',
+                string: '256E5C',
+                number: '7B4B9E',
+                keyword: 'B04759',
+                comment: '5B6E8A',
+                delimiter: '617594',
+                type: '5B4B9E',
+            },
+            dark: {
+                key: '9CC0FF',
+                string: '8FD4BC',
+                number: 'CFA8F5',
+                keyword: 'F2A2AE',
+                comment: '7F94B4',
+                delimiter: '8FA4C4',
+                type: 'C5A8F5',
+            },
+        },
+        brutal: {
+            light: {
+                key: '1D3E6E',
+                string: '1F5E3E',
+                number: '9C3621',
+                keyword: '5E2D79',
+                comment: '5C5C54',
+                delimiter: '54544C',
+                type: '4D3480',
+            },
+            dark: {
+                key: 'E6C66F',
+                string: '8FD4AE',
+                number: 'F29D85',
+                keyword: '9CC4F5',
+                comment: '9C9789',
+                delimiter: 'ABA698',
+                type: 'CCA8F0',
+            },
+        },
+    };
+
+    function getThemeSyntaxRules(styleId: string, mode: JsonToolThemeMode, language: 'code' | 'toml'): Monaco.editor.ITokenThemeRule[] {
+        const s = THEME_SYNTAX_PALETTES[styleId]?.[mode];
+        if (s) {
+            if (language === 'toml') {
+                return [
+                    { token: 'comment', foreground: s.comment },
+                    { token: 'variable', foreground: s.key },
+                    { token: 'type.identifier', foreground: s.type },
+                    { token: 'string', foreground: s.string },
+                    { token: 'string.date', foreground: s.number },
+                    { token: 'number', foreground: s.number },
+                    { token: 'keyword', foreground: s.keyword },
+                ];
+            }
+            return [
+                { token: 'comment', foreground: s.comment },
+                { token: 'string', foreground: s.string },
+                { token: 'number', foreground: s.number },
+                { token: 'keyword', foreground: s.keyword },
+                { token: 'type', foreground: s.type },
+                { token: 'variable', foreground: s.key },
+                { token: 'string.key.json', foreground: s.key },
+                { token: 'string.value.json', foreground: s.string },
+                { token: 'number.json', foreground: s.number },
+                { token: 'keyword.json', foreground: s.keyword },
+                { token: 'delimiter.bracket.json', foreground: s.delimiter },
+                { token: 'delimiter.array.json', foreground: s.delimiter },
+                { token: 'delimiter.colon.json', foreground: s.delimiter },
+                { token: 'delimiter.comma.json', foreground: s.delimiter },
+            ];
+        }
+        if (language === 'toml') {
+            return [
+                { token: 'comment', foreground: mode === 'dark' ? '8CAA79' : '557144' },
+                { token: 'variable', foreground: mode === 'dark' ? '9CDCFE' : '0011FF' },
+                { token: 'type.identifier', foreground: mode === 'dark' ? '4EC9B0' : 'AF00DB' },
+                { token: 'string.date', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
+                { token: 'keyword', foreground: mode === 'dark' ? '569CD6' : '0000FF' },
+                { token: 'string', foreground: mode === 'dark' ? 'CE9178' : 'A31515' },
+                { token: 'number', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
+            ];
+        }
+        return [];
+    }
+
+    for (const style of interfaceStyles) {
+        if (style.id === 'default') continue;
+        for (const mode of ['light', 'dark'] as const) {
+            const p = getInterfacePalette(style.id, mode)!;
+            for (const language of ['code', 'toml'] as const) {
+                monacoApi.editor.defineTheme(`json-tool-${style.id}-${mode}-${language}`, {
+                    base: mode === 'dark' ? 'vs-dark' : 'vs', inherit: true,
+                    rules: getThemeSyntaxRules(style.id, mode, language),
+                    colors: {
+                        'editor.background': p.editor, 'editor.foreground': p.text,
+                        'editorGutter.background': p.gutter ?? p.editor, 'editorLineNumber.foreground': p.muted,
+                        'editorLineNumber.activeForeground': p.text, 'editorCursor.foreground': p.accent,
+                        'editor.lineHighlightBackground': p.currentLine ?? p.selected, 'editor.lineHighlightBorder': '#00000000',
+                        'editor.selectionBackground': p.selection ?? (mode === 'dark' ? '#5B83B666' : '#8CB4E566'),
+                        'editorWidget.background': p.surface, 'editorWidget.border': p.border,
+                        'editorHoverWidget.background': p.surface, 'editorHoverWidget.border': p.border,
+                        'input.background': p.editor, 'input.foreground': p.text,
+                    },
+                });
+            }
+        }
+    }
+
+};

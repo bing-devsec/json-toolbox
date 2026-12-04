@@ -1,9 +1,9 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { nextTick, ref, watch, type Ref } from 'vue';
 
-import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS } from '../utils/editorScrollbar';
-import { getJsonToolLongLineViewOptions } from '../utils/editorWordWrap';
-import { getJsonToolEditorTypography } from '../utils/editorTypography';
+import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
+import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
+import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import type { ButtonVisibility } from './useToolSettings';
 
 export interface UseJsonToolSettingsDialogCtx {

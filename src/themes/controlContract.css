@@ -1,0 +1,527 @@
+/* Unified control role & state contract for the 4 non-default themes
+   (ide, glass, brutal, paper). Each theme variant only assigns its own
+   --control-*, --collapse-*, --archive-btn-*, and --dialog-* slot tokens. */
+@layer themes-contract {
+/* Default slot values scoped to non-default themes so variants remain concise. */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) {
+    --control-focus-width: 2px;
+    --control-focus-color: var(--theme-accent);
+    --control-radius: var(--theme-radius);
+    --control-weight: 500;
+    --control-base-shadow: none;
+    --control-shadow: var(--control-base-shadow);
+    --control-active-shadow: var(--control-base-shadow);
+    --control-disabled-shadow: none;
+    --control-option-hover-bg: var(--theme-selected);
+    --control-option-hover-fg: var(--json-tool-text);
+    --control-option-selected-bg: var(--theme-selected);
+    --control-option-selected-fg: var(--json-tool-text);
+    --control-switch-thumb-border: transparent;
+    --control-switch-thumb-shadow: none;
+    --control-pill-radius: var(--theme-radius);
+    --control-pill-fg: var(--json-tool-text);
+    --collapse-disabled-bg: var(--control-disabled-bg);
+    --collapse-disabled-fg: var(--control-disabled-fg);
+    --collapse-disabled-border: var(--control-disabled-border);
+    --collapse-divider-inset: 7px;
+    --collapse-divider-opacity: 1;
+    --dialog-collapse-bg: var(--json-tool-surface);
+    --dialog-collapse-border: var(--json-tool-border);
+    --dialog-collapse-hover-bg: var(--json-tool-surface-soft);
+    --dialog-card-bg: var(--json-tool-surface-soft);
+    --dialog-card-border: var(--json-tool-border);
+    --dialog-card-radius: var(--theme-radius);
+    --dialog-card-hover-bg: var(--json-tool-surface-soft);
+    --dialog-card-hover-border: var(--json-tool-border);
+    --dialog-card-hover-shadow: none;
+    --dialog-panel-bg: var(--json-tool-surface-soft);
+    --dialog-panel-border: var(--json-tool-border);
+    --dialog-panel-radius: var(--theme-radius);
+    --dialog-code-bg: var(--theme-selected);
+    --dialog-code-fg: var(--json-tool-text);
+    --dialog-code-border: var(--json-tool-border);
+    --dialog-alert-bg: var(--json-tool-surface-soft);
+    --dialog-alert-border: var(--json-tool-border);
+    --dialog-alert-fg: var(--json-tool-text);
+    --dialog-delete-bg: color-mix(in srgb, var(--theme-danger) 10%, var(--json-tool-surface));
+    --dialog-delete-border: var(--theme-danger);
+    --diff-nav-divider: var(--json-tool-border);
+    --diff-nav-radius: var(--theme-radius);
+    --diff-nav-shadow: none;
+    --diff-nav-status-shadow: none;
+}
+
+/* ---------- 1. Shared Buttons & Actions ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action) {
+    --control-bg: var(--control-neutral-bg);
+    --control-fg: var(--control-neutral-fg);
+    --control-border: var(--control-neutral-border);
+    --control-hover-bg: var(--control-neutral-hover-bg);
+    --control-hover-fg: var(--control-neutral-hover-fg, var(--control-neutral-fg));
+    --control-hover-border: var(--control-neutral-hover-border);
+    --control-active-bg: var(--control-neutral-active-bg);
+    --control-active-fg: var(--control-neutral-active-fg, var(--control-hover-fg));
+    --control-active-border: var(--control-neutral-active-border, var(--control-hover-border));
+    background: var(--control-bg);
+    color: var(--control-fg);
+    border: 1px solid var(--control-border);
+    border-radius: var(--control-radius);
+    box-shadow: var(--control-shadow);
+    filter: none;
+    font-weight: var(--control-weight);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button--primary {
+    --control-bg: var(--control-primary-bg);
+    --control-fg: var(--control-primary-fg);
+    --control-border: var(--control-primary-border);
+    --control-hover-bg: var(--control-primary-hover-bg);
+    --control-hover-fg: var(--control-primary-hover-fg, var(--control-primary-fg));
+    --control-hover-border: var(--control-primary-hover-border);
+    --control-active-bg: var(--control-primary-active-bg);
+    --control-active-fg: var(--control-primary-active-fg, var(--control-hover-fg));
+    --control-active-border: var(--control-primary-active-border, var(--control-hover-border));
+    --control-shadow: var(--control-primary-shadow, var(--control-base-shadow));
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.tool-bar .el-button--primary, .panel-actions .el-button--primary, .el-button.transfer-button) {
+    --control-bg: var(--control-secondary-bg);
+    --control-fg: var(--control-secondary-fg);
+    --control-border: var(--control-secondary-border);
+    --control-hover-bg: var(--control-secondary-hover-bg);
+    --control-hover-fg: var(--control-secondary-hover-fg, var(--control-secondary-fg));
+    --control-hover-border: var(--control-secondary-hover-border);
+    --control-active-bg: var(--control-secondary-active-bg);
+    --control-active-fg: var(--control-secondary-active-fg, var(--control-hover-fg));
+    --control-active-border: var(--control-secondary-active-border, var(--control-hover-border));
+    --control-shadow: var(--control-base-shadow);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button--danger, .archive-header-action.danger) {
+    --control-bg: var(--control-danger-bg);
+    --control-fg: var(--control-danger-fg);
+    --control-border: var(--control-danger-border);
+    --control-hover-bg: var(--control-danger-hover-bg);
+    --control-hover-fg: var(--control-danger-hover-fg, var(--control-danger-fg));
+    --control-hover-border: var(--control-danger-hover-border);
+    --control-active-bg: var(--control-danger-active-bg);
+    --control-active-fg: var(--control-danger-active-fg, var(--control-hover-fg));
+    --control-active-border: var(--control-danger-active-border, var(--control-hover-border));
+}
+
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-button--success, .el-button--info, .el-button--warning) {
+    --control-bg: var(--control-neutral-bg);
+    --control-fg: var(--control-neutral-fg);
+    --control-border: var(--control-neutral-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-button--success {
+    --control-fg: var(--control-success-fg);
+    --control-hover-fg: var(--control-success-fg);
+    --control-active-fg: var(--control-success-fg);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-button--warning {
+    --control-fg: var(--control-warning-fg);
+    --control-hover-fg: var(--control-warning-fg);
+    --control-active-fg: var(--control-warning-fg);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-button--info {
+    --control-fg: var(--json-tool-text-muted);
+    --control-hover-fg: var(--json-tool-text-muted);
+    --control-active-fg: var(--json-tool-text-muted);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.is-text:not(.path-help-toggle-btn) {
+    --control-bg: transparent;
+    --control-fg: var(--theme-accent);
+    --control-border: transparent;
+    --control-hover-bg: var(--control-neutral-hover-bg);
+    --control-hover-fg: var(--theme-accent);
+    --control-hover-border: transparent;
+    --control-active-bg: var(--control-neutral-active-bg);
+    --control-active-fg: var(--theme-accent);
+    --control-active-border: transparent;
+    --control-shadow: none;
+    --control-active-shadow: none;
+    --control-disabled-bg: transparent;
+    --control-disabled-border: transparent;
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action):hover:not(:disabled):not(.is-disabled) {
+    background: var(--control-hover-bg);
+    color: var(--control-hover-fg);
+    border-color: var(--control-hover-border);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action):active:not(:disabled):not(.is-disabled) {
+    background: var(--control-active-bg);
+    color: var(--control-active-fg);
+    border-color: var(--control-active-border);
+    box-shadow: var(--control-active-shadow);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .panel-action:disabled) {
+    background: var(--control-disabled-bg);
+    color: var(--control-disabled-fg);
+    border-color: var(--control-disabled-border);
+    box-shadow: var(--control-disabled-shadow);
+    opacity: 1;
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(button, [role="button"]):focus-visible {
+    outline: var(--control-focus-width) solid var(--control-focus-color);
+    outline-offset: 2px;
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.transfer-button svg { color: inherit; }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .resizer::after { background: var(--control-resizer-grip, var(--json-tool-resizer-grip)); }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .main-action-group > .data-convert-dropdown:not(:first-child) .el-button {
+    margin-left: 0;
+    border-left: 1px solid var(--control-seam-border, var(--json-tool-border));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-button-group > .el-button:not(:first-child) {
+    border-left-color: var(--control-seam-border, var(--json-tool-border));
+}
+
+/* Diff nav cluster & error readout */
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-group {
+    flex-shrink: 0;
+    margin-left: 10px;
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-cluster {
+    --json-tool-diff-nav-divider: var(--diff-nav-divider);
+    --json-tool-diff-nav-action-hover: var(--control-neutral-hover-bg);
+    --json-tool-diff-nav-action-active: var(--control-neutral-active-bg);
+    --json-tool-diff-nav-action-disabled: var(--control-disabled-fg);
+    min-width: 0;
+    grid-template-columns: 1fr auto 1fr;
+    border-radius: var(--diff-nav-radius);
+    box-shadow: var(--diff-nav-shadow);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-action {
+    padding-inline: 10px;
+    font-weight: 500;
+}
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action {
+    background: var(--diff-nav-action-bg, var(--control-neutral-bg));
+    color: var(--control-neutral-fg);
+    box-shadow: var(--control-shadow);
+    filter: none;
+    font-weight: var(--control-weight);
+}
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:hover:not(:disabled):not(.is-disabled) {
+    background: var(--control-neutral-hover-bg);
+    color: var(--control-neutral-hover-fg, var(--control-neutral-fg));
+}
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:active:not(:disabled):not(.is-disabled) {
+    background: var(--control-neutral-active-bg);
+    color: var(--control-neutral-active-fg, var(--control-neutral-hover-fg, var(--control-neutral-fg)));
+    box-shadow: var(--control-active-shadow);
+}
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:disabled {
+    background: var(--control-disabled-bg);
+    color: var(--control-disabled-fg);
+    box-shadow: var(--control-disabled-shadow);
+    opacity: 1;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .diff-nav-action:focus-visible { outline-offset: -3px; }
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-status {
+    min-width: 100px;
+    font-variant-numeric: tabular-nums;
+    box-shadow: var(--diff-nav-status-shadow);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.error-warning-icon, .error-nav-count) {
+    color: var(--theme-danger);
+}
+
+/* ---------- 2. Inputs, Selects & Menus ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-select__wrapper, .el-input__wrapper, .el-textarea__inner) {
+    background: var(--control-input-bg);
+    color: var(--json-tool-text);
+    border: 0;
+    border-radius: var(--control-input-radius);
+    box-shadow: var(--control-input-shadow);
+}
+body[data-interface-style="paper"] :is(.el-select__wrapper, .el-input__wrapper) {
+    box-shadow: var(--control-input-shadow);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-select__wrapper.is-focused, .el-input__wrapper.is-focus, .el-textarea__inner:focus) {
+    box-shadow: var(--control-input-focus-shadow);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-input__inner, .el-textarea__inner)::placeholder {
+    color: var(--json-tool-text-muted);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-select__placeholder, .el-select__selected-item, .el-select__caret) {
+    color: var(--json-tool-text);
+}
+body[data-interface-style="paper"] .el-select__placeholder {
+    color: var(--json-tool-text-muted);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-select-dropdown__item.is-hovering, .el-dropdown-menu__item:hover, .el-autocomplete-suggestion li:is(:hover, .highlighted)):not(.is-disabled):not(.is-selected) {
+    background: var(--control-option-hover-bg);
+    color: var(--control-option-hover-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-select-dropdown__item.is-selected:not(.is-disabled) {
+    background: var(--control-option-selected-bg);
+    color: var(--control-option-selected-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-autocomplete-suggestion li:is(:hover, .highlighted) :is(.path-text, .path-type) {
+    color: var(--control-option-hover-fg);
+}
+
+/* ---------- 3. Selection Controls & Settings Pills ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-checkbox__inner {
+    background: var(--control-check-bg);
+    border-color: var(--control-check-border);
+    border-radius: var(--control-check-radius, 2px);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-checkbox__input.is-checked, .el-checkbox__input.is-indeterminate) .el-checkbox__inner {
+    background: var(--control-check-checked-bg);
+    border-color: var(--control-check-checked-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-checkbox__input.is-checked .el-checkbox__inner::after {
+    border-color: var(--control-check-mark);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-checkbox__input.is-indeterminate .el-checkbox__inner::before {
+    background: var(--control-check-mark);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-checkbox__input:not(.is-disabled):has(input:focus-visible) .el-checkbox__inner {
+    outline: var(--control-focus-width) solid var(--control-focus-color);
+    outline-offset: 2px;
+}
+
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-radio__inner {
+    background: var(--control-check-bg);
+    border-color: var(--control-check-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-radio__input.is-checked .el-radio__inner {
+    background: var(--control-check-checked-bg);
+    border-color: var(--control-check-checked-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-radio__input.is-checked .el-radio__inner::after {
+    background: var(--control-check-mark);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-radio__input.is-checked + .el-radio__label {
+    color: var(--json-tool-text);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .el-radio:has(input:focus-visible) {
+    outline: var(--control-focus-width) solid var(--control-focus-color);
+    outline-offset: 2px;
+}
+
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-switch__core {
+    background: var(--control-switch-off-bg);
+    border-color: var(--control-switch-off-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-switch .el-switch__action {
+    background-color: var(--control-switch-thumb-bg);
+    border: 1px solid var(--control-switch-thumb-border);
+    box-shadow: var(--control-switch-thumb-shadow);
+    box-sizing: border-box;
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-switch.is-checked .el-switch__core {
+    background: var(--control-switch-on-bg);
+    border-color: var(--control-switch-on-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-switch.is-checked .el-switch__action {
+    background-color: var(--control-switch-thumb-on-bg);
+    border-color: var(--control-switch-thumb-border);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-switch.is-disabled .el-switch__core {
+    background: var(--control-disabled-bg);
+    border-color: var(--control-disabled-border);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered {
+    background: var(--control-pill-bg);
+    border-color: var(--control-pill-border);
+    border-radius: var(--control-pill-radius);
+    color: var(--control-pill-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio .el-radio__label {
+    color: var(--control-pill-label-fg, var(--json-tool-text));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered:not(.is-disabled):not(.is-checked):hover {
+    background: var(--control-pill-hover-bg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked {
+    background: var(--control-pill-checked-bg);
+    border-color: var(--control-pill-checked-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
+    color: var(--control-pill-checked-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio:has(input:focus-visible) {
+    outline: var(--control-focus-width) solid var(--control-focus-color);
+    outline-offset: 2px;
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .appearance-mode button[aria-pressed="true"] {
+    color: var(--control-pill-checked-fg);
+    background: var(--control-pill-checked-bg);
+    border-color: var(--control-pill-checked-border);
+}
+
+/* ---------- 4. Joined .collapse-control ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control {
+    height: 32px;
+    box-sizing: border-box;
+    gap: 0;
+    background: var(--collapse-bg);
+    border: 1px solid var(--collapse-border);
+    border-radius: var(--collapse-radius, var(--control-radius));
+    box-shadow: var(--collapse-shadow, none);
+    overflow: hidden;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__wrapper, .el-input__wrapper, .el-button.level-action-button) {
+    height: 30px;
+    min-height: 30px;
+    box-sizing: border-box;
+    margin: 0;
+    background: var(--collapse-inner-bg, transparent);
+    color: var(--collapse-fg);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__selected-item, .el-select__placeholder, .el-select__caret) {
+    color: var(--collapse-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control .level-action-button::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: var(--collapse-divider-inset);
+    bottom: var(--collapse-divider-inset);
+    width: 1px;
+    background: var(--collapse-divider);
+    opacity: var(--collapse-divider-opacity);
+    pointer-events: none;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__wrapper:not(.is-disabled):hover, .level-action-button:not(:disabled):hover) {
+    background: var(--collapse-hover-bg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__wrapper:not(.is-disabled):active, .level-action-button:not(:disabled):active) {
+    background: var(--collapse-active-bg, var(--collapse-hover-bg));
+    box-shadow: var(--collapse-active-shadow, none);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control:has(.el-select__wrapper.is-disabled) {
+    background: var(--collapse-disabled-bg);
+    border-color: var(--collapse-disabled-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__wrapper.is-disabled, .level-action-button:disabled) {
+    background: var(--collapse-disabled-inner-bg, var(--collapse-disabled-bg));
+    color: var(--collapse-disabled-fg);
+    box-shadow: none;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .collapse-control .level-select:has(.is-disabled) :is(.el-select__selected-item, .el-select__placeholder, .el-select__caret) {
+    color: var(--collapse-disabled-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control .el-select__wrapper {
+    transition-property: background-color, color;
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root[data-keyboard-navigation="true"] .collapse-control .el-select__wrapper:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--control-focus-color);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control .level-action-button:focus-visible {
+    outline: 2px solid var(--control-focus-color);
+    outline-offset: -3px;
+}
+
+/* ---------- 5. Archive Header Utility Actions ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action {
+    border-radius: var(--archive-action-radius);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--archive-btn-fg, var(--json-tool-text-muted));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action:hover:not(:disabled):not(.is-disabled) {
+    background: var(--archive-btn-hover-bg);
+    border-color: var(--archive-btn-hover-border, transparent);
+    color: var(--archive-btn-hover-fg, var(--json-tool-text));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action:active:not(:disabled):not(.is-disabled) {
+    background: var(--archive-btn-active-bg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action.danger:hover:not(:disabled):not(.is-disabled) {
+    background: var(--archive-btn-danger-hover-bg);
+    border-color: var(--archive-btn-danger-hover-border, transparent);
+    color: var(--archive-btn-danger-hover-fg, var(--theme-danger));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action:disabled {
+    background: transparent;
+    border-color: transparent;
+    color: var(--archive-btn-disabled-fg);
+    opacity: 1;
+}
+
+/* ---------- 6. Path-Help Text Link, Dialog Cards & Diff Sync ---------- */
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn,
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn:is(:hover, :active, :focus):not(:disabled):not(.is-disabled) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--theme-accent);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog.settings-dialog-wrapper .settings-dialog-content :is(.el-collapse-item__header, .el-collapse-item__wrap, .el-collapse-item__content) {
+    background: var(--dialog-collapse-bg);
+    border-color: var(--dialog-collapse-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog.settings-dialog-wrapper .settings-dialog-content .el-collapse-item__header:is(:hover, .is-active) {
+    background: var(--dialog-collapse-hover-bg);
+    color: var(--dialog-collapse-hover-fg, var(--json-tool-text));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog.settings-dialog-wrapper .switch-card {
+    background: var(--dialog-card-bg);
+    border-color: var(--dialog-card-border);
+    border-radius: var(--dialog-card-radius);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog.settings-dialog-wrapper .switch-card:hover {
+    background: var(--dialog-card-hover-bg);
+    border-color: var(--dialog-card-hover-border);
+    box-shadow: var(--dialog-card-hover-shadow);
+}
+
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.rule-item, .field-path-item, .saved-rule-item, .affix-section, .path-help-panel, .form-value-quote--compact) {
+    background: var(--dialog-panel-bg);
+    border-color: var(--dialog-panel-border);
+    border-radius: var(--dialog-panel-radius);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .saved-rule-item:hover {
+    background: var(--dialog-card-hover-bg);
+    border-color: var(--dialog-card-hover-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.field-path-priority, .path-help-content code) {
+    background: var(--dialog-code-bg);
+    color: var(--dialog-code-fg);
+    border-color: var(--dialog-code-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .path-help-content .path-rule-heading {
+    color: var(--dialog-heading-fg, var(--theme-accent));
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .el-alert {
+    background: var(--dialog-alert-bg);
+    border-color: var(--dialog-alert-border);
+    color: var(--dialog-alert-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .el-alert :is(.el-alert__title, .el-alert__description, .el-alert__icon) {
+    color: var(--dialog-alert-fg);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.section-title, .rule-name-label, .field-path-label, .field-label, .saved-rule-name, .affix-row-label, .path-help-content, .switch-card-title, .settings-subsection-title, .el-checkbox__label) {
+    color: var(--json-tool-text);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.priority-hint, .saved-rule-meta, .switch-card-desc) {
+    color: var(--json-tool-text-muted);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .delete-confirm {
+    background: var(--dialog-delete-bg);
+    border-color: var(--dialog-delete-border);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.delete-warning-icon, .delete-confirm-text, .add-field-path-error) {
+    color: var(--theme-danger);
+}
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled) {
+    background: var(--diff-sync-active-bg);
+    color: var(--diff-sync-active-fg);
+}
+}

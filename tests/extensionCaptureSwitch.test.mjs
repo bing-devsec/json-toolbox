@@ -118,7 +118,7 @@ test('ordinary browser previews keep the switch unavailable without sending exte
 });
 
 test('response capture stays available in browser integration while toolbar visibility is hidden in Diff', async () => {
-    const dialog = parse(await readFile('src/components/SettingsDialog.vue', 'utf8')).descriptor;
+    const dialog = parse(await readFile('src/components/dialogs/SettingsDialog.vue', 'utf8')).descriptor;
     const template = dialog.template.content;
     const section = name => {
         const start = template.indexOf(`name="${name}"`);

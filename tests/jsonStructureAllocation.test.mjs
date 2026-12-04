@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
-const bundled = await build({ entryPoints: ['src/components/utils/jsonStructure.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundled = await build({ entryPoints: ['src/components/utils/sort/jsonStructure.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { calculateJsonStructure, calculateMaxLevel } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
 
 test('dense parsed arrays do not allocate an index-key list for structure analysis', () => {

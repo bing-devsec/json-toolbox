@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { getRootPathSuggestions: roots, getFieldPathSuggestions: fields } = await bundleModule('src/components/utils/jsonSortSuggestions.ts');
+const { getRootPathSuggestions: roots, getFieldPathSuggestions: fields } = await bundleModule('src/components/utils/sort/jsonSortSuggestions.ts');
 const paths = (suggestions) => suggestions.map(({ value }) => value);
 
 test('root suggestions retain the complete path after indexed and wildcard ancestors', () => {

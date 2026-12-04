@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decodeUTF8Bytes } from '../src/components/utils/decode.ts';
-import { getDiffLineRangeInfo } from '../src/components/utils/diffLineRange.ts';
+import { decodeUTF8Bytes } from '../src/components/utils/convert/decode.ts';
+import { getDiffLineRangeInfo } from '../src/components/utils/diff/diffLineRange.ts';
 
 test('shared UTF-8 decoder accepts ASCII, controls, and all valid sequence boundaries', () => {
     for (const text of ['', '\0\t\n\x7f', 'ASCII', '\u0080\u07ff', '\u0800\ud7ff\ue000\uffff', '\u{10000}\u{10ffff}', '中文🙂']) {

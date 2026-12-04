@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import { transform } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
-const source = readFileSync('src/components/JsonToolWorkbench.vue', 'utf8');
-const section = (start, end) => {
-    const from = source.indexOf(start), to = source.indexOf(end, from);
+const source = readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
+const layoutSource = readFileSync('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
+const sectionFrom = (text, start, end) => {
+    const from = text.indexOf(start), to = text.indexOf(end, from);
     assert.ok(from >= 0 && to > from, `actual workbench section exists: ${start}`);
-    return source.slice(from, to);
+    return text.slice(from, to);
 };
+const section = (start, end) => sectionFrom(source, start, end);
 // Execute the actual helper, constructor options and initialization, rather than
 // copying the optimized implementation into the test.
 const code = (await transform([
@@ -26,6 +28,7 @@ function fixture() {
         isLargeEditorContent: () => false,
         getJsonToolThemeForLanguage: () => 'json-tool-light-theme',
         themeMode: { value: 'light' }, props: { locale: 'en' },
+        settingsTxt: { value: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' } },
         showMinimap: { value: false }, stickyScroll: { value: false },
         effectiveWordWrap: { value: false }, wordWrap: { value: false }, fontSize: { value: 12 },
         getFoldingStrategyForLanguage: () => 'auto',
@@ -44,6 +47,7 @@ function fixture() {
             mark: name => marks.push(name),
         },
     };
+    context.runtime = context;
     runInNewContext(code, context);
     return { ...context.api, context, marks, calls };
 }
@@ -147,7 +151,7 @@ test('missing editors and detached models preserve the existing empty-width beha
 
 test('window and pane resizes relayout only when the editor container size actually changes', async () => {
     const { code } = await transform([
-        section('const isUsableLayoutSize =', '\n'),
+        sectionFrom(layoutSource, 'const isUsableLayoutSize =', '\n'),
         section('const updateEditorHeight =', '// 更新编辑器布局'),
         'globalThis.resize = updateEditorHeight;',
     ].join('\n'), { loader: 'ts', format: 'cjs' });

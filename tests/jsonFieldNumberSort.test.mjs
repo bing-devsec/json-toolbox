@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const bundled = await build({
     stdin: { contents: `
-        export { compareFieldValues, sortJsonByField } from './src/components/utils/jsonSort';
+        export { compareFieldValues, sortJsonByField } from './src/components/utils/sort/jsonSort';
         export { useJsonEngine } from './src/components/composables/useJsonEngine';
         export { createHighPrecisionNumberWrapper } from './src/components/utils/jsonEngine/numberLiteral';
     `, resolveDir: process.cwd() },

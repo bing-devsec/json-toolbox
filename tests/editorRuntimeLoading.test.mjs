@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
 const runtimeBundle = await build({
-    entryPoints: ['src/components/utils/monacoRuntime.ts'], bundle: true, write: false,
+    entryPoints: ['src/components/utils/monaco/monacoRuntime.ts'], bundle: true, write: false,
     platform: 'node', format: 'cjs', plugins: [{ name: 'runtime-boundary', setup(builder) {
         builder.onResolve({ filter: /monacoRuntimeImpl$/ }, () => ({ path: 'runtime', namespace: 'fixture' }));
         builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ loader: 'js', contents: `

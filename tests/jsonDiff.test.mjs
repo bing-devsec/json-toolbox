@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
-import * as engine from '../src/components/utils/diffEngine.ts';
-import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker } from '../src/components/utils/diffNavigation.ts';
-import { getVisibleDiffViewZone } from '../src/components/utils/diffViewZoneGeometry.ts';
+import * as engine from '../src/components/utils/diff/diffEngine.ts';
+import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker } from '../src/components/utils/diff/diffNavigation.ts';
+import { getVisibleDiffViewZone } from '../src/components/utils/diff/diffViewZoneGeometry.ts';
 
 test('million-line alignment gaps fill the viewport past DOM pixel limits', () => {
     assert.deepEqual(getVisibleDiffViewZone(32, 17_600_000, 16_787_000, 800), { top: 0, height: 800 });

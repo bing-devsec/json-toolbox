@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectIndentSize, reformatJsonIndentation } from '../src/components/utils/indentUtils.ts';
+import { detectIndentSize, reformatJsonIndentation } from '../src/components/utils/monaco/indentUtils.ts';
 
 test('indent detection retains ASCII-space, non-whitespace, minimum and fallback rules', () => {
     for (const [source, expected] of [

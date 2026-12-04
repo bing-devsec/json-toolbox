@@ -1,5 +1,6 @@
 /* Anchor the stack once; closing messages fade before smoothly releasing their space. */
-.json-tool-message-stack {
+@layer base {
+body .json-tool-message-stack {
     --json-tool-message-height: 32px;
     position: fixed;
     top: calc(var(--json-tool-message-center-y, 22px) - var(--json-tool-message-height) / 2);
@@ -14,7 +15,7 @@
     pointer-events: none;
     z-index: 9999;
 }
-.json-tool-message.el-message {
+body .json-tool-message.el-message {
     position: relative !important;
     flex-shrink: 0;
     min-height: 0;
@@ -32,7 +33,7 @@
 }
 /* Fade in place first, then collapse both the row and its spacing. Keeping these
    phases separate prevents survivors from moving through a still-visible message. */
-.json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
+body .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
     overflow: hidden;
     pointer-events: none;
     transition-property: opacity, height, margin-bottom, border-top-width, border-bottom-width !important;
@@ -40,24 +41,25 @@
     transition-delay: 0ms, 120ms, 120ms, 120ms, 120ms !important;
     transition-timing-function: ease-out, ease-in-out, ease-in-out, ease-in-out, ease-in-out !important;
 }
-.json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-to {
+body .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-to {
     height: 0;
     margin-bottom: 0;
     border-top-width: 0 !important;
     border-bottom-width: 0 !important;
 }
 @media (prefers-reduced-motion: reduce) {
-    .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
+    body .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
         transition-duration: 0s !important;
         transition-delay: 0s !important;
     }
 }
-.json-tool-message.el-message .el-message__content {
+body .json-tool-message.el-message .el-message__content {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.json-tool-message.el-message .el-message__icon {
+body .json-tool-message.el-message .el-message__icon {
     flex-shrink: 0;
+}
 }

@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 // are supplied by this fixture; no hand-written decoration relocation is used.
 const bundled = await build({
     stdin: { contents: `
-        export { clearEditorContent } from './src/components/utils/clearEditorContent';
+        export { clearEditorContent } from './src/components/utils/monaco/clearEditorContent';
         export { TextModel } from 'monaco-editor/esm/vs/editor/common/model/textModel.js';
         export { FoldingModel } from 'monaco-editor/esm/vs/editor/contrib/folding/browser/foldingModel.js';
         export { FoldingRegions } from 'monaco-editor/esm/vs/editor/contrib/folding/browser/foldingRanges.js';

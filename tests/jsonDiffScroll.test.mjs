@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { withPreservedDiffScroll } from '../src/components/utils/diffScroll.ts';
+import { withPreservedDiffScroll } from '../src/components/utils/diff/diffScroll.ts';
 
 // Model the browser/editor invariant: reducing content bounds immediately clamps
 // scroll position; increasing them later does not recover the previous position.

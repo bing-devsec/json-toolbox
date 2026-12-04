@@ -7,8 +7,7 @@ import ts from 'typescript';
 
 // Exercise the actual workbench flow and real cancellable playback. The fake
 // editors expose independent folding completion, as Monaco does after transfer.
-const source = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
-const script = source.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)[1];
+const script = await readFile('src/components/workbench/useWorkbenchShellFeatures.ts', 'utf8');
 const ast = ts.createSourceFile('workbench.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 let expression;
 function find(node) {
@@ -21,7 +20,7 @@ function find(node) {
 find(ast); assert.ok(expression);
 const bundle = await build({
     stdin: { resolveDir: process.cwd(), loader: 'ts', contents:
-        "import { createWalkthroughPlayback } from './src/components/utils/walkthroughPlayback';\n"
+        "import { createWalkthroughPlayback } from './src/components/utils/walkthrough/walkthroughPlayback';\n"
         + 'export const walkthroughPlayback = createWalkthroughPlayback(() => {});\n'
         + 'const clearWalkthroughPlayback = () => walkthroughPlayback.cancel();\n'
         + 'export const perform = ' + expression + ';' },
@@ -67,6 +66,7 @@ function setup(context) {
     const ctx = {
         module, exports: module.exports, AbortController,
         props: { locale: 'zh' }, walkthroughTopics: { value: [{ action: 'format', target: '[data-guide-tool="format"]' }] },
+        guideTxt: { value: new Proxy({}, { get: () => '' }) },
         walkthroughLiveTarget: { value: null }, walkthroughCaption: { value: '' }, walkthroughAwaitingFold: { value: false },
         loadWalkthroughSource: () => { state.input = 'unformatted input'; state.output = ''; state.outputRanges = []; state.inputRanges = []; },
         selectedLevel, isFoldOperationLocked: false,
@@ -77,6 +77,7 @@ function setup(context) {
         setTimeout: (callback, delay) => { timers.set(++timerId, { callback, due: clock + delay }); return timerId; },
         clearTimeout: token => timers.delete(token),
     };
+    ctx.runtime = ctx;
     runInNewContext(bundle.outputFiles[0].text, ctx);
     let action;
     const run = () => {

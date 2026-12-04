@@ -21,8 +21,8 @@ const paperTheme: ThemeDefinition = {
     id: 'paper',
     zh: '温润纸感',
     en: 'Warm Paper',
-    descriptionZh: '暖纸底色、细描边与低对比，长时间整理更轻松。',
-    descriptionEn: 'Warm paper surfaces, fine lines and low contrast for comfortable long sessions.',
+    descriptionZh: '暖纸底色与柔和对比，久看护眼，阅读轻松。',
+    descriptionEn: 'Warm paper tones and gentle contrast for long sessions.',
     palettes,
     getVariables(mode) {
         const p = palettes[mode];

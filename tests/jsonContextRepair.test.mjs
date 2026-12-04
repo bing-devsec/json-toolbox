@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { bundleModule, createMutationCases, createBusinessEscapeCases, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
-const { repairJsonWithContext } = await bundleModule('src/components/utils/contextualRepair/parser.ts');
-const { applyRepairEdits } = await bundleModule('src/components/utils/contextualRepair/edits.ts');
+const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
+const { applyRepairEdits } = await bundleModule('src/components/utils/repair/contextualRepair/edits.ts');
 const fixtures = JSON.parse(await readFile(new URL('./fixtures/jsonContextRepairCases.json', import.meta.url), 'utf8'));
 
 for (const sample of fixtures) {
@@ -181,7 +181,7 @@ for (const sample of createBusinessEscapeCases()) {
 test('long incomplete numeric tokens cannot bypass the work and time budget through regex backtracking', () => {
     const source = `
         import { bundleModule } from './scripts/compare-json-repair.mjs';
-        const { repairJsonWithContext } = await bundleModule('src/components/utils/contextualRepair/parser.ts');
+        const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
         for (const tail of ['e+', 'x']) {
             const candidate = repairJsonWithContext('{"n":' + '9'.repeat(200000) + tail + '}');
             if (candidate.status !== 'unsafe') throw new Error('Expected refusal, got ' + candidate.status);

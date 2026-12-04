@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
 const bundle = await build({
-    entryPoints: ['src/components/utils/monacoTextareaAttrs.ts'],
+    entryPoints: ['src/components/utils/monaco/monacoTextareaAttrs.ts'],
     bundle: true, platform: 'node', format: 'cjs', write: false,
 });
 

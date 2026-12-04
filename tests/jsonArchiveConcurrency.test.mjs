@@ -3,7 +3,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 const { outputFiles } = await build({entryPoints:['src/components/composables/useJsonArchives.ts'],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'boundaries',setup(b){
- b.onResolve({filter:/^(vue|@\/utils\/jsonToolMessage)$|\/utils\/(idb|byteUtils|common)$/},args=>({path:args.path,namespace:'mock'}));
+ b.onResolve({filter:/^(vue|@\/utils\/jsonToolMessage)$|\/utils\/(?:storage\/)?(idb|byteUtils|common)$/},args=>({path:args.path,namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`export const ref=v=>({value:v}); export const watch=(s,c,o)=>{watches.push([s,c,o]);}; export const onBeforeUnmount=f=>unmounts.push(f); export const nextTick=f=>Promise.resolve().then(f); export const IDB_STORE_ARCHIVES='archives'; export const idbGet=(...a)=>get(...a); export const idbPut=(...a)=>put(...a); export const showMessageError=e=>errors.push(e); export const formatFileSize=String; export const measureTextWidth=s=>s.length;`,loader:'js'}));
 }}]});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};

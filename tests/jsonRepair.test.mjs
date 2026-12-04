@@ -6,10 +6,10 @@ async function bundle(path) {
     const result = await build({ entryPoints: [path], bundle: true, write: false, format: 'esm', platform: 'node' });
     return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
-const { formatWithOptionalRepair, normalizeRepairValues } = await bundle('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair, normalizeRepairValues } = await bundle('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundle('src/components/utils/jsonEngine/service.ts');
-const { findStringBoundaryRepair, insertMissingObjectCommas } = await bundle('src/components/utils/repairStringBoundaries.ts');
-const { repairJsonWithContext } = await bundle('src/components/utils/contextualRepair/parser.ts');
+const { findStringBoundaryRepair, insertMissingObjectCommas } = await bundle('src/components/utils/repair/repairStringBoundaries.ts');
+const { repairJsonWithContext } = await bundle('src/components/utils/repair/contextualRepair/parser.ts');
 const { startFormatTask } = await bundle('src/components/utils/formatWorkerClient.ts');
 const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
 const fixtures = JSON.parse(await readFile(new URL('./fixtures/jsonRepairCases.json', import.meta.url)));

@@ -6,8 +6,8 @@ const defaultTheme: ThemeDefinition = {
     id: 'default',
     zh: '经典默认',
     en: 'Classic Default',
-    descriptionZh: '经典 Element 蓝，分区清晰，最接近原版工具。',
-    descriptionEn: 'Familiar Element blue, clear zones, closest to the original.',
+    descriptionZh: '清爽蓝色工具栏，分区清晰，日常使用顺手。',
+    descriptionEn: 'Crisp blue toolbar and clear zones for everyday editing.',
     getVariables: getDefaultVariables,
 };
 

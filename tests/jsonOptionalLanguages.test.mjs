@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
-import { createOptionalLanguageLoader, createModelLanguageSetter } from '../src/components/utils/optionalLanguageLoader.ts';
+import { createOptionalLanguageLoader, createModelLanguageSetter } from '../src/components/utils/monaco/optionalLanguageLoader.ts';
 
 const deferred = () => {
     let resolve, reject;
@@ -73,7 +73,7 @@ test('language setters preserve synchronous JSON and isolate superseded, dispose
 test('all extracted tokenizers retain actual registration behavior', async () => {
     for (const language of ['yaml', 'xml', 'html', 'css', 'toml']) {
         const captures = [];
-        const source = await readFile(new URL(`../src/components/utils/languages/${language}.ts`, import.meta.url), 'utf8');
+        const source = await readFile(new URL(`../src/components/utils/monaco/languages/${language}.ts`, import.meta.url), 'utf8');
         const { code } = await transform(source, { loader: 'ts', format: 'esm' });
         const module = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
         module.register({ languages: {

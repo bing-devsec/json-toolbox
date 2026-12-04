@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref } from 'vue';
 import { startFormatTask, type FormatTask } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
-import type { FormatStage } from '../utils/jsonRepair';
+import type { FormatStage } from '../utils/repair/jsonRepair';
 
 export function useJsonRepair(createTask: typeof startFormatTask = startFormatTask) {
     const busy = ref(false);

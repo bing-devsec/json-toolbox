@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { getWalkthroughTopics } from '../src/components/utils/jsonToolWalkthroughContent.ts';
+import { getWalkthroughTopics } from '../src/components/utils/walkthrough/jsonToolWalkthroughContent.ts';
 
 const extension = true;
 const componentRoot = new URL('../src/components/', import.meta.url);
-const workbench = await readFile(new URL('JsonToolWorkbench.vue', componentRoot), 'utf8');
-const settings = await readFile(new URL('SettingsDialog.vue', componentRoot), 'utf8');
+const workbench = [
+    await readFile(new URL('JsonToolWorkbench.vue', componentRoot), 'utf8'),
+    await readFile(new URL('workbench/JsonToolToolbar.vue', componentRoot), 'utf8'),
+    await readFile(new URL('workbench/JsonToolArchiveSidebar.vue', componentRoot), 'utf8'),
+    await readFile(new URL('workbench/JsonToolNormalPane.vue', componentRoot), 'utf8'),
+].join('\n');
+const settings = await readFile(new URL('dialogs/SettingsDialog.vue', componentRoot), 'utf8');
 const contextMenu = await readFile(new URL('composables/useEditorContextMenu.ts', componentRoot), 'utf8');
 const coreSteps = [
     ['settings-editor', 'settings'],

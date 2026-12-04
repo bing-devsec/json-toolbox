@@ -18,7 +18,7 @@ const base = path.join(root, 'node_modules/monaco-editor/esm');
 const hash = text => createHash('sha256').update(text).digest('hex');
 /** @type {Map<string, {source: string, original: string}>} */
 const seen = new Map();
-const pending = [path.join(root, 'src/components/utils/monacoRuntimeImpl.ts')];
+const pending = [path.join(root, 'src/components/utils/monaco/monacoRuntimeImpl.ts')];
 /** @type {Array<{file: string, spec: string}>} */
 const missing = [];
 /** @type {Array<{file: string, expression: string}>} */
@@ -124,7 +124,7 @@ const report = {
   unresolvedIds: [...ids].filter(id => resolveCode(id) === undefined),
   properties: [...props].sort(), ids: [...ids].sort(), glyphCodepoints: glyphs.map(code => '0x' + code.toString(16)),
   aliases, cssReferences, textReferences, dynamicConsumers, propertyFiles, files,
-  sourceGuard: { entry: 'src/components/utils/monacoRuntimeImpl.ts', dependencyLayout: files, adapter: { file: 'scripts/vite/monaco-single-editor.mjs', sha256: hash(fs.readFileSync(path.join(root, 'scripts/vite/monaco-single-editor.mjs'))) } },
+  sourceGuard: { entry: 'src/components/utils/monaco/monacoRuntimeImpl.ts', dependencyLayout: files, adapter: { file: 'scripts/vite/monaco-single-editor.mjs', sha256: hash(fs.readFileSync(path.join(root, 'scripts/vite/monaco-single-editor.mjs'))) } },
   caution: 'A safe allowlist must regenerate/compare the entire module set and all source hashes, reject missing or nonliteral imports, and separately review dynamic consumers. This inventory alone is not that proof.'
 };
 return report;

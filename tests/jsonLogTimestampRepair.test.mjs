@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
-const { formatWithOptionalRepair } = await bundleModule('src/components/utils/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const body = "// 非标准外层与合法嵌套字符串组合[2021-10-31 12:01:09]\n{\n  requestId: 'REQ-JSON5',\n  payload: \"{\\\"user\\\":{\\\"id\\\":\\\"U001\\\",\\\"name\\\":\\\"张三\\\",\\\"enabled\\\":true},\\\"message\\\":\\\"客服说：\\\\\\\"明天送达\\\\\\\"；不要把 } ] 或 \\\\\\\"amount\\\\\\\": 1 当作外层结构。\\\",\\\"path\\\":\\\"C:\\\\\\\\logs\\\\\\\\orders\\\\\\\\2026\\\\\\\\\\\",\\\"url\\\":\\\"https://example.com/search?q=JSON&lang=zh\\\",\\\"lines\\\":\\\"第一行\\\\n第二行\\\\t结束\\\"}\"\n  enabled: true,\n  missing: undefined,\n  invalid: NaN,\n  hex: 0xFF,\n  tags: ['json', 'json5',],\n}";
 const validBody = body.replace('\n  enabled:', ',\n  enabled:');

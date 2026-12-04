@@ -1,8 +1,8 @@
 import { computed, type Ref } from 'vue';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { sleep } from '../utils/common';
-import { captureEditorSnapshot } from '../utils/editorSnapshot';
-import { rememberCurrentTransferFolding } from '../utils/editorTransferFolding';
+import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
+import { rememberCurrentTransferFolding } from '../utils/monaco/editorTransferFolding';
 
 export interface JsonFoldingLevelFoldResult {
     firstTargetLevelLine: number | null;

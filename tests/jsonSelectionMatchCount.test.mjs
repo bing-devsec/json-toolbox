@@ -3,7 +3,7 @@ import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { api, createModel, nativeCount } from './helpers/selectionTextModel.mjs';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
-import { getModelUtf8ByteLength } from '../src/components/utils/modelUtf8ByteLength.ts';
+import { getModelUtf8ByteLength } from '../src/components/utils/monaco/modelUtf8ByteLength.ts';
 
 const { countSelectionMatches: count } = api;
 const boundedCount = (model, text) => api.countLargeOrMultiline(model, text, text.includes('\n'));
@@ -253,7 +253,7 @@ test('clearing selection content releases a short SlicedString parent without re
 
 test('Workbench status retains exact text, all-selection bytes, blank selection and focus behavior', async () => {
     const txt = new Proxy({}, { get: (_, name) => (...args) => `${name}:${args.join(',')}` });
-    const { updateEditorStatus } = await vueDeclarations('src/components/JsonToolWorkbench.vue', ['updateEditorStatus'], {
+    const { updateEditorStatus } = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', ['updateEditorStatus'], {
         countSelectionMatches: count, getModelUtf8ByteLength, settingsTxt: { value: txt }, Blob, formatFileSize: value => `${value}bytes`,
     });
     const model = createModel('a aa\na'), state = { value: '' };

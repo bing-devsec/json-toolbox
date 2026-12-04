@@ -36,7 +36,7 @@ func main() {
 		}
 	}
 	source.WriteString("]/u;\n")
-	if err := os.WriteFile("src/components/utils/goJsonTagCharacters.ts", []byte(source.String()), 0644); err != nil {
+	if err := os.WriteFile("src/components/utils/convert/goJsonTagCharacters.ts", []byte(source.String()), 0644); err != nil {
 		panic(err)
 	}
 }

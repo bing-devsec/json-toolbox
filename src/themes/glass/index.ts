@@ -21,8 +21,8 @@ const glassTheme: ThemeDefinition = {
     id: 'glass',
     zh: '柔光玻璃',
     en: 'Soft Glass',
-    descriptionZh: '半透明柔光与冷蓝高光，轻盈但文字始终清晰。',
-    descriptionEn: 'Translucent soft light and cool highlights without sacrificing legibility.',
+    descriptionZh: '磨砂柔光与通透高光，轻盈雅致，层次柔和。',
+    descriptionEn: 'Frosted soft light and subtle highlights with calm depth.',
     palettes,
     getVariables(mode) {
         const p = palettes[mode];

@@ -3,10 +3,10 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { effectScope, nextTick, ref } from 'vue';
-import { SETTINGS_TXT_ZH, SETTINGS_TXT_EN } from '../src/components/utils/i18n.ts';
+import { SETTINGS_TXT_ZH, SETTINGS_TXT_EN } from '../src/components/utils/i18n/workbench.ts';
 
 const bundled = await build({
-    stdin: { contents: "export { useJsonSort } from './src/components/composables/useJsonSort'; export { createEditorDemoSession } from './src/components/utils/editorDemoSession';", resolveDir: process.cwd(), loader: 'ts' },
+    stdin: { contents: "export { useJsonSort } from './src/components/composables/useJsonSort'; export { createEditorDemoSession } from './src/components/utils/walkthrough/editorDemoSession';", resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, write: false, platform: 'node', format: 'cjs', external: ['vue'],
     plugins: [{ name: 'editor-adapters', setup(builder) {
         builder.onResolve({ filter: /^monaco-editor(?:\/|$)|\/diffMonaco$/ }, args => ({ path: args.path, namespace: 'fixture' }));

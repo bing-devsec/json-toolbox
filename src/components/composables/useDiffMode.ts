@@ -18,11 +18,11 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { type Ref, type InjectionKey, onBeforeUnmount, ref, watch } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
-import { replaceEditorValuePreservingUndo } from '../utils/editorEdits';
+import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
 import { type SettingsTxt } from '../utils/i18n';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
-import { type SortOrder } from '../utils/jsonSort';
-import type { JsonToolThemeMode } from '../utils/monacoThemes';
+import { type SortOrder } from '../utils/sort/jsonSort';
+import type { JsonToolThemeMode } from '../utils/monaco/monacoThemes';
 
 import { type UseDiffEditorsReturn, useDiffEditors } from './useDiffEditors';
 
@@ -263,9 +263,9 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     });
 
     const sendContentToDiff = async (side: 'left' | 'right', content: string, emptyMessage?: string) => {
+        const sideLabel = side === 'left' ? ctx.settingsTxt.value.diffSideLeft : ctx.settingsTxt.value.diffSideRight;
         const targetDraftText = side === 'left' ? diffDraftLeftText.value : diffDraftRightText.value;
         if (targetDraftText.trim()) {
-            const sideLabel = side === 'left' ? (ctx.locale.value === 'en' ? 'Left' : '左') : ctx.locale.value === 'en' ? 'Right' : '右';
             ctx.showMessageWarning(ctx.settingsTxt.value.msgSendToDiffTargetNotEmpty(sideLabel));
             refreshInputSendToDiffContextKey();
             return;
@@ -283,7 +283,6 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         }
 
         await saveDiffDraft(`发送到 diff ${side}`);
-        const sideLabel = side === 'left' ? (ctx.locale.value === 'en' ? 'Left' : '左') : ctx.locale.value === 'en' ? 'Right' : '右';
         ctx.showMessageSuccess(ctx.settingsTxt.value.msgSendToDiffSuccess(sideLabel));
     };
 

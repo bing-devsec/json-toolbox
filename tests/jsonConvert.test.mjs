@@ -6,7 +6,7 @@ import { load as loadYaml } from 'js-yaml';
 
 const built = await build({
     stdin: { contents: `
-        export { convertToYAML, convertToXML, convertToTOML } from './src/components/utils/jsonConvert';
+        export { convertToYAML, convertToXML, convertToTOML } from './src/components/utils/convert/jsonConvert';
         export { parseJsonInput } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
         export { useMonacoLanguageRegistry } from './src/components/composables/useMonacoLanguageRegistry';
@@ -14,7 +14,7 @@ const built = await build({
     `, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, platform: 'node', format: 'cjs', write: false,
     plugins: [{ name: 'capture-editor-registration', setup(build) {
-        build.onResolve({ filter: /utils\/monacoRuntime$/ }, () => ({ path: 'runtime', namespace: 'runtime-fixture' }));
+        build.onResolve({ filter: /utils\/(?:monaco\/)?monacoRuntime$/ }, () => ({ path: 'runtime', namespace: 'runtime-fixture' }));
         build.onLoad({ filter: /.*/, namespace: 'runtime-fixture' }, () => ({ contents: `export * as monacoApi from 'monaco-editor/esm/vs/editor/editor.api'; export const createMonacoWorker = () => ({});` }));
         build.onResolve({ filter: /^monaco-editor\/esm\/vs\/editor\/editor\.api$/ }, () => ({ path: 'editor', namespace: 'capture' }));
         build.onResolve({ filter: /\?worker$/ }, () => ({ path: 'worker', namespace: 'capture' }));
