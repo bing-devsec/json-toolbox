@@ -1,5 +1,6 @@
 <template>
     <el-dialog
+        append-to-body
         v-model="dialogVisible"
         class="json-tool-dialog archive-name-dialog-wrapper"
         :title="title"

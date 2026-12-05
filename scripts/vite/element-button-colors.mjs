@@ -19,10 +19,10 @@ const entries = [
 const reviewedExternalPackages = new Set([
     'vue', '@vue/runtime-core', '@vue/runtime-dom', '@element-plus/icons-vue',
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
-    'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor',
+    'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
-// Reviewed 1.2.5 release metadata only; dependency records match the reviewed 1.2.4 lockfile.
-const LOCK_SHA = '64906674d5e8e3d92983516cd1d6ab15c0cd08b366936f0b35aeed5c1b8c0daf';
+// Reviewed 1.2.8 release version bump; dependency records otherwise match the reviewed lockfile.
+const LOCK_SHA = 'ebf890f3d8d07e2ecf776fb076432d57376c7033eecd783e0f7933dbff005c27';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

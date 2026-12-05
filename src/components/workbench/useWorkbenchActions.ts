@@ -24,6 +24,11 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
+export interface DataMaskingApplyMeta {
+    originalJson: string;
+    maskedCount: number;
+}
+
 export interface UseWorkbenchActionsDeps {
     runtime: WorkbenchRuntimeState;
     settingsTxt: ComputedRef<SettingsTxt>;
@@ -79,6 +84,7 @@ export interface UseWorkbenchActionsDeps {
     foldByIndentation: EditorsApi['foldByIndentation'];
     precomputeFoldingInfo: EditorsApi['precomputeFoldingInfo'];
     openRepairComparisonById: (comparisonId: string) => boolean;
+    openMaskingComparisonById: (comparisonId: string) => boolean;
     applySort: () => Promise<void>;
     reviewConversionBusy: Ref<number>;
     recordReviewUse: (kind: ReviewUsageKind) => void;
@@ -140,6 +146,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         foldByIndentation,
         precomputeFoldingInfo,
         openRepairComparisonById,
+        openMaskingComparisonById,
         applySort,
         reviewConversionBusy,
         recordReviewUse,
@@ -667,47 +674,81 @@ const openDataMaskingDialog = () => {
         return;
     }
 
-    // 验证JSON格式
+    // 验证 JSON / JSON5 格式
     try {
         JSON.parse(jsonData);
-    } catch (error) {
-        showMessageError(settingsTxt.value.msgMaskingInvalidJson);
-        return;
+    } catch {
+        try {
+            preprocessJSON(jsonData);
+        } catch {
+            showMessageError(settingsTxt.value.msgMaskingInvalidJson);
+            return;
+        }
     }
 
     dataMaskingDialogVisible.value = true;
 };
 
-// 处理数据脱敏应用
-const handleDataMaskingApply = (maskedJson: string) => {
+// 处理数据脱敏应用：输出到预览区；脱敏字段大于 0 时提示是否查看脱敏前后 Diff
+let maskingApplySequence = 0;
+const handleDataMaskingApply = async (maskedJson: string, meta?: DataMaskingApplyMeta) => {
     if (!ensureProcessingFeatureAvailable()) return;
+    const sequence = ++maskingApplySequence;
+    const inputIsCurrent = captureEditorSnapshot(() => runtime.inputEditor);
+    const maskedCount = meta?.maskedCount ?? 0;
+    const originalJson = meta?.originalJson ?? '';
     try {
-        // 将脱敏后的JSON应用到编辑区域
-        if (runtime.inputEditor) {
-            setInputEditorValue(maskedJson, 'json');
+        if (!writeProcessingResultToOutput(maskedJson, 'json')) return;
+        const outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
 
-            // 更新层级信息
-            try {
-                const parsed = JSON.parse(maskedJson);
-                maxLevel.value = calculateMaxLevel(parsed);
-                if (maxLevel.value > 0 && selectedLevel.value === 0) {
-                    selectedLevel.value = getDefaultFoldLevel(maxLevel.value);
-                }
-            } catch {
-                maxLevel.value = 0;
-                selectedLevel.value = 0;
-            }
+        if (maskedCount <= 0) {
+            showMessageSuccess(settingsTxt.value.msgMaskingSuccess(0));
+            return;
         }
 
-        // 清空预览区域
-        if (runtime.outputEditor) {
-            clearOutputFoldingInfo();
-            setOutputEditorValue('', 'json', true);
+        const isCurrent = () =>
+            !isTabPageClosing.value
+            && sequence === maskingApplySequence
+            && inputIsCurrent()
+            && outputIsCurrent();
+
+        let comparisonId = '';
+        let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
+        try {
+            const [{ saveMaskingSnapshot }, loadedMessageBox] = await Promise.all([
+                import('../utils/masking/maskingSnapshots'),
+                loadJsonToolMessageBox(),
+            ]);
+            if (!isCurrent()) return;
+            comparisonId = await saveMaskingSnapshot(originalJson, maskedJson);
+            messageBox = loadedMessageBox;
+        } catch {
+            if (isCurrent()) showMessageSuccess(settingsTxt.value.msgMaskingSuccess(maskedCount));
+            return;
         }
 
-        outputType.value = 'json';
+        if (!isCurrent()) return;
+        void messageBox.confirm(
+            settingsTxt.value.maskingSuccessPrompt(maskedCount),
+            settingsTxt.value.maskingSuccessTitle,
+            {
+                confirmButtonText: settingsTxt.value.maskingViewDiff,
+                cancelButtonText: settingsTxt.value.maskingSkip,
+                closeOnClickModal: false,
+                customClass: 'json-repair-success-dialog',
+                modalClass: 'json-repair-success-overlay',
+                beforeClose: (action, _instance, done) => {
+                    // Keep opening the comparison in the click's user gesture, before the exit animation.
+                    // If pop-ups are blocked, retain this sole Diff entry so the user can retry.
+                    if (action === 'confirm' && !openMaskingComparisonById(comparisonId)) return;
+                    done();
+                },
+            },
+        ).catch(() => {});
     } catch (error: any) {
-        showMessageError(settingsTxt.value.msgMaskingApplyFail(error.message || settingsTxt.value.msgUnknownError));
+        if (!isTabPageClosing.value && sequence === maskingApplySequence) {
+            showMessageError(settingsTxt.value.msgMaskingApplyFail(error.message || settingsTxt.value.msgUnknownError));
+        }
     }
 };
 

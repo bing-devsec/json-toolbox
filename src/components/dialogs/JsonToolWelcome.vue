@@ -1,5 +1,6 @@
 <template>
     <el-dialog
+        append-to-body
         :model-value="visible"
         class="json-tool-welcome-dialog"
         :title="guideTxt.welcomeTitle"

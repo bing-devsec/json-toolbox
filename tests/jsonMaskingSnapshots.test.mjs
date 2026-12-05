@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { transform } from 'esbuild';
+import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
+import { loadMaskingSnapshot, saveMaskingSnapshot } from '../src/components/utils/masking/maskingSnapshots.ts';
+
+function useSnapshotEnvironment(t, cryptoApi) {
+    const records = new Map();
+    const calls = { opened: 0, closed: 0 };
+    const request = (result) => {
+        const req = { result };
+        queueMicrotask(() => req.onsuccess?.());
+        return req;
+    };
+    const db = {
+        transaction() {
+            const tx = {
+                objectStore: () => ({
+                    index: () => ({ openKeyCursor: () => request(null) }),
+                    put(record) {
+                        records.set(record.id, record);
+                        queueMicrotask(() => tx.oncomplete?.());
+                    },
+                    get: (id) => request(records.get(id)),
+                }),
+            };
+            return tx;
+        },
+        close() { calls.closed++; },
+    };
+    const globals = {
+        crypto: cryptoApi,
+        indexedDB: { open() { calls.opened++; return request(db); } },
+        IDBKeyRange: { upperBound: (value) => value },
+    };
+    for (const [key, value] of Object.entries(globals)) {
+        const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+        t.after(() => {
+            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+            else delete globalThis[key];
+        });
+        Object.defineProperty(globalThis, key, { configurable: true, value });
+    }
+    return { records, calls };
+}
+
+const original = '{\n  "phone": "13800138000",\n  "name": "Alice"\n}';
+const masked = '{\n  "phone": "138****8000",\n  "name": "Alice"\n}';
+
+test('masking comparisons retain native UUIDs and round-trip original and masked text', async t => {
+    const id = '00112233-4455-4677-8899-aabbccddeeff';
+    const env = useSnapshotEnvironment(t, {
+        randomUUID() { return id; },
+        getRandomValues() { assert.fail('native UUID environments should keep their existing path'); },
+    });
+    assert.equal(await saveMaskingSnapshot(original, masked), id);
+    assert.deepEqual(await loadMaskingSnapshot(id), { original, result: masked });
+    assert.equal(env.records.size, 1);
+    assert.equal(env.calls.opened, env.calls.closed);
+});
+
+test('HTTP LAN environments without randomUUID can save and reopen independent masking comparisons', async t => {
+    let randomCalls = 0;
+    const env = useSnapshotEnvironment(t, {
+        getRandomValues(bytes) { randomCalls++; return webcrypto.getRandomValues(bytes); },
+    });
+    const first = await saveMaskingSnapshot(original, masked);
+    const second = await saveMaskingSnapshot('{"a":"1"}', '{"a":"***"}');
+    assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(first, second);
+    assert.equal(randomCalls, 2);
+    assert.equal(env.records.size, 2);
+    assert.deepEqual(await loadMaskingSnapshot(first), { original, result: masked });
+    assert.deepEqual(await loadMaskingSnapshot(second), { original: '{"a":"1"}', result: '{"a":"***"}' });
+    assert.equal(env.calls.opened, env.calls.closed);
+});
+
+test('a masking ID generation failure does not leave an opened comparison database', async t => {
+    const env = useSnapshotEnvironment(t, {
+        getRandomValues() { throw new Error('random source unavailable'); },
+    });
+    await assert.rejects(saveMaskingSnapshot(original, masked), /random source unavailable/);
+    assert.equal(env.calls.opened, 0);
+    assert.equal(env.records.size, 0);
+});
+
+const workbenchSource = readFileSync('src/components/workbench/useWorkbenchActions.ts', 'utf8');
+const deferred = () => {
+    let resolve, reject;
+    const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+    return { promise, resolve, reject };
+};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+async function createMaskingApplyHandler(context) {
+    const start = workbenchSource.indexOf('let maskingApplySequence = 0;');
+    const end = workbenchSource.indexOf('\n// 获取输入编辑器内容', start);
+    const slice = workbenchSource
+        .slice(start, end)
+        .replace("import('../utils/masking/maskingSnapshots')", 'loadMaskingSnapshots()');
+    const { code } = await transform(`${slice}\nglobalThis.handler = handleDataMaskingApply;`, { loader: 'ts' });
+    const sandbox = { Error, Promise, ...context };
+    sandbox.runtime = sandbox;
+    runInNewContext(code, sandbox);
+    return sandbox.handler;
+}
+
+function createApplyContext(overrides = {}) {
+    const inputModel = { version: 1, disposed: false, getVersionId() { return this.version; }, isDisposed() { return this.disposed; } };
+    const outputModel = { version: 1, disposed: false, getVersionId() { return this.version; }, isDisposed() { return this.disposed; } };
+    const inputWrites = [];
+    const outputWrites = [];
+    const successes = [];
+    const errors = [];
+    const confirmCalls = [];
+    const savedSnapshots = [];
+    const openedComparisons = [];
+    const ctx = {
+        inputModel,
+        outputModel,
+        inputWrites,
+        outputWrites,
+        successes,
+        errors,
+        confirmCalls,
+        savedSnapshots,
+        openedComparisons,
+        inputEditor: {
+            getModel: () => ctx.inputModel,
+            setValue: v => inputWrites.push(v),
+        },
+        outputEditor: {
+            getModel: () => ctx.outputModel,
+        },
+        captureEditorSnapshot,
+        isTabPageClosing: { value: false },
+        ensureProcessingFeatureAvailable: () => true,
+        setInputEditorValue: text => inputWrites.push(text),
+        writeProcessingResultToOutput: (text, kind) => {
+            outputWrites.push([text, kind]);
+            ctx.outputModel.version++;
+            return true;
+        },
+        showMessageSuccess: msg => successes.push(msg),
+        showMessageError: msg => errors.push(msg),
+        allowPopup: true,
+        openMaskingComparisonById: id => {
+            openedComparisons.push(id);
+            return ctx.allowPopup;
+        },
+        loadMaskingSnapshots: async () => ({
+            saveMaskingSnapshot: async (orig, res) => {
+                savedSnapshots.push([orig, res]);
+                return 'mask-diff-id';
+            },
+        }),
+        loadJsonToolMessageBox: async () => ({
+            confirm: (...args) => {
+                confirmCalls.push(args);
+                return Promise.resolve();
+            },
+        }),
+        settingsTxt: {
+            value: new Proxy({}, {
+                get: (_target, key) => (
+                    key.startsWith('msg') || key === 'maskingSuccessPrompt'
+                        ? (...args) => [key, ...args].join(':')
+                        : key
+                ),
+            }),
+        },
+        ...overrides,
+    };
+    return ctx;
+}
+
+test('masking output goes to preview without altering input and prompts for Diff when maskedCount > 0', async () => {
+    const ctx = createApplyContext();
+    const run = await createMaskingApplyHandler(ctx);
+    await run(masked, { originalJson: original, maskedCount: 2 });
+
+    assert.deepEqual(ctx.inputWrites, []);
+    assert.deepEqual(ctx.outputWrites, [[masked, 'json']]);
+    assert.deepEqual(ctx.savedSnapshots, [[original, masked]]);
+    assert.deepEqual(ctx.successes, []);
+    assert.deepEqual(ctx.errors, []);
+    assert.equal(ctx.confirmCalls.length, 1);
+
+    const [message, title, options] = ctx.confirmCalls[0];
+    assert.equal(message, 'maskingSuccessPrompt:2');
+    assert.equal(title, 'maskingSuccessTitle');
+    assert.equal(options.confirmButtonText, 'maskingViewDiff');
+    assert.equal(options.cancelButtonText, 'maskingSkip');
+    assert.equal(options.closeOnClickModal, false);
+    assert.equal(options.customClass, 'json-repair-success-dialog');
+    assert.equal(options.modalClass, 'json-repair-success-overlay');
+
+    let closedCount = 0;
+    options.beforeClose('confirm', null, () => { closedCount++; });
+    assert.deepEqual(ctx.openedComparisons, ['mask-diff-id']);
+    assert.equal(closedCount, 1);
+
+    ctx.allowPopup = false;
+    options.beforeClose('confirm', null, () => { closedCount++; });
+    assert.equal(closedCount, 1, 'blocked popup should keep the Diff prompt open for retry');
+
+    options.beforeClose('cancel', null, () => { closedCount++; });
+    assert.equal(closedCount, 2);
+});
+
+test('masking with zero masked fields writes preview and shows count toast without Diff prompt', async () => {
+    const ctx = createApplyContext();
+    const run = await createMaskingApplyHandler(ctx);
+    await run(original, { originalJson: original, maskedCount: 0 });
+
+    assert.deepEqual(ctx.inputWrites, []);
+    assert.deepEqual(ctx.outputWrites, [[original, 'json']]);
+    assert.deepEqual(ctx.savedSnapshots, []);
+    assert.equal(ctx.confirmCalls.length, 0);
+    assert.deepEqual(ctx.successes, ['msgMaskingSuccess:0']);
+});
+
+test('masking Diff prompt is suppressed if editors change, tab closes, or a newer masking runs', async () => {
+    for (const invalidation of ['input-edit', 'output-edit', 'close', 'superseded']) {
+        const snapshotLoader = deferred();
+        const ctx = createApplyContext({
+            loadMaskingSnapshots: () => snapshotLoader.promise,
+        });
+        const run = await createMaskingApplyHandler(ctx);
+        const first = run(masked, { originalJson: original, maskedCount: 1 });
+        await tick();
+
+        if (invalidation === 'input-edit') ctx.inputModel.version++;
+        else if (invalidation === 'output-edit') ctx.outputModel.version++;
+        else if (invalidation === 'close') ctx.isTabPageClosing.value = true;
+        else {
+            const next = run(original, { originalJson: original, maskedCount: 0 });
+            await next;
+        }
+
+        snapshotLoader.resolve({
+            saveMaskingSnapshot: async () => assert.fail('stale masking run must not save a snapshot'),
+        });
+        await first;
+        assert.equal(ctx.confirmCalls.length, 0, invalidation);
+        assert.deepEqual(ctx.errors, [], invalidation);
+    }
+});
+
+test('masking falls back to success toast when snapshot persistence or message box loading fails', async () => {
+    const ctx = createApplyContext({
+        loadMaskingSnapshots: async () => ({
+            saveMaskingSnapshot: async () => { throw new Error('storage full'); },
+        }),
+    });
+    const run = await createMaskingApplyHandler(ctx);
+    await run(masked, { originalJson: original, maskedCount: 3 });
+
+    assert.deepEqual(ctx.outputWrites, [[masked, 'json']]);
+    assert.equal(ctx.confirmCalls.length, 0);
+    assert.deepEqual(ctx.successes, ['msgMaskingSuccess:3']);
+    assert.deepEqual(ctx.errors, []);
+});

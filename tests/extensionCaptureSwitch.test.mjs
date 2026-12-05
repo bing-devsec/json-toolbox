@@ -22,6 +22,7 @@ const bundle = await build({
             export const useId = () => 'test-capture-switch';
             export const onMounted = callback => { hooks.mounted = callback; };
             export const onBeforeUnmount = callback => { hooks.unmounted = callback; };
+            export const watch = (source, callback) => { (hooks.watches ??= []).push({ source, callback }); };
         ` : args.path === 'ui' ? 'export const ElSwitch = {};' : `
             const hooks = globalThis.captureSwitchHooks;
             export const isCaptureAvailable = () => hooks.available !== false;
@@ -56,8 +57,8 @@ test('a previously disabled preference is restored without writing a default on 
     const component = setup(hooks, props); await hooks.mounted();
     assert.equal(component.enabled.value, false); assert.equal(component.confirmedEnabled.value, false);
     assert.deepEqual(writes, []); assert.equal(reads, 1);
-    assert.equal(component.txt.value.title, '自动打开 JSON 响应'); props.locale = 'en';
-    assert.equal(component.txt.value.title, 'Automatically open JSON responses');
+    assert.equal(component.txt.value.title, '已关闭自动打开 JSON 页面'); props.locale = 'en';
+    assert.equal(component.txt.value.title, 'Auto-open JSON pages disabled');
     assert.deepEqual(writes, []); assert.equal(reads, 1);
 });
 
@@ -146,7 +147,7 @@ test('response capture stays available in browser integration while toolbar visi
     assert.equal(visibilityDirectives(toolbar)[0].name, 'if');
     assert.equal(visibilityDirectives(toolbar)[0].exp.content, '!isDiffMode');
     assert.equal((template.match(/<JsonResponseCaptureSwitch/g) ?? []).length, 1);
-    assert.match(section('browser'), /<JsonResponseCaptureSwitch v-if="visible && activeName === 'browser'"/);
+    assert.match(section('browser'), /<JsonResponseCaptureSwitch v-if="visible" :locale="locale" :active="activeName === 'browser'"/);
     assert.doesNotMatch(section('settings'), /JsonResponseCaptureSwitch|switchLocale/);
     assert.match(section('settings'), /v-model="buttonVisibilityModel.compress"/);
     assert.match(section('theme'), /@change="\$emit\('switchLocale'\)"/);

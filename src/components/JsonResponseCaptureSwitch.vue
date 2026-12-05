@@ -11,12 +11,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ElSwitch } from 'element-plus';
 import 'element-plus/es/components/switch/style/css';
 import { captureErrorMessage, getCaptureStatus, isCaptureAvailable, setCaptureEnabled } from '../extension/captureClient';
 
-const props = withDefaults(defineProps<{ locale?: 'zh' | 'en' }>(), { locale: 'zh' });
+const props = withDefaults(defineProps<{ locale?: 'zh' | 'en'; active?: boolean }>(), { locale: 'zh', active: false });
 const labelId = useId();
 const available = isCaptureAvailable();
 const enabled = ref(true);
@@ -27,12 +27,12 @@ const busy = computed(() => loading.value || saving.value);
 const error = ref<unknown>(null);
 const errorMessage = computed(() => error.value ? captureErrorMessage(error.value, props.locale) : '');
 const txt = computed(() => props.locale === 'en' ? {
-    title: 'Automatically open JSON responses',
-    description: 'Open JSON responses from HTTP and HTTPS websites in the toolbox. Processing stays local; browser site-access restrictions still apply.',
+    title: enabled.value ? 'Auto-open JSON pages enabled' : 'Auto-open JSON pages disabled',
+    description: 'Automatically open JSON pages in this toolbox when visiting a JSON URL. Data stays local; when off, you can still click the extension icon to open the current JSON page.',
     unavailable: 'Available in the installed extension. Local editing remains available in this preview.',
 } : {
-    title: '自动打开 JSON 响应',
-    description: '自动接收 HTTP 和 HTTPS 网站的 JSON 响应，数据仅在本地处理，仍受浏览器网站访问限制。',
+    title: enabled.value ? '已开启自动打开 JSON 页面' : '已关闭自动打开 JSON 页面',
+    description: '在浏览器直接打开返回 JSON 的网页时，自动用本工具打开并查看。数据仅在本地处理；关闭后仍可点击扩展图标手动导入当前 JSON 页面。',
     unavailable: '请在已安装的浏览器插件中使用此功能，此预览仍可正常进行本地编辑。',
 });
 let alive = true;
@@ -53,13 +53,27 @@ const change = async (next: string | number | boolean) => {
         } catch { /* Keep the last confirmed value and the actionable save error. */ }
     } finally { if (alive) saving.value = false; }
 };
-onMounted(async () => {
-    if (!available) return;
+const refreshStatus = async (silent = false) => {
     try {
         const status = await getCaptureStatus();
-        if (alive) setConfirmed(status.enabled);
-    } catch (failure) { if (alive) error.value = failure; }
-    finally { if (alive) loading.value = false; }
+        if (alive && !saving.value) {
+            setConfirmed(status.enabled);
+            if (!silent) error.value = null;
+        }
+    } catch (failure) {
+        if (alive && !silent) error.value = failure;
+    } finally {
+        if (alive && !silent) loading.value = false;
+    }
+};
+onMounted(() => {
+    if (!available) return;
+    return refreshStatus(false);
+});
+watch(() => props.active, (isActive) => {
+    if (isActive && available && !loading.value && !saving.value) {
+        void refreshStatus(true);
+    }
 });
 </script>
 

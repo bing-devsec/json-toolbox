@@ -23,7 +23,7 @@ import type { JsonParseResult } from '../utils/jsonEngine';
 import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
 import type { SettingsTxt } from '../utils/i18n';
 import { getGuideTxt } from '../utils/i18n/guide';
-import type { WorkbenchRuntimeState } from './context';
+import type { ComparisonKind, WorkbenchRuntimeState } from './context';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
@@ -154,24 +154,31 @@ const switchJsonToolLocale = () => {
     onSwitchLocale();
 };
 
-const repairDiffToken = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('repairDiff') || '' : '';
-const comparisonMode = ref(Boolean(repairDiffToken));
+const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+const repairDiffToken = searchParams?.get('repairDiff') || '';
+const maskingDiffToken = searchParams?.get('maskingDiff') || '';
+const comparisonKind = ref<ComparisonKind | null>(repairDiffToken ? 'repair' : maskingDiffToken ? 'masking' : null);
+const comparisonToken = repairDiffToken || maskingDiffToken;
+const comparisonMode = ref(Boolean(comparisonKind.value));
 const comparisonLoading = ref(false);
 let comparisonLoadId = 0;
 const loadComparison = async () => {
+    const kind = comparisonKind.value;
+    if (!kind || !comparisonToken) return;
     const id = ++comparisonLoadId;
     comparisonLoading.value = true;
     diffMode.cancelComparison();
     try {
-        const { loadRepairSnapshot } = await import('../utils/repair/repairSnapshots');
-        const result = await loadRepairSnapshot(repairDiffToken, 'repair');
+        const result = kind === 'masking'
+            ? await (await import('../utils/masking/maskingSnapshots')).loadMaskingSnapshot(comparisonToken)
+            : await (await import('../utils/repair/repairSnapshots')).loadRepairSnapshot(comparisonToken, 'repair');
         if (id !== comparisonLoadId || !comparisonMode.value || isTabPageClosing.value) return;
         diffMode.getDiffLeftEditor()?.setValue(result.original);
         diffMode.getDiffRightEditor()?.setValue(result.result);
         diffMode.scheduleDiffRecompute();
     } catch {
         if (id === comparisonLoadId && comparisonMode.value && !isTabPageClosing.value) {
-            showMessageError(settingsTxt.value.repairCompareFailed);
+            showMessageError(kind === 'masking' ? settingsTxt.value.maskingCompareFailed : settingsTxt.value.repairCompareFailed);
         }
     } finally { if (id === comparisonLoadId) comparisonLoading.value = false; }
 };
@@ -183,17 +190,21 @@ const exitComparisonMode = async () => {
         diffMode.diffDraftLeftText.value = '';
         diffMode.diffDraftRightText.value = '';
         comparisonMode.value = false;
+        comparisonKind.value = null;
         const url = new URL(window.location.href);
         url.searchParams.delete('repairDiff');
+        url.searchParams.delete('maskingDiff');
         history.replaceState(history.state, '', url);
         return;
     }
     await diffMode.exitDiffMode();
 };
-const openRepairComparisonById = (comparisonId: string) => {
-    if (repair.repairing.value || !comparisonId || isTabPageClosing.value) return false;
+const openComparisonTab = (paramName: 'repairDiff' | 'maskingDiff', comparisonId: string) => {
     const url = new URL(window.location.href);
-    url.searchParams.set('repairDiff', comparisonId);
+    url.searchParams.delete('capture');
+    url.searchParams.delete('repairDiff');
+    url.searchParams.delete('maskingDiff');
+    url.searchParams.set(paramName, comparisonId);
     // Open synchronously from the user's click; input and result are never included in the URL.
     const tab = window.open(url.href, '_blank');
     if (tab) {
@@ -202,6 +213,14 @@ const openRepairComparisonById = (comparisonId: string) => {
     }
     showMessageWarning(settingsTxt.value.repairPopupBlocked);
     return false;
+};
+const openRepairComparisonById = (comparisonId: string) => {
+    if (repair.repairing.value || !comparisonId || isTabPageClosing.value) return false;
+    return openComparisonTab('repairDiff', comparisonId);
+};
+const openMaskingComparisonById = (comparisonId: string) => {
+    if (!comparisonId || isTabPageClosing.value) return false;
+    return openComparisonTab('maskingDiff', comparisonId);
 };
 
 let sortDemoSnapshot: { output: typeof outputType.value; level: number; max: number; foldable: number | null } | null = null;
@@ -612,10 +631,12 @@ const { inputHasContent, shouldShowFirstUseGuide, dismissFirstUseGuide } = walkt
     return {
         switchJsonToolLocale,
         comparisonMode,
+        comparisonKind,
         comparisonLoading,
         loadComparison,
         exitComparisonMode,
         openRepairComparisonById,
+        openMaskingComparisonById,
         fieldSortDialogVisible,
         sortRootPath,
         sortFieldName,

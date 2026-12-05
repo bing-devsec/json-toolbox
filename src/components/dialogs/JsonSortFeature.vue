@@ -1,5 +1,5 @@
 <template>
-    <el-dialog class="field-sort-dialog-wrapper" v-model="fieldSortDialogVisibleModel" width="600px" align-center :close-on-click-modal="false" :show-close="false">
+    <el-dialog append-to-body class="field-sort-dialog-wrapper" v-model="fieldSortDialogVisibleModel" width="600px" align-center :close-on-click-modal="false" :show-close="false">
         <template #header>
             <div class="dialog-header-with-close">
                 <span class="dialog-title-with-close">{{ settingsTxt.fieldSortTitle }}</span>

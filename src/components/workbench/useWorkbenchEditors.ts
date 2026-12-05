@@ -680,8 +680,19 @@ const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean):
 });
 
 const syncEditorGuideFocus = (editor: monaco.editor.IStandaloneCodeEditor) => {
-    const enableBracketPairs = editor.getOption(monacoApi.editor.EditorOption.guides).bracketPairs !== false;
-    editor.updateOptions({ guides: getEditorGuideOptions(enableBracketPairs, editor.hasWidgetFocus()) });
+    const current = editor.getOption(monacoApi.editor.EditorOption.guides);
+    const enableBracketPairs = current.bracketPairs !== false;
+    const next = getEditorGuideOptions(enableBracketPairs, editor.hasWidgetFocus());
+    if (
+        current.indentation === next.indentation &&
+        current.bracketPairs === next.bracketPairs &&
+        current.bracketPairsHorizontal === next.bracketPairsHorizontal &&
+        current.highlightActiveBracketPair === next.highlightActiveBracketPair &&
+        current.highlightActiveIndentation === next.highlightActiveIndentation
+    ) {
+        return;
+    }
+    editor.updateOptions({ guides: next });
 };
 
 // 异步扫描尚未完成前，用户也可能点击 Monaco 的 “Show more”。捕获危险长度并立即进入
@@ -1843,9 +1854,9 @@ const goToNextError = () => {
 const jumpToError = (error: monaco.editor.IMarker) => {
     if (!runtime.inputEditor) return;
     const range = new monacoApi.Range(error.startLineNumber, error.startColumn, error.endLineNumber, error.endColumn);
+    runtime.inputEditor.focus();
     runtime.inputEditor.setSelection(range);
     runtime.inputEditor.revealRangeInCenter(range);
-    runtime.inputEditor.focus();
 };
 
 // ==================== 自动保存设置到 localStorage（已抽离至 useToolSettings） ====================

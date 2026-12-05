@@ -133,6 +133,50 @@ body[data-interface-style="glass"] :is(.el-dialog__header, .el-message-box__head
 }
 body[data-interface-style="glass"] .el-overlay { background: var(--glass-scrim); }
 
+/* Keep modal fade animations off ancestor wrappers (.el-overlay / .el-overlay-dialog /
+   .el-overlay-message-box): animating opacity or transform on an ancestor creates a
+   CSS Backdrop Root that blocks .el-dialog/.el-message-box backdrop-filter blur until
+   the transition ends, causing a brief unblurred flash on open/close. */
+@keyframes glass-modal-fade-in {
+    0% { background-color: transparent; }
+    100% { background-color: var(--glass-scrim); }
+}
+@keyframes glass-modal-fade-out {
+    0% { background-color: var(--glass-scrim); }
+    100% { background-color: transparent; }
+}
+body[data-interface-style="glass"] .el-overlay.dialog-fade-enter-active {
+    animation: glass-modal-fade-in var(--el-transition-duration);
+}
+body[data-interface-style="glass"] .el-overlay.dialog-fade-leave-active {
+    animation: glass-modal-fade-out var(--el-transition-duration);
+}
+body[data-interface-style="glass"] :is(.dialog-fade-enter-active, .dialog-fade-leave-active) .el-overlay-dialog {
+    animation: none;
+}
+body[data-interface-style="glass"] .dialog-fade-enter-active .el-dialog {
+    animation: dialog-fade-in var(--el-transition-duration);
+}
+body[data-interface-style="glass"] .dialog-fade-leave-active .el-dialog {
+    animation: dialog-fade-out var(--el-transition-duration);
+}
+body[data-interface-style="glass"] .el-overlay.is-message-box:is(.fade-in-linear-enter-from, .fade-in-linear-leave-to) {
+    opacity: 1;
+    background-color: transparent;
+}
+body[data-interface-style="glass"] .el-overlay.is-message-box:is(.fade-in-linear-enter-active, .fade-in-linear-leave-active) {
+    transition: background-color var(--el-transition-duration) linear;
+}
+body[data-interface-style="glass"] :is(.fade-in-linear-enter-active, .fade-in-linear-leave-active) .el-overlay-message-box {
+    animation: none;
+}
+body[data-interface-style="glass"] .fade-in-linear-enter-active .el-message-box {
+    animation: msgbox-fade-in var(--el-transition-duration);
+}
+body[data-interface-style="glass"] .fade-in-linear-leave-active .el-message-box {
+    animation: msgbox-fade-in var(--el-transition-duration) reverse;
+}
+
 body[data-interface-style="glass"] .el-message {
     border-radius: var(--glass-radius-small);
     box-shadow: var(--glass-shadow-soft);

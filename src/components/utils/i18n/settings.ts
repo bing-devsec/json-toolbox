@@ -3,7 +3,7 @@ import { resolveJsonToolLocale } from './types';
 /** Settings dialog section navigation and appearance preferences copy. */
 export const SETTINGS_SECTION_TXT_ZH = {
     themeTitle: '界面设置',
-    browserTitle: '浏览器',
+    browserTitle: '浏览器设置',
     editorTitle: '编辑器设置',
     language: '界面语言',
     languageDescription: '选择工具的显示语言，切换时保留当前编辑内容。',
@@ -18,7 +18,7 @@ export type SettingsSectionTxt = typeof SETTINGS_SECTION_TXT_ZH;
 
 export const SETTINGS_SECTION_TXT_EN: SettingsSectionTxt = {
     themeTitle: 'Interface',
-    browserTitle: 'Browser',
+    browserTitle: 'Browser settings',
     editorTitle: 'Editor settings',
     language: 'Interface language',
     languageDescription: 'Choose the tool language. Your current edits are kept when switching.',

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import postcss from 'postcss';
 import test from 'node:test';
-import { wrapVendorCssInLayer } from '../scripts/vite/css-cascade-layers.mjs';
+import { CSS_CASCADE_LAYER_ORDER, wrapVendorCssInLayer } from '../scripts/vite/css-cascade-layers.mjs';
 
 const roots = ['src'];
 const styleFiles = [];
@@ -33,10 +33,27 @@ const countImportantDecls = css => {
 
 test('global @layer cascade order is declared and vendor CSS is wrapped in @layer vendor', () => {
     const entryCss = readFileSync('src/style.css', 'utf8');
-    assert.match(
-        entryCss,
-        /@layer reset, vendor, base, dialogs, workbench, themes-foundation, themes-contract, themes-variant, roles;/,
-    );
+    assert.ok(entryCss.includes(CSS_CASCADE_LAYER_ORDER));
+
+    const indexHtml = readFileSync('index.html', 'utf8');
+    const layerStyleTag = `<style>${CSS_CASCADE_LAYER_ORDER}</style>`;
+    const layerStyleIndex = indexHtml.indexOf(layerStyleTag);
+    assert.ok(layerStyleIndex >= 0, `index.html <head> must inline ${CSS_CASCADE_LAYER_ORDER}`);
+    assert.equal(indexHtml.indexOf('<style'), layerStyleIndex, 'index.html @layer order must be the first <style> tag');
+    const headEndIndex = indexHtml.indexOf('</head>');
+    assert.ok(layerStyleIndex < headEndIndex, 'index.html @layer order must live inside <head>');
+    const linkStylesheetMatch = indexHtml.match(/<link\b[^>]*rel="stylesheet"[^>]*>/);
+    if (linkStylesheetMatch && linkStylesheetMatch.index !== undefined) {
+        assert.ok(
+            linkStylesheetMatch.index > layerStyleIndex,
+            'index.html @layer order must precede any <link rel="stylesheet">',
+        );
+    }
+
+    const mainTs = readFileSync('src/main.ts', 'utf8');
+    const styleImportIdx = mainTs.indexOf("import './style.css'");
+    const appImportIdx = mainTs.indexOf("import App from './App.vue'");
+    assert.ok(styleImportIdx >= 0 && appImportIdx >= 0 && styleImportIdx < appImportIdx, 'src/main.ts must import ./style.css before App.vue');
 
     const wrappedEl = wrapVendorCssInLayer(
         '@charset "UTF-8";.el-button{color:red}',
@@ -52,7 +69,35 @@ test('global @layer cascade order is declared and vendor CSS is wrapped in @laye
     assert.ok(wrappedMonaco);
     assert.match(wrappedMonaco, /^@layer vendor \{\s*\.monaco-editor\{color:black\}\s*\}\s*$/);
 
+    const wrappedOs = wrapVendorCssInLayer(
+        '[data-overlayscrollbars]{position:relative}',
+        '/repo/node_modules/overlayscrollbars/styles/overlayscrollbars.scriptingenabled.css',
+    );
+    assert.ok(wrappedOs);
+    assert.match(wrappedOs, /^@layer vendor \{\s*\[data-overlayscrollbars\]\{position:relative\}\s*\}\s*$/);
+
     assert.equal(wrapVendorCssInLayer('.foo{color:red}', '/repo/src/themes/base.css'), null);
+
+    const osCustom = postcss.parse(readFileSync('src/assets/overlay-scrollbars-custom.css', 'utf8'));
+    let fixedOverlayInBase = false;
+    let fixedOverlayInVendor = false;
+    let viewportRuleInVendor = false;
+    osCustom.walkAtRules('layer', layerRule => {
+        const layerName = layerRule.params.trim();
+        layerRule.walkRules(rule => {
+            if (rule.selector.includes('.el-overlay-dialog[data-overlayscrollbars]')) {
+                const hasFixed = (rule.nodes ?? []).some(n => n.type === 'decl' && n.prop === 'position' && n.value.trim() === 'fixed');
+                if (layerName === 'base' && hasFixed) fixedOverlayInBase = true;
+                if (layerName === 'vendor') fixedOverlayInVendor = true;
+            }
+            if (layerName === 'vendor' && rule.selector.includes('[data-portal-scrollbar][data-overlayscrollbars-viewport]')) {
+                viewportRuleInVendor = true;
+            }
+        });
+    });
+    assert.equal(fixedOverlayInBase, true, 'overlay-scrollbars-custom.css must keep .el-overlay-dialog[data-overlayscrollbars] { position: fixed } in @layer base');
+    assert.equal(fixedOverlayInVendor, false, 'overlay-scrollbars-custom.css must not move .el-overlay-dialog[data-overlayscrollbars] into @layer vendor');
+    assert.equal(viewportRuleInVendor, true, 'overlay-scrollbars-custom.css must keep [data-portal-scrollbar][data-overlayscrollbars-viewport] overrides in @layer vendor');
 });
 
 test('extension CSS does not use transition: all', () => {
@@ -240,5 +285,155 @@ test('rules with -webkit-backdrop-filter place standard backdrop-filter last so 
                 );
             }
         });
+    }
+});
+
+test('Soft Glass modal fade transitions avoid ancestor Backdrop Roots so backdrop-filter stays blurred on open', () => {
+    const glassBase = readFileSync('src/themes/glass/base.css', 'utf8');
+    assert.match(glassBase, /\.el-overlay\.dialog-fade-enter-active\s*\{[\s\S]*?animation:\s*glass-modal-fade-in\b/);
+    assert.match(glassBase, /:is\(\.dialog-fade-enter-active,\s*\.dialog-fade-leave-active\)\s+\.el-overlay-dialog\s*\{[\s\S]*?animation:\s*none;/);
+    assert.match(glassBase, /\.dialog-fade-enter-active\s+\.el-dialog\s*\{[\s\S]*?animation:\s*dialog-fade-in\b/);
+    assert.match(glassBase, /:is\(\.fade-in-linear-enter-active,\s*\.fade-in-linear-leave-active\)\s+\.el-overlay-message-box\s*\{[\s\S]*?animation:\s*none;/);
+    assert.match(glassBase, /\.fade-in-linear-enter-active\s+\.el-message-box\s*\{[\s\S]*?animation:\s*msgbox-fade-in\b/);
+});
+
+const extractStyleBlocks = (file, source = readFileSync(file, 'utf8')) =>
+    file.endsWith('.vue')
+        ? [...source.matchAll(/<style([^>]*)>([\s\S]*?)<\/style>/g)].map(match => ({
+            scoped: /\bscoped\b/.test(match[1]),
+            css: match[2],
+        }))
+        : [{ scoped: false, css: source }];
+
+const collectTopLevelUnlayeredSelectors = root => {
+    const selectors = [];
+    for (const node of root.nodes ?? []) {
+        if (node.type === 'rule') {
+            selectors.push(node.selector);
+        } else if (
+            node.type === 'atrule'
+            && !['layer', 'charset', 'import', 'font-face', 'keyframes', 'property'].includes(node.name)
+        ) {
+            node.walkRules(rule => selectors.push(rule.selector));
+        }
+    }
+    return selectors;
+};
+
+test('all @layer blocks use only canonical layer names', () => {
+    const canonicalLayers = new Set(
+        CSS_CASCADE_LAYER_ORDER.replace(/^@layer\s+|;$/g, '').split(',').map(name => name.trim()),
+    );
+    for (const file of styleFiles) {
+        for (const block of extractStyleBlocks(file)) {
+            if (!block.css.trim()) continue;
+            postcss.parse(block.css).walkAtRules('layer', rule => {
+                if ((rule.nodes?.length ?? 0) === 0) return;
+                const layerName = rule.params.trim();
+                assert.ok(canonicalLayers.has(layerName), `${file} declares non-canonical @layer "${layerName}"`);
+            });
+        }
+    }
+});
+
+test('unlayered CSS rules are restricted to an explicit allowlist and never target shared Element Plus primitives', () => {
+    const unlayeredAllowlist = new Set([
+        'src/App.vue',
+        'src/components/JsonToolEditorSkeleton.vue',
+        'src/components/SmallScreenNotice.vue',
+        'src/components/utils/monaco/monacoQuickInput.css',
+        'src/style.css',
+        'src/themes/default/swatch.css',
+        'src/themes/ide/swatch.css',
+        'src/themes/glass/swatch.css',
+        'src/themes/brutal/swatch.css',
+        'src/themes/paper/swatch.css',
+        'src/themes/brutal/base.css',
+        'src/themes/glass/base.css',
+    ]);
+    const forbiddenElementSelector = /(?:^|[\s>+~,(])\.el-(?:dialog|overlay|button|input|select|popper|message-box)\b/;
+
+    for (const file of styleFiles) {
+        const normFile = file.replaceAll('\\', '/');
+        for (const block of extractStyleBlocks(file)) {
+            if (!block.css.trim()) continue;
+            const unlayeredSelectors = collectTopLevelUnlayeredSelectors(postcss.parse(block.css));
+            if (unlayeredSelectors.length === 0) continue;
+            assert.ok(unlayeredAllowlist.has(normFile), `${normFile} has unexpected unlayered CSS rules`);
+            for (const selector of unlayeredSelectors) {
+                assert.equal(
+                    forbiddenElementSelector.test(selector),
+                    false,
+                    `${normFile} must not target shared Element Plus selector "${selector}" outside @layer`,
+                );
+                if (normFile === 'src/style.css') {
+                    assert.ok(selector.includes('.extension-load-state'), `${normFile} unlayered rule must stay scoped to .extension-load-state: ${selector}`);
+                }
+                if (normFile === 'src/themes/brutal/base.css' || normFile === 'src/themes/glass/base.css') {
+                    assert.ok(selector.includes('.capture-notice'), `${normFile} unlayered rule must stay scoped to .capture-notice: ${selector}`);
+                }
+            }
+        }
+    }
+});
+
+test('lazy dialog SFCs stay scoped in @layer dialogs and qualify every :global(...) selector with a dialog-owned class', () => {
+    const genericSharedClasses = new Set([
+        '.json-tool-theme-scope',
+        '.json-tool-theme-dark',
+        '.json-tool-web-dialog',
+        '.json-tool-dialog',
+        '.dialog-footer',
+        '.dialog-header',
+        '.dialog-close-btn',
+    ]);
+    const dialogVueFiles = styleFiles.filter(file => {
+        const norm = file.replaceAll('\\', '/');
+        return norm.startsWith('src/components/dialogs/') && norm.endsWith('.vue');
+    });
+
+    for (const file of dialogVueFiles) {
+        for (const block of extractStyleBlocks(file)) {
+            if (!block.css.trim()) continue;
+            assert.equal(block.scoped, true, `${file} dialog <style> block must be scoped`);
+            const root = postcss.parse(block.css);
+            assert.deepEqual(
+                collectTopLevelUnlayeredSelectors(root),
+                [],
+                `${file} must place all dialog styles inside @layer dialogs`,
+            );
+            root.walkAtRules('layer', layerRule => {
+                if ((layerRule.nodes?.length ?? 0) === 0) return;
+                const layerName = layerRule.params.trim();
+                assert.ok(
+                    layerName === 'dialogs' || layerName === 'roles',
+                    `${file} dialog styles must target @layer dialogs or @layer roles (got @layer ${layerName})`,
+                );
+            });
+            root.walkRules(rule => {
+                if (rule.parent?.type === 'atrule' && rule.parent.name === 'keyframes') return;
+                for (const sel of rule.selectors) {
+                    const idx = sel.indexOf(':global(');
+                    if (idx === -1) continue;
+                    let depth = 1;
+                    let i = idx + ':global('.length;
+                    while (i < sel.length && depth > 0) {
+                        if (sel[i] === '(') depth++;
+                        else if (sel[i] === ')') depth--;
+                        i++;
+                    }
+                    const inner = sel.slice(idx + ':global('.length, i - 1);
+                    const classes = inner.match(/\.[a-zA-Z_-][a-zA-Z0-9_-]*/g) ?? [];
+                    const hasOwnedClass = classes.some(cls =>
+                        !cls.startsWith('.el-') && !cls.startsWith('.is-') && !genericSharedClasses.has(cls),
+                    );
+                    assert.equal(
+                        hasOwnedClass,
+                        true,
+                        `${file} :global(...) selector must be qualified by a dialog-owned class: ${sel}`,
+                    );
+                }
+            });
+        }
     }
 });

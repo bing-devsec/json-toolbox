@@ -1,5 +1,6 @@
 <template>
     <el-dialog
+        append-to-body
         v-model="visibleModel"
         class="settings-dialog-wrapper"
         :class="{ 'has-guide': walkthroughActive }"
@@ -18,7 +19,7 @@
         <div class="settings-dialog-content" :inert="walkthroughActive">
             <el-collapse v-model="activeNameModel" accordion>
                 <el-collapse-item name="theme" data-guide-section="theme">
-                    <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Setting /></el-icon><span>{{ sectionCopy.themeTitle }}</span><span class="settings-section-current">{{ currentThemeSummary }}</span></div></template>
+                    <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Brush /></el-icon><span>{{ sectionCopy.themeTitle }}</span><span class="settings-section-current">{{ currentThemeSummary }}</span></div></template>
                     <div class="settings-collapse-content interface-settings-content">
                         <div class="switch-card">
                             <div class="switch-card-head">
@@ -36,7 +37,7 @@
 
                 <el-collapse-item v-if="!isDiffMode" name="settings" data-guide-section="settings">
                     <template #title>
-                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Setting /></el-icon><span>{{ settingsTxt.sectionGeneral }}</span></div>
+                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Operation /></el-icon><span>{{ settingsTxt.sectionGeneral }}</span></div>
                     </template>
                     <div class="settings-collapse-content">
                         <div class="toolbar-settings-options"><div class="settings-subsection">
@@ -75,10 +76,10 @@
 
                 <el-collapse-item name="browser" data-guide-section="browser">
                     <template #title>
-                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Setting /></el-icon><span>{{ sectionCopy.browserTitle }}</span></div>
+                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Compass /></el-icon><span>{{ sectionCopy.browserTitle }}</span></div>
                     </template>
                     <div class="settings-collapse-content">
-                        <JsonResponseCaptureSwitch v-if="visible && activeName === 'browser'" :locale="locale" />
+                        <JsonResponseCaptureSwitch v-if="visible" :locale="locale" :active="activeName === 'browser'" />
                     </div>
                 </el-collapse-item>
 
@@ -318,7 +319,7 @@ import { getSettingsSectionTxt } from '../utils/i18n/settings';
 import '../styles/option-group.css';
 import './settingsLayout.css';
 import { computed, useId } from 'vue';
-import { Document, Edit, Refresh, Setting, Sort } from '@element-plus/icons-vue';
+import { Brush, Compass, Document, Edit, Operation, Refresh, Sort } from '@element-plus/icons-vue';
 import type { SettingsTxt } from '../utils/i18n';
 import AppearanceSettings from './AppearanceSettings.vue';
 import DialogCloseButton from './DialogCloseButton.vue';

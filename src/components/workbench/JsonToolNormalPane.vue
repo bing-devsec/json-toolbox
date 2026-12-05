@@ -76,6 +76,7 @@
                                     <button
                                         type="button"
                                         class="error-nav-btn"
+                                        @mousedown.prevent
                                         @click="goToPrevError"
                                         :aria-label="settingsTxt.errorNavPrev"
                                         :title="settingsTxt.errorNavPrev">
@@ -84,6 +85,7 @@
                                     <button
                                         type="button"
                                         class="error-nav-btn"
+                                        @mousedown.prevent
                                         @click="goToNextError"
                                         :aria-label="settingsTxt.errorNavNext"
                                         :title="settingsTxt.errorNavNext">

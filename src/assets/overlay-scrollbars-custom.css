@@ -1,0 +1,100 @@
+/* OverlayScrollbars makes hosts relative by default. Element's dialog viewport
+   must stay fixed to the browser viewport, including after lazy CSS loads. */
+@layer base {
+.el-overlay-dialog[data-overlayscrollbars] {
+    position: fixed;
+    inset: 0;
+}
+}
+
+/* Keep !important overflow overrides in @layer vendor after OverlayScrollbars' own
+   stylesheet so CSS Cascade Level 5 !important inversion never lets vendor defaults win. */
+@layer vendor {
+/* Applied only after a scrollbar has initialized successfully. */
+[data-portal-scrollbar][data-overlayscrollbars-viewport] {
+    overflow-x: var(--os-viewport-overflow-x) !important;
+    overflow-y: var(--os-viewport-overflow-y) !important;
+    scrollbar-gutter: auto !important;
+}
+/* Let the library remove this flag when real native overlay bars are used. */
+[data-portal-scrollbar][data-overlayscrollbars-viewport~="scrollbarHidden"] {
+    scrollbar-width: none !important;
+}
+[data-portal-scrollbar][data-overlayscrollbars-viewport~="scrollbarHidden"]::-webkit-scrollbar,
+textarea[data-portal-textarea-scrollbar="custom"]::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+textarea[data-portal-textarea-scrollbar="custom"] {
+    scrollbar-width: none !important;
+    scrollbar-gutter: auto !important;
+}
+}
+
+@layer base {
+.os-theme-portal {
+    box-sizing: border-box;
+    --os-size: 10px;
+    --os-padding-perpendicular: 2px;
+    --os-padding-axis: 2px;
+    --os-track-border-radius: 999px;
+    --os-track-bg: transparent;
+    --os-track-bg-hover: transparent;
+    --os-track-bg-active: transparent;
+    --os-handle-border-radius: 999px;
+    --os-handle-min-size: 24px;
+    z-index: 4;
+}
+.os-theme-portal,
+.portal-textarea-scrollbars {
+    --os-handle-bg: rgba(0, 0, 0, 0.35);
+    --os-handle-bg-hover: rgba(0, 0, 0, 0.5);
+    --os-handle-bg-active: rgba(0, 0, 0, 0.6);
+}
+body.json-tool-theme-dark :is(.os-theme-portal, .portal-textarea-scrollbars) {
+    --os-handle-bg: rgba(255, 255, 255, 0.4);
+    --os-handle-bg-hover: rgba(255, 255, 255, 0.55);
+    --os-handle-bg-active: rgba(255, 255, 255, 0.65);
+}
+.portal-textarea-scrollbars {
+    position: absolute;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 150ms;
+}
+.portal-textarea-scrollbars.is-visible,
+.portal-textarea-scrollbars:focus-within {
+    opacity: 1;
+}
+.portal-textarea-rail {
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+}
+.portal-textarea-rail[hidden] { display: none; }
+.portal-textarea-rail.vertical { top: 2px; bottom: 12px; right: 1px; width: 10px; }
+.portal-textarea-scrollbars.resizable .vertical { bottom: 16px; }
+.portal-textarea-rail.horizontal { left: 2px; right: 12px; bottom: 1px; height: 10px; }
+.portal-textarea-thumb { position: absolute; border-radius: 999px; background: var(--os-handle-bg); }
+.portal-textarea-rail.vertical .portal-textarea-thumb { left: 2px; width: 6px; }
+.portal-textarea-rail.horizontal .portal-textarea-thumb { top: 2px; height: 6px; }
+.portal-textarea-thumb:hover { background: var(--os-handle-bg-hover); }
+.portal-textarea-thumb:active { background: var(--os-handle-bg-active); }
+.portal-textarea-thumb:focus-visible { outline: 2px solid var(--el-color-primary, #409eff); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+    .portal-textarea-scrollbars { transition: none; }
+}
+@media (forced-colors: active) {
+    .os-theme-portal,
+    .portal-textarea-scrollbars {
+        --os-handle-bg: CanvasText;
+        --os-handle-bg-hover: Highlight;
+        --os-handle-bg-active: Highlight;
+    }
+    .os-theme-portal .os-scrollbar-handle,
+    .portal-textarea-thumb { forced-color-adjust: none; }
+    .portal-textarea-thumb:focus-visible { outline-color: Highlight; }
+}
+}

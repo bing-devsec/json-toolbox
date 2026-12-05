@@ -22,7 +22,7 @@
                                 <span>{{ settingsTxt.diffPrev }}</span>
                             </button>
                             <span class="diff-nav-status">
-                                <template v-if="comparisonMode && comparisonLoading">{{ settingsTxt.repairCompareLoading }}</template>
+                                <template v-if="comparisonMode && comparisonLoading">{{ comparisonKind === 'masking' ? settingsTxt.maskingCompareLoading : settingsTxt.repairCompareLoading }}</template>
                                 <template v-else-if="comparisonMode && diffMode.comparisonBusy.value">{{ settingsTxt.repairDiffWorking }}</template>
                                 <template v-else>{{ settingsTxt.diffCountSummary(diffMode.activeDiffIndex.value, diffMode.diffCount.value) }}</template>
                             </span>
@@ -143,6 +143,7 @@ const {
     canScrollLeft,
     canScrollRight,
     comparisonMode,
+    comparisonKind,
     comparisonLoading,
     isDemoMode,
     walkthrough,

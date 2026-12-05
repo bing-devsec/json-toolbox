@@ -4,7 +4,7 @@
         <!-- 顶部 header 行 -->
         <div class="diff-row diff-header-row">
             <div class="diff-cell diff-cell-left diff-header-cell">
-                <span v-if="comparison" class="repair-side-label">{{ settingsTxt.repairOriginal }}</span>
+                <span v-if="comparison" class="repair-side-label">{{ comparisonKind === 'masking' ? settingsTxt.maskingOriginal : settingsTxt.repairOriginal }}</span>
                 <div class="panel-actions diff-panel-actions">
                     <el-button v-if="!comparison" class="diff-format-button" data-action-role="primary" @click="diffMode.diffFormatJSON('left')" size="small" type="primary" plain>
                         <span>{{ settingsTxt.diffPanelFormat }}</span>
@@ -30,7 +30,7 @@
             </div>
             <div class="diff-cell diff-cell-center diff-header-cell"></div>
             <div class="diff-cell diff-cell-right diff-header-cell">
-                <span v-if="comparison" class="repair-side-label">{{ settingsTxt.repairResult }}</span>
+                <span v-if="comparison" class="repair-side-label">{{ comparisonKind === 'masking' ? settingsTxt.maskingResult : settingsTxt.repairResult }}</span>
                 <div class="panel-actions diff-panel-actions">
                     <el-button v-if="!comparison" class="diff-format-button" data-action-role="primary" @click="diffMode.diffFormatJSON('right')" size="small" type="primary" plain>
                         <span>{{ settingsTxt.diffPanelFormat }}</span>
@@ -109,6 +109,7 @@
                         <button
                             type="button"
                             class="error-nav-btn"
+                            @mousedown.prevent
                             @click="goToPrevDiffError('left')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
@@ -117,6 +118,7 @@
                         <button
                             type="button"
                             class="error-nav-btn"
+                            @mousedown.prevent
                             @click="goToNextDiffError('left')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
@@ -146,6 +148,7 @@
                         <button
                             type="button"
                             class="error-nav-btn"
+                            @mousedown.prevent
                             @click="goToPrevDiffError('right')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
@@ -154,6 +157,7 @@
                         <button
                             type="button"
                             class="error-nav-btn"
+                            @mousedown.prevent
                             @click="goToNextDiffError('right')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
@@ -178,11 +182,12 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Componen
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { DIFF_MODE_INJECTION_KEY, type UseDiffModeReturn } from '../composables/useDiffMode';
+import type { ComparisonKind } from './context';
 import type { SettingsTxt } from '../utils/i18n';
 import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD, getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
-const props = withDefaults(defineProps<{ settingsTxt: SettingsTxt; comparison?: boolean; wordWrap?: boolean; enableDiagnostics?: boolean }>(), {
+const props = withDefaults(defineProps<{ settingsTxt: SettingsTxt; comparison?: boolean; comparisonKind?: ComparisonKind | null; wordWrap?: boolean; enableDiagnostics?: boolean }>(), {
     wordWrap: true,
     enableDiagnostics: true,
 });
@@ -264,9 +269,9 @@ const jumpToDiffError = (side: DiffSide, error: monaco.editor.IMarker) => {
     const editor = diffMode.getDiffSideEditor(side);
     if (!editor) return;
     const range = new monacoApi.Range(error.startLineNumber, error.startColumn, error.endLineNumber, error.endColumn);
+    editor.focus();
     editor.setSelection(range);
     editor.revealRangeInCenter(range);
-    editor.focus();
 };
 
 const goToPrevDiffError = (side: DiffSide) => {

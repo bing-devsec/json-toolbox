@@ -1,7 +1,9 @@
-const LAYERED_VENDOR_CSS = /\/node_modules\/(?:element-plus|monaco-editor)\/.*\.css$/;
+export const CSS_CASCADE_LAYER_ORDER = '@layer reset, vendor, base, dialogs, workbench, themes-foundation, themes-contract, themes-variant, roles;';
+
+const LAYERED_VENDOR_CSS = /\/node_modules\/(?:element-plus|monaco-editor|overlayscrollbars)\/.*\.css$/;
 
 /**
- * Wrap vendor CSS (Element Plus & Monaco Editor) in `@layer vendor` so our
+ * Wrap vendor CSS (Element Plus, Monaco Editor, and OverlayScrollbars) in `@layer vendor` so our
  * layered workbench, dialog, and theme stylesheets override vendor defaults
  * cleanly according to W3C CSS Cascade Level 5 without `!important`.
  *

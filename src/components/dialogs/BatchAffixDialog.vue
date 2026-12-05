@@ -1,5 +1,5 @@
 <template>
-        <el-dialog v-model="affixDialogVisible" width="460px" align-center :close-on-click-modal="false" :show-close="false" class="json-tool-dialog affix-dialog">
+        <el-dialog append-to-body v-model="affixDialogVisible" width="460px" align-center :close-on-click-modal="false" :show-close="false" class="json-tool-dialog affix-dialog">
             <template #header>
                 <div class="dialog-header-with-close">
                     <span class="dialog-title-with-close">{{ settingsTxt.affixDialogTitle }}</span>

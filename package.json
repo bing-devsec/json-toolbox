@@ -1,6 +1,6 @@
 {
   "name": "json-tool-extension",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,27 +18,28 @@
     "verify-package": "node scripts/verify-package.mjs"
   },
   "dependencies": {
-    "vue": "3.5.43",
-    "element-plus": "2.13.7",
     "@element-plus/icons-vue": "2.3.2",
-    "monaco-editor": "0.52.2",
     "diff": "9.0.0",
+    "element-plus": "2.13.7",
     "histogram-diff": "0.1.1",
     "js-base64": "3.7.8",
     "js-yaml": "4.3.2",
     "json5": "2.2.3",
     "jsonc-parser": "3.3.1",
-    "jsonrepair": "3.15.0"
+    "jsonrepair": "3.15.0",
+    "monaco-editor": "0.52.2",
+    "overlayscrollbars": "2.16.0",
+    "vue": "3.5.43"
   },
   "devDependencies": {
-    "vite": "7.3.7",
-    "@vitejs/plugin-vue": "6.0.7",
-    "typescript": "5.9.3",
-    "vue-tsc": "3.2.8",
-    "@types/node": "22.19.17",
-    "@types/js-yaml": "4.0.9",
     "@types/diff": "7.0.2",
-    "esbuild": "0.28.2"
+    "@types/js-yaml": "4.0.9",
+    "@types/node": "22.19.17",
+    "@vitejs/plugin-vue": "6.0.7",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vue-tsc": "3.2.8"
   },
   "overrides": {
     "esbuild": "0.28.2"

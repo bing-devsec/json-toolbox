@@ -3297,9 +3297,9 @@
     "sha256": "a7220f2ad0e76477f4c1770f909454482676b592eba35f82c2e4d32320e66a9f"
   },
   "applicationFiles": {
-    "src/components/JsonToolWorkbench.vue": "5ac8a3b83922d12e78fde2a056b67b9706b2466a0e3084cb364c59d7e969e816",
+    "src/components/JsonToolWorkbench.vue": "8ae552f9b486aa7920a8594bbe85d7a8ba29e7dab10a4b6f4248190adc1f4db2",
     "src/components/composables/useEditorContextMenu.ts": "05914fa906e12b6b39b22785aa0ff1a777884b5a784bbc41b4158648a5d5616a",
-    "src/components/utils/i18n/workbench.ts": "2bf8545996461e61ea974ace6c76ed57206fbfb8436162f3efb202e0648e7514",
+    "src/components/utils/i18n/workbench.ts": "e80c7aa6052d6a242bdd43233cf8991b8f08a31c8f315d6a99030e05735a35e5",
     "src/components/composables/useMonacoLanguageRegistry.ts": "670f75303627cac14b60cba11ef36008cffcd31ef8f14e387c7c99115b612759",
     "src/components/utils/monaco/jsonLanguageActivation.ts": "7e62d8c42e9aec40b7ed6aeb99da8a73697124cd29aa06f42d52382abf0c1f2c",
     "src/components/utils/monaco/monacoRuntime.ts": "d00fdcd762ed6a4afd82bcd1cf972e4bd3df0307ff7d399b5191dd6e0c6167b3",

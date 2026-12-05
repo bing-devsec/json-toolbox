@@ -18,7 +18,7 @@
             </div>
 
             <!-- Diff 模式编辑区域：拆分到 JsonToolDiffPane 子组件 -->
-            <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" :word-wrap="wordWrap" :enable-diagnostics="enableDiagnostics" />
+            <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" :comparison-kind="comparisonKind" :word-wrap="wordWrap" :enable-diagnostics="enableDiagnostics" />
 
             <!-- 普通编辑区域：拆分到 JsonToolNormalPane 子组件 -->
             <JsonToolNormalPane v-else />
@@ -410,6 +410,7 @@ actionsApi = useWorkbenchActions({
     resolveMaxFoldableLevel: editorsApi.resolveMaxFoldableLevel, foldByIndentation: editorsApi.foldByIndentation,
     precomputeFoldingInfo: editorsApi.precomputeFoldingInfo,
     openRepairComparisonById: (id) => shellFeaturesApi.openRepairComparisonById(id),
+    openMaskingComparisonById: (id) => shellFeaturesApi.openMaskingComparisonById(id),
     applySort: () => shellFeaturesApi.applySort(),
     reviewConversionBusy,
     recordReviewUse,
@@ -503,7 +504,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
     draggingArchiveId: archivesApi.draggingArchiveId, dragOverArchiveId: archivesApi.dragOverArchiveId,
     dragEnabledArchiveId: archivesApi.dragEnabledArchiveId, dropIndicatorIndex: archivesApi.dropIndicatorIndex,
     archiveListRef: archivesApi.archiveListRef, archiveSidebarWidth: archivesApi.archiveSidebarWidth,
-    comparisonMode: shellFeaturesApi.comparisonMode, comparisonLoading: shellFeaturesApi.comparisonLoading,
+    comparisonMode: shellFeaturesApi.comparisonMode, comparisonKind: shellFeaturesApi.comparisonKind, comparisonLoading: shellFeaturesApi.comparisonLoading,
     isDemoMode: shellFeaturesApi.isDemoMode, walkthrough: shellFeaturesApi.walkthrough,
     scrollToolBar: layoutApi.scrollToolBar, handleToolBarScroll: layoutApi.handleToolBarScroll,
     openSettingsDialog: shellFeaturesApi.openSettingsDialog, exitComparisonMode: shellFeaturesApi.exitComparisonMode,
@@ -534,7 +535,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
 });
 
 const {
-    comparisonMode, fieldSortDialogVisible, sortRootPath, sortFieldName, isDemoMode, demoGuideVisible,
+    comparisonMode, comparisonKind, fieldSortDialogVisible, sortRootPath, sortFieldName, isDemoMode, demoGuideVisible,
     currentDemoStepData, demoPopoverAnchor, demoPopoverPlacement, currentDemoStep, queryRootPaths,
     queryFieldPathsFromScope, getTypeLabel, showFieldSortDemo, executeFieldSort, endDemoMode,
     settingsDialogVisible, settingsCollapseActiveNames, updateWordWrap, updateFontSize, updateMinimap,

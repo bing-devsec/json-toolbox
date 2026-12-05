@@ -9,6 +9,8 @@ import type { SettingsTxt } from '../utils/i18n';
 import type { useWorkbenchLayoutAndTabs } from './useWorkbenchLayoutAndTabs';
 import type { useWorkbenchShellFeatures } from './useWorkbenchShellFeatures';
 
+export type ComparisonKind = 'repair' | 'masking';
+
 export interface WorkbenchRuntimeState {
     inputEditor: monaco.editor.IStandaloneCodeEditor | null;
     outputEditor: monaco.editor.IStandaloneCodeEditor | null;
@@ -54,6 +56,7 @@ export interface WorkbenchContext {
     archiveListRef: Ref<HTMLElement | null>;
     archiveSidebarWidth: Ref<number>;
     comparisonMode: Ref<boolean>;
+    comparisonKind: Ref<ComparisonKind | null>;
     comparisonLoading: Ref<boolean>;
     isDemoMode: Ref<boolean>;
     walkthrough: ReturnType<typeof useWorkbenchShellFeatures>['walkthrough'];
