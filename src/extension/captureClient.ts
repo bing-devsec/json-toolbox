@@ -1,6 +1,7 @@
 /** Extension-only bridge. Bodies stay local and are never fetched again by this client. */
 export const CAPTURE_LIMIT_BYTES = 20 * 1024 * 1024;
 export const CAPTURE_MAX_CHUNK_CHARS = 65_536;
+const CAPTURE_ORIGINS = ['http://*/*', 'https://*/*'];
 const COMMAND_TIMEOUT_MS = 15_000;
 interface CallbackOptions { signal?: AbortSignal; timeoutMs?: number }
 
@@ -9,7 +10,10 @@ interface ChromeRuntime {
     lastError?: { message?: string };
     sendMessage(message: unknown, callback: (response: unknown) => void): void;
 }
-interface CaptureChrome { runtime: ChromeRuntime }
+interface ChromePermissions {
+    request?(details: { origins: string[] }, callback: (granted: boolean) => void): void;
+}
+interface CaptureChrome { runtime: ChromeRuntime; permissions?: ChromePermissions }
 export interface CaptureStatus { enabled: boolean; origins: string[]; limitBytes: number; maxChunkChars: number }
 export interface CapturedImport { text: string; sourceDisplayUrl: string; createdAt: number }
 export interface ReadImportOptions extends CallbackOptions { onProgress?: (loaded: number, total: number) => void }
@@ -71,9 +75,21 @@ const parseStatus = (value: Record<string, unknown>): CaptureStatus => {
 };
 export const getCaptureStatus = async (): Promise<CaptureStatus> => parseStatus(await sendCommand('status'));
 
-/** Website access is confirmed by the browser at installation; the switch only controls capture. */
+/** Optional website access is requested on demand when enabling auto-capture; turning off leaves grants intact. */
 export const setCaptureEnabled = async (enabled: boolean): Promise<CaptureStatus> => {
     if (typeof enabled !== 'boolean') throw new CaptureClientError('invalid-setting', 'Capture must be enabled or disabled.');
+    if (enabled) {
+        const chrome = getChrome();
+        if (typeof chrome.permissions?.request === 'function') {
+            const granted = await callbackResult<boolean>(chrome, done => chrome.permissions!.request!({ origins: CAPTURE_ORIGINS }, done));
+            if (granted !== true) {
+                throw new CaptureClientError(
+                    'PERMISSION_DENIED',
+                    'Website access was not granted; auto-open remains off. You can still click the extension icon to import the current JSON page.',
+                );
+            }
+        }
+    }
     return parseStatus(await sendCommand(enabled ? 'enable' : 'disable'));
 };
 
@@ -136,6 +152,7 @@ export const captureErrorMessage = (error: unknown, locale: 'zh' | 'en'): string
         'invalid-timeout': '导入等待时间设置无效，请重新打开插件。',
         'too-large': '响应超过 20 MiB 的自动导入上限，请保存原文后使用文件导入。',
         PERMISSION: '浏览器尚未允许网站访问，请在扩展管理页面检查网站访问设置。',
+        PERMISSION_DENIED: '未授予网站访问权限，已保持关闭。你仍可点击扩展图标手动导入当前 JSON 页面。',
         'invalid-setting': '自动打开 JSON 响应的开关值无效，请重新打开设置。',
         NOT_CONFIGURED: '当前插件尚未启用网页接收所需权限，本地编辑功能不受影响。',
         SOURCE: '该导入不属于当前页面，或原响应页面已发生跳转，请从原页面重试。',

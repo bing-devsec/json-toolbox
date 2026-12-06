@@ -25,13 +25,15 @@
     </section>
 </template>
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, onMounted, useId } from 'vue';
 import '../../themes/default/swatch.css';
 import '../../themes/ide/swatch.css';
 import '../../themes/glass/swatch.css';
 import '../../themes/brutal/swatch.css';
 import '../../themes/paper/swatch.css';
-import { interfaceStyles, type InterfaceStyle, type AppearanceMode } from '../../themes/registry';
+import { interfaceStyles } from '../../themes/metadata';
+import { preloadThemeDefinitions } from '../../themes/lazyRegistry';
+import type { InterfaceStyle, AppearanceMode } from '../../themes/ids';
 import { getSettingsSectionTxt } from '../utils/i18n/settings';
 const props = defineProps<{ locale?: 'zh' | 'en'; interfaceStyle: InterfaceStyle; themeMode: AppearanceMode }>();
 const english = computed(() => props.locale === 'en');
@@ -44,6 +46,7 @@ const modes = computed(() => [
     { id: 'dark', label: txt.value.modeDark },
 ] as const);
 defineEmits<{ 'update:interfaceStyle': [value: InterfaceStyle]; 'update:themeMode': [value: AppearanceMode] }>();
+onMounted(() => { void preloadThemeDefinitions(); });
 </script>
 <style scoped>
 @layer dialogs {

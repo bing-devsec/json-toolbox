@@ -79,7 +79,7 @@ export interface UseDiffModeCtx {
     /** 把 value 解析并按当前 encoding/indent/arrayNewLine/preserveNumberLiterals 重新格式化。失败抛错。 */
     formatJsonValue: (value: string) => string;
     /** Diff 专用规范排序：对象固定按 key 排，数组是否排序由 diffSortArrays 控制。失败抛错。 */
-    sortJsonForDiffValue: (value: string, sortArrays: boolean, order: SortOrder) => string;
+    sortJsonForDiffValue: (value: string, sortArrays: boolean, order: SortOrder) => string | Promise<string>;
 }
 
 export interface UseDiffModeReturn {
@@ -131,7 +131,7 @@ export interface UseDiffModeReturn {
 
     // 工具栏六大动作（左右双份）
     diffFormatJSON: (side: 'left' | 'right') => void;
-    diffSortJSON: (side: 'left' | 'right') => void;
+    diffSortJSON: (side: 'left' | 'right') => Promise<void>;
     diffCopy: (side: 'left' | 'right') => Promise<void>;
     diffClear: (side: 'left' | 'right') => void;
     diffHandleUpload: (side: 'left' | 'right') => (uploadFile: UploadFile) => void;
@@ -323,16 +323,22 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         }
     };
 
-    const diffSortJSON = (side: 'left' | 'right') => {
+    const diffSortJSON = async (side: 'left' | 'right') => {
         const editor = getDiffSideEditor(side);
         if (!editor) return;
+        const model = editor.getModel();
+        const versionId = model?.getVersionId();
         const value = editor.getValue();
         if (!value.trim()) {
             ctx.showMessageError(ctx.settingsTxt.value.msgNoSortableContent);
             return;
         }
         try {
-            const sorted = ctx.sortJsonForDiffValue(value, ctx.diffSortArrays.value, ctx.sortOrder.value);
+            const sorted = await ctx.sortJsonForDiffValue(value, ctx.diffSortArrays.value, ctx.sortOrder.value);
+            if (ctx.isTabPageClosing.value || !isDiffMode.value || getDiffSideEditor(side) !== editor
+                || editor.getModel() !== model || model?.isDisposed() || model?.getVersionId() !== versionId) {
+                return;
+            }
             replaceEditorValuePreservingUndo(editor, sorted, `diff-sort-${side}`);
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortSuccess);
         } catch (error: any) {
@@ -377,18 +383,35 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             ctx.showMessageError(ctx.settingsTxt.value.msgFileTooLarge);
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            if (e.target?.result) {
+        void (async () => {
+            try {
+                let content = '';
+                if (typeof file.text === 'function') {
+                    content = await file.text();
+                } else if (typeof FileReader !== 'undefined') {
+                    content = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => resolve(typeof e.target?.result === 'string' ? e.target.result : '');
+                        reader.onerror = () => reject(new Error(ctx.settingsTxt.value.msgFileReadError));
+                        reader.readAsText(file, 'utf-8');
+                    });
+                } else if (typeof Response !== 'undefined') {
+                    content = await new Response(file).text();
+                } else {
+                    throw new Error(ctx.settingsTxt.value.msgFileReadError);
+                }
+                if (ctx.isTabPageClosing.value || !isDiffMode.value || !content) return;
                 const editor = getDiffSideEditor(side);
                 if (editor) {
-                    replaceEditorValuePreservingUndo(editor, e.target.result as string, `diff-upload-${side}`);
+                    replaceEditorValuePreservingUndo(editor, content, `diff-upload-${side}`);
                     ctx.showMessageSuccess(ctx.settingsTxt.value.msgFileUploadSuccess);
                 }
+            } catch {
+                if (!ctx.isTabPageClosing.value && isDiffMode.value) {
+                    ctx.showMessageError(ctx.settingsTxt.value.msgFileReadError);
+                }
             }
-        };
-        reader.onerror = () => ctx.showMessageError(ctx.settingsTxt.value.msgFileReadError);
-        reader.readAsText(file, 'utf-8');
+        })();
     };
 
     const diffDownload = async (side: 'left' | 'right') => {

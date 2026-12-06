@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "JSON Toolbox - Format, Repair, Diff, Mask & Convert (YAML/TS/Go)",
+    "description": "Extension name shown in the Chrome Web Store and browser UI."
+  },
+  "extDescription": {
+    "message": "100% local & offline JSON workbench: format, fix broken JSON, keep 64-bit precision, diff, mask PII & convert YAML/TOML/TS/Go.",
+    "description": "Extension summary shown in the Chrome Web Store and extensions page."
+  },
+  "actionTitle": {
+    "message": "Open JSON Toolbox",
+    "description": "Tooltip shown when hovering the extension toolbar icon."
+  }
+}

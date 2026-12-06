@@ -95,6 +95,31 @@ test('actual upload handler keeps the latest file and ignores edits made during 
  }
 });
 
+test('actual upload handler falls back cleanly when FileReader is unavailable',async()=>{
+ {
+  const ctx=context();ctx.FileReader=undefined;ctx.Response=undefined;
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  await run({name:'a.json',size:12,type:'application/json',text:async()=>'{"ok":true}'});
+  assert.deepEqual(ctx.writes,['{"ok":true}',['','json']]);
+  assert.deepEqual(ctx.errors,[]);
+ }
+ {
+  const ctx=context();ctx.FileReader=undefined;
+  ctx.Response=class {constructor(file){this.file=file;} async text(){return this.file.raw;}};
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  await run({name:'b.json',size:14,type:'application/json',raw:'{"via":"resp"}'});
+  assert.deepEqual(ctx.writes,['{"via":"resp"}',['','json']]);
+  assert.deepEqual(ctx.errors,[]);
+ }
+ {
+  const ctx=context();ctx.FileReader=undefined;ctx.Response=undefined;
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  await run({name:'c.json',size:10,type:'application/json'});
+  assert.deepEqual(ctx.writes,[]);
+  assert.equal(ctx.errors.length,1);
+ }
+});
+
 test('actual fold handler locks before its timer, rejects stale output and releases on failure', async () => {
  for (const scenario of ['success','changed','closed','rejected']) {
   const ctx=context(),timers=[],unmount=[];let folds=0,reveals=0;const pending=deferred();

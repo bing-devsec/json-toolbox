@@ -76,6 +76,39 @@ test('failed or unavailable web fonts preserve the usable system-font editor', a
     }
 });
 
+test('late extension font subset triggers one extra remeasure without duplicate counting', async () => {
+    let completeLatin;
+    const pendingLatin = new Promise(resolve => { completeLatin = resolve; });
+    const listeners = new Map();
+    let measurements = 0;
+    const latinFace = { family: '"JetBrains Mono"' };
+    const extFace = { family: 'JetBrains Mono' };
+    const otherFace = { family: 'Other Font' };
+    const fixture = { api: { editor: { remeasureFonts: () => { measurements++; } } } };
+    const module = { exports: {} };
+    runInNewContext(runtimeBundle.outputFiles[0].text, { module, exports: module.exports,
+        readRuntimeFixture: () => fixture,
+        document: { fonts: {
+            load: () => pendingLatin,
+            addEventListener: (event, fn) => listeners.set(event, fn),
+        } },
+    });
+    await module.exports.loadMonacoRuntime();
+    completeLatin([latinFace]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(measurements, 1);
+    const onLoadingDone = listeners.get('loadingdone');
+    assert.equal(typeof onLoadingDone, 'function');
+    onLoadingDone({ fontfaces: [latinFace] });
+    assert.equal(measurements, 1, 'already measured FontFace must not remeasure');
+    onLoadingDone({ fontfaces: [otherFace] });
+    assert.equal(measurements, 1, 'unrelated fonts must not remeasure Monaco');
+    onLoadingDone({ fontfaces: [extFace] });
+    assert.equal(measurements, 2, 'newly loaded ext subset must remeasure Monaco once');
+    onLoadingDone({ fontfaces: [extFace] });
+    assert.equal(measurements, 2);
+});
+
 const guideBundle = await build({
     entryPoints: ['src/components/composables/useJsonToolFirstUseGuide.ts'], bundle: true, write: false,
     platform: 'node', format: 'cjs', plugins: [{ name: 'vue-lifecycle', setup(builder) {

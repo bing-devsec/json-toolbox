@@ -13,12 +13,15 @@ import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { runCancellableExtractionPrompt } from '../utils/cancellableExtractionPrompt';
 
 import type { SettingsTxt } from '../utils/i18n';
-import { sortJsonArrayByCanonicalKey } from '../utils/sort/jsonDiffSort';
-import { sortStringLines, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
+import type { SortMethod, SortOrder } from '../utils/sort/jsonSort';
 
 type Base64Module = typeof import('js-base64');
+type JsonSortModule = typeof import('../utils/sort/jsonSort');
+type JsonDiffSortModule = typeof import('../utils/sort/jsonDiffSort');
 
 const loadBase64Module = createRetryableModuleLoader<Base64Module>(() => import('js-base64'));
+const loadJsonSortModule = createRetryableModuleLoader<JsonSortModule>(() => import('../utils/sort/jsonSort'));
+const loadJsonDiffSortModule = createRetryableModuleLoader<JsonDiffSortModule>(() => import('../utils/sort/jsonDiffSort'));
 
 export type AffixMode = 'none' | 'add' | 'remove';
 
@@ -231,14 +234,18 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             label: settingsTxt.value.ctxLineSort,
             contextMenuGroupId: '5_text',
             contextMenuOrder: 1,
-            run: () => {
+            run: async () => {
                 const source = getEditorSelectedOrFullSource(editor);
                 if (!source) return;
                 if (!source.text.trim()) {
                     showMessageError(settingsTxt.value.msgContextNoContent);
                     return;
                 }
+                const isSourceCurrent = captureEditorSnapshot(() => editor);
+                const isOutputCurrent = captureEditorSnapshot(() => ctx.getOutputEditor());
                 try {
+                    const { sortStringLines } = await loadJsonSortModule();
+                    if (!isSourceCurrent() || !isOutputCurrent()) return;
                     // 复用设置面板里的"排序方式 / 方向"。当设置选的是"按字段"，
                     // 文本行没有字段概念，降级到 mixed：纯数字行按数值，其余按字典序，
                     // 升序时数字组在前、字符串组在后；降序则反过来。
@@ -354,15 +361,17 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             label: settingsTxt.value.ctxArraySort,
             contextMenuGroupId: '4_array',
             contextMenuOrder: 1,
-            run: async () =>
-                runArrayAction((array) => {
+            run: async () => {
+                const { sortJsonArrayByCanonicalKey } = await loadJsonDiffSortModule();
+                await runArrayAction((array) => {
                     const sorted = sortJsonArrayByCanonicalKey(array, sortOrder.value);
                     const orderText = sortOrder.value === 'asc' ? settingsTxt.value.sortOrderAsc : settingsTxt.value.sortOrderDesc;
                     return {
                         data: sorted,
                         successMessage: settingsTxt.value.msgArraySortSuccess(orderText),
                     };
-                }),
+                });
+            },
         });
 
         editor.addAction({

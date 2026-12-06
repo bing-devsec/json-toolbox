@@ -1,8 +1,10 @@
 /** Paper's semantic control contract. Every state is explicit, in both modes.
  * Toolbar/process actions use brown, file transfer uses warm gray, copy uses green,
  * and clearing uses red. Icons always inherit their action's text color. */
-import type { Palette } from '../contract';
 import { getActionVariables } from '../actionTokens';
+import { paperDark, paperLight } from './palette';
+
+export { paperDark, paperLight };
 
 export interface ControlColors {
     background: string; foreground: string; border: string;
@@ -36,17 +38,6 @@ export const paperControls = {
     },
 } as const;
 
-export const paperLight: Palette = {
-    bg: '#eae5da', surface: '#faf7ef', soft: '#f1ecdf', text: '#3d3931', muted: '#706657',
-    border: '#d6cdbd', borderStrong: '#958674', accent: '#805735', editor: '#fffcf4',
-    gutter: '#f6f1e5', currentLine: '#f6efe0',
-    selected: '#eee2ca', header: '#f6f1e5', radius: '2px', shadow: 'none',
-};
-export const paperDark: Palette = {
-    bg: '#25231f', surface: '#302d27', soft: '#292720', text: '#e9e0cf', muted: '#bfb39e',
-    border: '#5b5447', borderStrong: '#8e806c', accent: '#d7b88c', editor: '#292720',
-    gutter: '#353127', selected: '#514634', header: '#353127', radius: '2px', shadow: 'none',
-};
 
 // Keep the paper canvas flat; only loose sheets and menus cast a quiet contact shadow.
 const paperElevation = {

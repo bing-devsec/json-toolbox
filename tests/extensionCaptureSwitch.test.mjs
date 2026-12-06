@@ -40,12 +40,12 @@ function setup(hooks, props = { locale: 'zh' }) {
     return module.exports.default.setup(props, { expose() {} });
 }
 
-test('switch starts on, stays disabled while reading persisted status and never enables capture merely by opening settings', async () => {
+test('switch starts off, stays disabled while reading persisted status and never enables capture merely by opening settings', async () => {
     const pending = deferred(); const writes = [];
     const hooks = { getStatus: () => pending.promise, setEnabled: value => { writes.push(value); } };
     const component = setup(hooks);
-    assert.equal(component.enabled.value, true); assert.equal(component.busy.value, true);
-    const mounting = hooks.mounted(); await component.change(false);
+    assert.equal(component.enabled.value, false); assert.equal(component.busy.value, true);
+    const mounting = hooks.mounted(); await component.change(true);
     assert.deepEqual(writes, []);
     pending.resolve(state(true)); await mounting;
     assert.equal(component.enabled.value, true); assert.equal(component.busy.value, false); assert.deepEqual(writes, []);
@@ -97,8 +97,8 @@ test('a status response after unmount cannot change the closed switch or show la
     const pending = deferred();
     const hooks = { getStatus: () => pending.promise, setEnabled: async value => state(value) };
     const component = setup(hooks); const mounting = hooks.mounted(); hooks.unmounted();
-    pending.resolve(state(false)); await mounting;
-    assert.equal(component.enabled.value, true); assert.equal(component.confirmedEnabled.value, true);
+    pending.resolve(state(true)); await mounting;
+    assert.equal(component.enabled.value, false); assert.equal(component.confirmedEnabled.value, false);
     assert.equal(component.errorMessage.value, '');
 });
 
@@ -113,8 +113,8 @@ test('save completion after unmount is ignored and cannot launch another operati
 test('ordinary browser previews keep the switch unavailable without sending extension messages', async () => {
     let calls = 0;
     const hooks = { available: false, getStatus: async () => { calls++; return state(true); }, setEnabled: async value => { calls++; return state(value); } };
-    const component = setup(hooks); await hooks.mounted(); await component.change(false);
-    assert.equal(component.available, false); assert.equal(component.enabled.value, true); assert.equal(calls, 0);
+    const component = setup(hooks); await hooks.mounted(); await component.change(true);
+    assert.equal(component.available, false); assert.equal(component.enabled.value, false); assert.equal(calls, 0);
     assert.match(component.txt.value.unavailable, /本地编辑/);
 });
 

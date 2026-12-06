@@ -155,3 +155,41 @@ test('ordinary reads still return their result without changing stored data', as
     assert.equal(tx.mode, 'readonly');
     assert.equal(fixture.deletes, 0);
 });
+
+test('missing, restricted, or throwing indexedDB fails gracefully with retryable rejection', async t => {
+    const fixture = await setup(t);
+    delete globalThis.indexedDB;
+    assert.equal(fixture.api.isIndexedDbAvailable(), false);
+    await assert.rejects(
+        fixture.api.openJsonToolDb(),
+        error => error instanceof Error && error.name === fixture.api.INDEXED_DB_UNAVAILABLE_ERROR_NAME,
+    );
+    Object.defineProperty(globalThis, 'indexedDB', {
+        configurable: true,
+        get() { throw Object.assign(new Error('SecurityError'), { name: 'SecurityError' }); },
+    });
+    assert.equal(fixture.api.isIndexedDbAvailable(), false);
+    await assert.rejects(
+        fixture.api.openJsonToolDb(),
+        error => error instanceof Error && error.name === fixture.api.INDEXED_DB_UNAVAILABLE_ERROR_NAME,
+    );
+    let attempts = 0;
+    Object.defineProperty(globalThis, 'indexedDB', {
+        configurable: true,
+        value: {
+            open() {
+                attempts++;
+                if (attempts === 1) throw new Error('open sync throw');
+                const request = { result: fixture.db };
+                fixture.requests.push(request);
+                return request;
+            },
+            deleteDatabase() { return {}; },
+        },
+    });
+    assert.equal(fixture.api.isIndexedDbAvailable(), true);
+    await assert.rejects(fixture.api.openJsonToolDb(), /open sync throw/);
+    const retried = fixture.api.openJsonToolDb();
+    fixture.requests.at(-1).onsuccess();
+    assert.equal(await retried, fixture.db);
+});

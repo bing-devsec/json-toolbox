@@ -33,17 +33,25 @@ test('invalid manual sizes always use the fixed 12px fallback and never reach Mo
 });
 
 
-test('editor uses the packaged JetBrains Mono Regular with a matching CSS family and license', () => {
+test('editor uses the packaged JetBrains Mono Regular subsets with matching CSS family, unicode-range, and license', () => {
     assert.match(JSON_TOOL_EDITOR_FONT_OPTIONS.fontFamily, /^'JetBrains Mono', Menlo, Monaco, Consolas,/);
     const css = readFileSync('src/style.css', 'utf8');
-    const face = css.match(/@font-face\s*\{[^}]*font-family:\s*'JetBrains Mono'[^}]*\}/)?.[0];
-    assert.ok(face, 'JetBrains Mono must have a local font-face declaration');
-    assert.match(face, /url\('\.\.\/assets\/fonts\/JetBrainsMono-Regular\.woff2'\) format\('woff2'\)/);
-    assert.match(face, /font-weight:\s*400;/);
-    assert.match(face, /font-display:\s*swap;/);
+    const faces = css.match(/@font-face\s*\{[^}]*font-family:\s*'JetBrains Mono'[^}]*\}/g) || [];
+    const latinFace = faces.find(face => face.includes('../assets/fonts/JetBrainsMono-Regular-latin.woff2'));
+    const extFace = faces.find(face => face.includes('../assets/fonts/JetBrainsMono-Regular-ext.woff2'));
+    assert.ok(latinFace, 'JetBrains Mono Latin subset must have a local font-face declaration');
+    assert.ok(extFace, 'JetBrains Mono extended subset must have a local font-face declaration');
+    for (const face of [latinFace, extFace]) {
+        assert.match(face, /format\('woff2'\)/);
+        assert.match(face, /font-weight:\s*400;/);
+        assert.match(face, /font-display:\s*swap;/);
+        assert.match(face, /unicode-range:\s*U\+/);
+    }
     const cssFamily = css.match(/--json-tool-font-code:\s*([^;]+);/)?.[1];
     assert.equal(cssFamily, JSON_TOOL_EDITOR_FONT_OPTIONS.fontFamily);
-    const font = readFileSync('assets/fonts/JetBrainsMono-Regular.woff2');
-    assert.equal(createHash('sha256').update(font).digest('hex'), 'a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2');
+    const latinFont = readFileSync('assets/fonts/JetBrainsMono-Regular-latin.woff2');
+    const extFont = readFileSync('assets/fonts/JetBrainsMono-Regular-ext.woff2');
+    assert.equal(createHash('sha256').update(latinFont).digest('hex'), '66933a5899fcd3c41edf6cba4f35e41b018e7491a45e5e68e5e4bb112fec4189');
+    assert.equal(createHash('sha256').update(extFont).digest('hex'), '1dd4109ea11b955152c8fdb6cd3338c5341831e46596fb7bff463fb7ccdaa9f1');
     assert.match(readFileSync('public/fonts/LICENSE.JetBrainsMono.txt', 'utf8'), /SIL OPEN FONT LICENSE/);
 });

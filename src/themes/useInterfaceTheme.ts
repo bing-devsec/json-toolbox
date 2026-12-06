@@ -1,9 +1,10 @@
 import { computed, onBeforeUnmount, watch, type Ref } from 'vue';
-import { getInterfaceVariables, type AppearanceMode, type InterfaceStyle } from './registry';
+import type { AppearanceMode, InterfaceStyle } from './ids';
+import { getLoadedInterfaceVariables } from './lazyRegistry';
 
 /** Applies only the variables a theme returns. It owns no colors or rules. */
 export function useInterfaceTheme(style: Ref<InterfaceStyle>, mode: Ref<AppearanceMode>) {
-    const variables = computed(() => getInterfaceVariables(style.value, mode.value));
+    const variables = computed(() => getLoadedInterfaceVariables(style.value, mode.value));
     const body = document.body;
     const previousStyle = body.getAttribute('data-interface-style');
     const previousVariables = new Map<string, string>();

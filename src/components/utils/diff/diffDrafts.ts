@@ -102,7 +102,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 version: 1,
             });
         } catch (error: any) {
-            if (current() && error?.name !== 'AbortError') opts.onError(`diff 草稿保存失败（${reason}）：${error?.message ?? String(error)}`);
+            if (current() && error?.name !== 'AbortError' && error?.name !== 'IndexedDbUnavailableError') opts.onError(`diff 草稿保存失败（${reason}）：${error?.message ?? String(error)}`);
         }
     };
     const readSnapshot = async (restore: boolean, onlyIfMissing = false) => {
@@ -136,7 +136,12 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 rightModel?.setValue(state.diffDraftRightText.value);
             }
         } catch (error: any) {
-            if (current() && error?.name !== 'AbortError') opts.onError(`diff 草稿${restore ? '恢复' : '加载'}失败：${error?.message ?? String(error)}`);
+            if (!current() || error?.name === 'AbortError') return;
+            if (error?.name === 'IndexedDbUnavailableError') {
+                leftReady = rightReady = true;
+                return;
+            }
+            opts.onError(`diff 草稿${restore ? '恢复' : '加载'}失败：${error?.message ?? String(error)}`);
         }
     };
     const loadDiffDraftSnapshot = async (onlyIfMissing = false) => {

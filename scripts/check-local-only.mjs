@@ -6,10 +6,10 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'dist/manifest.json'), 'utf8'));
 assert.equal(manifest.manifest_version, 3);
-// Default-on JSON document capture uses only the explicitly approved HTTP(S) hosts.
+// On-demand JSON document capture uses only optional HTTP(S) host permissions requested from settings.
 assert.deepEqual([...(manifest.permissions ?? [])].sort(), ['activeTab', 'scripting', 'storage'].sort());
-assert.deepEqual([...(manifest.host_permissions ?? [])].sort(), ['http://*/*', 'https://*/*'].sort());
-for (const key of ['optional_host_permissions', 'content_scripts', 'optional_permissions', 'externally_connectable', 'web_accessible_resources', 'devtools_page']) {
+assert.deepEqual([...(manifest.optional_host_permissions ?? [])].sort(), ['http://*/*', 'https://*/*'].sort());
+for (const key of ['host_permissions', 'content_scripts', 'optional_permissions', 'externally_connectable', 'web_accessible_resources', 'devtools_page']) {
     assert.ok(manifest[key] === undefined, `Unexpected extension capability: ${key}`);
 }
 assert.equal(manifest.background.type, 'module');
@@ -32,5 +32,5 @@ for (const filename of walk(path.join(root, 'public')).filter(name => /json-(?:c
     execFileSync(process.execPath, ['--check', filename], { stdio: 'pipe' });
     assert.doesNotMatch(fs.readFileSync(filename, 'utf8'), /\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/, `Unexpected network replay in ${filename}`);
 }
-console.log('Local-only check passed: no blog APIs or uploads; JSON capture uses only approved HTTP(S) website access; review invitations stay local.');
+console.log('Local-only check passed: no blog APIs or uploads; JSON capture uses optional on-demand HTTP(S) website access; review invitations stay local.');
 

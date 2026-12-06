@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "JSON 工具箱 - JSON格式化、修复、差异对比、脱敏与YAML/TS/Go转换",
+    "description": "在 Chrome 应用商店与浏览器中显示的扩展名称。"
+  },
+  "extDescription": {
+    "message": "100%本地离线处理JSON：格式化、大整数不丢精度、损坏修复、语义Diff对比、手机号脱敏、YAML/XML/TOML/TS/Go互转与网页接口自动捕获。",
+    "description": "在 Chrome 应用商店与扩展管理页中显示的简介摘要。"
+  },
+  "actionTitle": {
+    "message": "打开 JSON 工具箱",
+    "description": "鼠标悬停在浏览器扩展图标上时显示的提示文本。"
+  }
+}

@@ -19,8 +19,8 @@ import { captureErrorMessage, getCaptureStatus, isCaptureAvailable, setCaptureEn
 const props = withDefaults(defineProps<{ locale?: 'zh' | 'en'; active?: boolean }>(), { locale: 'zh', active: false });
 const labelId = useId();
 const available = isCaptureAvailable();
-const enabled = ref(true);
-const confirmedEnabled = ref(true);
+const enabled = ref(false);
+const confirmedEnabled = ref(false);
 const loading = ref(available);
 const saving = ref(false);
 const busy = computed(() => loading.value || saving.value);
@@ -28,11 +28,11 @@ const error = ref<unknown>(null);
 const errorMessage = computed(() => error.value ? captureErrorMessage(error.value, props.locale) : '');
 const txt = computed(() => props.locale === 'en' ? {
     title: enabled.value ? 'Auto-open JSON pages enabled' : 'Auto-open JSON pages disabled',
-    description: 'Automatically open JSON pages in this toolbox when visiting a JSON URL. Data stays local; when off, you can still click the extension icon to open the current JSON page.',
+    description: 'Automatically open JSON pages in this toolbox when visiting a JSON URL. Turning this on requests optional browser website access; data stays local, and when off you can still click the extension icon to import the current JSON page.',
     unavailable: 'Available in the installed extension. Local editing remains available in this preview.',
 } : {
     title: enabled.value ? '已开启自动打开 JSON 页面' : '已关闭自动打开 JSON 页面',
-    description: '在浏览器直接打开返回 JSON 的网页时，自动用本工具打开并查看。数据仅在本地处理；关闭后仍可点击扩展图标手动导入当前 JSON 页面。',
+    description: '在浏览器直接打开返回 JSON 的网页时，自动用本工具打开并查看。首次开启会向浏览器按需申请网站访问权限；数据仅在本地处理，关闭后仍可点击扩展图标手动导入当前 JSON 页面。',
     unavailable: '请在已安装的浏览器插件中使用此功能，此预览仍可正常进行本地编辑。',
 });
 let alive = true;

@@ -78,6 +78,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         } catch (error: any) {
             if (!isCurrent() || error?.name === 'AbortError') return;
             archives.value = [];
+            if (error?.name === 'IndexedDbUnavailableError') {
+                snapshotReady = true;
+                return;
+            }
             showMessageError(options.settingsTxt.value.msgArchiveLoadFail(error?.message ?? String(error)));
         }
     };
@@ -111,6 +115,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             return true;
         } catch (error: any) {
             if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || error?.name === 'AbortError') return false;
+            if (error?.name === 'IndexedDbUnavailableError') {
+                if (!onlyIfLoaded) showMessageError(options.settingsTxt.value.msgArchiveSaveFail(options.settingsTxt.value.msgArchiveStorageError));
+                return false;
+            }
             showMessageError(
                 options.settingsTxt.value.msgArchiveSaveFail(
                     error?.message ?? options.settingsTxt.value.msgArchiveStorageError,

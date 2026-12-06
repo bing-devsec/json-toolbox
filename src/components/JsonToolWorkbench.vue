@@ -132,7 +132,11 @@ const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/DataMaski
 const JsonToolDiffPane = defineAsyncComponent(() => import('./workbench/JsonToolDiffPane.vue'));
 const JsonSortFeature = defineAsyncComponent(() => import('./dialogs/JsonSortFeature.vue'));
 const SettingsDialog = defineAsyncComponent(async () => {
-    const [component] = await Promise.all([import('./dialogs/SettingsDialog.vue'), preloadThemeStyles()]);
+    const [component] = await Promise.all([
+        import('./dialogs/SettingsDialog.vue'),
+        preloadThemeStyles(),
+        preloadThemeDefinitions(),
+    ]);
     return component.default;
 });
 const JsonToolWelcome = defineAsyncComponent(() => import('./dialogs/JsonToolWelcome.vue'));
@@ -150,16 +154,19 @@ import { useToolSettings } from './composables/useToolSettings';
 import { useInterfaceTheme } from '../themes/useInterfaceTheme';
 import { clearEarlyTheme } from '../themes/early';
 import { loadThemeStyles, preloadThemeStyles } from '../themes/styles';
+import { loadThemeDefinition, preloadThemeDefinitions } from '../themes/lazyRegistry';
 import '../themes/actions.css';
 import '../themes/nonDefaultBase.css';
 import '../themes/default/workbench.css';
 import './workbench/styles/statusBar.css';
 import './styles/dialogs.css';
 
+import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
 import { type EditorContentLanguage } from './utils/common';
-import { sortJsonForDiff } from './utils/sort/jsonDiffSort';
 import { type JsonToolOutputType } from './utils/jsonToolLocaleTransition';
 import { getSettingsTxt, type SettingsTxt } from './utils/i18n';
+
+const loadJsonDiffSortModule = createRetryableModuleLoader(() => import('./utils/sort/jsonDiffSort'));
 
 import { createExternalImportGate, type ExternalJsonImport } from '../extension/externalImport';
 import { createFormattedImportController } from '../extension/formatImportedResponse';
@@ -258,7 +265,9 @@ const repair = useJsonRepair();
 
 clearEarlyTheme();
 const interfaceVariables = useInterfaceTheme(interfaceStyle, themeMode);
-watch(interfaceStyle, nextStyle => { void loadThemeStyles(nextStyle); }, { immediate: true });
+watch(interfaceStyle, nextStyle => {
+    void Promise.all([loadThemeStyles(nextStyle), loadThemeDefinition(nextStyle)]);
+}, { immediate: true });
 watch(
     themeMode,
     (mode) => {
@@ -332,8 +341,11 @@ const diffMode = useDiffMode({
     getBuiltinIndentFallback: () => indentSize.value,
     onBeforeDisposeEditor: (editor) => editorsApi.clearLastFocusedEditor(editor),
     formatJsonValue: (value: string) => jsonEngine.formatInput(value).formatted,
-    sortJsonForDiffValue: (value: string, sortArrays: boolean, order) => {
-        const result = preprocessJSON(value, { preserveNumberLiterals: true });
+    sortJsonForDiffValue: async (value: string, sortArrays: boolean, order) => {
+        const [{ sortJsonForDiff }, result] = await Promise.all([
+            loadJsonDiffSortModule(),
+            Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true })),
+        ]);
         return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order }), result.escapeMap, { arrayNewLine: true, encodingMode: false });
     },
 });

@@ -314,7 +314,7 @@ import 'element-plus/es/components/radio-group/style/css';
 import 'element-plus/es/components/select/style/css';
 import 'element-plus/es/components/switch/style/css';
 
-import { interfaceStyles } from '../../themes/registry';
+import { interfaceStyles } from '../../themes/metadata';
 import { getSettingsSectionTxt } from '../utils/i18n/settings';
 import '../styles/option-group.css';
 import './settingsLayout.css';

@@ -1,0 +1,41 @@
+import type { AppearanceMode, Palette } from '../contract';
+
+/** Page-safe palettes (no workbench control imports) for Brutal theme. */
+export const brutalPalettes: Record<AppearanceMode, Palette> = {
+    light: {
+        bg: '#f6f4ee',
+        surface: '#fbfaf6',
+        soft: '#eeeae0',
+        text: '#1c1c1a',
+        muted: '#52524c',
+        border: '#1f1f1d',
+        borderStrong: '#1f1f1d',
+        accent: '#245c42',
+        editor: '#ffffff',
+        gutter: '#f5f2ea',
+        currentLine: '#faf4df',
+        selection: '#f2df9f',
+        selected: '#f8ecc2',
+        header: '#f2efe7',
+        radius: '4px',
+        shadow: '3px 3px 0 #1f1f1d',
+    },
+    dark: {
+        bg: '#161614',
+        surface: '#21211e',
+        soft: '#2a2a26',
+        text: '#f2efe7',
+        muted: '#b8b3a5',
+        border: '#787366',
+        borderStrong: '#b8b2a2',
+        accent: '#8fd4ae',
+        editor: '#191917',
+        gutter: '#1e1e1b',
+        currentLine: '#29271e',
+        selection: '#423c26',
+        selected: '#383322',
+        header: '#1e1e1b',
+        radius: '4px',
+        shadow: '3px 3px 0 #5b574d',
+    },
+};

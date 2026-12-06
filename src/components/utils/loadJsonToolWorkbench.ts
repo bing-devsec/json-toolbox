@@ -4,13 +4,13 @@ import { normalizeInterfaceStyle } from '../../themes/ids';
 
 type WorkbenchComponent = typeof import('../JsonToolWorkbench.vue')['default'];
 
-/** Share the download and wait for the stored theme before rendering the editor. */
+const loadWorkbenchModule = createRetryableModuleLoader(() => import('../JsonToolWorkbench.vue'));
+
+/** Share the download and wait for both the workbench module and stored theme CSS concurrently. */
 export const loadJsonToolWorkbench = createRetryableModuleLoader<WorkbenchComponent>(
     async () => {
-        // Load the workbench's shared CSS before the theme-specific CSS so lazy
-        // theme stylesheets win cleanly when styles insert in parallel.
-        const module = await import('../JsonToolWorkbench.vue');
-        await loadThemeStyles(normalizeInterfaceStyle(document.body.dataset.interfaceStyle));
+        const style = normalizeInterfaceStyle(document.body.dataset.interfaceStyle);
+        const [module] = await Promise.all([loadWorkbenchModule(), loadThemeStyles(style)]);
         return module.default;
     },
 );

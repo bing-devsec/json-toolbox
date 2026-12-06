@@ -2,6 +2,7 @@ import type { ComputedRef, Ref } from 'vue';
 import { ref, onBeforeUnmount } from 'vue';
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
+import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 import { monacoApi, clearEditorContent } from '../utils/monaco/monacoRuntime';
 import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
 import { getDefaultFoldLevel } from '../composables/useJsonFoldingLevels';
@@ -10,7 +11,7 @@ import { normalizeArchiveName } from '../utils/common';
 import { MAX_SINGLE_ARCHIVE_SIZE } from '../utils/storage/idb';
 import { prepareHighPrecisionConversion } from '../utils/jsonEngine';
 import { calculateMaxLevel, detectIllegalEscapes } from '../utils/sort/jsonStructure';
-import { unescapeJsonText, type JsonUnescapeMessageKind } from '../utils/convert/jsonUnescape';
+import type { JsonUnescapeMessageKind } from '../utils/convert/jsonUnescape';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { type JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
 import type { useJsonEngine } from '../composables/useJsonEngine';
@@ -399,9 +400,15 @@ const compressJSON = () => {
     }
 };
 
+const loadJsonUnescapeModule = createRetryableModuleLoader(() => import('../utils/convert/jsonUnescape'));
+
 // 去除JSON转义字符
-const unescapeJSON = (recursive: boolean = true) => {
+let unescapeSequence = 0;
+const unescapeJSON = async (recursive: boolean = true) => {
     if (!ensureProcessingFeatureAvailable()) return;
+    const sequence = ++unescapeSequence;
+    const isInputCurrent = captureEditorSnapshot(() => runtime.inputEditor);
+    const isOutputCurrent = captureEditorSnapshot(() => runtime.outputEditor);
 
     try {
         const value = runtime.inputEditor?.getValue() || '';
@@ -409,6 +416,12 @@ const unescapeJSON = (recursive: boolean = true) => {
             showMessageError(settingsTxt.value.msgInputContentRequired);
             return;
         }
+
+        const { unescapeJsonText } = await loadJsonUnescapeModule();
+        if (isTabPageClosing.value || sequence !== unescapeSequence || !isInputCurrent() || !isOutputCurrent() || !ensureProcessingFeatureAvailable()) {
+            return;
+        }
+
         outputType.value = 'json';
 
         const result = unescapeJsonText(value, {
@@ -1063,11 +1076,11 @@ const handleRenameArchive = (item: JsonArchive) => {
 };
 
 // 处理转义相关命令
-const handleEscapeCommand = (command: string) => {
+const handleEscapeCommand = async (command: string) => {
     if (!ensureProcessingFeatureAvailable()) return;
     switch (command) {
         case 'unescape':
-            unescapeJSON(recursiveUnescape.value);
+            await unescapeJSON(recursiveUnescape.value);
             break;
     }
 };
@@ -1135,21 +1148,41 @@ const processInputFileUpload = async (file: File | null | undefined) => {
             return;
         }
 
-        // 读取文件内容
-        const content = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                if (e.target?.result) {
-                    // 直接使用读取的文本，不再检查替换字符
-                    // 因为某些二进制数据可能被序列化为 \uFFFD，但这不影响 JSON 处理
-                    resolve(e.target.result as string);
-                } else {
-                    reject(new Error(settingsTxt.value.msgFileReadFail));
-                }
-            };
-            reader.onerror = () => reject(new Error(settingsTxt.value.msgFileReadError));
-            reader.readAsText(file, 'utf-8');
-        });
+        // 读取文件内容（优先 Blob/File.text，兼容 Safari 锁定模式禁掉 FileReader 的环境）
+        let content: string;
+        if (typeof file.text === 'function') {
+            try {
+                content = await file.text();
+            } catch {
+                throw new Error(settingsTxt.value.msgFileReadError);
+            }
+        } else if (typeof FileReader !== 'undefined') {
+            content = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    if (e.target?.result) {
+                        // 直接使用读取的文本，不再检查替换字符
+                        // 因为某些二进制数据可能被序列化为 \uFFFD，但这不影响 JSON 处理
+                        resolve(e.target.result as string);
+                    } else {
+                        reject(new Error(settingsTxt.value.msgFileReadFail));
+                    }
+                };
+                reader.onerror = () => reject(new Error(settingsTxt.value.msgFileReadError));
+                reader.readAsText(file, 'utf-8');
+            });
+        } else if (typeof Response !== 'undefined') {
+            try {
+                content = await new Response(file).text();
+            } catch {
+                throw new Error(settingsTxt.value.msgFileReadError);
+            }
+        } else {
+            throw new Error(settingsTxt.value.msgFileReadError);
+        }
+        if (!content) {
+            throw new Error(settingsTxt.value.msgFileReadFail);
+        }
 
         if (!isCurrent()) return;
         // 保留上传文件的原始内容，不强制重新缩进

@@ -337,3 +337,13 @@ test('hiding during initial Diff restore preserves the unedited side on disk and
         }
     }
 });
+
+test('unavailable IndexedDB degrades Diff draft load and save silently without error alerts', async () => {
+    const api = fixture(), state = api.createDiffEditorState(), errors = [];
+    const unavailable = Object.assign(Error('IndexedDB unavailable'), { name: 'IndexedDbUnavailableError' });
+    api.io.read = async () => { throw unavailable; };
+    const drafts = api.createDiffDrafts(state, options({ onError: msg => errors.push(msg), getEditors: () => [editor('left'), editor('right')] }));
+    await drafts.loadDiffDraftSnapshot();
+    await drafts.saveDiffDraft('edit');
+    assert.deepEqual(errors, []);
+});

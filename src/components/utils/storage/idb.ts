@@ -31,6 +31,26 @@ const suspendedError = (): Error => {
     return error;
 };
 
+export const INDEXED_DB_UNAVAILABLE_ERROR_NAME = 'IndexedDbUnavailableError';
+
+export const isIndexedDbAvailable = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    try {
+        return typeof indexedDB !== 'undefined' && typeof indexedDB.open === 'function';
+    } catch {
+        return false;
+    }
+};
+
+export const isIndexedDbUnavailableError = (error: unknown): boolean =>
+    error instanceof Error && error.name === INDEXED_DB_UNAVAILABLE_ERROR_NAME;
+
+const unavailableError = (): Error => {
+    const error = new Error('IndexedDB is unavailable in this browser environment');
+    error.name = INDEXED_DB_UNAVAILABLE_ERROR_NAME;
+    return error;
+};
+
 const assertActiveGeneration = (generation: number) => {
     if (suspended || generation !== connectionGeneration) throw suspendedError();
 };
@@ -59,7 +79,6 @@ const hasAllRequiredStores = (db: IDBDatabase): boolean => REQUIRED_STORES.every
 const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
     new Promise<IDBDatabase>((resolve, reject) => {
         const generation = connectionGeneration;
-        const req = indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
         let abandoned = false;
         const clearPendingOpen = () => {
             if (cancelPendingOpen === cancelOpen) cancelPendingOpen = null;
@@ -71,6 +90,13 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
         };
         const cancelOpen = () => fail(suspendedError());
         cancelPendingOpen = cancelOpen;
+        let req: IDBOpenDBRequest;
+        try {
+            req = indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION);
+        } catch (err) {
+            fail(err instanceof Error ? err : new Error(String(err)));
+            return;
+        }
         req.onupgradeneeded = () => {
             // An open request cannot be cancelled directly; stop a late upgrade as well.
             if (abandoned || suspended || generation !== connectionGeneration) {
@@ -119,7 +145,7 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
     });
 
 export const openJsonToolDb = (): Promise<IDBDatabase> => {
-    if (typeof window === 'undefined') return Promise.reject(new Error('IndexedDB not available'));
+    if (!isIndexedDbAvailable()) return Promise.reject(unavailableError());
     if (suspended) return Promise.reject(suspendedError());
     if (idbOpenPromise) return idbOpenPromise;
     const opening = doOpenJsonToolDb().catch((err) => {

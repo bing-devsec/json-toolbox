@@ -25,3 +25,14 @@ test('an interrupted initial archive read cannot clear memory or persist an unre
  const retry=c.api.loadArchives(true);c.reads[1].resolve({archives:[item('restored')]});await retry;
  const save=c.api.saveArchives(true);c.writes[0].resolve();assert.equal(await save,true);assert.equal(c.api.archives.value[0].id,'restored');
 });
+
+test('unavailable IndexedDB silently clears startup archives and keeps background saves silent', async () => {
+ const c=setup();const unavailable=Object.assign(Error('IndexedDB unavailable'),{name:'IndexedDbUnavailableError'});
+ const load=c.api.loadArchives();c.reads[0].reject(unavailable);await load;
+ assert.equal(c.api.archives.value.length,0);
+ assert.equal(c.errors.length,0);
+ const bgSave=c.api.saveArchives(true);c.writes[0].reject(unavailable);assert.equal(await bgSave,false);
+ assert.equal(c.errors.length,0);
+ const explicitSave=c.api.saveArchives(false);c.writes[1].reject(unavailable);assert.equal(await explicitSave,false);
+ assert.equal(c.errors.length,1);
+});

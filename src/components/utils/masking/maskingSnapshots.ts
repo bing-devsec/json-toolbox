@@ -16,11 +16,21 @@ function createSnapshotId(): string {
 
 function openDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-        req.onblocked = () => reject(new Error('Masking comparison storage is blocked'));
+        try {
+            if (typeof indexedDB === 'undefined' || typeof indexedDB.open !== 'function') {
+                const err = new Error('IndexedDB is unavailable in this browser environment');
+                err.name = 'IndexedDbUnavailableError';
+                reject(err);
+                return;
+            }
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+            req.onblocked = () => reject(new Error('Masking comparison storage is blocked'));
+        } catch (error) {
+            reject(error instanceof Error ? error : new Error(String(error)));
+        }
     });
 }
 

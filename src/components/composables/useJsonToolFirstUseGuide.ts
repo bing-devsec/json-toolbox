@@ -1,17 +1,17 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
-import { getGuideTxt } from '../utils/i18n/guide';
 
 const FIRST_USE_GUIDE_STORAGE_KEY = 'json-tool:first-use-guide-dismissed:v1';
 
 interface GuideOptions {
-    stepCount?: number;
+    stepCount?: number | Readonly<Ref<number>>;
     locale: Readonly<Ref<'zh' | 'en' | undefined>>;
     editorsInitialized: Readonly<Ref<boolean>>;
     isDiffMode: Readonly<Ref<boolean>>;
     isInputDragActive: Readonly<Ref<boolean>>;
     unavailable: Readonly<Ref<boolean>>;
     suppressAutomaticInvitation?: Readonly<Ref<boolean>>;
-    beginDemo: () => boolean;
+    getStepFailedMessage?: () => string;
+    beginDemo: () => boolean | Promise<boolean>;
     restoreDemo: () => void;
     prepareStep: (step: number, isCurrent: () => boolean) => void | Promise<void>;
     autoPlayStep?: (step: number) => boolean;
@@ -22,7 +22,7 @@ interface GuideOptions {
 
 /** A user-controlled walkthrough. Async actions belong to one step/session only. */
 export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
-    const stepCount = options.stepCount ?? 7;
+    const getStepCount = () => (typeof options.stepCount === 'number' ? options.stepCount : options.stepCount?.value ?? 7);
     const dismissed = ref(true);
     const inputHasContent = ref(false);
     const active = ref(false);
@@ -32,6 +32,7 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
     const error = ref('');
     const target = shallowRef<HTMLElement | null>(null);
     let generation = 0;
+    let starting = false;
     let returnFocus: HTMLElement | null = null;
     const available = computed(() => options.editorsInitialized.value && !options.isDiffMode.value && !options.unavailable.value);
     const shouldShowFirstUseGuide = computed(() => available.value && !active.value && !options.isInputDragActive.value &&
@@ -43,6 +44,7 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
     }
     function finish(restoreFocus = true) {
         generation++;
+        starting = false;
         if (!active.value) return;
         active.value = false;
         busy.value = false;
@@ -64,7 +66,12 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
             await nextTick();
             if (isCurrent()) target.value = options.getTarget(step.value);
         } catch {
-            if (isCurrent()) error.value = getGuideTxt(options.locale.value).stepFailed;
+            if (isCurrent()) {
+                error.value = options.getStepFailedMessage?.()
+                    ?? (options.locale.value === 'en'
+                        ? 'This walkthrough step could not complete. Try again or skip to the next step.'
+                        : '当前演示步骤未能完成，请重试或跳到下一步。');
+            }
         } finally {
             if (isCurrent()) busy.value = false;
         }
@@ -76,7 +83,7 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
     /** 切到指定步骤，并在同一 token 内执行准备与自动演示动作。 */
     async function goTo(next: number) {
         if (!active.value || busy.value || !Number.isInteger(next)) return;
-        if (next >= stepCount) { finish(); return; }
+        if (next >= getStepCount()) { finish(); return; }
         step.value = Math.max(0, next);
         done.value = false;
         target.value = null;
@@ -89,12 +96,23 @@ export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
         });
     }
     async function start() {
-        if (!shouldShowFirstUseGuide.value) return;
+        if (starting || !shouldShowFirstUseGuide.value) return;
+        starting = true;
+        const startToken = generation;
         returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        if (!options.beginDemo()) return;
-        dismissFirstUseGuide();
-        active.value = true;
-        await goTo(0);
+        try {
+            const raw = options.beginDemo();
+            const began = typeof raw === 'boolean' ? raw : await raw;
+            if (!began || startToken !== generation || !shouldShowFirstUseGuide.value) {
+                if (began && typeof raw !== 'boolean') options.restoreDemo();
+                return;
+            }
+            dismissFirstUseGuide();
+            active.value = true;
+            await goTo(0);
+        } finally {
+            starting = false;
+        }
     }
     async function action() {
         await run(performCurrentStep);

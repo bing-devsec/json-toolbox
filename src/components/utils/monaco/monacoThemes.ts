@@ -1,4 +1,5 @@
-import { interfaceStyles, getInterfacePalette, normalizeInterfaceStyle } from '../../../themes/registry';
+import { interfaceStyles, getInterfacePalette } from '../../../themes/metadata';
+import { normalizeInterfaceStyle } from '../../../themes/ids';
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 export const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';

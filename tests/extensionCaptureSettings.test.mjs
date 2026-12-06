@@ -39,16 +39,55 @@ test('capture bridge reads enabled status without a runtime permissions API or e
     });
 });
 
-test('general switch enables and disables capture without revoking install-time website access', async () => {
-    const fixture = mockChrome();
-    Object.defineProperty(fixture.api, 'permissions', { get() { throw new Error('Do not request or remove install-time permissions'); } });
-    await withChrome(fixture, async ({ calls, state }) => {
-        assert.equal((await setCaptureEnabled(false)).enabled, false);
-        assert.equal(state.enabled, false);
-        assert.deepEqual(state.origins, ['http://*/*', 'https://*/*']);
-        assert.equal((await setCaptureEnabled(true)).enabled, true);
-        assert.deepEqual(calls.map(value => value[1].action), ['disable', 'enable']);
-    });
+test('disabling capture never touches permissions and enabling requests optional host access on demand', async () => {
+    {
+        const fixture = mockChrome();
+        Object.defineProperty(fixture.api, 'permissions', { get() { throw new Error('Disabling capture must not touch permissions'); } });
+        await withChrome(fixture, async ({ calls, state }) => {
+            assert.equal((await setCaptureEnabled(false)).enabled, false);
+            assert.equal(state.enabled, false);
+            assert.deepEqual(calls.map(value => value[1].action), ['disable']);
+        });
+    }
+    {
+        const fixture = mockChrome();
+        const requests = [];
+        fixture.state.enabled = false;
+        fixture.api.permissions = {
+            request(details, callback) {
+                requests.push(details);
+                callback(true);
+            },
+        };
+        await withChrome(fixture, async ({ calls, state }) => {
+            assert.equal((await setCaptureEnabled(true)).enabled, true);
+            assert.equal(state.enabled, true);
+            assert.deepEqual(requests, [{ origins: ['http://*/*', 'https://*/*'] }]);
+            assert.deepEqual(calls.map(value => value[1].action), ['enable']);
+        });
+    }
+    {
+        const fixture = mockChrome();
+        fixture.state.enabled = false;
+        fixture.api.permissions = {
+            request(_details, callback) { callback(false); },
+        };
+        await withChrome(fixture, async ({ calls, state }) => {
+            await assert.rejects(setCaptureEnabled(true), error => error.code === 'PERMISSION_DENIED');
+            assert.equal(state.enabled, false);
+            assert.deepEqual(calls, []);
+            assert.match(captureErrorMessage(new CaptureClientError('PERMISSION_DENIED', 'Website access denied'), 'zh'), /未授予网站访问权限/);
+            assert.match(captureErrorMessage(new CaptureClientError('PERMISSION_DENIED', 'Website access denied'), 'en'), /Website access denied/);
+        });
+    }
+    {
+        const fixture = mockChrome();
+        fixture.state.enabled = false;
+        await withChrome(fixture, async ({ calls }) => {
+            assert.equal((await setCaptureEnabled(true)).enabled, true);
+            assert.deepEqual(calls.map(value => value[1].action), ['enable']);
+        });
+    }
 });
 
 test('a failed switch change surfaces the backend error instead of claiming the desired state', async () => {
