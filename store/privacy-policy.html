@@ -1,13 +1,432 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JSON 工具箱 — 隐私政策</title>
-<style>body{margin:0;background:#f5f7fb;color:#243047;font:16px/1.85 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:780px;margin:48px auto;padding:40px;background:white;border:1px solid #e2e8f0;border-radius:20px}h1{font-size:30px;line-height:1.3;margin:0 0 10px}h2{font-size:21px;margin:32px 0 10px}p,ul{margin:12px 0}.date{color:#64748b;font-size:14px}a{color:#246bfd}.summary{padding:16px 20px;border-radius:12px;background:#edf4ff;border-left:4px solid #246bfd}@media(max-width:700px){main{margin:16px;padding:24px}h1{font-size:26px}}</style></head>
-<body><main><h1>JSON 工具箱 — 隐私政策</h1><p class="date">适用版本：1.1.5（含 JSON 响应接收与本地评价邀请）　最后更新：2026 年 10 月 29 日</p>
-<p class="summary">JSON 工具箱在您的浏览器中处理数据。开发者不接收、不收集、不出售您的 JSON 内容、本地文件、剪贴板内容或存档。</p>
-<h2>1. 本地数据处理</h2><p>您主动输入、粘贴、拖放、通过文件选择器导入，或授权插件从 JSON 响应文档接收的文本和文件，仅在浏览器本地用于编辑、格式化、压缩、校验、排序、脱敏、格式转换和 Diff 对比。扩展不将这些内容上传至开发者服务器或第三方服务，也不需要账号或在线后端。</p>
-<h2>2. 本地保存与恢复</h2><ul><li>浏览器 localStorage 保存语言、工具设置、脱敏规则和引导偏好。</li><li>浏览器 IndexedDB 保存本地存档、Diff 草稿和标签页管理记录。使用存档或 Diff 时，相应内容可能被保存以便恢复。</li><li>chrome.storage.local 保存响应接收开关，以及评价邀请使用的首次记录日期、有效使用次数、最多三个使用日、最近计数时间、有限数量的随机去重标识、展示次数、冷却时间和您的选择。评价邀请不保存 JSON 内容、字段、文件名或来源地址；多个扩展标签页通过短期协调记录避免重复展示。chrome.storage.session 保存响应接收的短期协调状态。独立 IndexedDB 临时保存待导入的响应正文及来源地址；来源查询参数可能包含敏感内容，仅用于返回来源页面，界面显示时不含查询参数。编辑器确认导入后删除正文，短期来源记录和过期记录在后续使用或后台同步时清理；票据有效期为 30 分钟，上传中票据为 5 分钟。</li><li>sessionStorage 保存临时标签页标识。扩展通过浏览器内部的 BroadcastChannel 协调同一扩展的标签页，不向互联网发送该信息。</li></ul><p>这些数据保存在您当前浏览器的扩展存储空间中，不会由本扩展同步到开发者或第三方服务器。网站版本与扩展版本使用独立的存储空间。</p>
-<h2>3. 文件、剪贴板与下载</h2><p>文件读取由您主动选择或拖放触发。复制、粘贴、双击预览字符串等交互可能使用剪贴板；结果导出由您主动下载到本地。扩展不会后台监控剪贴板，也不会扫描您电脑上的其他文件。</p>
-<h2>4. 网络与浏览活动</h2><p>处理脚本、编辑器、转换模块和 Worker 均随扩展打包，本扩展的内容安全策略将网络连接限制在扩展自身资源。响应接收默认开启。安装或升级时由浏览器按权限规则统一确认 HTTP/HTTPS 网站访问；插件仅在浏览器允许的范围通过轻量内容脚本识别顶层 JSON 响应文档，将已获得的原文导入本地编辑器。用户主动点击扩展图标时，也可临时读取当前 JSON 文档。普通网页不自动导入，不监控网页所有网络请求，不读取浏览历史或浏览器 Cookie；不会为导入再次请求原接口。用户可在通用设置中关闭自动接收，关闭不会撤销安装时的权限。浏览器内部页面等受限地址不在处理范围；网站访问及隐身等限制仍由浏览器控制。Cookie 格式转换仅处理您主动输入的文本，不访问浏览器 Cookie。</p><p>本扩展不包含广告、在线分析统计、用户追踪或远程执行代码。本地使用计数仅用于选择合适的评价邀请时机，不会上传。只有您主动点击“去评价”时，才会打开 Chrome 应用商店；该点击会停止后续邀请，但扩展不能得知您是否实际提交了评价。</p>
-<h2>5. 数据删除与控制</h2><p>您可以在工具内清空当前编辑内容、删除不再需要的存档，或使用浏览器提供的存储管理功能清除扩展数据。清空当前编辑区不等于删除所有存档或本地设置；卸载扩展会移除其扩展存储数据。重要内容请事先下载或导出备份。</p>
-<h2>6. 数据共享与用途</h2><p>开发者无法读取您的本地处理内容，也不会将其出售、共享或用于广告、画像、信用评估等其他用途。本扩展对用户数据的使用限于本地 JSON 编辑、处理、响应导入，以及依据本地计数展示评价邀请。您可通过“不再提示”停止邀请；拒绝或关闭邀请不影响工具功能。</p>
-<h2>7. 联系与政策更新</h2><p>如有隐私问题，请联系：<a href="mailto:bing.devsec@gmail.com">bing.devsec@gmail.com</a>。若后续版本的数据处理方式发生变化，我们会更新本政策、商店披露及相应版本说明。</p>
-</main></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JSON 工具箱 — 隐私政策 | JSON Toolbox — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #1e293b;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --accent: #246bfd;
+      --accent-soft: #edf4ff;
+      --badge-req-bg: #e0f2fe;
+      --badge-req-text: #0369a1;
+      --badge-opt-bg: #dcfce7;
+      --badge-opt-text: #15803d;
+      --code-bg: #f1f5f9;
+      --shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --text: #e2e8f0;
+        --text-muted: #94a3b8;
+        --border: #263244;
+        --accent: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --badge-req-bg: rgba(14, 165, 233, 0.16);
+        --badge-req-text: #7dd3fc;
+        --badge-opt-bg: rgba(34, 197, 94, 0.16);
+        --badge-opt-text: #86efac;
+        --code-bg: #1e293b;
+        --shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.8 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 820px;
+      margin: 40px auto;
+      padding: 36px 42px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+    .lang-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .lang-switch button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .lang-switch button[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .lang-switch button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    h1 {
+      font-size: 28px;
+      line-height: 1.3;
+      margin: 0 0 8px;
+    }
+    h2 {
+      font-size: 20px;
+      line-height: 1.4;
+      margin: 30px 0 10px;
+      padding-top: 6px;
+    }
+    p, ul { margin: 10px 0; }
+    ul { padding-left: 22px; }
+    li + li { margin-top: 6px; }
+    .meta {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin: 0 0 18px;
+    }
+    .summary {
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      margin: 16px 0 24px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--code-bg);
+    }
+    a { color: var(--accent); }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      text-align: left;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: 0; }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-req { background: var(--badge-req-bg); color: var(--badge-req-text); }
+    .badge-opt { background: var(--badge-opt-bg); color: var(--badge-opt-text); }
+    article + article {
+      margin-top: 48px;
+      padding-top: 36px;
+      border-top: 2px dashed var(--border);
+    }
+    article[hidden] { display: none; }
+    @media (max-width: 700px) {
+      main { margin: 14px; padding: 22px 18px; border-radius: 16px; }
+      h1 { font-size: 24px; }
+      h2 { font-size: 18px; }
+      th, td { padding: 10px; font-size: 14px; }
+    }
+    @media print {
+      body { background: #ffffff; color: #000000; }
+      main { margin: 0; padding: 0; border: 0; box-shadow: none; max-width: none; }
+      .lang-switch { display: none; }
+      .table-wrap, .summary { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topbar">
+      <div class="brand">JSON 工具箱 / JSON Toolbox · Chrome Extension</div>
+      <div class="lang-switch" role="group" aria-label="Language switcher">
+        <button type="button" data-lang-btn="zh" aria-pressed="true">中文</button>
+        <button type="button" data-lang-btn="en" aria-pressed="false">English</button>
+      </div>
+    </div>
+
+    <article id="lang-zh" lang="zh-CN">
+      <h1>JSON 工具箱 — 隐私政策</h1>
+      <p class="meta">适用版本：1.2.9（及后续同权限边界版本）　｜　最后更新：2026 年 12 月 6 日</p>
+      <p class="summary">
+        <strong>核心原则：</strong>JSON 工具箱在您的浏览器本地完成所有数据处理。开发者不接收、不收集、不上传、不出售您的 JSON 内容、本地文件、剪贴板内容或存档；扩展在安装阶段不再申请任何全站访问权限。
+      </p>
+
+      <h2>1. 本地数据处理</h2>
+      <p>
+        您主动输入、粘贴、拖放、通过文件选择器导入（包括大型 JSON 文件），或在点击扩展图标 / 授权开启自动接收后导入的顶层 JSON 文档，仅在您的浏览器本地用于编辑、格式化、智能修复、压缩、语法校验、精准排序、字段脱敏、格式转换（YAML / TOML / XML / Go / TypeScript / Cookie 文本）和 Diff 对比。所有计算（含 Web Worker）均随扩展本地运行，不依赖后端服务，也无需注册账号。
+      </p>
+
+      <h2>2. 扩展权限说明</h2>
+      <p>本扩展遵循最小权限原则，仅在 Manifest 中声明以下能力：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>权限 / 字段</th>
+              <th>类型</th>
+              <th>用途与边界说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>storage</code></td>
+              <td><span class="badge badge-req">必需</span></td>
+              <td>保存 JSON 响应自动接收开关、短期协调状态，以及完全保存在本地的评价邀请计数与冷却状态。</td>
+            </tr>
+            <tr>
+              <td><code>activeTab</code></td>
+              <td><span class="badge badge-req">必需</span></td>
+              <td>仅在您主动点击浏览器工具栏中的扩展图标时，临时读取当前标签页中的顶层 JSON 文档并导入编辑器。</td>
+            </tr>
+            <tr>
+              <td><code>scripting</code></td>
+              <td><span class="badge badge-req">必需</span></td>
+              <td>用于在点击图标时提取当前 JSON 文档，以及仅在您手动开启自动接收并授权网站权限后运行轻量的顶层 JSON 文档探测脚本。</td>
+            </tr>
+            <tr>
+              <td><code>optional_host_permissions</code><br>(<code>http://*/*</code>, <code>https://*/*</code>)</td>
+              <td><span class="badge badge-opt">可选（默认未启用）</span></td>
+              <td><strong>安装时不申请任何全站权限。</strong>仅当您在「设置 → 通用设置」中主动开启「自动接收 JSON 响应」时，才会由浏览器弹窗征求您的按需授权；未开启时不会注册网站探测。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 本地存储与恢复</h2>
+      <ul>
+        <li><code>localStorage</code>：保存界面语言、五套主题与明暗外观设置、编辑器与格式化选项、已保存的数据脱敏规则及引导偏好。</li>
+        <li><code>IndexedDB</code>：
+          <ul>
+            <li>保存本地存档、Diff 草稿和扩展标签页管理记录。</li>
+            <li>使用独立数据库分别临时保存「JSON 修复对比快照」与「数据脱敏对比快照」（单条记录有效期为 24 小时，在后续写入时自动清理过期记录）。</li>
+            <li>使用独立数据库临时保存待导入的 JSON 响应正文及来源地址：票据有效期为 30 分钟（上传中票据为 5 分钟）；编辑器确认导入后立即删除正文，过期记录在后续使用或后台同步时清理；来源 URL 查询参数可能包含敏感信息，仅用于“返回响应页面”，界面展示时会隐藏查询参数。</li>
+          </ul>
+        </li>
+        <li><code>chrome.storage.local</code> 与 <code>chrome.storage.session</code>：保存 JSON 响应自动接收开关与短期协调状态，以及本地评价邀请状态（首次记录日期、有效使用次数、最多三个使用日、最近计数时间、有限随机去重标识、展示次数、冷却时间和您的选择）。评价邀请状态<strong>绝不保存</strong> JSON 内容、字段名、文件名或来源 URL。</li>
+        <li><code>sessionStorage</code> 与 <code>BroadcastChannel</code>：<code>sessionStorage</code> 保存临时标签页标识及单标签页隔离的脱敏草稿；<code>BroadcastChannel</code> 仅用于在浏览器内部协调同一扩展的不同标签页，不向互联网发送任何信息。</li>
+      </ul>
+      <p>以上数据全部保存在您当前浏览器的本地扩展存储空间中，扩展与原网页版存储空间相互独立，不会自动同步至开发者或第三方服务器。</p>
+
+      <h2>4. 文件、剪贴板与下载</h2>
+      <p>文件读取仅由您主动选择或拖放文件触发；复制、粘贴与双击复制字符串等操作仅在您主动交互时访问剪贴板；导出结果由您主动触发浏览器下载。本扩展不会在后台监控剪贴板，也不会扫描您设备上的其他文件。</p>
+
+      <h2>5. 网络、浏览活动与评价邀请</h2>
+      <p>
+        编辑器、转换模块、修复引擎和 Worker 均已完整打包在扩展本地，内容安全策略将 <code>connect-src</code> 严格限制为 <code>'self'</code>（扩展自身）。本扩展不包含广告、统计分析（Analytics）、用户行为追踪或任何远程执行代码。
+      </p>
+      <p>
+        <strong>JSON 响应自动接收默认关闭。</strong>仅在您手动开启并授权 <code>optional_host_permissions</code> 后，扩展才会在普通 HTTP/HTTPS 页面的顶层 JSON 响应文档上运行轻量探测；普通网页不会自动接管，扩展绝不监控网页的 <code>fetch</code> / <code>XHR</code> 请求，不读取浏览历史或浏览器 Cookie，也不会为导入而二次请求原接口。受限页面（如浏览器内部页、应用商店页）与未授权的隐身窗口仍受浏览器安全限制。工具中的“Cookie 转换”仅解析您手动输入的文本，不访问浏览器 Cookie。
+      </p>
+      <p>
+        本地评价邀请完全依据本地使用计数与空闲状态在合适时机展示；仅当您主动点击“去评价”时，才会新开 Chrome 应用商店页面。点击关闭或“不再提示”不会影响任何工具功能。
+      </p>
+
+      <h2>6. 数据删除、权限管理与您的控制权</h2>
+      <ul>
+        <li>您可以在编辑器内清空当前内容、删除本地存档、删除已保存的脱敏规则或恢复默认设置。</li>
+        <li>在通用设置中关闭「自动接收 JSON 响应」会立即停止网页 JSON 探测；关闭操作不会自动撤销此前授予的浏览器权限，您可随时前往浏览器扩展管理页（<code>chrome://extensions</code> → 详情 → 网站访问权限）撤销已授予的 HTTP/HTTPS 可选权限。</li>
+        <li>通过浏览器设置清除扩展存储数据或卸载本扩展，将移除全部本地保存的设置、存档与缓存记录。重要数据请提前通过“下载”导出备份。</li>
+      </ul>
+
+      <h2>7. 数据共享与用途限制</h2>
+      <p>
+        开发者无法访问您的任何本地数据，也不会向第三方出售、出租、共享或用于广告投放、用户画像、信用评估及借贷等任何无关用途。本扩展对用户数据的处理严格遵守 Chrome 应用商店《用户数据政策》，仅限于实现扩展声明的单一用途（本地 JSON 处理、响应导入与本地状态保存）。
+      </p>
+
+      <h2>8. 联系方式与政策更新</h2>
+      <p>
+        如有隐私或安全疑问，请联系：<a href="mailto:bing.devsec@gmail.com">bing.devsec@gmail.com</a>。如后续版本的数据处理或权限边界发生变化，我们会同步更新本隐私政策、商店披露信息及对应版本说明。
+      </p>
+    </article>
+
+    <article id="lang-en" lang="en">
+      <h1>JSON Toolbox — Privacy Policy</h1>
+      <p class="meta">Applies to Version: 1.2.9 (and subsequent releases within the same permission boundary)　|　Last updated: December 6, 2026</p>
+      <p class="summary">
+        <strong>Summary:</strong> JSON Toolbox processes all data locally inside your browser. The developer never receives, collects, uploads, or sells your JSON payloads, local files, clipboard contents, or saved archives. No broad website permissions are requested upon installation.
+      </p>
+
+      <h2>1. Local Data Processing</h2>
+      <p>
+        Text and files you type, paste, drag and drop, select from disk (including large JSON files), or import from a top-level JSON document after clicking the toolbar icon or enabling capture are processed strictly inside your browser for editing, formatting, smart repair, minification, validation, sorting, data masking, format conversion (YAML / TOML / XML / Go / TypeScript / Cookie text), and side-by-side Diff comparison. All scripts and Web Workers are bundled with the extension; no account, backend server, or remote code is used.
+      </p>
+
+      <h2>2. Extension Permissions</h2>
+      <p>This extension follows the principle of least privilege and declares only the capabilities below:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Permission / Field</th>
+              <th>Type</th>
+              <th>Purpose &amp; Scope</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>storage</code></td>
+              <td><span class="badge badge-req">Required</span></td>
+              <td>Stores the JSON response capture toggle, short-lived tab coordination state, and strictly local review-prompt counters and cooldown preferences.</td>
+            </tr>
+            <tr>
+              <td><code>activeTab</code></td>
+              <td><span class="badge badge-req">Required</span></td>
+              <td>Grants temporary access only to the active tab's top-level JSON document when you explicitly click the extension icon.</td>
+            </tr>
+            <tr>
+              <td><code>scripting</code></td>
+              <td><span class="badge badge-req">Required</span></td>
+              <td>Extracts the current top-level JSON document upon toolbar click, and runs lightweight top-level JSON detection only if you opt in to auto-capture and grant site permission.</td>
+            </tr>
+            <tr>
+              <td><code>optional_host_permissions</code><br>(<code>http://*/*</code>, <code>https://*/*</code>)</td>
+              <td><span class="badge badge-opt">Optional (Off by Default)</span></td>
+              <td><strong>Not requested at install time.</strong> Only requested via a Chrome permission prompt if you manually enable automatic JSON response capture in Settings &rarr; General.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. Local Storage &amp; Recovery</h2>
+      <ul>
+        <li><code>localStorage</code>: Stores interface language, theme and light/dark appearance settings, editor and formatter preferences, saved masking rules, and first-use guide preferences.</li>
+        <li><code>IndexedDB</code>:
+          <ul>
+            <li>Stores local JSON archives, Diff drafts, and extension workspace tab records.</li>
+            <li>Maintains separate databases for temporary JSON repair comparison snapshots and masking comparison snapshots (24-hour TTL; expired records are purged automatically on subsequent writes).</li>
+            <li>Maintains a separate temporary database for pending captured JSON response bodies and source URLs (30-minute ticket TTL; 5-minute in-flight transfer TTL). Captured bodies are deleted as soon as the editor confirms import, and expired records are cleaned up on subsequent use or background sync. Source query parameters are used solely for "Return to response page" and are hidden in UI display.</li>
+          </ul>
+        </li>
+        <li><code>chrome.storage.local</code> &amp; <code>chrome.storage.session</code>: Stores the response capture switch, short-lived coordination flags, and local review-prompt metadata (first recorded date, valid usage count, up to three active days, last count timestamp, bounded random deduplication IDs, display count, cooldown timestamp, and user choice). Review-prompt state <strong>never stores</strong> JSON contents, keys, filenames, or URLs.</li>
+        <li><code>sessionStorage</code> &amp; <code>BroadcastChannel</code>: <code>sessionStorage</code> holds ephemeral tab identifiers and per-tab isolated masking drafts; <code>BroadcastChannel</code> coordinates extension tabs locally within the browser and never sends data over the network.</li>
+      </ul>
+      <p>All data stays in your local browser profile. Extension storage is completely separate from the web version and is never synced to the developer or third-party servers.</p>
+
+      <h2>4. Files, Clipboard &amp; Downloads</h2>
+      <p>File access occurs only when you open or drop a file. Clipboard reads/writes occur only upon explicit actions such as paste, copy, or double-clicking a value to copy. Exports happen only when you initiate a download. The extension never monitors your clipboard in the background or scans other files on your device.</p>
+
+      <h2>5. Network, Browsing Activity &amp; Review Prompt</h2>
+      <p>
+        The editor, converters, repair engine, and Web Workers are fully bundled offline. The Content Security Policy restricts <code>connect-src</code> to <code>'self'</code>. There are no ads, analytics, telemetry, user tracking, or remotely hosted scripts.
+      </p>
+      <p>
+        <strong>Automatic JSON response capture is disabled by default.</strong> Only after you manually enable it and grant <code>optional_host_permissions</code> does the extension perform lightweight detection on top-level HTTP/HTTPS JSON documents. Regular web pages are left untouched; the extension never intercepts general <code>fetch</code> / <code>XHR</code> traffic, never reads browsing history or browser cookies, and never re-fetches source API endpoints. Restricted browser pages and unpermitted Incognito windows remain blocked by the browser. The "Cookie conversion" tool only parses text you manually paste.
+      </p>
+      <p>
+        The optional review prompt relies strictly on local usage counters and opens the Chrome Web Store page only if you explicitly click to leave a review. Dismissing or disabling it never affects any feature.
+      </p>
+
+      <h2>6. Data Deletion, Permission Control &amp; Your Choices</h2>
+      <ul>
+        <li>You can clear the editor, delete saved archives or masking rules, and reset preferences directly inside the extension.</li>
+        <li>Disabling automatic JSON capture in Settings &rarr; General stops detection immediately. Turning the toggle off does not automatically revoke previously granted host permissions; you can revoke HTTP/HTTPS optional permissions anytime in <code>chrome://extensions</code> &rarr; Details &rarr; Site access.</li>
+        <li>Clearing extension storage or uninstalling the extension removes all locally stored settings, drafts, and archives. Please download important data beforehand.</li>
+      </ul>
+
+      <h2>7. Data Sharing &amp; Limited Use</h2>
+      <p>
+        The developer has no access to your local data and never sells, rents, shares, or transfers user data for advertising, profiling, creditworthiness, or any purpose unrelated to the extension's single purpose. All handling complies with the Chrome Web Store User Data Policy.
+      </p>
+
+      <h2>8. Contact &amp; Policy Updates</h2>
+      <p>
+        If you have privacy or security questions, please contact <a href="mailto:bing.devsec@gmail.com">bing.devsec@gmail.com</a>. If data handling or permissions change in a future release, this policy, store disclosures, and release notes will be updated accordingly.
+      </p>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      var zhEl = document.getElementById('lang-zh');
+      var enEl = document.getElementById('lang-en');
+      var buttons = document.querySelectorAll('[data-lang-btn]');
+      if (!zhEl || !enEl || !buttons.length) return;
+
+      function applyLang(lang) {
+        var useEn = lang === 'en';
+        zhEl.hidden = useEn;
+        enEl.hidden = !useEn;
+        document.documentElement.lang = useEn ? 'en' : 'zh-CN';
+        document.title = useEn
+          ? 'JSON Toolbox — Privacy Policy'
+          : 'JSON 工具箱 — 隐私政策';
+        for (var i = 0; i < buttons.length; i++) {
+          var btn = buttons[i];
+          var active = btn.getAttribute('data-lang-btn') === (useEn ? 'en' : 'zh');
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var queryLang = (params.get('lang') || '').toLowerCase();
+      var initial = queryLang === 'en'
+        ? 'en'
+        : queryLang === 'zh' || queryLang === 'zh-cn'
+          ? 'zh'
+          : /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+
+      applyLang(initial);
+
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener('click', function () {
+          applyLang(this.getAttribute('data-lang-btn'));
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
