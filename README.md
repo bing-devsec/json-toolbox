@@ -1,6 +1,6 @@
 # JSON 工具箱浏览器插件
 
-独立的 Vue 3 + TypeScript + Vite 项目，使用 Chrome Manifest V3。普通页面点击插件图标会打开完整的 JSON 编辑器；在 JSON 响应文档上点击则可将当前原文导入同一个标签页。默认自动接收浏览器允许访问的 HTTP/HTTPS JSON 响应，可在通用设置中随时关闭。
+独立的 Vue 3 + TypeScript + Vite 项目，使用 Chrome Manifest V3，支持中英文界面与商店元数据（`_locales`）。普通页面点击插件图标会打开完整的 JSON 编辑器；在 JSON 响应文档上点击则可将当前原文导入同一个标签页。HTTP/HTTPS JSON 响应自动接收默认关闭，通过 `optional_host_permissions` 按需授权，可在通用设置中随时开启或关闭。
 
 完整打包、安装和更新步骤见 [打包与安装说明](./打包与安装说明.md)。与原网站源码的逐文件对照见 [源码对照说明](./源码对照说明.md)。
 
@@ -21,14 +21,15 @@
 - JSON 排序、字段排序、数据脱敏与 Diff 对比。
 - YAML、TOML、XML、Go、TypeScript 和 Cookie 转换。
 - 本地文件导入、拖放、复制、结果下载。
-- 插件专属 JSON 响应接收：默认开启，全 HTTP/HTTPS 站点在安装/升级时由浏览器统一确认访问；通用设置中可关闭，也支持点击图标主动导入当前 JSON 文档。
-- 本地存档、设置、明暗主题、中英文切换、大文件折叠和层级分析。
+- 插件专属 JSON 响应接收：默认关闭，通过 `optional_host_permissions` 在安装时不申请全站权限；在通用设置中开启时再由浏览器按需弹窗授权 HTTP/HTTPS 站点，平时也支持点击插件图标通过 `activeTab` 主动导入当前 JSON 文档。
+- 编辑器右键菜单：支持格式化、压缩、JSONPath 复制、按 Key 提取 Value、精准排序与 Diff 对比等高频操作。
+- 本地存档、设置、五套主题（默认 / 专业 IDE / 柔光玻璃 / 新粗野 / 温润纸感）与明暗切换、中英文界面及 `_locales` 双语商店元数据、大文件（最高 100 MB / 200 万行级）折叠和层级分析。
 
 ## 已移除的功能和依赖
 
 URL 获取、cURL、客户端证书请求、分享、我的分享和问题反馈已从入口、弹窗、设置和处理代码中移除。原博客的全屏／退出全屏按钮、默认全屏设置及相关状态和样式也已删除；普通编辑和 Diff 均直接使用整个工具标签页。项目不包含博客页面、SEO、Nuxt、Nitro、服务端 API、指纹采集或 WASM 分享鉴权。
 
-编辑器和所有脚本随插件提供，数据处理不依赖后端。JSON 响应接收默认开启；网站访问在安装/升级时按浏览器规则统一确认，插件仅在浏览器允许的 HTTP/HTTPS 范围运行轻量探测，只接收顶层 JSON 文档。主动点击图标可通过 activeTab 临时读取当前 JSON 页面。不会监控所有 fetch/XHR，不读取浏览历史或浏览器 Cookie，也不会再次请求接口或上传正文；内容安全策略的 connect-src 仍限于插件自身。
+编辑器和所有脚本随插件提供，数据处理不依赖后端。安装时仅声明 `storage`、`scripting`、`activeTab` 权限，不再触发全站访问警告；JSON 响应自动接收默认关闭，仅在用户于通用设置中手动开启时通过 `optional_host_permissions` 按需请求 HTTP/HTTPS 站点权限，且只在顶层 JSON 文档运行轻量探测。未开启自动接收时，主动点击图标仍可通过 `activeTab` 临时读取当前 JSON 页面。不会监控所有 fetch/XHR，不读取浏览历史或浏览器 Cookie，也不会再次请求接口或上传正文；内容安全策略的 `connect-src` 仍限于插件自身。
 
 设置与存档沿用原工具的 localStorage / IndexedDB 实现，按工具标签页管理。插件与原网站的存储空间相互独立，原网站中的数据不会自动迁入；需要手动导出并导入。卸载插件会清除其本地数据。
 
@@ -51,7 +52,7 @@ npm run package
 npm run verify-package
 ```
 
-`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.8.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
+`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.9.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
 
 ### 设置面板滚动条回归
 
@@ -97,12 +98,14 @@ npm run typecheck
 
 ```text
 public/
-  manifest.json             扩展配置与内容安全策略
-  background.js             点击图标打开工具标签页
+  manifest.json             扩展配置、可选网站权限与内容安全策略
+  background.js             点击图标打开工具标签页与 JSON 响应捕获协调
+  _locales/                 Chrome 应用商店中英双语元数据（en / zh_CN）
   icons/                    插件图标
 src/
   App.vue                   独立入口和语言状态
   components/              编辑器、弹窗、本地处理逻辑与 Worker
+  themes/                   五套主题元数据、按需调色板与样式注册
   utils/jsonToolMessage.ts  消息提示
 scripts/
   vite/monaco-large-folding.mjs  原工具的大文件折叠补丁
@@ -267,3 +270,10 @@ tests/                     核心功能、修复、折叠、编辑性能和设�
 - 重构并升级数据脱敏功能：拆分脱敏引擎、Worker 异步执行（200KB 以上防阻塞）、独立路径语法说明弹窗与已保存规则管理弹窗，修复数组交集、高精度数值与元素删除等边界问题；支持规则拖动与键盘 ↑/↓ 调整优先级、`sessionStorage` 单标签页草稿隔离及重置按钮。
 - 同步 OverlayScrollbars 滚动条兼容方案、修复柔光玻璃主题弹窗开关瞬间 Backdrop Root 闪烁，并在 `<head>` 首行与构建入口锁定 `@layer` 级联顺序，配合测试守卫防止 CSS 竞态。
 - 生成独立 `release/json-tool-extension-1.2.8.zip` 安装包、构建记录及 SHA-256 文件；完整保留 1.2.7 及更早历史安装包与现有扩展权限边界。
+
+## 2026-12-06：1.2.9 双语商店元数据、按需网站权限与启动性能优化
+
+- 新增 `public/_locales/en/messages.json` 与 `public/_locales/zh_CN/messages.json`，在 `manifest.json` 启用 `default_locale: "en"` 及 `__MSG_extName__` / `__MSG_extDescription__` / `__MSG_actionTitle__`，实现 Chrome 应用商店中英双语展示与关键词覆盖，并补充 `tests/extensionLocales.test.mjs`。
+- 将 HTTP/HTTPS `host_permissions` 迁移为 `optional_host_permissions`，新装扩展不再触发「读取和更改所有网站数据」高危警告；网页 JSON 响应自动捕获默认关闭，仅在用户于「设置 → 通用设置」开启时按需弹窗申请授权（关闭不自动撤销），同步更新 `scripts/check-local-only.mjs` 及捕获开关与设置回归测试。
+- 同步 Web 端首屏启动与运行时性能优化：拆分 `JetBrainsMono-Regular` 为 `latin` / `ext` 子集字体；引入主题懒加载注册表与调色板拆分（`src/themes/lazyRegistry.ts`、`metadata.ts`、`*/palette.ts`）；按需加载 Monaco 编辑器运行时、Diff 模式、右键菜单及首次使用引导运行时（`src/components/utils/walkthrough/runtime.ts`）；优化 `OverlayScrollbars` 空闲启动与弹窗可见即挂载策略（`tests/overlayScrollbarStartup.test.mjs`）；完善 IndexedDB 与快照/草稿并发健壮性。
+- `.gitignore` 忽略本地商店宣传素材目录 `store-assets/`；生成独立 `release/json-tool-extension-1.2.9.zip` 安装包、构建记录及 SHA-256 文件，完整保留 `1.2.8` 及全部历史安装包。
