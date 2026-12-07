@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "JSON 工具箱 - JSON格式化、修复、差异对比、脱敏与YAML/TS/Go转换",
+    "message": "JSON 工具箱 - 本地离线格式化、解析与对比",
     "description": "在 Chrome 应用商店与浏览器中显示的扩展名称。"
   },
   "extDescription": {

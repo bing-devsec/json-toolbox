@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "JSON Toolbox - Format, Repair, Diff, Mask & Convert (YAML/TS/Go)",
+    "message": "JSON Toolbox - Offline Formatter, Viewer & Diff",
     "description": "Extension name shown in the Chrome Web Store and browser UI."
   },
   "extDescription": {

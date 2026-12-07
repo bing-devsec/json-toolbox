@@ -52,7 +52,7 @@ npm run package
 npm run verify-package
 ```
 
-`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.9.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
+`build` 依次进行类型检查、生产构建和本地模式检查。`package` 生成 `release/json-tool-extension-1.2.10.zip`，可用于分发或提交扩展商店；商店上架资料见 [商店发布资料](./store/商店发布资料.md)。每次打包会生成源码指纹与 ZIP 校验记录，上传前用 `npm run verify-package` 确认安装包对应当前源码。
 
 ### 设置面板滚动条回归
 
@@ -277,3 +277,8 @@ tests/                     核心功能、修复、折叠、编辑性能和设�
 - 将 HTTP/HTTPS `host_permissions` 迁移为 `optional_host_permissions`，新装扩展不再触发「读取和更改所有网站数据」高危警告；网页 JSON 响应自动捕获默认关闭，仅在用户于「设置 → 通用设置」开启时按需弹窗申请授权（关闭不自动撤销），同步更新 `scripts/check-local-only.mjs` 及捕获开关与设置回归测试。
 - 同步 Web 端首屏启动与运行时性能优化：拆分 `JetBrainsMono-Regular` 为 `latin` / `ext` 子集字体；引入主题懒加载注册表与调色板拆分（`src/themes/lazyRegistry.ts`、`metadata.ts`、`*/palette.ts`）；按需加载 Monaco 编辑器运行时、Diff 模式、右键菜单及首次使用引导运行时（`src/components/utils/walkthrough/runtime.ts`）；优化 `OverlayScrollbars` 空闲启动与弹窗可见即挂载策略（`tests/overlayScrollbarStartup.test.mjs`）；完善 IndexedDB 与快照/草稿并发健壮性。
 - `.gitignore` 忽略本地商店宣传素材目录 `store-assets/`；生成独立 `release/json-tool-extension-1.2.9.zip` 安装包、构建记录及 SHA-256 文件，完整保留 `1.2.8` 及全部历史安装包。
+
+## 2026-12-07：1.2.10 精炼双语商店标题
+
+- 优化 Chrome 应用商店中英双语扩展名称（`public/_locales/zh_CN/messages.json` 改为「JSON 工具箱 - 本地离线格式化、解析与对比」，`public/_locales/en/messages.json` 改为「JSON Toolbox - Offline Formatter, Viewer & Diff」），聚焦「本地离线 / 格式化 / 解析 / 对比」高频核心词并消除格式罗列感。
+- 版本号递增至 `1.2.10`，生成独立 `release/json-tool-extension-1.2.10.zip` 安装包、构建记录及 SHA-256 文件，完整保留 `1.2.9` 及全部历史安装包与现有权限边界。
