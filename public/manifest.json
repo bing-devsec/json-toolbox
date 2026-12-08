@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "en",
   "name": "__MSG_extName__",
-  "version": "1.2.10",
+  "version": "1.2.11",
   "homepage_url": "https://github.com/bing-devsec/json-toolbox",
   "description": "__MSG_extDescription__",
   "minimum_chrome_version": "120",

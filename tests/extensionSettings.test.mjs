@@ -137,3 +137,49 @@ test('all interface styles persist independently of color mode and processing pr
         });
     }
 });
+
+test('corrupted indentSize, boolean, sort, and buttonVisibility settings fall back safely without admitting web-only keys', async () => {
+    await withSettings({
+        indentSize: -1,
+        sortMethod: 'unknown',
+        sortOrder: 'random',
+        arrayNewLine: 'false',
+        encodingMode: 1,
+        repairOnFormat: 'yes',
+        wordWrap: 'no',
+        stickyScroll: 0,
+        enableDiagnostics: 'true',
+        diffSortArrays: 'yes',
+        isFullscreen: true,
+        defaultFullscreen: true,
+        buttonVisibility: { compress: 'false', diff: false, share: true },
+    }, async (settings, values) => {
+        assert.equal(settings.indentSize.value, 4);
+        assert.equal(settings.sortMethod.value, 'dictionary');
+        assert.equal(settings.sortOrder.value, 'asc');
+        assert.equal(settings.arrayNewLine.value, true);
+        assert.equal(settings.encodingMode.value, false);
+        assert.equal(settings.repairOnFormat.value, false);
+        assert.equal(settings.wordWrap.value, true);
+        assert.equal(settings.stickyScroll.value, false);
+        assert.equal(settings.enableDiagnostics.value, true);
+        assert.equal(settings.diffSortArrays.value, false);
+        assert.equal(settings.buttonVisibility.value.compress, true);
+        assert.equal(settings.buttonVisibility.value.diff, false);
+        assert.equal(Object.hasOwn(settings.buttonVisibility.value, 'share'), false);
+        settings.markInitialized();
+        settings.saveSettings();
+        const persisted = JSON.parse(values.get('json-tool-settings'));
+        assert.equal(persisted.indentSize, 4);
+        assert.equal(persisted.arrayNewLine, true);
+        assert.equal(persisted.encodingMode, false);
+        assert.equal(Object.hasOwn(persisted, 'isFullscreen'), false);
+        assert.equal(Object.hasOwn(persisted, 'defaultFullscreen'), false);
+        assert.equal(Object.hasOwn(persisted.buttonVisibility, 'share'), false);
+    });
+    for (const invalidIndent of [0, 16, 1.5, '4', null]) {
+        await withSettings({ indentSize: invalidIndent }, async settings => {
+            assert.equal(settings.indentSize.value, 4);
+        });
+    }
+});

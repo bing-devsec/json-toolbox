@@ -117,3 +117,25 @@ test('Workbench full-selection status avoids text extraction and Blob, including
         assert.equal(snapshots, 3);
     } finally { model.dispose(); }
 });
+
+test('large single chunks and boundary code points match Blob without slicing or TextEncoder', () => {
+    const boundaries = '\u0000\u007f\u0080\u07ff\u0800\ud7ff\ud800\udbff\udc00\udfff\ue000\uffff';
+    assert.equal(count(chunkModel([boundaries])), new Blob([boundaries]).size);
+    for (const chunks of [['\ud800', '\ud800', '\udc00'], ['\ud800', '', '\udc00'], ['\ud800', 'a']]) {
+        assert.equal(count(chunkModel(chunks)), new Blob([chunks.join('')]).size, JSON.stringify(chunks));
+    }
+
+    const largeChunk = `${'{"k":"é中😀"},'.repeat(250_000)}\ud800\udbff\udc00\udfff`;
+    const originalSlice = String.prototype.slice;
+    const originalTextEncoder = globalThis.TextEncoder;
+    String.prototype.slice = () => assert.fail('UTF-8 byte count must not slice large chunks');
+    globalThis.TextEncoder = class {
+        constructor() { assert.fail('UTF-8 byte count must not invoke TextEncoder'); }
+    };
+    try {
+        assert.equal(count(chunkModel([largeChunk])), new Blob([largeChunk]).size);
+    } finally {
+        String.prototype.slice = originalSlice;
+        globalThis.TextEncoder = originalTextEncoder;
+    }
+});

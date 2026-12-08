@@ -745,16 +745,18 @@ const transferToInput = (e: MouseEvent) => {
     // 阻止事件冒泡，防止触发分割线的拖动
     e.stopPropagation();
     const sequence = ++transferRequestSequence;
+    const LARGE_TRANSFER_CHAR_THRESHOLD = 8 * 1024 * 1024;
 
     try {
         const sourceEditor = runtime.outputEditor, targetEditor = runtime.inputEditor;
         if (!sourceEditor || !targetEditor) return;
-        const outputContent = sourceEditor.getValue();
+        let outputContent = sourceEditor.getValue();
         if (!outputContent.trim()) {
             showMessageWarning(settingsTxt.value.msgTransferOutputEmpty);
             return;
         }
 
+        const releaseOutputBeforeWrite = outputContent.length > LARGE_TRANSFER_CHAR_THRESHOLD;
         const sourceIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
         const previousInputModel = targetEditor.getModel();
         const previousInputVersion = previousInputModel?.getVersionId();
@@ -783,12 +785,38 @@ const transferToInput = (e: MouseEvent) => {
             || runtime.inputEditor !== targetEditor || targetEditor.getModel() !== previousInputModel
             || previousInputModel?.getVersionId() !== previousInputVersion || isTabPageClosing.value) return;
 
+        if (releaseOutputBeforeWrite) {
+            outputContent = '';
+            clearOutputFoldingInfo();
+            setOutputEditorValue('', 'json', true);
+        }
+
+        const restoreLargeOutput = () => {
+            if (releaseOutputBeforeWrite && runtime.outputEditor === sourceEditor && !isTabPageClosing.value) {
+                setOutputEditorValue(
+                    formattedContent,
+                    outputType.value === 'json' ? 'json' : 'text',
+                    outputType.value === 'json',
+                );
+            }
+        };
+
         let transferredModel: monaco.editor.ITextModel | null = null;
         let transferredVersion = -1;
-        if (!setInputEditorValue(formattedContent, targetInputLanguage, (model, version) => {
-            transferredModel = model;
-            transferredVersion = version;
-        })) return;
+        let inputWritten = false;
+        try {
+            inputWritten = setInputEditorValue(formattedContent, targetInputLanguage, (model, version) => {
+                transferredModel = model;
+                transferredVersion = version;
+            });
+        } catch (writeError) {
+            restoreLargeOutput();
+            throw writeError;
+        }
+        if (!inputWritten) {
+            restoreLargeOutput();
+            return;
+        }
         // Native setValue increments once; the prepared-small-model branch starts at version 1.
         // Reject synchronous content listeners that changed/replaced this transfer's text.
         const isCurrent = () => sequence === transferRequestSequence && !isTabPageClosing.value && !runtime.normalEditorsDisposed
@@ -797,6 +825,7 @@ const transferToInput = (e: MouseEvent) => {
                 && transferredModel.getVersionId() === transferredVersion) && inputContentLanguage.value === targetInputLanguage;
         if (!isCurrent()) return;
         syncEditorDisplayOptions(targetEditor, targetInputLanguage, targetIndentSize, formattedContent);
+        formattedContent = '';
         if (!isCurrent()) return;
         const restored = viewState && restoreTransferFolding(targetEditor, foldingSnapshot, viewState, unchangedText, isCurrent);
         if (viewState && !restored) {
@@ -809,10 +838,10 @@ const transferToInput = (e: MouseEvent) => {
                 });
             });
         }
-        if (!isCurrent() || !sourceIsCurrent()) return;
+        if (!isCurrent() || (!releaseOutputBeforeWrite && !sourceIsCurrent())) return;
 
         // 清空预览区域
-        if (runtime.outputEditor === sourceEditor) {
+        if (!releaseOutputBeforeWrite && runtime.outputEditor === sourceEditor) {
             clearOutputFoldingInfo();
             setOutputEditorValue('', 'json', true);
         }

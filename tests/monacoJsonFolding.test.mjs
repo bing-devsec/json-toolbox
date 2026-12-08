@@ -182,3 +182,25 @@ test('guarded folding transform changes only its adapter after the existing chec
     const config = readFileSync(process.cwd() + '/vite.config.ts', 'utf8');
     assert.match(config, /monacoJsonModeTypesPlugin\(\), monacoJsonDiagnosticsPlugin\(\), monacoJsonFoldingPlugin\(\)/);
 });
+
+test('large JSON models skip worker folding without contacting the language worker', async () => {
+    const s = setup();
+    s.model.getValueLength = () => 8388609;
+    s.model.getLineCount = () => 10;
+    assert.equal(await s.request(), undefined);
+    assert.equal(s.acquisitions.length, 0);
+
+    s.model.getValueLength = () => 100;
+    s.model.getLineCount = () => 300001;
+    assert.equal(await s.request(), undefined);
+    assert.equal(s.acquisitions.length, 0);
+
+    s.model.getValueLength = () => 8388608;
+    s.model.getLineCount = () => 300000;
+    const promise = s.request();
+    assert.equal(s.acquisitions.length, 1);
+    s.acquisitions[0].resolve(s.proxy);
+    await tick();
+    s.calls[0].resolve([{ startLine: 0, endLine: 2 }]);
+    assert.deepEqual(await promise, [{ start: 1, end: 3 }]);
+});

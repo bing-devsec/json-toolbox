@@ -110,10 +110,19 @@ var DiagnosticsAdapter = class {
     this._disposables.forEach(d => d && d.dispose());
     this._disposables.length = 0;
   }
+  _isLargeModel(model) {
+    return (typeof model.getValueLength === 'function' && model.getValueLength() > 8388608)
+      || (typeof model.getLineCount === 'function' && model.getLineCount() > 300000);
+  }
   _request(state) {
     if (this._disposed || !state.model) return;
     state.pending = null;
     const model = state.model;
+    if (this._isLargeModel(model)) {
+      state.revision++;
+      monaco_editor_core_exports.editor.setModelMarkers(model, this._languageId, []);
+      return;
+    }
     const job = { model, revision: state.revision, version: model.getVersionId(), acquisition: ++state.acquisition, worker: null };
     const isLatestAcquisition = () => this._isCurrent(state, job) && state.acquisition === job.acquisition;
     // Acquire on each debounced request, even if validation is busy. The native
@@ -133,6 +142,7 @@ var DiagnosticsAdapter = class {
   _isCurrent(state, job) {
     return !this._disposed && state.model === job.model && state.revision === job.revision
       && job.model.getVersionId() === job.version && job.model.getLanguageId() === this._languageId
+      && !this._isLargeModel(job.model)
       && monaco_editor_core_exports.editor.getModel(job.model.uri) === job.model;
   }
   _validate(state, job) {

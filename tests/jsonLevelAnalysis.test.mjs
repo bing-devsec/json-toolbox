@@ -235,6 +235,54 @@ test('clear, non-JSON input, cancellation and disposal stop pending work', () =>
     assert.equal(disposed.workers.length, 1); assert.equal(disposed.calls.warnings, 0); assert.equal(old.terminated, true);
 });
 
+test('selectedLevel clamps when new JSON is shallower, resets at 0, and initializes when unset', () => {
+    const f = fixture();
+    f.maxLevel.value = 15;
+    f.selectedLevel.value = 15;
+    f.change(); f.advance(800);
+    f.workers.at(-1).reply(5);
+    assert.equal(f.maxLevel.value, 5);
+    assert.equal(f.selectedLevel.value, 5);
+
+    f.change(); f.advance(800);
+    f.workers.at(-1).reply(0);
+    assert.equal(f.maxLevel.value, 0);
+    assert.equal(f.selectedLevel.value, 0);
+
+    f.change(); f.advance(800);
+    f.workers.at(-1).reply(5);
+    assert.equal(f.maxLevel.value, 5);
+    assert.equal(f.selectedLevel.value, 2);
+
+    f.selectedLevel.value = 0;
+    f.change(); f.advance(800);
+    f.workers.at(-1).reply(1);
+    assert.equal(f.maxLevel.value, 1);
+    assert.equal(f.selectedLevel.value, 1);
+});
+
+test('level analysis worker terminates immediately after delivering a matching result and respawns cleanly', () => {
+    const f = fixture();
+    f.change();
+    f.advance(800);
+    const firstWorker = f.workers[0];
+    assert.equal(firstWorker.terminated, false);
+    firstWorker.reply(99, firstWorker.messages[0].id - 1);
+    assert.equal(firstWorker.terminated, false);
+    firstWorker.reply(7);
+    assert.equal(f.maxLevel.value, 7);
+    assert.equal(firstWorker.terminated, true);
+
+    f.change();
+    f.advance(800);
+    const secondWorker = f.workers[1];
+    assert.notEqual(secondWorker, firstWorker);
+    assert.equal(secondWorker.terminated, false);
+    secondWorker.reply(9);
+    assert.equal(f.maxLevel.value, 9);
+    assert.equal(secondWorker.terminated, true);
+});
+
 const workerBundle = await bundle(`import './src/components/workers/jsonLevelAnalysis.worker';`);
 test('actual worker responds with compatible depth, original huge-file scan and parser errors', () => {
     const responses = []; const self = { postMessage: (value) => responses.push(value) };
@@ -244,4 +292,22 @@ test('actual worker responds with compatible depth, original huge-file scan and 
         assert.equal(responses.at(-1).id, id);
         if (expected === null) assert.ok(responses.at(-1).error); else assert.equal(responses.at(-1).level, expected);
     }
+});
+
+test('5000-level deep nesting is measured iteratively without stack overflow and triggers 99-level rejection', () => {
+    const deepInput = '['.repeat(5000) + '1' + ']'.repeat(5000);
+    const level99Input = '['.repeat(99) + '1' + ']'.repeat(99);
+    const level100Input = '['.repeat(100) + '1' + ']'.repeat(100);
+    assert.equal(api.calculateMaxLevel(JSON.parse(deepInput)), 5000);
+    assert.equal(api.exceedsJsonNestingLimit(level99Input, opts), false);
+    assert.equal(api.exceedsJsonNestingLimit(level100Input, opts), true);
+    assert.equal(api.exceedsJsonNestingLimit(deepInput, opts), true);
+
+    const f = fixture({ chars: deepInput.length, lines: 1, value: deepInput });
+    f.change();
+    f.advance(150);
+    assert.equal(f.calls.warnings, 1);
+    f.advance(100);
+    assert.equal(f.calls.inputClears, 1);
+    assert.equal(f.calls.outputClears, 1);
 });

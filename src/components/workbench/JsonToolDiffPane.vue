@@ -182,10 +182,12 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type Componen
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { DIFF_MODE_INJECTION_KEY, type UseDiffModeReturn } from '../composables/useDiffMode';
+import { useDiffDepthGuard } from '../composables/useDiffDepthGuard';
 import type { ComparisonKind } from './context';
 import type { SettingsTxt } from '../utils/i18n';
 import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD, getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
+import { showMessageError } from '@/utils/jsonToolMessage';
 
 const props = withDefaults(defineProps<{ settingsTxt: SettingsTxt; comparison?: boolean; comparisonKind?: ComparisonKind | null; wordWrap?: boolean; enableDiagnostics?: boolean }>(), {
     wordWrap: true,
@@ -219,6 +221,11 @@ const rightLongLineWrapRequested = ref(false);
 const scanTokens: Record<DiffSide, number> = { left: 0, right: 0 };
 const boundEditors: Record<DiffSide, monaco.editor.IStandaloneCodeEditor | null> = { left: null, right: null };
 const disposables: Array<{ dispose: () => void }> = [];
+const diffDepthGuard = useDiffDepthGuard({
+    getEditor: (side) => diffMode.getDiffSideEditor(side),
+    isDisabled: () => Boolean(props.comparison),
+    showDepthLimitError: () => showMessageError(settingsTxt.value.msgJsonLevelTooDeep),
+});
 let readyPoll: number | undefined;
 let readyPollTimeout: number | undefined;
 
@@ -328,14 +335,17 @@ const setupDiffLongLineSide = (side: DiffSide) => {
     boundEditors[side] = editor;
     disposables.push(editor.onDidChangeModelContent(() => {
         scanDiffLongLine(side);
+        diffDepthGuard.schedule(side);
         refreshDiffErrors(side);
     }));
     disposables.push(editor.onDidChangeModel(() => {
         scanDiffLongLine(side);
+        diffDepthGuard.schedule(side);
         refreshDiffErrors(side);
     }));
     disposables.push(monacoApi.editor.onDidChangeMarkers(() => refreshDiffErrors(side)));
     scanDiffLongLine(side);
+    diffDepthGuard.schedule(side);
     refreshDiffErrors(side);
     return true;
 };
@@ -405,6 +415,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     scanTokens.left++;
     scanTokens.right++;
+    diffDepthGuard.dispose();
     if (readyPoll !== undefined) window.clearInterval(readyPoll);
     if (readyPollTimeout !== undefined) window.clearTimeout(readyPollTimeout);
     disposables.forEach((disposable) => disposable.dispose());

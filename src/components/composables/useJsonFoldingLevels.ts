@@ -22,6 +22,13 @@ export const getDefaultFoldLevel = (level: number) => {
     return 0;
 };
 
+/** 根据新的最大层级同步已选折叠层级：无层级归 0；未选择时取默认层级；超出新上限时收敛到新上限。 */
+export const resolveSelectedFoldLevel = (maxLevel: number, currentSelectedLevel: number): number => {
+    if (maxLevel <= 0) return 0;
+    if (currentSelectedLevel <= 0) return getDefaultFoldLevel(maxLevel);
+    return Math.min(currentSelectedLevel, maxLevel);
+};
+
 export const getFoldingModelAsync = async (editor: monaco.editor.IStandaloneCodeEditor): Promise<any> => {
     const controller = (editor as any).getContribution?.('editor.contrib.folding');
     return controller?.getFoldingModel?.() ?? null;
@@ -65,6 +72,7 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         if (!editor) return null;
         const model = editor.getModel();
         if (!model || model.getLanguageId() !== 'json') return null;
+        if (typeof (model as any).getValueLength === 'function' && (model as any).getValueLength() === 0) return 0;
         const isCurrent = captureEditorSnapshot(() => editor);
 
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -87,6 +95,7 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
             options.maxFoldableLevel.value = null;
             return;
         }
+        options.maxFoldableLevel.value = null;
         const isCurrent = captureEditorSnapshot(options.getOutputEditor);
         const resolvedLevel = await resolveMaxFoldableLevel(outputEditor);
         if (!isCurrent() || outputEditor.getModel()?.getLanguageId() !== language) return;

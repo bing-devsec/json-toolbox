@@ -23,6 +23,14 @@ export class ChunkedStringBuilder {
 
     toString(): string {
         this.flush();
-        return this.chunks.join('');
+        if (this.chunks.length === 0) return '';
+        if (this.chunks.length === 1) {
+            const single = this.chunks[0];
+            this.chunks.length = 0;
+            return single;
+        }
+        const output = this.chunks.join('');
+        this.chunks.length = 0;
+        return output;
     }
 }

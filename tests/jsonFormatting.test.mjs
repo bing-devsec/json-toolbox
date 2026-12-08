@@ -32,8 +32,30 @@ test('numeric candidates inside strings and comments do not change JSON5 values 
       n: 1,
       tail: 40.40,
     }`;
-    assert.deepEqual(JSON.parse(format(input)), { 'id 1.2300': "text \\' 9007199254740993", n: 1, tail: 40.4 });
+    assert.deepEqual(JSON.parse(format(input)), { 'id 1.2300': "text ' 9007199254740993", n: 1, tail: 40.4 });
     assert.match(format(input), /"tail": 40\.40/);
+});
+
+test('single-quoted JSON5 strings preserve escaped apostrophes and decode \\x27 safely', () => {
+    for (const decode of [false, true]) {
+        assert.deepEqual(JSON.parse(format("{'a': 'it\\'s', 'user\\'s_name': 1}", decode)), {
+            a: "it's",
+            "user's_name": 1,
+        });
+    }
+    assert.deepEqual(JSON.parse(format(String.raw`{'a': '\xE4\xB8\xAD\'s'}`, true)), { a: "中's" });
+    assert.deepEqual(JSON.parse(format(String.raw`{'a': '\x27'}`, true)), { a: "'" });
+    assert.deepEqual(JSON.parse(format(String.raw`{'a\x27b': 1}`, true)), { "a'b": 1 });
+    assert.deepEqual(JSON.parse(format(String.raw`{'a': '\x5c\x27'}`, true)), { a: "\\'" });
+});
+
+test('unterminated block comments reject invalid inputs instead of leaking the last character', () => {
+    for (const decode of [false, true]) {
+        for (const invalid of ['{"a": 1 /* unterminated }', '{"a": 1} /* unterminated ', '{"a": 1} /* unterminated', '{"a": 1} /*/']) {
+            assert.throws(() => format(invalid, decode), /未闭合的多行注释|JSON5/);
+        }
+        assert.deepEqual(JSON.parse(format('{"a": 1} /**/', decode)), { a: 1 });
+    }
 });
 
 test('batched ordinary string spans preserve quote, slash and control escapes', () => {
@@ -195,3 +217,22 @@ for (const encodingMode of [false, true]) {
         });
     }
 }
+
+test('deeply nested arrays and objects format and compress iteratively without stack overflow', () => {
+    for (const depth of [3000, 5000]) {
+        const deepArray = '['.repeat(depth) + '1' + ']'.repeat(depth);
+        const deepObject = '{"k":'.repeat(depth) + '"v"' + '}'.repeat(depth);
+        for (const input of [deepArray, deepObject]) {
+            for (const decode of [false, true]) {
+                for (const arrayNewLine of [false, true]) {
+                    const formatter = createFormatter(decode, arrayNewLine);
+                    const parsed = formatter.parseJson5(input);
+                    const compressed = formatter.compress(parsed.data, parsed.escapeMap);
+                    const formatted = formatter.format(parsed.data, parsed.escapeMap);
+                    assert.equal(compressed, input);
+                    assert.equal(formatted.replace(/\s/g, ''), input);
+                }
+            }
+        }
+    }
+});

@@ -494,3 +494,75 @@ test('repair formatting retains negative zero after restoring a missing outer co
     assert.equal(Object.is(value.positive,0),true);
     assert.deepEqual(value.stats,{ok:true});
 });
+
+const { formatWithOptionalRepair: formatWithLegacyRepair } = await bundle('src/components/utils/repair/legacyJsonRepair.ts');
+
+test('repair with encodingMode enabled matches normal formatting for \\xHH and orphan hex bytes', async () => {
+    const decodeOpts = { ...opts, encodingMode: true };
+    const normalInput = String.raw`{"\xE4\xB8\xAD":"\xE4\xB8\xAD","a":'it\x27s'}`;
+    const brokenInput = String.raw`{"\xE4\xB8\xAD":"\xE4\xB8\xAD" "a":'it\x27s'}`;
+
+    const normal = formatJsonInput(normalInput, decodeOpts).formatted;
+    const repairedResult = await formatWithOptionalRepair(brokenInput, decodeOpts, true);
+    assert.equal(repairedResult.formatted, normal);
+    assert.deepEqual(JSON.parse(repairedResult.formatted), { 中: '中', a: "it's" });
+    assert(!repairedResult.formatted.includes('\\\\xE4'));
+
+    const orphanNormal = formatJsonInput(String.raw`{"tail":"\xE4","b":1}`, decodeOpts).formatted;
+    const orphanRepaired = await formatWithOptionalRepair(String.raw`{"tail":"\xE4" "b":1}`, decodeOpts, true);
+    assert.deepEqual(JSON.parse(orphanRepaired.formatted), JSON.parse(orphanNormal));
+    assert.deepEqual(JSON.parse(orphanRepaired.formatted), { tail: 'ä', b: 1 });
+    assert(!orphanRepaired.formatted.includes('\\\\xE4'));
+
+    const legacyResult = await formatWithLegacyRepair(String.raw`{"\xE4\xB8\xAD":"\xE4\xB8\xAD" "b":1}`, decodeOpts, true);
+    assert.deepEqual(JSON.parse(legacyResult.formatted), { 中: '中', b: 1 });
+    assert(!legacyResult.formatted.includes('\\\\xE4'));
+});
+
+const { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS } = await bundle('src/components/utils/formatWorkerClient.ts');
+const { ChunkedStringBuilder } = await bundle('src/components/utils/jsonEngine/stringBuilder.ts');
+
+test('ChunkedStringBuilder releases accumulated chunks on toString', () => {
+    const builder = new ChunkedStringBuilder();
+    assert.equal(builder.toString(), '');
+    builder.append('alpha');
+    assert.equal(builder.toString(), 'alpha');
+    assert.equal(builder.toString(), '');
+    const big = 'x'.repeat(70_000);
+    builder.append(big);
+    builder.append('-tail');
+    assert.equal(builder.toString(), big + '-tail');
+    assert.equal(builder.toString(), '');
+});
+
+test('startFormatTask transfers UTF-8 ArrayBuffer above threshold and keeps small payloads as strings', async () => {
+    const posted = [];
+    const bigInput = '[' + '1,'.repeat(FORMAT_WORKER_TRANSFERABLE_MIN_CHARS / 2) + '1]';
+    const bigOutput = '{"ok":' + '"a"'.repeat(10) + '}';
+    const worker = {
+        postMessage(payload, transfer) { posted.push({ payload, transfer }); },
+        terminate() { this.terminated = true; },
+    };
+    const task = startFormatTask(bigInput, opts, false, () => {}, () => worker);
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].payload.input, undefined);
+    assert.ok(posted[0].payload.inputBuffer instanceof ArrayBuffer);
+    assert.equal(posted[0].transfer.length, 1);
+    assert.equal(posted[0].transfer[0], posted[0].payload.inputBuffer);
+    assert.equal(new TextDecoder().decode(posted[0].payload.inputBuffer), bigInput);
+    const encodedReply = new TextEncoder().encode(bigOutput);
+    worker.onmessage({ data: { type: 'success', formattedBuffer: encodedReply.buffer } });
+    assert.deepEqual(await task.promise, { formatted: bigOutput, comparisonId: undefined });
+    assert.equal(worker.terminated, true);
+
+    const smallPosted = [];
+    const smallWorker = {
+        postMessage(payload, transfer) { smallPosted.push({ payload, transfer }); },
+        terminate() {},
+    };
+    const smallTask = startFormatTask('{"a":1}', opts, false, () => {}, () => smallWorker);
+    assert.equal(smallPosted[0].payload.input, '{"a":1}');
+    assert.equal(smallPosted[0].transfer, undefined);
+    smallWorker.onmessage({ data: { type: 'success', formatted: '{"a": 1}' } });
+    assert.deepEqual(await smallTask.promise, { formatted: '{"a": 1}', comparisonId: undefined });
+});

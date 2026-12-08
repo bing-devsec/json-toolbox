@@ -37,8 +37,9 @@ export class JsonPlusFormatter {
     }
 
     // Decoded bytes use the same escaping rules, without placeholder interpretation.
-    private escapeDecodedString(str: string): string {
-        return this.quoteString(str).slice(1, -1);
+    private escapeDecodedString(str: string, quote: string = '"'): string {
+        const escaped = this.quoteString(str).slice(1, -1);
+        return quote === "'" ? escaped.replace(/'/g, "\\'") : escaped;
     }
 
     // 将无法组成合法 UTF-8 的 JSON5 Hex 字节先占位，最终输出为合法 JSON Unicode escape。
@@ -48,7 +49,7 @@ export class JsonPlusFormatter {
         return placeholder;
     }
 
-    private flushPendingHexBytes(pendingBytes: PendingHexByte[], escapeMap: Map<string, string>): string {
+    private flushPendingHexBytes(pendingBytes: PendingHexByte[], escapeMap: Map<string, string>, quote: string = '"'): string {
         if (pendingBytes.length === 0) {
             return '';
         }
@@ -67,7 +68,7 @@ export class JsonPlusFormatter {
             const sequence = pendingBytes.slice(i, i + sequenceLength);
             const decoded = decodeUTF8Bytes(sequence.map((item) => item.value));
             if (decoded !== null) {
-                result += this.escapeDecodedString(decoded);
+                result += this.escapeDecodedString(decoded, quote);
                 i += sequenceLength;
                 continue;
             }
@@ -245,7 +246,7 @@ export class JsonPlusFormatter {
         }
 
         // 预处理字符串，处理特殊值、转义等
-        let processedInput = preprocessSpecialJsonValues(input);
+        let processedInput: string | null = preprocessSpecialJsonValues(input);
         if (needsNumberProtection) {
             processedInput = this.preprocessHighPrecisionNumbers(processedInput);
         }
@@ -259,6 +260,7 @@ export class JsonPlusFormatter {
                 if (!(error instanceof SyntaxError)) throw error;
                 data = parseJSON5(processedInput);
             }
+            processedInput = null;
             if (this.encodingMode) {
                 data = this.decodeParsedData(data);
             }
@@ -357,12 +359,23 @@ export class JsonPlusFormatter {
                 // 多行注释 /* */
                 const start = i;
                 i += 2;
+                let closed = false;
                 while (i < input.length - 1) {
                     if (input[i] === '*' && input[i + 1] === '/') {
                         i += 2;
+                        closed = true;
                         break;
                     }
                     i++;
+                }
+                if (!closed) {
+                    i = input.length;
+                    if (forRepair) {
+                        result.append(input.slice(start));
+                    } else {
+                        throw new JsonInputParseError('JSON5 解析失败: 未闭合的多行注释 /*');
+                    }
+                    continue;
                 }
                 if (forRepair) result.append(input.slice(start, i));
                 continue;
@@ -405,7 +418,7 @@ export class JsonPlusFormatter {
                                 }
                                 const ch = input[j] || '';
                                 if (ch === '\r' || ch === '\n' || ch === '\u2028' || ch === '\u2029') {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                                     if (ch === '\r' && input[j + 1] === '\n') {
                                         i = j + 2;
@@ -416,7 +429,8 @@ export class JsonPlusFormatter {
                                 }
                             }
 
-                            if (forRepair && quote === "'" && nextChar === "'") {
+                            if (quote === "'" && nextChar === "'") {
+                                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
                                 result.append("\\'");
                                 i += 2;
                                 continue;
@@ -426,7 +440,7 @@ export class JsonPlusFormatter {
                             if (!['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].includes(nextChar)) {
                                 // 特殊处理 \u转义（包括非法格式）
                                 if (nextChar === 'u') {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                                     const res = this.handleUnicodeEscape(input, i, quote, escapeMap);
                                     result.append(res.append);
@@ -440,7 +454,7 @@ export class JsonPlusFormatter {
                                     i += res.consumed;
                                     continue;
                                 } else {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                                     // 其他非法转义
                                     const escapeSeq = '\\' + nextChar;
@@ -450,7 +464,7 @@ export class JsonPlusFormatter {
                                     i += 2; // 跳过转义序列
                                 }
                             } else {
-                                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                                 // 标准转义序列直接保留，不需要占位符
                                 // JSON5 能正确解析这些标准转义序列（如 \n \t \r 等）
@@ -459,13 +473,13 @@ export class JsonPlusFormatter {
                                 i += 2; // 跳过转义序列
                             }
                         } else {
-                            result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                            result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                             result.append('\\');
                             i++;
                         }
                     } else {
-                        result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                        result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                         const start = i;
                         do {
@@ -475,7 +489,7 @@ export class JsonPlusFormatter {
                     }
                 }
 
-                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap));
+                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
                 if (i < input.length) {
                     result.append(quote);
@@ -533,7 +547,12 @@ export class JsonPlusFormatter {
         return this.customStringify(data, escapeMap, 0, true);
     }
 
+    private static readonly MAX_CACHED_INDENT_LEVEL = 128;
+
     private getIndent(level: number): string {
+        if (level >= JsonPlusFormatter.MAX_CACHED_INDENT_LEVEL) {
+            return ' '.repeat(level * this.indentSize);
+        }
         if (this.indentCache[level] === undefined) {
             this.indentCache[level] = ' '.repeat(level * this.indentSize);
         }
@@ -585,54 +604,135 @@ export class JsonPlusFormatter {
         return Object.is(num, -0) ? '-0' : num.toString();
     }
 
-    // 自定义字符串化函数
-    private customStringify(data: any, escapeMap: Map<string, string>, indent: number = 0, compressed: boolean = false): string {
-        if (data === null) {
+    private formatPrimitiveOrWrapper(data: any, escapeMap: Map<string, string>): string | null {
+        if (data === null || data === undefined) {
             return 'null';
         }
-
-        if (data === undefined) {
-            return 'null'; // JSON标准中undefined转为null
-        }
-
         if (typeof data === 'boolean') {
             return data ? 'true' : 'false';
         }
-
         if (typeof data === 'number') {
             if (isNaN(data) || !isFinite(data)) {
                 return 'null';
             }
             return this.formatNumber(data);
         }
-
         const highPrecisionObjectLiteral = tryReadHighPrecisionWrapperObject(data);
         if (highPrecisionObjectLiteral !== null) {
             const normalizedLiteral = normalizeJsonNumberLiteral(highPrecisionObjectLiteral);
             if (normalizedLiteral !== null) return normalizedLiteral;
         }
-
         if (typeof data === 'string') {
             return this.formatString(data, escapeMap);
         }
+        if (typeof data === 'function' || typeof data === 'symbol' || typeof data !== 'object') {
+            return 'null';
+        }
+        return null;
+    }
 
-        if (typeof data === 'function') {
-            return 'null'; // JSON标准中function转为null
+    private isSimpleInlineArray(arr: any[]): boolean {
+        for (let i = 0; i < arr.length; i++) {
+            const item = arr[i];
+            if (!(typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item === null)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 迭代字符串化函数（避免深层嵌套导致调用栈溢出）
+    private customStringify(data: any, escapeMap: Map<string, string>, indent: number = 0, compressed: boolean = false): string {
+        const rootPrimitive = this.formatPrimitiveOrWrapper(data, escapeMap);
+        if (rootPrimitive !== null) {
+            return rootPrimitive;
         }
 
-        if (typeof data === 'symbol') {
-            return 'null'; // JSON标准中symbol转为null
+        type StringifyFrame =
+            | { kind: 'array'; items: any[]; index: number; indent: number; compressed: boolean; simpleInline: boolean }
+            | { kind: 'object'; obj: any; keys: string[]; index: number; indent: number; compressed: boolean };
+
+        const out = new ChunkedStringBuilder();
+        const stack: StringifyFrame[] = [];
+
+        const appendValue = (value: any, indentLevel: number, isCompressed: boolean) => {
+            const primitive = this.formatPrimitiveOrWrapper(value, escapeMap);
+            if (primitive !== null) {
+                out.append(primitive);
+                return;
+            }
+
+            if (Array.isArray(value)) {
+                if (value.length === 0) {
+                    out.append('[]');
+                    return;
+                }
+                const simpleInline = !isCompressed && !this.arrayNewLine && this.isSimpleInlineArray(value);
+                out.append(isCompressed || simpleInline ? '[' : '[\n');
+                stack.push({ kind: 'array', items: value, index: 0, indent: indentLevel, compressed: isCompressed, simpleInline });
+                return;
+            }
+
+            const keys = Object.keys(value);
+            if (keys.length === 0) {
+                out.append('{}');
+                return;
+            }
+            out.append(isCompressed ? '{' : '{\n');
+            stack.push({ kind: 'object', obj: value, keys, index: 0, indent: indentLevel, compressed: isCompressed });
+        };
+
+        appendValue(data, indent, compressed);
+
+        while (stack.length > 0) {
+            const frame = stack[stack.length - 1];
+            if (frame.kind === 'array') {
+                if (frame.index >= frame.items.length) {
+                    stack.pop();
+                    if (frame.compressed || frame.simpleInline) {
+                        out.append(']');
+                    } else {
+                        out.append('\n');
+                        out.append(this.getIndent(frame.indent));
+                        out.append(']');
+                    }
+                    continue;
+                }
+                const idx = frame.index++;
+                if (idx > 0) {
+                    out.append(frame.compressed ? ',' : frame.simpleInline ? ', ' : ',\n');
+                }
+                if (!frame.compressed && !frame.simpleInline) {
+                    out.append(this.getIndent(frame.indent + 1));
+                }
+                appendValue(frame.items[idx], frame.compressed || frame.simpleInline ? 0 : frame.indent + 1, frame.compressed);
+            } else {
+                if (frame.index >= frame.keys.length) {
+                    stack.pop();
+                    if (frame.compressed) {
+                        out.append('}');
+                    } else {
+                        out.append('\n');
+                        out.append(this.getIndent(frame.indent));
+                        out.append('}');
+                    }
+                    continue;
+                }
+                const idx = frame.index++;
+                const key = frame.keys[idx];
+                if (idx > 0) {
+                    out.append(frame.compressed ? ',' : ',\n');
+                }
+                if (!frame.compressed) {
+                    out.append(this.getIndent(frame.indent + 1));
+                }
+                out.append(this.quoteString(key, escapeMap));
+                out.append(frame.compressed ? ':' : ': ');
+                appendValue(frame.obj[key], frame.compressed ? 0 : frame.indent + 1, frame.compressed);
+            }
         }
 
-        if (Array.isArray(data)) {
-            return this.formatArray(data, escapeMap, indent, compressed);
-        }
-
-        if (typeof data === 'object') {
-            return this.formatObject(data, escapeMap, indent, compressed);
-        }
-
-        return 'null'; // 其他未知类型转为null
+        return out.toString();
     }
 
     // Values may carry a protected numeric literal; object keys never do.
@@ -643,88 +743,6 @@ export class JsonPlusFormatter {
             if (normalizedLiteral !== null) return normalizedLiteral;
         }
         return this.quoteString(str, escapeMap);
-    }
-
-    // 格式化数组
-    private formatArray(arr: any[], escapeMap: Map<string, string>, indent: number, compressed: boolean = false): string {
-        if (arr.length === 0) {
-            return '[]';
-        }
-
-        if (compressed) {
-            // 压缩模式：始终生成紧凑格式
-            let result = '[';
-            for (let i = 0; i < arr.length; i++) {
-                if (i > 0) result += ',';
-                result += this.customStringify(arr[i], escapeMap, 0, true);
-            }
-            return result + ']';
-        }
-
-        if (!this.arrayNewLine) {
-            let isSimpleArray = true;
-            for (let i = 0; i < arr.length; i++) {
-                const item = arr[i];
-                if (!(typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item === null)) {
-                    isSimpleArray = false;
-                    break;
-                }
-            }
-
-            if (isSimpleArray) {
-                let result = '[';
-                for (let i = 0; i < arr.length; i++) {
-                    if (i > 0) result += ', ';
-                    result += this.customStringify(arr[i], escapeMap, 0, false);
-                }
-                return result + ']';
-            }
-        }
-
-        // 换行模式（复杂数组或强制换行）
-        const indentStr = this.getIndent(indent + 1);
-        const nextIndentStr = this.getIndent(indent);
-        let result = '[\n';
-        for (let i = 0; i < arr.length; i++) {
-            if (i > 0) result += ',\n';
-            result += indentStr + this.customStringify(arr[i], escapeMap, indent + 1, false);
-        }
-        return result + '\n' + nextIndentStr + ']';
-    }
-
-    // 格式化对象
-    private formatObject(obj: any, escapeMap: Map<string, string>, indent: number, compressed: boolean = false): string {
-        const keys = Object.keys(obj);
-        if (keys.length === 0) {
-            return '{}';
-        }
-
-        if (compressed) {
-            // 压缩模式：生成紧凑格式
-            let result = '{';
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                const keyStr = this.quoteString(key, escapeMap); // 处理对象键，key 不进行 smartDecode
-                const valueStr = this.customStringify(obj[key], escapeMap, 0, true);
-                if (i > 0) result += ',';
-                result += keyStr + ':' + valueStr;
-            }
-            return result + '}';
-        }
-
-        const indentStr = this.getIndent(indent + 1);
-        const nextIndentStr = this.getIndent(indent);
-
-        let result = '{\n';
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            const keyStr = this.quoteString(key, escapeMap); // 处理对象键，key 不进行 smartDecode
-            const valueStr = this.customStringify(obj[key], escapeMap, indent + 1, compressed);
-            if (i > 0) result += ',\n';
-            result += indentStr + keyStr + ': ' + valueStr;
-        }
-
-        return result + '\n' + nextIndentStr + '}';
     }
 
     // Shared JSON string escaping for keys and ordinary values. No decoding or numeric coercion.

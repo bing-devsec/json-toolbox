@@ -78,6 +78,7 @@ export interface UseWorkbenchActionsDeps {
     refreshEditorStatus: EditorsApi['refreshEditorStatus'];
     outputEditorStatus: Ref<string>;
     clearOutputFoldingInfo: EditorsApi['clearOutputFoldingInfo'];
+    cancelPendingLevelAnalysis?: EditorsApi['cancelPendingLevelAnalysis'];
     shouldPrecomputeFoldingInfo: EditorsApi['shouldPrecomputeFoldingInfo'];
     schedulePrecomputeFoldingInfo: EditorsApi['schedulePrecomputeFoldingInfo'];
     getFoldingInfoPrecomputeDelay: EditorsApi['getFoldingInfoPrecomputeDelay'];
@@ -140,6 +141,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         refreshEditorStatus,
         outputEditorStatus,
         clearOutputFoldingInfo,
+        cancelPendingLevelAnalysis,
         shouldPrecomputeFoldingInfo,
         schedulePrecomputeFoldingInfo,
         getFoldingInfoPrecomputeDelay,
@@ -321,21 +323,33 @@ const stringifyJsonValueForCurrentSettings = (
 // 格式化 JSON
 const formatJSON = async () => {
     if (repair.busy.value || !ensureProcessingFeatureAvailable()) return;
-    const value = runtime.inputEditor?.getValue() || '';
+    let value = runtime.inputEditor?.getValue() || '';
     if (!value.trim()) { showMessageError(settingsTxt.value.msgInputJsonRequired); return; }
     const model = runtime.inputEditor?.getModel();
     const version = model?.getVersionId();
     const startTime = performance.now();
+    const LARGE_FORMAT_CHAR_THRESHOLD = 8 * 1024 * 1024;
+    if (value.length >= LARGE_FORMAT_CHAR_THRESHOLD) {
+        cancelPendingLevelAnalysis?.();
+        clearOutputFoldingInfo();
+    }
     let outputIsCurrent: (() => boolean) | undefined;
     try {
-        const result = await repair.format(value, {
+        const formatPromise = repair.format(value, {
             indentSize: indentSize.value, arrayNewLine: arrayNewLine.value,
             preserveNumberLiterals: true, encodingMode: encodingMode.value,
         }, repairOnFormat.value);
+        value = '';
+        const result = await formatPromise;
         if (!result || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || isTabPageClosing.value) return;
         outputType.value = 'json';
         runtime.applyingFormatResult = true;
-        try { setOutputEditorValue(result.formatted, 'json', true); } finally { runtime.applyingFormatResult = false; }
+        try {
+            if (result.formatted.length >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                runtime.outputEditor?.setValue('');
+            }
+            setOutputEditorValue(result.formatted, 'json', true);
+        } finally { runtime.applyingFormatResult = false; }
         outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
         recordReviewUse('format');
         if (result.comparisonId) {
@@ -1185,6 +1199,11 @@ const processInputFileUpload = async (file: File | null | undefined) => {
         }
 
         if (!isCurrent()) return;
+        // 切换为新上传文件时先重置旧文件的层级状态，待新文件层级分析完成后再应用默认层级
+        maxLevel.value = 0;
+        selectedLevel.value = 0;
+        maxFoldableLevel.value = null;
+
         // 保留上传文件的原始内容，不强制重新缩进
         const formattedContent = content;
 

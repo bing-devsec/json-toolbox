@@ -19,5 +19,15 @@ test('folding composable does not toggle regions after content/model/disposal/le
 });
 test('folding composable preserves successful folds and does not publish stale max levels',async()=>{
  const f=fixture(),task=f.api.foldByIndentation();f.pending.resolve(f.result);assert.equal((await task).targetRegionCount,1);assert.equal(f.toggles,1);
- const g=fixture(),refresh=g.api.refreshMaxFoldableLevel();g.replace();g.pending.resolve(g.result);await refresh;assert.equal(g.maxFoldableLevel.value,null);
+ const g=fixture();g.maxFoldableLevel.value=15;
+ const refresh=g.api.refreshMaxFoldableLevel();
+ assert.equal(g.maxFoldableLevel.value,null);
+ g.replace();g.pending.resolve(g.result);await refresh;assert.equal(g.maxFoldableLevel.value,null);
+
+ const emptyModel={version:1,disposed:false,getVersionId(){return this.version;},isDisposed(){return this.disposed;},getLanguageId:()=> 'json',getValueLength:()=>0};
+ const emptyEditor={getModel:()=>emptyModel,getContribution:()=>assert.fail('empty model should not poll folding model')};
+ const hMax={value:15};
+ const hApi=useJsonFoldingLevels({selectedLevel:{value:0},maxFoldableLevel:hMax,getOutputEditor:()=>emptyEditor});
+ await hApi.refreshMaxFoldableLevel('json');
+ assert.equal(hMax.value,0);
 });

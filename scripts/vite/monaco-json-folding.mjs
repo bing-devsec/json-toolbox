@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 const SUFFIX = '/monaco-editor/esm/vs/language/json/jsonMode.js';
 // Run after private-type pruning and the independently checked diagnostics adapter.
-const DIAGNOSTICS_SOURCE_SHA256 = '28d9fb2320f4c8123af2c5403cd5299494bbfbe6953fd40c7486d765a7bfeb5e';
+const DIAGNOSTICS_SOURCE_SHA256 = 'b76a1449c34f7fee8f2c2493b976898e43e4a5c99036c444e064a9834e8ca9e1';
 const START = 'var FoldingRangeAdapter = class {';
 const END = '\nfunction toFoldingRangeKind(';
 
@@ -17,6 +17,10 @@ var FoldingRangeAdapter = class {
   }
   provideFoldingRanges(model, context, token) {
     if (token.isCancellationRequested || model.isDisposed()) return Promise.resolve(void 0);
+    if ((typeof model.getValueLength === 'function' && model.getValueLength() > 8388608)
+      || (typeof model.getLineCount === 'function' && model.getLineCount() > 300000)) {
+      return Promise.resolve(void 0);
+    }
     const resource = model.uri;
     const version = model.getVersionId();
     const language = model.getLanguageId();

@@ -19,6 +19,7 @@ import { type Ref, type InjectionKey, onBeforeUnmount, ref, watch } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
 import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
+import { exceedsJsonNestingLimit } from '../utils/sort/jsonLevelAnalysis';
 import { type SettingsTxt } from '../utils/i18n';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
 import { type SortOrder } from '../utils/sort/jsonSort';
@@ -26,7 +27,7 @@ import type { JsonToolThemeMode } from '../utils/monaco/monacoThemes';
 
 import { type UseDiffEditorsReturn, useDiffEditors } from './useDiffEditors';
 
-const MAX_FILE_SIZE = 30 * 1024 * 1024; // 30 MB
+const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 
 interface InputContextKeyHandle {
     set: (value: boolean) => void;
@@ -275,6 +276,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             ctx.showMessageWarning(emptyMessage ?? ctx.settingsTxt.value.msgInputContentRequired);
             return;
         }
+        if (exceedsJsonNestingLimit(content)) {
+            ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+            return;
+        }
 
         if (side === 'left') {
             diffDraftLeftText.value = content;
@@ -314,6 +319,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             ctx.showMessageError(ctx.settingsTxt.value.msgInputJsonRequired);
             return;
         }
+        if (exceedsJsonNestingLimit(value)) {
+            ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+            return;
+        }
         try {
             const formatted = ctx.formatJsonValue(value);
             replaceEditorValuePreservingUndo(editor, formatted, `diff-format-${side}`);
@@ -331,6 +340,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         const value = editor.getValue();
         if (!value.trim()) {
             ctx.showMessageError(ctx.settingsTxt.value.msgNoSortableContent);
+            return;
+        }
+        if (exceedsJsonNestingLimit(value)) {
+            ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
             return;
         }
         try {
@@ -401,6 +414,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
                     throw new Error(ctx.settingsTxt.value.msgFileReadError);
                 }
                 if (ctx.isTabPageClosing.value || !isDiffMode.value || !content) return;
+                if (exceedsJsonNestingLimit(content)) {
+                    ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                    return;
+                }
                 const editor = getDiffSideEditor(side);
                 if (editor) {
                     replaceEditorValuePreservingUndo(editor, content, `diff-upload-${side}`);

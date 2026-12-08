@@ -97,4 +97,62 @@ test('real empty editor values replace snapshots while detached extension editor
     g.context.inputEditor = g.context.outputEditor = null; g.cacheNormalEditorsState();
     const restore = g.restoreNormalEditors(); await g.languages(); await g.tick(); await restore;
     assert.deepEqual(Array.from(g.editors(), e => e.text), ['IMPORTANT INPUT', 'IMPORTANT OUTPUT']);
+    assert.deepEqual(Array.from(g.snapshots()), ['', '']);
+});
+
+test('disposing normal editors clears lastFocusedEditor, longLineScannedModels and folding cache', async () => {
+    const revStart = workbench.indexOf('const longLineDetectionRevision:');
+    const revEnd = workbench.indexOf('let inputEditorResizeObserver:');
+    const disposeStart = workbench.indexOf('const disposeTextModel =');
+    const disposeEnd = workbench.indexOf('const shouldUsePreparedJsonModel =');
+    const cleanupSlice = `${workbench.slice(revStart, revEnd)}\n${workbench.slice(disposeStart, disposeEnd)}`;
+    const focusStart = workbench.indexOf('let lastFocusedEditor:');
+    const focusEnd = workbench.indexOf('const openFindWidgetWithFocus =');
+    const focusSlice = workbench.slice(focusStart, focusEnd);
+    const clearStart = workbench.indexOf('const clearLastFocusedEditor =');
+    const clearEnd = workbench.indexOf('const disposeEditors =');
+    const clearSlice = workbench.slice(clearStart, clearEnd);
+    const sliced = `${cleanupSlice}\n${focusSlice}\n${clearSlice}\nglobalThis.cleanupApi = { runtime, longLineScannedModels, disposeInputEditorWithModel, disposeOutputEditorWithModel, trackEditorFocus, lastFocusedEditor: () => lastFocusedEditor };`;
+    const transpiled = (await transform(sliced, { loader: 'ts', format: 'cjs' })).code;
+    let foldingCleared = 0;
+    const inputModel = { isDisposed: () => false, dispose() {} };
+    const outputModel = { isDisposed: () => false, dispose() {} };
+    const makeEditor = (model) => {
+        let onFocus;
+        return {
+            getModel: () => model,
+            dispose() {},
+            onDidFocusEditorWidget(cb) { onFocus = cb; },
+            focus() { onFocus?.(); },
+        };
+    };
+    const inputEditor = makeEditor(inputModel);
+    const outputEditor = makeEditor(outputModel);
+    const runtime = { inputEditor, outputEditor };
+    const ctx = {
+        module: { exports: {} },
+        runtime,
+        inputHasUnsafeLongLine: { value: false },
+        outputHasUnsafeLongLine: { value: false },
+        inputLongLineWrapRequested: { value: false },
+        outputLongLineWrapRequested: { value: false },
+        clearOutputFoldingInfo() { foldingCleared++; },
+    };
+    runInNewContext(transpiled, ctx);
+    ctx.cleanupApi.trackEditorFocus(outputEditor);
+    outputEditor.focus();
+    ctx.cleanupApi.longLineScannedModels.input = inputModel;
+    ctx.cleanupApi.longLineScannedModels.output = outputModel;
+    assert.equal(ctx.cleanupApi.lastFocusedEditor(), outputEditor);
+
+    ctx.cleanupApi.disposeOutputEditorWithModel();
+    assert.equal(foldingCleared, 1);
+    assert.equal(ctx.cleanupApi.lastFocusedEditor(), null);
+    assert.equal(ctx.cleanupApi.longLineScannedModels.output, null);
+
+    ctx.cleanupApi.trackEditorFocus(inputEditor);
+    inputEditor.focus();
+    ctx.cleanupApi.disposeInputEditorWithModel();
+    assert.equal(ctx.cleanupApi.lastFocusedEditor(), null);
+    assert.equal(ctx.cleanupApi.longLineScannedModels.input, null);
 });

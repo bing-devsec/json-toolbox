@@ -1,9 +1,9 @@
 import type { Ref } from 'vue';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
-import { getDefaultFoldLevel } from './useJsonFoldingLevels';
+import { resolveSelectedFoldLevel } from './useJsonFoldingLevels';
 import { type EditorContentLanguage, detectInputLanguage } from '../utils/common';
-import { calculateMaxLevel } from '../utils/sort/jsonStructure';
+import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
 import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 
@@ -39,6 +39,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
     const isCurrent = (request: AnalysisContext) => !disposed && request.id === requestId && !request.model.isDisposed()
         && options.getInputEditor()?.getModel() === request.model && request.model.getVersionId() === request.version;
 
+    /** 只读取模型开头少量行/字符，用于快速判断语言类型，避免复制整份大文件。 */
     const getModelSampleValue = (
         model: monaco.editor.ITextModel,
         maxLines: number = 80,
@@ -65,16 +66,17 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
             depthLimitTimer = null;
         }
         activeRequest = null;
-        if (workerRunning && worker) {
+        if (worker) {
             worker.terminate();
             worker = null;
             workerRunning = false;
         }
     };
 
+    /** 将分析结果写回层级状态；超过 99 层时提示并清空输入/输出。 */
     const applyLevelAnalysisResult = (level: number, request: AnalysisContext) => {
         if (!isCurrent(request)) return;
-        if (level > 99) {
+        if (level > JSON_MAX_NESTING_LEVEL) {
             options.showDepthLimitError();
             options.maxLevel.value = 0;
             options.selectedLevel.value = 0;
@@ -98,11 +100,10 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         }
 
         options.maxLevel.value = level;
-        if (level > 0 && options.selectedLevel.value === 0) {
-            options.selectedLevel.value = getDefaultFoldLevel(level);
-        }
+        options.selectedLevel.value = resolveSelectedFoldLevel(level, options.selectedLevel.value);
     };
 
+    /** 重置层级选择；clearOutput 为 true 时同时清理折叠统计与预览。 */
     const resetLevelAnalysisState = (clearOutput: boolean = false) => {
         options.maxLevel.value = 0;
         options.selectedLevel.value = 0;
@@ -111,6 +112,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         options.clearOutputEditor();
     };
 
+    /** 懒创建层级分析 Worker，并为失败/消息错误统一回收状态。 */
     const getWorker = () => {
         if (!worker) {
             const ownWorker = new JsonLevelAnalysisWorker();
@@ -122,6 +124,8 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 if (!request || id !== request.id) return;
                 workerRunning = false;
                 activeRequest = null;
+                ownWorker.terminate();
+                worker = null;
                 if (!isCurrent(request)) return;
                 if (error || typeof level !== 'number' || !Number.isInteger(level) || level < 0) {
                     resetLevelAnalysisState();

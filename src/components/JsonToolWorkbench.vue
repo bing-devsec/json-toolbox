@@ -346,7 +346,7 @@ const diffMode = useDiffMode({
             loadJsonDiffSortModule(),
             Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true })),
         ]);
-        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order }), result.escapeMap, { arrayNewLine: true, encodingMode: false });
+        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order }), result.escapeMap);
     },
 });
 provide(DIFF_MODE_INJECTION_KEY, diffMode);
@@ -416,6 +416,7 @@ actionsApi = useWorkbenchActions({
     updateInputEditorConfig: editorsApi.updateInputEditorConfig, updateOutputEditorConfig: editorsApi.updateOutputEditorConfig,
     updateEditorHeight: editorsApi.updateEditorHeight, refreshEditorStatus: editorsApi.refreshEditorStatus,
     outputEditorStatus: editorsApi.outputEditorStatus, clearOutputFoldingInfo: editorsApi.clearOutputFoldingInfo,
+    cancelPendingLevelAnalysis: editorsApi.cancelPendingLevelAnalysis,
     shouldPrecomputeFoldingInfo: editorsApi.shouldPrecomputeFoldingInfo,
     schedulePrecomputeFoldingInfo: editorsApi.schedulePrecomputeFoldingInfo,
     getFoldingInfoPrecomputeDelay: editorsApi.getFoldingInfoPrecomputeDelay,

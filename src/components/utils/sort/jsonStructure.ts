@@ -1,39 +1,70 @@
 // JSON 结构分析与转义检查（纯函数）
 
+export const JSON_MAX_NESTING_LEVEL = 99;
+
 // 计算 JSON 对象的最大深度或最大层级
-export const calculateJsonStructure = (obj: any, mode: 'depth' | 'level' = 'depth', currentValue: number = mode === 'depth' ? 0 : 1): number => {
+export const calculateJsonStructure = (
+    obj: any,
+    mode: 'depth' | 'level' = 'depth',
+    currentValue: number = mode === 'depth' ? 0 : 1,
+): number => {
     if (typeof obj !== 'object' || obj === null) {
         return mode === 'depth' ? currentValue : currentValue - 1;
     }
 
-    const isArray = Array.isArray(obj);
-    // A normal parsed array has an enumerable first index. Avoid allocating all
-    // of its index strings just to prove it is nonempty. Keep the existing
-    // own-enumerable-key check for empty, sparse and nonstandard arrays.
-    if (!(isArray && Object.prototype.propertyIsEnumerable.call(obj, '0')) && Object.keys(obj).length === 0) {
-        return currentValue;
-    }
-
-    // 深度超过限制直接返回（仅适用于depth模式）
-    if (mode === 'depth' && currentValue > 99) {
-        return 100;
-    }
-
-    // 递归计算最大深度/层级
     let maxValue = currentValue;
+    const stack: Array<{ node: any; value: number }> = [{ node: obj, value: currentValue }];
 
-    if (isArray) {
-        for (const item of obj) {
-            const childValue = calculateJsonStructure(item, mode, currentValue + 1);
-            maxValue = Math.max(maxValue, childValue);
-            if (mode === 'depth' && maxValue > 99) return 100;
+    while (stack.length > 0) {
+        const { node, value } = stack.pop()!;
+        if (typeof node !== 'object' || node === null) {
+            const leafValue = mode === 'depth' ? value : value - 1;
+            if (leafValue > maxValue) maxValue = leafValue;
+            if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+            continue;
         }
-    } else {
-        for (const key in obj) {
-            if (Object.prototype.hasOwnProperty.call(obj, key)) {
-                const childValue = calculateJsonStructure(obj[key], mode, currentValue + 1);
-                maxValue = Math.max(maxValue, childValue);
-                if (mode === 'depth' && maxValue > 99) return 100;
+
+        if (value > maxValue) maxValue = value;
+
+        const isArray = Array.isArray(node);
+        // A normal parsed array has an enumerable first index. Avoid allocating all
+        // of its index strings just to prove it is nonempty. Keep the existing
+        // own-enumerable-key check for empty, sparse and nonstandard arrays.
+        if (!(isArray && Object.prototype.propertyIsEnumerable.call(node, '0')) && Object.keys(node).length === 0) {
+            continue;
+        }
+        if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+
+        const nextValue = value + 1;
+        if (isArray) {
+            const pushedStart = stack.length;
+            for (let i = 0; i < node.length; i++) {
+                const item = node[i];
+                if (typeof item === 'object' && item !== null) {
+                    stack.push({ node: item, value: nextValue });
+                } else {
+                    const leafValue = mode === 'depth' ? nextValue : value;
+                    if (leafValue > maxValue) maxValue = leafValue;
+                    if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+                }
+            }
+            for (let l = pushedStart, r = stack.length - 1; l < r; l++, r--) {
+                const tmp = stack[l];
+                stack[l] = stack[r];
+                stack[r] = tmp;
+            }
+        } else {
+            for (const key in node) {
+                if (Object.prototype.hasOwnProperty.call(node, key)) {
+                    const child = node[key];
+                    if (typeof child === 'object' && child !== null) {
+                        stack.push({ node: child, value: nextValue });
+                    } else {
+                        const leafValue = mode === 'depth' ? nextValue : value;
+                        if (leafValue > maxValue) maxValue = leafValue;
+                        if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+                    }
+                }
             }
         }
     }

@@ -293,12 +293,21 @@ const restoreNormalEditors = async () => {
     configureInputEditor();
     configureOutputEditor();
 
+    const inputSnapshot = normalModeInputSnapshot;
+    const outputSnapshot = normalModeOutputSnapshot;
+    const inputViewState = normalModeInputViewState;
+    const outputViewState = normalModeOutputViewState;
+    normalModeInputSnapshot = '';
+    normalModeOutputSnapshot = '';
+    normalModeInputViewState = null;
+    normalModeOutputViewState = null;
+
     if (runtime.inputEditor) {
-        setInputEditorValue(normalModeInputSnapshot, detectInputLanguage(normalModeInputSnapshot));
+        setInputEditorValue(inputSnapshot, detectInputLanguage(inputSnapshot));
     }
     if (runtime.outputEditor) {
         setOutputEditorValue(
-            normalModeOutputSnapshot,
+            outputSnapshot,
             getOutputEditorLanguage(),
             outputType.value === 'json',
             outputType.value === 'go' ? 4 : outputType.value === 'typescript' ? 2 : undefined,
@@ -314,11 +323,11 @@ const restoreNormalEditors = async () => {
     const restoredOutput = runtime.outputEditor as monaco.editor.IStandaloneCodeEditor | null;
     nextTick(() => {
         if (!isCurrent() || runtime.inputEditor !== restoredInput || runtime.outputEditor !== restoredOutput) return;
-        if (normalModeInputViewState) {
-            runtime.inputEditor?.restoreViewState(normalModeInputViewState);
+        if (inputViewState) {
+            runtime.inputEditor?.restoreViewState(inputViewState);
         }
-        if (normalModeOutputViewState) {
-            runtime.outputEditor?.restoreViewState(normalModeOutputViewState);
+        if (outputViewState) {
+            runtime.outputEditor?.restoreViewState(outputViewState);
         }
         if (runtime.inputEditor) {
             updateLineNumberWidth(runtime.inputEditor);
@@ -545,8 +554,13 @@ const disposeTextModel = (model: monaco.editor.ITextModel | null | undefined) =>
 const disposeOutputEditorWithModel = () => {
     if (!runtime.outputEditor) return;
 
-    const model = runtime.outputEditor.getModel();
-    runtime.outputEditor.dispose();
+    const editor = runtime.outputEditor;
+    clearOutputFoldingInfo();
+    clearLastFocusedEditor(editor);
+    longLineDetectionRevision.output++;
+    longLineScannedModels.output = null;
+    const model = editor.getModel();
+    editor.dispose();
     disposeTextModel(model);
     runtime.outputEditor = null;
 };
@@ -554,8 +568,12 @@ const disposeOutputEditorWithModel = () => {
 const disposeInputEditorWithModel = () => {
     if (!runtime.inputEditor) return;
 
-    const model = runtime.inputEditor.getModel();
-    runtime.inputEditor.dispose();
+    const editor = runtime.inputEditor;
+    clearLastFocusedEditor(editor);
+    longLineDetectionRevision.input++;
+    longLineScannedModels.input = null;
+    const model = editor.getModel();
+    editor.dispose();
     disposeTextModel(model);
     runtime.inputEditor = null;
 };
@@ -1537,10 +1555,7 @@ const tryParseHighPrecisionLiteral = (value: any): string | null => {
 };
 
 const formatJsonValueForContextAction = (data: any, escapeMap: Map<string, string> = new Map(), compressed: boolean = false): string => {
-    return jsonEngine.stringify(data, escapeMap, {
-        arrayNewLine: true,
-        encodingMode: false,
-    }, compressed).replace(/\\u([0-9a-fA-F]{4})/g, '\\u$1');
+    return jsonEngine.stringify(data, escapeMap, undefined, compressed);
 };
 
 const buildArrayFromTextLines = (raw: string): string => {
@@ -1801,6 +1816,8 @@ const refreshInputMarkersListener = () => {
     refreshInputEditorErrors();
 };
 
+let suppressContentLevelAnalysis = false;
+
 const setInputEditorValue = (content: string, language: EditorContentLanguage = 'json',
     beforeWrite?: (model: monaco.editor.ITextModel, version: number) => void): boolean => {
     if (!runtime.inputEditor) return false;
@@ -1822,7 +1839,12 @@ const setInputEditorValue = (content: string, language: EditorContentLanguage = 
     } else {
         const model = runtime.inputEditor.getModel();
         if (model) beforeWrite?.(model, model.getVersionId() + 1);
-        runtime.inputEditor.setValue(content);
+        suppressContentLevelAnalysis = true;
+        try {
+            runtime.inputEditor.setValue(content);
+        } finally {
+            suppressContentLevelAnalysis = false;
+        }
     }
 
     inputContentLanguage.value = language;
@@ -2011,7 +2033,7 @@ const configureInputEditor: () => void = () => {
         debouncedUpdateInputLineNumberWidth();
         const hasModelContent = Boolean((model?.getValueLength?.() ?? 0) > 0);
         inputHasContent.value = hasModelContent;
-        scheduleInputLevelAnalysis(hasModelContent);
+        if (!suppressContentLevelAnalysis) scheduleInputLevelAnalysis(hasModelContent);
     });
 };
 
@@ -2240,6 +2262,16 @@ const initializeNormalEditors = async () => {
         window.removeEventListener('keydown', handleGlobalFind, true);
         destroyLevelAnalysisWorker();
         cancelFoldingInfoWorker();
+        clearOutputFoldingInfo();
+        normalModeInputSnapshot = '';
+        normalModeOutputSnapshot = '';
+        normalModeInputViewState = null;
+        normalModeOutputViewState = null;
+        lastFocusedEditor = null;
+        longLineDetectionRevision.input++;
+        longLineDetectionRevision.output++;
+        longLineScannedModels.input = null;
+        longLineScannedModels.output = null;
         pendingAnimationFrames.forEach((frameId) => cancelAnimationFrame(frameId));
         pendingAnimationFrames.clear();
         if (inputEditorResizeObserver) {

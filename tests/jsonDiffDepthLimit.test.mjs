@@ -1,0 +1,426 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+import { runInNewContext } from 'node:vm';
+import * as vue from 'vue';
+
+const guardBundle = await build({
+    stdin: {
+        contents: `export { useDiffDepthGuard } from './src/components/composables/useDiffDepthGuard';`,
+        resolveDir: process.cwd(),
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    write: false,
+    plugins: [{
+        name: 'test-diff-worker',
+        setup(pluginBuild) {
+            pluginBuild.onResolve({ filter: /jsonLevelAnalysis\.worker\?worker$/ }, () => ({ path: 'worker', namespace: 'test-diff-worker' }));
+            pluginBuild.onLoad({ filter: /.*/, namespace: 'test-diff-worker' }, () => ({ contents: 'export default TestDiffLevelWorker;', loader: 'js' }));
+        },
+    }],
+});
+
+const diffModeBundle = await build({
+    stdin: {
+        contents: `export { useDiffMode } from './src/components/composables/useDiffMode';`,
+        resolveDir: process.cwd(),
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    write: false,
+    external: ['vue', 'element-plus', './useDiffEditors', '../utils/monaco/editorEdits'],
+    plugins: [{
+        name: 'stub-diff-deps',
+        setup(pluginBuild) {
+            pluginBuild.onResolve({ filter: /\/utils\/byteUtils$/ }, () => ({ path: 'byteUtils', namespace: 'stub' }));
+            pluginBuild.onLoad({ filter: /^byteUtils$/, namespace: 'stub' }, () => ({ contents: 'export const calculateHash = async () => "hash";', loader: 'js' }));
+            pluginBuild.onResolve({ filter: /\/useDiffEditors$/ }, () => ({ path: 'diffEditors', namespace: 'stub' }));
+            pluginBuild.onLoad({ filter: /^diffEditors$/, namespace: 'stub' }, () => ({
+                contents: `
+                    const { ref } = require('vue');
+                    export const useDiffEditors = () => ({
+                        comparisonBusy: ref(false),
+                        diffCount: ref(0),
+                        activeDiffIndex: ref(-1),
+                        diffSyncButtons: ref([]),
+                        diffDraftLeftText: ref(''),
+                        diffDraftRightText: ref(''),
+                        getDiffLeftEditor: () => globalThis.__diffLeftEditor ?? null,
+                        getDiffRightEditor: () => globalThis.__diffRightEditor ?? null,
+                        getDiffSideEditor: (side) => side === 'left' ? (globalThis.__diffLeftEditor ?? null) : (globalThis.__diffRightEditor ?? null),
+                        createDiffEditor: async () => {},
+                        destroyDiffEditor: () => {},
+                        scheduleDiffEditorLayout: () => {},
+                        scheduleDiffRecompute: () => {},
+                        goToNextDiff: () => {},
+                        goToPrevDiff: () => {},
+                        handleDiffSync: () => {},
+                        captureDiffDraftFromEditors: () => {},
+                        saveDiffDraft: async () => {},
+                        loadDiffDraftSnapshot: async () => {},
+                        restoreDiffDraftIntoEditors: async () => {},
+                        updateDiffEditorOptions: () => {},
+                        layoutDiffEditors: () => {},
+                        isDiffEditorReady: () => true,
+                        cancelComparison: () => {},
+                    });
+                `,
+                loader: 'js',
+            }));
+            pluginBuild.onResolve({ filter: /\/editorEdits$/ }, () => ({ path: 'editorEdits', namespace: 'stub' }));
+            pluginBuild.onLoad({ filter: /^editorEdits$/, namespace: 'stub' }, () => ({
+                contents: `export const replaceEditorValuePreservingUndo = (editor, value) => { editor.__replaced.push(value); };`,
+                loader: 'js',
+            }));
+        },
+    }],
+});
+
+const nestedJson = (depth) => '['.repeat(depth) + '1' + ']'.repeat(depth);
+
+function createGuardFixture({ disabled = false } = {}) {
+    let clock = 0;
+    let handle = 0;
+    const timers = new Map();
+    const workers = [];
+    let warnings = 0;
+
+    const window = {
+        setTimeout(fn, delay) {
+            const id = ++handle;
+            timers.set(id, { fn, due: clock + delay });
+            return id;
+        },
+        clearTimeout(id) {
+            timers.delete(id);
+        },
+    };
+    const advance = (ms) => {
+        const target = clock + ms;
+        for (;;) {
+            const next = [...timers.entries()].filter(([, task]) => task.due <= target).sort((a, b) => a[1].due - b[1].due)[0];
+            if (!next) break;
+            clock = next[1].due;
+            timers.delete(next[0]);
+            next[1].fn();
+        }
+        clock = target;
+    };
+
+    const makeSide = (initial = '') => {
+        const model = {
+            version: 1,
+            disposed: false,
+            text: initial,
+            isDisposed() { return this.disposed; },
+            getVersionId() { return this.version; },
+            getLineCount() { return this.text ? this.text.split('\n').length : 1; },
+            getValueLength() { return this.text.length; },
+            getValue() { return this.text; },
+            getFullModelRange() { return { isEmpty: () => model.text.length === 0 }; },
+        };
+        const editor = {
+            clears: 0,
+            getModel: () => model,
+            executeEdits(_source, edits) {
+                editor.clears++;
+                model.text = edits[0]?.text ?? '';
+                model.version++;
+            },
+        };
+        return { model, editor };
+    };
+
+    const sides = { left: makeSide(), right: makeSide() };
+
+    class TestDiffLevelWorker {
+        constructor() {
+            this.messages = [];
+            this.terminated = false;
+            workers.push(this);
+        }
+        postMessage(message) {
+            this.messages.push(structuredClone(message));
+        }
+        terminate() {
+            this.terminated = true;
+        }
+        reply(level, id = this.messages.at(-1).id, error) {
+            this.onmessage?.({ data: { id, level, error } });
+        }
+    }
+
+    const module = { exports: {} };
+    runInNewContext(guardBundle.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        window,
+        TestDiffLevelWorker,
+        TextDecoder,
+        TextEncoder,
+    });
+
+    const guard = module.exports.useDiffDepthGuard({
+        getEditor: (side) => sides[side].editor,
+        isDisabled: () => disabled,
+        showDepthLimitError: () => { warnings++; },
+    });
+
+    const setSideText = (side, text) => {
+        sides[side].model.text = text;
+        sides[side].model.version++;
+        guard.schedule(side);
+    };
+
+    return { guard, sides, advance, workers, timers, setSideText, getWarnings: () => warnings };
+}
+
+test('Diff depth guard allows 99 levels and clears only the violating side at 100 or 5000 levels', () => {
+    const f = createGuardFixture();
+    f.setSideText('left', nestedJson(99));
+    f.setSideText('right', nestedJson(99));
+    f.advance(250);
+    assert.equal(f.getWarnings(), 0);
+    assert.equal(f.sides.left.editor.clears, 0);
+    assert.equal(f.sides.right.editor.clears, 0);
+
+    f.setSideText('left', nestedJson(100));
+    f.advance(150);
+    assert.equal(f.getWarnings(), 1);
+    f.advance(100);
+    assert.equal(f.sides.left.editor.clears, 1);
+    assert.equal(f.sides.left.model.text, '');
+    assert.equal(f.sides.right.model.text, nestedJson(99));
+
+    f.setSideText('right', nestedJson(5000));
+    f.advance(150);
+    assert.equal(f.getWarnings(), 2);
+    f.advance(100);
+    assert.equal(f.sides.right.editor.clears, 1);
+    assert.equal(f.sides.right.model.text, '');
+    f.guard.dispose();
+});
+
+test('Diff depth guard handles large inputs via worker, terminates it after reply, and stays off in comparison mode', () => {
+    const largeDeep = nestedJson(99) + ' '.repeat(512 * 1024);
+    const f = createGuardFixture();
+    f.setSideText('left', largeDeep);
+    f.advance(800);
+    assert.equal(f.workers.length, 1);
+    assert.equal(f.workers[0].terminated, false);
+    f.workers[0].reply(100);
+    assert.equal(f.workers[0].terminated, true);
+    assert.equal(f.getWarnings(), 1);
+    f.advance(100);
+    assert.equal(f.sides.left.model.text, '');
+
+    const disabledFixture = createGuardFixture({ disabled: true });
+    disabledFixture.setSideText('left', nestedJson(100));
+    disabledFixture.advance(250);
+    assert.equal(disabledFixture.getWarnings(), 0);
+    assert.equal(disabledFixture.sides.left.model.text, nestedJson(100));
+});
+
+test('Diff depth guard ignores stale edits and disposal cancels timers and workers', () => {
+    const f = createGuardFixture();
+    f.setSideText('left', nestedJson(100));
+    f.advance(150);
+    assert.equal(f.getWarnings(), 1);
+    f.setSideText('left', nestedJson(10));
+    f.advance(250);
+    assert.equal(f.sides.left.editor.clears, 0);
+    assert.equal(f.sides.left.model.text, nestedJson(10));
+
+    const large = nestedJson(100) + ' '.repeat(512 * 1024);
+    f.setSideText('right', large);
+    f.advance(800);
+    assert.equal(f.workers.length, 1);
+    f.guard.dispose();
+    assert.equal(f.workers[0].terminated, true);
+    assert.equal(f.timers.size, 0);
+});
+
+test('useDiffMode format, sort, upload and sendContentToDiff reject >99 levels and allow 99 levels', async () => {
+    const errors = [];
+    const successes = [];
+    const makeEditor = (initial = '') => {
+        const model = {
+            version: 1,
+            isDisposed: () => false,
+            getVersionId() { return this.version; },
+        };
+        return {
+            value: initial,
+            __replaced: [],
+            getModel: () => model,
+            getValue() { return this.value; },
+        };
+    };
+    const leftEditor = makeEditor();
+    const rightEditor = makeEditor();
+    const module = { exports: {} };
+    const ctx = {
+        module,
+        exports: module.exports,
+        TextDecoder,
+        TextEncoder,
+        __diffLeftEditor: leftEditor,
+        __diffRightEditor: rightEditor,
+        require: (name) => {
+            if (name === 'vue') return vue;
+            if (name === 'element-plus') return {};
+            throw new Error(`Unexpected require: ${name}`);
+        },
+    };
+    runInNewContext(diffModeBundle.outputFiles[0].text, ctx);
+
+    const diffMode = module.exports.useDiffMode({
+        settingsTxt: vue.ref({
+            msgInputJsonRequired: 'empty',
+            msgNoSortableContent: 'no sort',
+            msgJsonLevelTooDeep: 'too-deep-99',
+            msgFormatSuccess: 'formatted',
+            msgFormatFail: (e) => e,
+            msgSortSuccess: 'sorted',
+            msgSortFail: (e) => e,
+            msgFileGetFail: 'file fail',
+            msgFileOnlyJson: 'only json',
+            msgFileTooLarge: 'too large',
+            msgFileReadError: 'read err',
+            msgFileUploadSuccess: 'uploaded',
+            diffSideLeft: '左',
+            diffSideRight: '右',
+            msgSendToDiffTargetNotEmpty: (s) => s,
+            msgSendToDiffSuccess: (s) => s,
+            msgInputContentRequired: 'input req',
+        }),
+        locale: vue.ref('zh'),
+        tabId: vue.ref('tab-1'),
+        isFullscreen: vue.ref(false),
+        isTabPageClosing: vue.ref(false),
+        showMinimap: vue.ref(false),
+        fontSize: vue.ref(12),
+        wordWrap: vue.ref(true),
+        themeMode: vue.ref('light'),
+        diffSortArrays: vue.ref(false),
+        sortOrder: vue.ref('asc'),
+        showMessageSuccess: (msg) => successes.push(msg),
+        showMessageWarning: () => {},
+        showMessageError: (msg) => errors.push(msg),
+        getInputEditor: () => null,
+        cacheNormalEditorsState: () => {},
+        destroyNormalEditors: () => {},
+        restoreNormalEditors: async () => {},
+        trackEditorFocus: () => {},
+        setupDoubleClickSelectString: () => {},
+        registerClipboardActions: () => {},
+        registerEncodingActions: () => {},
+        filterBuiltinContextMenuActions: () => {},
+        setupSelectionListener: () => [],
+        updateLineNumberWidth: () => {},
+        detectIndentSize: () => 2,
+        formatJsonValue: (v) => v,
+        sortJsonForDiffValue: (v) => v,
+    });
+    diffMode.enterDiffMode();
+
+    const tooDeep = nestedJson(100);
+    const okDeep = nestedJson(99);
+
+    leftEditor.value = tooDeep;
+    diffMode.diffFormatJSON('left');
+    await diffMode.diffSortJSON('left');
+    assert.equal(leftEditor.__replaced.length, 0);
+
+    await diffMode.sendContentToDiff('right', tooDeep);
+    assert.equal(diffMode.diffDraftRightText.value, '');
+
+    const handler = diffMode.diffHandleUpload('left');
+    handler({ raw: { name: 'deep.json', size: tooDeep.length, text: async () => tooDeep } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(leftEditor.__replaced.length, 0);
+    assert.deepEqual(errors, ['too-deep-99', 'too-deep-99', 'too-deep-99', 'too-deep-99']);
+
+    leftEditor.value = okDeep;
+    diffMode.diffFormatJSON('left');
+    await diffMode.diffSortJSON('left');
+    await diffMode.sendContentToDiff('right', okDeep);
+    handler({ raw: { name: 'ok.json', size: okDeep.length, text: async () => okDeep } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(leftEditor.__replaced.length, 3);
+    assert.equal(diffMode.diffDraftRightText.value, okDeep);
+    assert.equal(successes.length, 4);
+});
+
+test('diffHandleUpload allows 60 MB files and rejects files over 100 MB', async () => {
+    const errors = [];
+    const successes = [];
+    const model = { version: 1, isDisposed: () => false, getVersionId() { return this.version; } };
+    const leftEditor = { value: '', __replaced: [], getModel: () => model, getValue() { return this.value; } };
+    const rightEditor = { value: '', __replaced: [], getModel: () => model, getValue() { return this.value; } };
+    const module = { exports: {} };
+    runInNewContext(diffModeBundle.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        TextDecoder,
+        TextEncoder,
+        __diffLeftEditor: leftEditor,
+        __diffRightEditor: rightEditor,
+        require: (name) => {
+            if (name === 'vue') return vue;
+            if (name === 'element-plus') return {};
+            throw new Error(`Unexpected require: ${name}`);
+        },
+    });
+    const diffMode = module.exports.useDiffMode({
+        settingsTxt: vue.ref({
+            msgFileGetFail: 'file fail',
+            msgFileOnlyJson: 'only json',
+            msgFileTooLarge: 'file-over-100mb',
+            msgFileReadError: 'read err',
+            msgFileUploadSuccess: 'uploaded',
+            msgJsonLevelTooDeep: 'too-deep-99',
+        }),
+        locale: vue.ref('zh'),
+        tabId: vue.ref('tab-1'),
+        isFullscreen: vue.ref(false),
+        isTabPageClosing: vue.ref(false),
+        showMinimap: vue.ref(false),
+        fontSize: vue.ref(12),
+        wordWrap: vue.ref(true),
+        themeMode: vue.ref('light'),
+        diffSortArrays: vue.ref(false),
+        sortOrder: vue.ref('asc'),
+        showMessageSuccess: (msg) => successes.push(msg),
+        showMessageWarning: () => {},
+        showMessageError: (msg) => errors.push(msg),
+        getInputEditor: () => null,
+        cacheNormalEditorsState: () => {},
+        destroyNormalEditors: () => {},
+        restoreNormalEditors: async () => {},
+        trackEditorFocus: () => {},
+        setupDoubleClickSelectString: () => {},
+        registerClipboardActions: () => {},
+        registerEncodingActions: () => {},
+        filterBuiltinContextMenuActions: () => {},
+        setupSelectionListener: () => [],
+        updateLineNumberWidth: () => {},
+        detectIndentSize: () => 2,
+        formatJsonValue: (v) => v,
+        sortJsonForDiffValue: (v) => v,
+    });
+    diffMode.enterDiffMode();
+
+    const handler = diffMode.diffHandleUpload('left');
+    handler({ raw: { name: 'medium60.json', size: 60 * 1024 * 1024, text: async () => '{"ok":true}' } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(leftEditor.__replaced, ['{"ok":true}']);
+    assert.deepEqual(successes, ['uploaded']);
+    assert.deepEqual(errors, []);
+
+    handler({ raw: { name: 'huge101.json', size: 101 * 1024 * 1024, text: async () => '{"ok":true}' } });
+    assert.deepEqual(errors, ['file-over-100mb']);
+});

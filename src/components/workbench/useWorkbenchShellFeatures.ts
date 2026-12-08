@@ -269,11 +269,7 @@ const createJsonSort = async (): Promise<UseJsonSortReturn> => {
         showMessageError: (msg: string) => showMessageError(msg),
         preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => preprocessJSON(input, options),
         formatJsonResult: (data: any, escapeMap: any) => {
-            const formatted = jsonEngine.stringify(data, escapeMap, {
-                arrayNewLine: true,
-                encodingMode: false,
-            });
-            return formatted.replace(/\\u([0-9a-fA-F]{4})/g, '\\u$1');
+            return jsonEngine.stringify(data, escapeMap);
         },
         formatDemoResult: (data: any, _originalData: any) => {
             const formatted = stringifyJsonValueForCurrentSettings(data, 2, { preserveNumberLiterals: true });

@@ -18,6 +18,7 @@ function context() {
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},
   showMessageError:m=>errors.push(m),showMessageSuccess:()=>{},localizeConvertError:e=>e.message,
   loadMonacoLanguageContribution:async()=>{},MAX_FILE_SIZE:100000,clearOutputFoldingInfo:()=>{},
+  maxLevel:{value:0},selectedLevel:{value:0},maxFoldableLevel:{value:null},
   setInputEditorValue(text){writes.push(text);this.inputEditor.text=text;this.inputEditor.model.version++;},
  };
  ctx.runtime = ctx;
@@ -169,4 +170,35 @@ test('actual fold handler does not schedule summary work when a level has no tar
  run();timers.shift()();await new Promise(r=>setImmediate(r));
  assert.equal(timers.length,0);
  assert.equal(ctx.isFoldOperationLocked,false);
+});
+
+test('actual upload handler resets stale level state on valid upload and leaves it intact on failure or supersession', async () => {
+ {
+  const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  await run({name:'small.json',size:10,type:'application/json',text:async()=>'{"a":1}'});
+  assert.equal(ctx.maxLevel.value,0);
+  assert.equal(ctx.selectedLevel.value,0);
+  assert.equal(ctx.maxFoldableLevel.value,null);
+ }
+ {
+  const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  await run({name:'bad.txt',size:10,type:'text/plain',text:async()=>'oops'});
+  assert.equal(ctx.maxLevel.value,15);
+  assert.equal(ctx.selectedLevel.value,15);
+  assert.equal(ctx.maxFoldableLevel.value,15);
+ }
+ {
+  const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
+  const pending=deferred();
+  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const first=run({name:'first.json',size:10,type:'application/json',text:()=>pending.promise});
+  ctx.inputEditor.model.version++;
+  pending.resolve('{"a":1}');
+  await first;
+  assert.equal(ctx.maxLevel.value,15);
+  assert.equal(ctx.selectedLevel.value,15);
+  assert.equal(ctx.maxFoldableLevel.value,15);
+ }
 });

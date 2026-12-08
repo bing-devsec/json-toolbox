@@ -135,7 +135,7 @@ export async function formatWithOptionalRepair(
             // Context recovery resolves structure first. Reuse the existing lexical compatibility
             // conversion for JSON5 comments, quotes and literal escapes; never stringify numeric data.
             const { jsonrepair } = await import('jsonrepair');
-            const protector = new JsonPlusFormatter(false, options.indentSize, options.arrayNewLine, true);
+            const protector = new JsonPlusFormatter(Boolean(options.encodingMode), options.indentSize, options.arrayNewLine, true);
             const protectedInput = protector.prepareRepairInput(normalizeRepairValues(candidate.text));
             let repaired: string;
             try {
@@ -186,6 +186,10 @@ export async function formatWithOptionalRepair(
         const result = await legacy.formatWithOptionalRepair(input, options, true, onStage);
         return { ...result, repairEngine: 'legacy' };
     }
+    input = '';
     onStage('formatting');
-    return { formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options) };
+    const formatted = stringifyJsonValue(parsed.data, parsed.escapeMap, options);
+    parsed.data = null;
+    parsed.escapeMap.clear();
+    return { formatted };
 }

@@ -312,3 +312,31 @@ test('first-use optional language may still be loading after committed text with
     f.ticks.shift()(); f.pending.resolve(); await new Promise(resolve => setImmediate(resolve));
     assert.equal(f.ctx.inputEditor.restored, 1);
 });
+
+test('large transfer releases preview editor before writing input editor and restores preview if input write fails', () => {
+    const huge = '[' + '0,'.repeat(4_200_000) + '1]';
+    const order = [];
+    const f = handlerFixture();
+    f.ctx.outputEditor.value = huge;
+    const origSetInput = f.ctx.setInputEditorValue.bind(f.ctx);
+    const origSetOutput = f.ctx.setOutputEditorValue.bind(f.ctx);
+    f.ctx.setOutputEditorValue = (...args) => {
+        order.push(['output', args[0].length]);
+        return origSetOutput(...args);
+    };
+    f.ctx.setInputEditorValue = (...args) => {
+        order.push(['input', args[0].length, f.ctx.outputEditor.value.length]);
+        return origSetInput(...args);
+    };
+    f.run();
+    assert.deepEqual(order, [['output', 0], ['input', huge.length, 0]]);
+    assert.equal(f.ctx.outputEditor.value, '');
+    assert.equal(f.ctx.inputEditor.value, huge);
+
+    const failFixture = handlerFixture();
+    failFixture.ctx.outputEditor.value = huge;
+    failFixture.ctx.setInputEditorValue = () => { throw new Error('OOM simulated'); };
+    failFixture.run();
+    assert.equal(failFixture.ctx.outputEditor.value, huge);
+    assert.ok(failFixture.messages.includes('OOM simulated'));
+});

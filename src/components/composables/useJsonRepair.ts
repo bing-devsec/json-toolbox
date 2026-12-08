@@ -3,6 +3,10 @@ import { startFormatTask, type FormatTask } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 import type { FormatStage } from '../utils/repair/jsonRepair';
 
+/**
+ * 管理一次格式化/修复任务的生命周期。
+ * 新任务会取消旧任务；requestId 防止已取消任务的进度和结果回写。
+ */
 export function useJsonRepair(createTask: typeof startFormatTask = startFormatTask) {
     const busy = ref(false);
     const repairing = ref(false);
@@ -18,7 +22,9 @@ export function useJsonRepair(createTask: typeof startFormatTask = startFormatTa
         repairing.value = false;
         showLoading.value = false;
     }
+    /** 取消当前任务并清理忙碌/修复进度，不抛错。 */
     function cancel() { requestId++; task?.cancel(); task = undefined; busy.value = false; clearRepairState(); }
+    /** 启动可取消的格式化任务；busy、阶段和 comparisonId 仅由最新请求更新。 */
     async function format(input: string, options: JsonFormatterOptions, repairEnabled: boolean) {
         cancel();
         const id = ++requestId;
@@ -37,6 +43,7 @@ export function useJsonRepair(createTask: typeof startFormatTask = startFormatTa
                     }, 300);
                 }
             });
+            input = '';
             const result = await task.promise;
             if (id !== requestId) return;
             comparisonId.value = result.comparisonId || '';

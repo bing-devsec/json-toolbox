@@ -1,6 +1,8 @@
-import { calculateMaxLevel } from './jsonStructure';
+import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from './jsonStructure';
 import { parseJsonInput } from '../jsonEngine/service';
 import type { JsonFormatterOptions } from '../jsonEngine/types';
+
+export { JSON_MAX_NESTING_LEVEL };
 
 const WORKER_MIN_CHARS = 512 * 1024;
 const WORKER_MIN_LINES = 10000;
@@ -78,4 +80,15 @@ export const analyzeJsonLevelInput = (input: string, mode: JsonLevelAnalysisMode
     if (mode === 'structural') return calculateMaxLevelFromJsonLikeText(input);
     const parserOptions = options ?? { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
     return calculateMaxLevel(parseJsonInput(cleanJsonLevelAnalysisInput(input), parserOptions).data);
+};
+
+export const exceedsJsonNestingLimit = (input: string, options?: JsonFormatterOptions): boolean => {
+    const trimmed = input.trim();
+    if (!trimmed) return false;
+    try {
+        const mode: JsonLevelAnalysisMode = trimmed.length > STRUCTURAL_SCAN_MIN_CHARS ? 'structural' : 'compatible';
+        return analyzeJsonLevelInput(trimmed, mode, options) > JSON_MAX_NESTING_LEVEL;
+    } catch {
+        return false;
+    }
 };

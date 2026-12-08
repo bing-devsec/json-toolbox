@@ -118,3 +118,37 @@ test('diagnostics patch accepts only reviewed pruned source and changes no other
     assert.match(config, /monacoJsonModeTypesPlugin\(\), monacoJsonDiagnosticsPlugin\(\)/);
 });
 test('disposal before asynchronous proxy acquisition prevents starting worker request', async () => { const s = shell(source, 1, true); s.adapter.dispose(); await tick(); assert.equal(s.proxyRequests.length, 0); assert.equal(s.calls.length, 0); });
+
+test('large JSON models clear markers and skip worker validation without dropping normal small-model validation', async () => {
+    const s = shell();
+    await tick();
+    assert.equal(s.calls.length, 1);
+    s.calls[0].resolve([{ message: 'initial' }]);
+    await tick();
+    assert.equal(published(s).length, 1);
+
+    const model = s.models.get('m0');
+    let length = 8388609;
+    let lines = 10;
+    model.getValueLength = () => length;
+    model.getLineCount = () => lines;
+    s.edit();
+    s.flush();
+    await tick();
+    assert.equal(s.calls.length, 1);
+    assert.deepEqual(s.markers.at(-1).values, []);
+
+    length = 100;
+    lines = 300001;
+    s.edit();
+    s.flush();
+    await tick();
+    assert.equal(s.calls.length, 1);
+
+    length = 8388608;
+    lines = 300000;
+    s.edit();
+    s.flush();
+    await tick();
+    assert.equal(s.calls.length, 2);
+});

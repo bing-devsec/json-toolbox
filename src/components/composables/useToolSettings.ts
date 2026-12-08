@@ -78,6 +78,8 @@ const defaultSettings: PersistedSettings = {
     interfaceStyle: 'default',
 };
 
+const asBoolean = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback);
+
 const loadSettingsFromStorage = (): PersistedSettings => {
     let parsed: Record<string, unknown> | undefined;
     if (typeof window !== 'undefined') {
@@ -88,11 +90,10 @@ const loadSettingsFromStorage = (): PersistedSettings => {
             // 无法读取设置时使用默认偏好。
         }
     }
-    // 只读取当前扩展支持的设置，旧版本和网页专用字段不再参与运行或保存。
-    const currentSettings = Object.fromEntries(
-        Object.entries(parsed ?? {}).filter(([key]) => Object.hasOwn(defaultSettings, key)),
-    ) as Partial<PersistedSettings>;
     const savedFontSize = parsed?.fontSize;
+    const savedIndentSize = parsed?.indentSize;
+    const savedSortMethod = parsed?.sortMethod;
+    const savedSortOrder = parsed?.sortOrder;
     const savedButtons = parsed?.buttonVisibility;
     const buttonVisibility = savedButtons && typeof savedButtons === 'object' && !Array.isArray(savedButtons)
         ? Object.fromEntries(
@@ -101,10 +102,25 @@ const loadSettingsFromStorage = (): PersistedSettings => {
             ),
         )
         : {};
+    // 只读取当前扩展支持的设置，旧版本和网页专用字段不再参与运行或保存。
     return {
         ...defaultSettings,
-        ...currentSettings,
+        recursiveUnescape: asBoolean(parsed?.recursiveUnescape, defaultSettings.recursiveUnescape),
+        wordWrap: asBoolean(parsed?.wordWrap, defaultSettings.wordWrap),
         fontSize: savedFontSize === 12 || savedFontSize === 13 || savedFontSize === 14 ? savedFontSize : defaultSettings.fontSize,
+        syncScrollEnabled: asBoolean(parsed?.syncScrollEnabled, defaultSettings.syncScrollEnabled),
+        showMinimap: asBoolean(parsed?.showMinimap, defaultSettings.showMinimap),
+        enableDiagnostics: asBoolean(parsed?.enableDiagnostics, defaultSettings.enableDiagnostics),
+        indentSize: savedIndentSize === 2 || savedIndentSize === 4 || savedIndentSize === 8 ? savedIndentSize : defaultSettings.indentSize,
+        encodingMode: asBoolean(parsed?.encodingMode, defaultSettings.encodingMode),
+        arrayNewLine: asBoolean(parsed?.arrayNewLine, defaultSettings.arrayNewLine),
+        repairOnFormat: asBoolean(parsed?.repairOnFormat, defaultSettings.repairOnFormat),
+        sortMethod: savedSortMethod === 'dictionary' || savedSortMethod === 'length' || savedSortMethod === 'field' ? savedSortMethod : defaultSettings.sortMethod,
+        sortOrder: savedSortOrder === 'asc' || savedSortOrder === 'desc' ? savedSortOrder : defaultSettings.sortOrder,
+        diffSortArrays: asBoolean(parsed?.diffSortArrays, defaultSettings.diffSortArrays),
+        stickyScroll: asBoolean(parsed?.stickyScroll, defaultSettings.stickyScroll),
+        themeMode: parsed?.themeMode === 'dark' ? 'dark' : 'light',
+        interfaceStyle: normalizeInterfaceStyle(parsed?.interfaceStyle as InterfaceStyle | undefined),
         buttonVisibility: {
             ...defaultSettings.buttonVisibility,
             ...buttonVisibility,

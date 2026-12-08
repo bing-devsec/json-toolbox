@@ -211,3 +211,26 @@ test('real extraction and formatter preserve numeric lexemes and keep quoted num
     const result = await runActualExtraction('{"name":9007199254740993,"nested":{"name":-0},"more":[{"name":1.2300},{"name":1e+30}],"quoted":{"name":"9007199254740993"}}', 'name');
     assert.equal(result, '[\n  9007199254740993,\n  -0,\n  1.2300,\n  1e+30,\n  "9007199254740993"\n]');
 });
+
+const customEngine = await build({
+    stdin: { resolveDir: process.cwd(), loader: 'ts', contents:
+        "import { useJsonEngine } from './src/components/composables/useJsonEngine';\n"
+        + "const jsonEngine = useJsonEngine({indentSize:{value:2},arrayNewLine:{value:false},preserveNumberLiterals:{value:true},encodingMode:{value:true}});\n"
+        + 'export const formatJsonValueForContextAction = ' + expressions.get('formatJsonValueForContextAction') + ';' },
+    bundle: true, write: false, platform: 'node', format: 'esm',
+});
+const customActual = await import('data:text/javascript;base64,' + Buffer.from(customEngine.outputFiles[0].text).toString('base64'));
+
+test('context menu formatting respects arrayNewLine, encodingMode, and compressed options', () => {
+    const sample = { items: [1, 2, 3], text: '中' };
+    assert.equal(customActual.formatJsonValueForContextAction(sample, new Map(), false), '{\n  "items": [1, 2, 3],\n  "text": "中"\n}');
+    assert.equal(customActual.formatJsonValueForContextAction(sample, new Map(), true), '{"items":[1,2,3],"text":"中"}');
+});
+
+test('sort formatters do not hardcode arrayNewLine or encodingMode overrides', async () => {
+    const workbenchEntry = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
+    const shellSource = await readFile('src/components/workbench/useWorkbenchShellFeatures.ts', 'utf8');
+    assert(!workbenchEntry.includes('{ arrayNewLine: true, encodingMode: false }'));
+    assert(!shellSource.includes('arrayNewLine: true'));
+    assert(!shellSource.includes('encodingMode: false'));
+});

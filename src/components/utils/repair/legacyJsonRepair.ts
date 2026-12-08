@@ -48,7 +48,7 @@ export async function formatWithOptionalRepair(
             return { repaired: embeddedRepair, formatted: stringifyJsonValue(embeddedParsed.data, embeddedParsed.escapeMap, options) };
         }
         const { jsonrepair } = await import('jsonrepair');
-        const protector = new JsonPlusFormatter(false, options.indentSize, options.arrayNewLine, true);
+        const protector = new JsonPlusFormatter(Boolean(options.encodingMode), options.indentSize, options.arrayNewLine, true);
         const protectedInput = protector.prepareRepairInput(normalizeRepairValues(selectRepairRoots(input)));
         let repaired: string;
         try { repaired = jsonrepair(protectedInput.text); }
