@@ -12,8 +12,10 @@ description: 开发 JSON 浏览器扩展、修复扩展行为、同步网页 JSO
 ## 修改边界
 
 - 入口是 src/App.vue、src/components/JsonToolWorkbench.vue；JSON 引擎、composables 与 Workers 位于 src/components 下。
-- 对照源码对照说明.md 与当前文件差异。它是映射线索，不是自动同步脚本；按语义比较目标模块，不从网页整文件覆盖扩展。
-- 扩展是独立本地工具。保留 scripts/check-local-only.mjs 检查的无博客 API、无远程功能、无 host permissions/content scripts 以及本地 CSP；共享代码不应带入 Nuxt runtime、分享、远程获取或风控接口。
+- 对照 [跨端核对与安装包](references/parity-and-package.md) 核对当前文件差异。它是映射线索，不是自动同步脚本；按语义比较目标模块，不从网页整文件覆盖扩展。
+- 扩展是独立本地工具。保留 scripts/check-local-only.mjs 检查的无博客 API、无远程功能、安装时无必选全站 host_permissions（仅允许按需 optional_host_permissions）、无静态 content scripts 以及本地 CSP；共享代码不应带入 Nuxt runtime、分享、远程获取或风控接口。
+- Monaco 粘贴与升级红线见 [Monaco 粘贴与升级约束](references/monaco-paste-constraints.md)。
+- 涉及 JSON 容错修复、多根主次筛选或嵌套转义恢复时，按需读取 [json-repair-constraints](../json-repair-constraints/SKILL.md)。
 - 解析、格式化、数字字面量和转义等语义与已约定的网页能力保持兼容。行为变更添加独立预期回归；不要用 JSON.parse/stringify 当作现有引擎的等价替换。
 - 保持 Worker 取消/过期响应隔离、Monaco 与事件资源清理、本地设置/存档兼容。大型文本避免无谓复制或每次键入全文扫描。
 - package.json、public/manifest.json 及打包元信息只在版本任务需要时共同修改，不因代码修复自行升版或提交商店。

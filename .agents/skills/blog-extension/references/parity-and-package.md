@@ -1,19 +1,39 @@
-# 跨端核对与安装包
+# 跨端核对、架构边界与安装包校验
 
-## 对照范围
+## 跨端源码映射
 
-网页入口是同级 json-web 的 components/JsonTool，扩展入口是本仓库 src/components。
-对照 i18n、jsonEngine、Workers、largeEditor 工具、Diff 和转换功能时保留两端各自的 import、生命周期和可用功能。先定位实际同级工程；如果未检出网页工程，说明缺少跨端对照而继续能独立完成的扩展检查。
+- **网页源目录**：同级 `json-web/components/JsonTool/`（主题位于 `json-web/components/themes/`）。
+- **扩展源目录**：本仓库 `src/components/`（主题位于 `src/themes/`）。如果未检出网页工程，说明缺少跨端对照，继续执行可独立完成的扩展检查。
+- **共享领域目录**：`src/components/utils/{convert,diff,monaco,repair,sort,storage,walkthrough,i18n}/`、`src/components/dialogs/`、`src/components/workbench/`，以及大文件折叠/裁剪/CSS 级联补丁 `scripts/vite/`。同步时按语义对比合并，不直接整文件覆盖扩展。
 
-新增能力如仅获授权修改一个端，完成这一端并指出另一端是否受影响，不擅自扩展提交范围。
-不移入网页的 SSR、API 代理、Nuxt 自动导入和在线分享/获取；不为同步解除本地 CSP 或增添无关权限。
+## 扩展独立入口与适配差异
 
-## 测试与产物
+以下模块属于扩展外壳或保留扩展适配差异，同步网页修改时不得被 Nuxt / 网站逻辑覆盖：
 
-- npm test 调用项目自有 TypeScript 测试注册器。定向命令示例：
-    node --import ./scripts/register-typescript-tests.mjs --test --test-concurrency=2 tests/jsonFormatting.test.mjs
-- npm run build 自带类型检查与 scripts/check-local-only.mjs。
-- npm run package 先构建，scripts/package.mjs 产生 release/ 下的版本 ZIP 和构建信息。
-- npm run verify-package 根据当前源码摘要、manifest 版本、ZIP 字节数和 SHA-256 验证产物；修改源码后应重打包再验证，不改构建信息来迎合旧 ZIP。
-- 手工加载 dist/ 或解压后的包，而非包含构建目录的外层项目文件夹。确认 Chrome 没有扩展加载错误、入口能打开、Workers 可用。
-- store/ 中的说明、截图或安装包更新仅在用户发布/资料任务需要时进行；本地打包成功不等于商店发布成功。
+- **扩展独有入口与组件**：`src/App.vue`、`src/extension/*`、`JsonResponseCaptureSwitch.vue`、`ExtensionReviewInvitation.vue`、`SmallScreenNotice.vue`、`src/utils/jsonToolMessage.ts`。
+- **工作台与弹窗保留差异**：`JsonToolWorkbench.vue`、`useWorkbenchActions.ts`、`useWorkbenchLayoutAndTabs.ts`、`SettingsDialog.vue`、`DataMaskingDialog.vue`、`useToolSettings.ts`、`useDiffMode.ts`、`useJsonArchives.ts`、`editorTypography.ts`、`loadJsonToolWorkbench.ts`、`i18n/workbench.ts`。
+  - 修复 Diff 新标签页**必须基于当前 `index.html` 地址**打开，退出时使用 History API 更新参数，严禁硬编码网站的 `/tool/json` 或博客路由。
+  - 语言切换原地更新；首次引导传入 `:extension="true"`（4 步流程）。
+  - `.capture-notice`（在 `glass/base.css` 与 `retro/base.css`）与 `.review-invitation`（置于 `@layer dialogs` / `@layer workbench` / `@layer themes-variant`）保留扩展专属样式层规则。
+
+## 严禁迁入扩展的网页内容
+
+- URL 获取、cURL、客户端证书请求；分享、我的分享、在线反馈、扩展推广入口。
+- 网站全屏／退出全屏切换、设置及全局悬浮滚动条 / SSR / SEO / hydration 适配。
+- Nuxt 路由、Nitro 配置、Vite `rolldownOptions`（扩展固定使用 Vite 7 `rollupOptions` 与本地 CSP）、指纹采集、WASM 分享鉴权与服务端 API。
+
+## CSS `@layer`、权限与本地构建边界
+
+- `scripts/vite/css-cascade-layers.mjs` 在构建阶段将 Element Plus / Monaco / highlight.js 样式封装进 `@layer vendor` 并与 `<head>` 首行声明对齐；不在主题或基础样式中靠堆叠 `!important` 覆盖级联。
+- `scripts/check-local-only.mjs` 强制校验离线边界：Manifest 安装时仅限 `storage`、`scripting`、`activeTab`；HTTP/HTTPS 仅限 `optional_host_permissions`；禁止静态 `content_scripts`；CSP `connect-src` 与 `worker-src` 仅限 `'self'`。
+- 所有脚本、Worker 与字体资源随扩展打包，设置/存档/修复 Diff 使用扩展本地存储域。
+
+## 测试、升版与安装包校验
+
+- **全量与定向测试**：`npm test` 通过 `scripts/register-typescript-tests.mjs` 运行；定向运行示例：
+  `node --import ./scripts/register-typescript-tests.mjs --test --test-concurrency=2 tests/jsonFormatting.test.mjs`
+- **专项回归**：`npm run score:go` 查看 Go 结构体推断评分（依赖本机 Go）；`npm run test:settings-scrollbar` 验证设置弹窗滚动条宽度（依赖 `tests/browser` 依赖与本机 Chrome）。
+- **构建检查**：`npm run build` 自动包含严格类型检查（含 `vite.config.ts` 与 Monaco 构建脚本）及 `scripts/check-local-only.mjs`。
+- **升版同步规范**：仅在版本发布任务授权下，同步递增 `package.json`、`public/manifest.json` 版本号并执行 `npm install --package-lock-only` 同步锁文件。
+- **防覆盖打包与核验**：`npm run package` 先重建 `dist/` 再生成 `release/` 下对应版本 `.zip`、`.build-info.json` 与 `.zip.sha256`，同版本产物已存在时拒绝覆盖（不篡改构建信息迎合旧 ZIP）。上传或交付前必须运行 `npm run verify-package` 校验源码摘要与 ZIP SHA-256。
+- **手工加载提示**：在 `chrome://extensions` 加载 `dist/` 或解压后的发布目录（包含 `manifest.json` 的那一层），确认零加载错误、入口与 Worker 正常；`store/` 文案与素材仅在发布任务时更新。
