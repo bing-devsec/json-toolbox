@@ -35,6 +35,7 @@
 ```sh
 npm ci --include=dev
 npm run dev
+npm run check:imports
 npm run typecheck
 npm test
 npm run build
@@ -61,6 +62,7 @@ src/
   utils/jsonToolMessage.ts       消息提示
 scripts/
   vite/monaco-large-folding.mjs  大文件折叠补丁
+  check-imports.mjs              单行分组 import 规范检查
   check-local-only.mjs           离线边界与权限校验
   package.mjs                    发布打包脚本
 docs/                            打包安装说明与历史验证记录
@@ -76,6 +78,7 @@ tests/                           核心功能、修复、折叠、性能与双�
 - 新增 JSON 转 Java、Python（Dataclass）与 C++17 结构体三种代码转换，自动处理嵌套类/循环引用/高精度数值，并按需懒加载对应 Monaco 语法高亮与导出文件后缀（`.java` / `.py` / `.hpp`）。
 - 普通 Diff 对比切入后台 Worker（大文本走 UTF-8 Transferable 零拷贝）并改为视口懒渲染装饰器与同步按钮，消除大文件对比卡顿；修复单侧空白或百万行 Diff 滚动超过 62,500 行后右侧行号栏变白截断的问题。
 - 补全编辑器与 Diff 实例销毁时的监听、定时器、rAF 与表单控件引用清理，降低反复切换模式或关闭页面后的内存残留；同步在双语商店简介中补充 Java / Python / C++ 转换能力。
+- 完成工作台模块化拆解、领域上下文类型收敛与单行分组 import 规范检查（`npm run check:imports`），清理冗余 `any` 与死代码，提升代码可维护性。
 
 ### 2026-12-08：大文件防崩溃优化、格式化修复与 Diff 100 MB 支持（1.2.11）
 
