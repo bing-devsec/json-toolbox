@@ -65,10 +65,10 @@ export interface UseDiffModeCtx {
     restoreNormalEditors: () => Promise<void>;
 
     // 共享 editor helper（透传给 useDiffEditors）
-    trackEditorFocus: (editor: monaco.editor.IStandaloneCodeEditor) => void;
-    setupDoubleClickSelectString: (editor: monaco.editor.IStandaloneCodeEditor, copy: boolean) => void;
-    registerClipboardActions: (editor: monaco.editor.IStandaloneCodeEditor) => void;
-    registerEncodingActions: (editor: monaco.editor.IStandaloneCodeEditor) => void;
+    trackEditorFocus: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable | void;
+    setupDoubleClickSelectString: (editor: monaco.editor.IStandaloneCodeEditor, copy: boolean) => monaco.IDisposable | void;
+    registerClipboardActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
+    registerEncodingActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
     filterBuiltinContextMenuActions: (editor: monaco.editor.IStandaloneCodeEditor, hiddenIds: string[]) => void;
     setupSelectionListener: (editor: monaco.editor.IStandaloneCodeEditor, statusRef: Ref<string>) => monaco.IDisposable[];
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;

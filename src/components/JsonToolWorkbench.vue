@@ -1,5 +1,6 @@
 <template>
     <div
+        ref="workbenchRootRef"
         class="json-tool-root"
         :class="themeRootClass"
         :style="interfaceVariables"
@@ -163,6 +164,7 @@ import './styles/dialogs.css';
 
 import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
 import { type EditorContentLanguage } from './utils/common';
+import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
 import { type JsonToolOutputType } from './utils/jsonToolLocaleTransition';
 import { getSettingsTxt, type SettingsTxt } from './utils/i18n';
 
@@ -293,6 +295,7 @@ const countLinesWithoutSplit = (text: string): number => {
     return count;
 };
 
+const workbenchRootRef = ref<HTMLElement | null>(null);
 const inputEditorContainer = ref<HTMLElement | null>(null);
 const outputEditorContainer = ref<HTMLElement | null>(null);
 const mainEditorContainer = ref<HTMLElement | null>(null);
@@ -595,12 +598,17 @@ onMounted(async () => {
     markSettingsInitialized();
 });
 
+let unmountingRootEl: HTMLElement | null = null;
 onBeforeUnmount(() => {
+    unmountingRootEl = workbenchRootRef.value;
     disposeMessageToolbar();
     editorsApi.disposeEditors();
 });
 
 onUnmounted(() => {
+    detachFormControlsForUnmount(unmountingRootEl);
+    unmountingRootEl = null;
+    workbenchRootRef.value = null;
     if (typeof window !== 'undefined' && window.MonacoEnvironment) {
         // @ts-ignore
         window.MonacoEnvironment = undefined;

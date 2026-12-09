@@ -23,6 +23,7 @@ import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD, getJsonToolLongLineViewOptions } 
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../utils/jsonEngine';
 import { getJsonToolThemeForLanguage } from '../utils/monaco/monacoThemes';
 import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monaco/monacoTextareaAttrs';
+import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 import { getChangedLineRanges } from '../utils/monaco/changedLineRanges';
 import type { UseDiffModeReturn } from '../composables/useDiffMode';
 import type { AffixMode } from '../composables/useEditorContextMenu';
@@ -220,6 +221,12 @@ const getOutputEditorLanguage = () => {
             return 'go';
         case 'typescript':
             return 'typescript';
+        case 'java':
+            return 'java';
+        case 'python':
+            return 'python';
+        case 'cpp':
+            return 'cpp';
         case 'text':
             return 'plaintext';
         default:
@@ -271,6 +278,7 @@ const destroyNormalEditors = () => {
     if (runtime.outputEditor) {
         disposeOutputEditorWithModel();
     }
+    if (typeof clearTrackedEditorTimers === 'function') clearTrackedEditorTimers();
     editorsInitialized.value = false;
     inputEditorErrors.value = [];
     currentErrorIndex.value = -1;
@@ -306,12 +314,16 @@ const restoreNormalEditors = async () => {
         setInputEditorValue(inputSnapshot, detectInputLanguage(inputSnapshot));
     }
     if (runtime.outputEditor) {
-        setOutputEditorValue(
-            outputSnapshot,
-            getOutputEditorLanguage(),
-            outputType.value === 'json',
-            outputType.value === 'go' ? 4 : outputType.value === 'typescript' ? 2 : undefined,
-        );
+            setOutputEditorValue(
+                outputSnapshot,
+                getOutputEditorLanguage(),
+                outputType.value === 'json',
+                outputType.value === 'go' || outputType.value === 'java' || outputType.value === 'python' || outputType.value === 'cpp'
+                    ? 4
+                    : outputType.value === 'typescript'
+                        ? 2
+                        : undefined,
+            );
     }
 
     initializeEditorLayout();
@@ -504,7 +516,7 @@ const scheduleUnsafeLongLineDetection = (side: LongLineEditorSide, editor: monac
             setUnsafeLongLinePresence(side, false);
             return;
         }
-        window.setTimeout(scanTimeSlice, 0);
+        scheduleTrackedEditorTimer(scanTimeSlice, 0);
     };
 
     scanTimeSlice();
@@ -551,17 +563,67 @@ const disposeTextModel = (model: monaco.editor.ITextModel | null | undefined) =>
     }
 };
 
+const disposeAll = (disposables: monaco.IDisposable[]) => {
+    for (const disposable of disposables) {
+        try {
+            disposable?.dispose?.();
+        } catch {
+            // Ignore disposal errors from mocked or already-disposed instances.
+        }
+    }
+    disposables.length = 0;
+};
+
+const pushDisposables = (target: monaco.IDisposable[], items: monaco.IDisposable | monaco.IDisposable[] | void) => {
+    if (!items) return;
+    if (Array.isArray(items)) {
+        for (const item of items) {
+            if (item && typeof item.dispose === 'function') target.push(item);
+        }
+    } else if (typeof items.dispose === 'function') {
+        target.push(items);
+    }
+};
+
+const trackedEditorTimers = new Set<ReturnType<typeof setTimeout>>();
+const scheduleTrackedEditorTimer = (callback: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+        trackedEditorTimers.delete(timer);
+        callback();
+    }, delay);
+    trackedEditorTimers.add(timer);
+    return timer;
+};
+const clearTrackedEditorTimers = () => {
+    for (const timer of trackedEditorTimers) {
+        clearTimeout(timer);
+    }
+    trackedEditorTimers.clear();
+};
+
+const inputEditorDisposables: monaco.IDisposable[] = [];
+const outputEditorDisposables: monaco.IDisposable[] = [];
+const syncScrollDisposables: monaco.IDisposable[] = [];
+
 const disposeOutputEditorWithModel = () => {
     if (!runtime.outputEditor) return;
 
     const editor = runtime.outputEditor;
+    const domNode = typeof editor.getContainerDomNode === 'function' ? editor.getContainerDomNode() : null;
     clearOutputFoldingInfo();
     clearLastFocusedEditor(editor);
     longLineDetectionRevision.output++;
     longLineScannedModels.output = null;
+    if (typeof disposeAll === 'function') {
+        disposeAll(syncScrollDisposables);
+        disposeAll(outputEditorDisposables);
+    }
     const model = editor.getModel();
     editor.dispose();
     disposeTextModel(model);
+    if (typeof detachFormControlsForUnmount === 'function') {
+        detachFormControlsForUnmount(domNode, { clearRoot: true });
+    }
     runtime.outputEditor = null;
 };
 
@@ -569,12 +631,20 @@ const disposeInputEditorWithModel = () => {
     if (!runtime.inputEditor) return;
 
     const editor = runtime.inputEditor;
+    const domNode = typeof editor.getContainerDomNode === 'function' ? editor.getContainerDomNode() : null;
     clearLastFocusedEditor(editor);
     longLineDetectionRevision.input++;
     longLineScannedModels.input = null;
+    if (typeof disposeAll === 'function') {
+        disposeAll(syncScrollDisposables);
+        disposeAll(inputEditorDisposables);
+    }
     const model = editor.getModel();
     editor.dispose();
     disposeTextModel(model);
+    if (typeof detachFormControlsForUnmount === 'function') {
+        detachFormControlsForUnmount(domNode, { clearRoot: true });
+    }
     runtime.inputEditor = null;
 };
 
@@ -994,14 +1064,15 @@ watch([themeMode, interfaceStyle], ([mode]) => {
 let lastFocusedEditor: monaco.editor.IStandaloneCodeEditor | null = null;
 
 const trackEditorFocus = (editor: monaco.editor.IStandaloneCodeEditor) => {
-    editor.onDidFocusEditorWidget(() => {
+    return editor.onDidFocusEditorWidget(() => {
         lastFocusedEditor = editor;
     });
 };
 
 const openFindWidgetWithFocus = (editor: monaco.editor.IStandaloneCodeEditor) => {
     editor.focus();
-    setTimeout(() => {
+    scheduleTrackedEditorTimer(() => {
+        if (!editor.getModel() || editor.getModel()?.isDisposed()) return;
         const findController = editor.getContribution('editor.contrib.findController') as any;
         if (findController) {
             findController.start({
@@ -1012,7 +1083,8 @@ const openFindWidgetWithFocus = (editor: monaco.editor.IStandaloneCodeEditor) =>
         } else {
             editor.getAction('actions.find')?.run();
         }
-        setTimeout(() => {
+        scheduleTrackedEditorTimer(() => {
+            if (!editor.getModel() || editor.getModel()?.isDisposed()) return;
             const containers = [editor.getDomNode(), editor.getContainerDomNode()];
             for (const container of containers) {
                 if (!container) continue;
@@ -1487,7 +1559,7 @@ watch(settingsTxt, () => {
 
 // 设置双击选中整个字符串并复制功能
 const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEditor, enableCopy: boolean = true) => {
-    editor.onMouseDown((e: monaco.editor.IEditorMouseEvent) => {
+    return editor.onMouseDown((e: monaco.editor.IEditorMouseEvent) => {
         const currentPosition = e.target.position;
 
         if (!currentPosition) {
@@ -1496,11 +1568,13 @@ const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEdito
 
         if (e.event.detail === 2) {
             const model = editor.getModel();
-            if (!model) return;
+            if (!model || model.isDisposed()) return;
 
             const clickPosition = new monacoApi.Position(currentPosition.lineNumber, currentPosition.column);
 
-            setTimeout(() => {
+            const timer = setTimeout(() => {
+                if (typeof trackedEditorTimers !== 'undefined') trackedEditorTimers.delete(timer);
+                if (model.isDisposed() || editor.getModel() !== model) return;
                 const stringRange = findStringRange(model, clickPosition);
 
                 if (stringRange) {
@@ -1520,6 +1594,7 @@ const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEdito
                     }
                 }
             }, 10);
+            if (typeof trackedEditorTimers !== 'undefined') trackedEditorTimers.add(timer);
         }
     });
 };
@@ -1904,12 +1979,12 @@ const createInputEditor = () => {
 
         // 监听粘贴事件，自动检测并调整缩进
         if (runtime.inputEditor) {
-            const editor = runtime.inputEditor!;
-            runtime.inputEditor.onDidPaste(() => {
+            const editor = runtime.inputEditor;
+            pushDisposables(inputEditorDisposables, editor.onDidPaste(() => {
                 const model = editor.getModel();
                 if (!model) return;
                 syncEditorDisplayOptions(editor, model.getLanguageId(), indentSize.value);
-            });
+            }));
         }
     });
 
@@ -1966,23 +2041,23 @@ const configureInputEditor: () => void = () => {
     selectedLevel.value = 0;
 
     // 设置双击选中整个字符串（不复制到剪贴板）
-    setupDoubleClickSelectString(runtime.inputEditor, false);
+    pushDisposables(inputEditorDisposables, setupDoubleClickSelectString(runtime.inputEditor, false));
 
-    trackEditorFocus(runtime.inputEditor);
+    pushDisposables(inputEditorDisposables, trackEditorFocus(runtime.inputEditor));
 
     // 注册 Base64 / URL 编解码右键菜单（与 Diff 模式共用同一份注册逻辑）
-    registerEncodingActions(runtime.inputEditor);
-    registerInputDiffTransferActions(runtime.inputEditor);
-    registerClipboardActions(runtime.inputEditor);
-    registerProcessingActions(runtime.inputEditor);
+    pushDisposables(inputEditorDisposables, registerEncodingActions(runtime.inputEditor));
+    pushDisposables(inputEditorDisposables, registerInputDiffTransferActions(runtime.inputEditor));
+    pushDisposables(inputEditorDisposables, registerClipboardActions(runtime.inputEditor));
+    pushDisposables(inputEditorDisposables, registerProcessingActions(runtime.inputEditor));
     filterBuiltinContextMenuActions(runtime.inputEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
 
     // 设置选择变化监听
-    setupSelectionListener(runtime.inputEditor, inputEditorStatus);
+    pushDisposables(inputEditorDisposables, setupSelectionListener(runtime.inputEditor, inputEditorStatus));
 
     // 监听输入变化
     let prevInputLineCount = getEditorLineCount(runtime.inputEditor);
-    runtime.inputEditor.onDidChangeModel(() => {
+    pushDisposables(inputEditorDisposables, runtime.inputEditor.onDidChangeModel(() => {
         onInputModelOrContentChanged?.();
         cancelPendingLevelAnalysis();
         if (repair.busy.value) {
@@ -1997,8 +2072,8 @@ const configureInputEditor: () => void = () => {
         syncInputEditorIndentFromContent();
         syncEditorLargeFileOptions(runtime.inputEditor, true, inputEffectiveSingleLine.value);
         debouncedUpdateInputLineNumberWidth();
-    });
-    runtime.inputEditor.onDidChangeModelContent((e) => {
+    }));
+    pushDisposables(inputEditorDisposables, runtime.inputEditor.onDidChangeModelContent((e) => {
         onInputModelOrContentChanged?.();
         if (repair.busy.value) {
             const wasRepairing = repair.repairing.value;
@@ -2034,7 +2109,7 @@ const configureInputEditor: () => void = () => {
         const hasModelContent = Boolean((model?.getValueLength?.() ?? 0) > 0);
         inputHasContent.value = hasModelContent;
         if (!suppressContentLevelAnalysis) scheduleInputLevelAnalysis(hasModelContent);
-    });
+    }));
 };
 
 // 配置输出编辑器
@@ -2043,26 +2118,26 @@ const configureOutputEditor: () => void = () => {
 
     syncEditorDisplayOptions(runtime.outputEditor, 'json');
     // 设置双击选中整个字符串并复制功能
-    setupDoubleClickSelectString(runtime.outputEditor);
+    pushDisposables(outputEditorDisposables, setupDoubleClickSelectString(runtime.outputEditor));
     // 设置选择变化监听
-    setupSelectionListener(runtime.outputEditor, outputEditorStatus);
+    pushDisposables(outputEditorDisposables, setupSelectionListener(runtime.outputEditor, outputEditorStatus));
     // 设置折叠信息显示
     setupFoldingInfoDisplay(runtime.outputEditor);
-    trackEditorFocus(runtime.outputEditor);
-    registerOutputDiffTransferActions(runtime.outputEditor);
-    registerReadonlyClipboardActions(runtime.outputEditor);
+    pushDisposables(outputEditorDisposables, trackEditorFocus(runtime.outputEditor));
+    pushDisposables(outputEditorDisposables, registerOutputDiffTransferActions(runtime.outputEditor));
+    pushDisposables(outputEditorDisposables, registerReadonlyClipboardActions(runtime.outputEditor));
     filterBuiltinContextMenuActions(runtime.outputEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
 
     let prevOutputLineCount = getEditorLineCount(runtime.outputEditor);
-    runtime.outputEditor.onDidChangeModel(() => {
+    pushDisposables(outputEditorDisposables, runtime.outputEditor.onDidChangeModel(() => {
         clearOutputFoldingInfo();
         scheduleUnsafeLongLineDetection('output', runtime.outputEditor);
         prevOutputLineCount = getEditorLineCount(runtime.outputEditor);
         syncOutputEditorIndentFromContent();
         syncEditorLargeFileOptions(runtime.outputEditor, outputType.value === 'json', outputEffectiveSingleLine.value);
         debouncedUpdateOutputLineNumberWidth();
-    });
-    runtime.outputEditor.onDidChangeModelContent((e) => {
+    }));
+    pushDisposables(outputEditorDisposables, runtime.outputEditor.onDidChangeModelContent((e) => {
         clearOutputFoldingInfo();
         if (!runtime.applyingFormatResult) { repair.cancel(); repair.comparisonId.value = ''; }
         scheduleUnsafeLongLineDetection('output', runtime.outputEditor, e);
@@ -2079,7 +2154,7 @@ const configureOutputEditor: () => void = () => {
         prevOutputLineCount = lineCount;
         syncEditorLargeFileOptions(runtime.outputEditor, outputType.value === 'json', outputEffectiveSingleLine.value);
         debouncedUpdateOutputLineNumberWidth();
-    });
+    }));
 };
 
 // 使用Monaco Editor原生API的简单同步滚动
@@ -2107,13 +2182,14 @@ const syncScrollByNativeAPI = (sourceEditor: monaco.editor.IStandaloneCodeEditor
 
 // 设置同步滚动功能
 const setupSyncScroll = () => {
+    disposeAll(syncScrollDisposables);
     if (!runtime.inputEditor || !runtime.outputEditor) return;
 
     let isSyncing = false; // 防止递归同步
     let scrollThrottleTimer: ReturnType<typeof setTimeout> | null = null; // 节流定时器
 
     // 输入编辑器滚动监听
-    runtime.inputEditor.onDidScrollChange(() => {
+    pushDisposables(syncScrollDisposables, runtime.inputEditor.onDidScrollChange(() => {
         if (!syncScrollEnabled.value || isSyncing) return;
         if (!runtime.outputEditor) return;
 
@@ -2128,18 +2204,18 @@ const setupSyncScroll = () => {
         }
 
         // 设置节流定时器（4ms ≈ 240fps）
-        scrollThrottleTimer = setTimeout(() => {
+        scrollThrottleTimer = scheduleTrackedEditorTimer(() => {
             scrollThrottleTimer = null;
         }, 4);
 
         // 延迟重置同步标志，避免递归
-        setTimeout(() => {
+        scheduleTrackedEditorTimer(() => {
             isSyncing = false;
         }, 10);
-    });
+    }));
 
     // 输出编辑器滚动监听
-    runtime.outputEditor.onDidScrollChange(() => {
+    pushDisposables(syncScrollDisposables, runtime.outputEditor.onDidScrollChange(() => {
         if (!syncScrollEnabled.value || isSyncing) return;
         if (!runtime.inputEditor) return;
 
@@ -2154,15 +2230,15 @@ const setupSyncScroll = () => {
         }
 
         // 设置节流定时器（4ms ≈ 240fps）
-        scrollThrottleTimer = setTimeout(() => {
+        scrollThrottleTimer = scheduleTrackedEditorTimer(() => {
             scrollThrottleTimer = null;
         }, 4);
 
         // 延迟重置同步标志，避免递归
-        setTimeout(() => {
+        scheduleTrackedEditorTimer(() => {
             isSyncing = false;
         }, 10);
-    });
+    }));
 };
 
 // 初始化编辑器布局
@@ -2260,6 +2336,7 @@ const initializeNormalEditors = async () => {
 
     const disposeEditors = () => {
         window.removeEventListener('keydown', handleGlobalFind, true);
+        clearTrackedEditorTimers();
         destroyLevelAnalysisWorker();
         cancelFoldingInfoWorker();
         clearOutputFoldingInfo();

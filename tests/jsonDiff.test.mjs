@@ -270,3 +270,25 @@ test('large NDJSON uses paired blocks and computes inline markers only in the re
         assert.equal(right[row.rightLine - 1].slice(segment.startCol - 1, segment.endCol - 1), ',');
     }
 });
+
+test('empty editor pane does not match trailing newline of a multi-line file in normal diff', () => {
+    assert.deepEqual(engine.computeLineDiff(['{', '  "a": 1', '}', ''], ['']), [{
+        originalStartLineNumber: 1,
+        originalEndLineNumber: 4,
+        modifiedStartLineNumber: 1,
+        modifiedEndLineNumber: 1,
+    }]);
+    assert.deepEqual(engine.computeLineDiff([''], ['{', '  "a": 1', '}', '']), [{
+        originalStartLineNumber: 1,
+        originalEndLineNumber: 1,
+        modifiedStartLineNumber: 1,
+        modifiedEndLineNumber: 4,
+    }]);
+    assert.deepEqual(engine.computeLineDiff(['\t  '], ['']), []);
+    assert.deepEqual(engine.computeLineDiff(['{', '  "a": 1', '}', ''], [''], { exact: true }), [{
+        originalStartLineNumber: 1,
+        originalEndLineNumber: 3,
+        modifiedStartLineNumber: 1,
+        modifiedEndLineNumber: 0,
+    }]);
+});

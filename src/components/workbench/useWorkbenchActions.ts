@@ -190,6 +190,12 @@ const localizeConvertError = (error: unknown): string => {
                 return appendErrorDetail(settingsTxt.value.msgConvertGoFail, error.detail);
             case 'CONVERT_TYPESCRIPT_FAILED':
                 return appendErrorDetail(settingsTxt.value.msgConvertTypeScriptFail, error.detail);
+            case 'CONVERT_JAVA_FAILED':
+                return appendErrorDetail(settingsTxt.value.msgConvertJavaFail, error.detail);
+            case 'CONVERT_PYTHON_FAILED':
+                return appendErrorDetail(settingsTxt.value.msgConvertPythonFail, error.detail);
+            case 'CONVERT_CPP_FAILED':
+                return appendErrorDetail(settingsTxt.value.msgConvertCppFail, error.detail);
             case 'COOKIE_INPUT_EMPTY':
                 return settingsTxt.value.msgConvertCookieInputEmpty;
             case 'COOKIE_INPUT_IS_JSON':
@@ -236,9 +242,11 @@ const handleConvert = async (command: string) => {
         let parsed;
         let numberConversion: ReturnType<typeof prepareHighPrecisionConversion> | undefined;
         try {
-            // TypeScript only needs the number primitive. Go infers widths from the exact literal.
+            // TypeScript only needs the number primitive. Go/Java/Python/C++ infer widths/precision from the exact literal.
             const result = preprocessJSON(value, { preserveNumberLiterals: command !== 'typescript', encodingMode: true });
-            if (command !== 'go' && command !== 'typescript') numberConversion = prepareHighPrecisionConversion(result.data);
+            if (command !== 'go' && command !== 'typescript' && command !== 'java' && command !== 'python' && command !== 'cpp') {
+                numberConversion = prepareHighPrecisionConversion(result.data);
+            }
             parsed = numberConversion?.data ?? result.data;
         } catch (error) {
             if (error instanceof SyntaxError) {
@@ -256,6 +264,9 @@ const handleConvert = async (command: string) => {
             xml: 'XML',
             go: 'Go',
             typescript: 'TypeScript',
+            java: 'Java',
+            python: 'Python',
+            cpp: 'C++',
         };
         const jsonConvert = await loadJsonConvertModule();
         if (!isCurrent()) return;
@@ -280,6 +291,18 @@ const handleConvert = async (command: string) => {
                 editorLanguage = 'typescript';
                 result = jsonConvert.convertToTypeScript(parsed);
                 break;
+            case 'java':
+                editorLanguage = 'java';
+                result = jsonConvert.convertToJava(parsed);
+                break;
+            case 'python':
+                editorLanguage = 'python';
+                result = jsonConvert.convertToPython(parsed);
+                break;
+            case 'cpp':
+                editorLanguage = 'cpp';
+                result = jsonConvert.convertToCpp(parsed);
+                break;
             default:
                 throw new Error(settingsTxt.value.msgConvertUnsupported);
         }
@@ -289,8 +312,13 @@ const handleConvert = async (command: string) => {
 
         if (runtime.outputEditor) {
             // 更新编辑器内容
-            // Go 结构体保持 4 空格；TypeScript 使用 2 空格，更贴近前端常见输出。
-            const customIndentSize = command === 'go' ? 4 : command === 'typescript' ? 2 : undefined;
+            // Go/Java/Python/C++ 保持 4 空格；TypeScript 使用 2 空格，更贴近前端常见输出。
+            const customIndentSize =
+                command === 'go' || command === 'java' || command === 'python' || command === 'cpp'
+                    ? 4
+                    : command === 'typescript'
+                        ? 2
+                        : undefined;
             const enableLargeFile = editorLanguage === 'json';
             await loadMonacoLanguageContribution(editorLanguage);
             if (!isCurrent()) return;
@@ -1295,7 +1323,7 @@ const clearInput = (showToast: boolean = true) => {
                 clearEditorContent(runtime.inputEditor, 'clear-input');
 
                 // 延迟后再设置回JSON语言
-                setTimeout(() => {
+                scheduleFoldTask(() => {
                     if (model && !model.isDisposed()) {
                         updateInputEditorConfig('json');
                     }
@@ -1360,24 +1388,30 @@ const downloadOutput = async () => {
         const hash = fullHash.substring(0, 32);
 
         // 根据输出类型决定文件扩展名和 MIME 类型
-        const fileExtensionMap: Record<'json' | 'yaml' | 'toml' | 'xml' | 'go' | 'typescript' | 'text', string> = {
+        const fileExtensionMap: Record<JsonToolOutputType, string> = {
             json: '.json',
             yaml: '.yaml',
             toml: '.toml',
             xml: '.xml',
             go: '.go',
             typescript: '.ts',
+            java: '.java',
+            python: '.py',
+            cpp: '.hpp',
             text: '.txt',
         };
         const fileExtension = fileExtensionMap[downloadType];
 
-        const mimeTypeMap: Record<'json' | 'yaml' | 'toml' | 'xml' | 'go' | 'typescript' | 'text', string> = {
+        const mimeTypeMap: Record<JsonToolOutputType, string> = {
             json: 'application/json',
             yaml: 'text/yaml',
             toml: 'text/plain',
             xml: 'application/xml',
             go: 'text/plain',
             typescript: 'text/typescript',
+            java: 'text/x-java-source',
+            python: 'text/x-python',
+            cpp: 'text/x-c++hdr',
             text: 'text/plain',
         };
         const mimeType = mimeTypeMap[downloadType];

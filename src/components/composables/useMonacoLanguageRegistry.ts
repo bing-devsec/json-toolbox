@@ -28,6 +28,9 @@ export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>) => 
         toml: () => import('../utils/monaco/languages/toml'),
         go: () => import('monaco-editor/esm/vs/basic-languages/go/go.contribution').then(() => ({ register() {} })),
         typescript: () => import('monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution').then(() => ({ register() {} })),
+        java: () => import('monaco-editor/esm/vs/basic-languages/java/java.contribution').then(() => ({ register() {} })),
+        python: () => import('monaco-editor/esm/vs/basic-languages/python/python.contribution').then(() => ({ register() {} })),
+        cpp: () => import('monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution').then(() => ({ register() {} })),
     });
     onBeforeUnmount(() => languageLoader.dispose());
     const ensureMonacoLanguageRegistered = languageLoader.load;

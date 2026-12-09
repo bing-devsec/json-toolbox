@@ -420,8 +420,12 @@ const setupWindowResizeListener = () => {
 };
 
 // 初始化容器宽度
+let initContainerWidthTimer: ReturnType<typeof setTimeout> | null = null;
+let stopResizeRestoreRaf: number | null = null;
 const initializeContainerWidth = () => {
-    setTimeout(() => {
+    if (initContainerWidthTimer) clearTimeout(initContainerWidthTimer);
+    initContainerWidthTimer = setTimeout(() => {
+        initContainerWidthTimer = null;
         const container = getMainEditorContainer();
         if (container) {
             editorContainerWidth.value = container.getBoundingClientRect().width;
@@ -623,8 +627,10 @@ const stopResize = () => {
 
         // 布局更新后，恢复之前保存的滚动位置（确保预览区域的滚动条位置不变）
         if (runtime.outputEditor) {
+            if (stopResizeRestoreRaf !== null) cancelAnimationFrame(stopResizeRestoreRaf);
             // 使用 requestAnimationFrame 确保在布局完全更新后再恢复滚动位置
-            requestAnimationFrame(() => {
+            stopResizeRestoreRaf = requestAnimationFrame(() => {
+                stopResizeRestoreRaf = null;
                 if (runtime.outputEditor) {
                     // 通过 Monaco Editor 的滚动容器 DOM 元素恢复滚动位置
                     const scrollableElement = runtime.outputEditor.getContainerDomNode().querySelector('.monaco-scrollable-element') as HTMLElement;
@@ -871,6 +877,14 @@ const transferToInput = (e: MouseEvent) => {
 
     onBeforeUnmount(() => {
         stopResize();
+        if (initContainerWidthTimer) {
+            clearTimeout(initContainerWidthTimer);
+            initContainerWidthTimer = null;
+        }
+        if (stopResizeRestoreRaf !== null) {
+            cancelAnimationFrame(stopResizeRestoreRaf);
+            stopResizeRestoreRaf = null;
+        }
         toolbarResizeObserver?.disconnect();
         toolbarResizeObserver = null;
         if (toolbarScrollTimer) {

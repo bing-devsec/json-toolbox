@@ -7,6 +7,7 @@ import { api, createModel } from './helpers/selectionTextModel.mjs';
 const bundled = await build({
     stdin: { contents: `export { createDiffEditorRuntime } from './src/components/composables/diffEditorRuntime';`, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, write: false, format: 'cjs', platform: 'node',
+    define: { 'import.meta.url': '"https://localhost/src/components/utils/diff/diffWorkerClient.ts"' },
     plugins: [{ name: 'runtime-fixtures', setup(build) {
         build.onResolve({ filter: /(?:monacoRuntime|monacoThemes|monacoTextareaAttrs|diffMonaco|diffEngine)$/ }, args => ({ path: args.path, namespace: 'fixture' }));
         build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents:
@@ -29,7 +30,9 @@ function setup(localeState, overrides = {}) {
     const makeModel = text => {
         const callbacks = new Set();
         const model = overrides.realModels ? createModel(text) : { text, version: 1, disposed: false,
-            getValue() { return this.text; }, getLinesContent() { return this.text.split('\n'); },
+            getValue() { return this.text; }, getValueLength() { return this.text.length; },
+            getLinesContent() { return this.text.split('\n'); },
+            getLineContent(line) { return this.getLinesContent()[line - 1] ?? ''; },
             getLineCount() { return this.getLinesContent().length; }, getVersionId() { return this.version; },
             setValue(value) { this.text = value; this.version++; callbacks.forEach(callback => callback()); },
             isDisposed() { return this.disposed; }, dispose() { this.disposed = true; }, updateOptions: noop,
@@ -59,13 +62,30 @@ function setup(localeState, overrides = {}) {
     fixture.monaco = { editor: { createModel: makeModel, create: makeEditor, EditorOption: { lineHeight: 1 } }, Range: class {} };
     fixture.Worker = class {
         constructor() { fixture.workers.push(this); }
-        postMessage(value) { this.message = value; }
+        postMessage(value) {
+            this.message = value;
+            if (value?.type === 'compare') {
+                const requestId = value.requestId;
+                Promise.resolve().then(() => {
+                    if (!this.terminated) {
+                        this.onmessage?.({
+                            data: {
+                                type: 'changes',
+                                requestId,
+                                changes: fixture.changes,
+                                navigationChanges: fixture.changes,
+                            },
+                        });
+                    }
+                });
+            }
+        }
         terminate() { this.terminated = true; }
     };
     const makeNode = () => ({ className: '', dataset: {}, style: {}, setAttribute: noop, appendChild: noop, animate: () => ({ cancel: noop }) });
     const module = { exports: {} };
     runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, fixture,
-        Worker: fixture.Worker, URL, console,
+        Worker: fixture.Worker, URL, console, TextEncoder, TextDecoder, setTimeout, clearTimeout,
         window: { matchMedia: () => ({ matches: true }) },
         document: { documentElement: { lang: 'en' }, createElement: makeNode },
         requestAnimationFrame: callback => { frames.set(++frameId, callback); return frameId; },

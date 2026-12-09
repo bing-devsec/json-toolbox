@@ -70,6 +70,8 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
         container.style.width = `${Math.max(0, layout.width - layout.contentLeft)}px`;
         container.style.setProperty('--json-tool-diff-scrollbar-width', `${layout.verticalScrollbarWidth}px`);
         container.style.height = `${viewportHeight}px`;
+        const editorDom = typeof editor.getDomNode === 'function' ? editor.getDomNode() : null;
+        editorDom?.style.setProperty('--json-tool-diff-gutter-width', `${Math.max(0, layout.contentLeft)}px`);
     };
     updateLayout();
     editor.addOverlayWidget(widget);
@@ -87,6 +89,8 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
         disposables.forEach((disposable) => disposable.dispose());
         zones.clear();
         container.remove();
+        const editorDom = typeof editor.getDomNode === 'function' ? editor.getDomNode() : null;
+        editorDom?.style.removeProperty('--json-tool-diff-gutter-width');
         viewZonePainters.delete(editor);
     });
     const painter: DiffViewZonePainter = {
@@ -178,6 +182,11 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
             nextZoneIds.push(zoneId);
         }
     });
+    // Monaco's Margin ViewPart only listens to scroll/config changes, not onZonesChanged;
+    // force a redraw so removing/updating huge `afterLineNumber: 0` zones resets `.margin.style.top`.
+    if (typeof editor.render === 'function') {
+        editor.render(true);
+    }
     return nextZoneIds;
 };
 

@@ -254,10 +254,24 @@ export const computeLineDiff = (leftLines: string[], rightLines: string[], optio
     const m = leftLines.length;
     const n = rightLines.length;
 
-    const leftNorm = options.exact ? leftLines : normalizeLinesForDiff(leftLines);
-    const rightNorm = options.exact ? rightLines : normalizeLinesForDiff(rightLines);
-
     if (m === 0 && n === 0) return [];
+
+    // When one pane is a completely empty editor (`[""]`) and the other is multi-line,
+    // prevent a trailing newline `""` from matching line 1 and creating a massive
+    // `afterLineNumber: 0` alignment ViewZone that pushes line 1 to the bottom.
+    if (!options.exact) {
+        if ((m > 1 && n === 1 && rightLines[0] === '') || (n > 1 && m === 1 && leftLines[0] === '')) {
+            return [{
+                originalStartLineNumber: 1,
+                originalEndLineNumber: m,
+                modifiedStartLineNumber: 1,
+                modifiedEndLineNumber: n,
+            }];
+        }
+    }
+
+    let leftNorm = options.exact ? leftLines : normalizeLinesForDiff(leftLines);
+    let rightNorm = options.exact ? rightLines : normalizeLinesForDiff(rightLines);
 
     let prefixLen = 0;
     const minLen = Math.min(m, n);
@@ -276,6 +290,8 @@ export const computeLineDiff = (leftLines: string[], rightLines: string[], optio
 
     const leftWindow = leftNorm.slice(prefixLen, leftTrimEnd);
     const rightWindow = rightNorm.slice(prefixLen, rightTrimEnd);
+    leftNorm = [];
+    rightNorm = [];
     if (leftWindow.length === 0 && rightWindow.length === 0) return [];
 
     try {

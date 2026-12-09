@@ -128,7 +128,12 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
      * 数组组（4_array）：数组排序、数组去重、数组转文本行、按 key 提取 value
      * 文本组（5_text）：文本行排序、文本行去重、文本行转数组、去除空行、去除每行前后空格、批量添加 / 移除前后缀
      */
-    const registerProcessingActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
+    const registerProcessingActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
         const applyTextTransform = async (transform: (text: string) => Promise<string> | string, successMessage: string, outputKind: 'json' | 'text') => {
             const source = getEditorSelectedOrFullSource(editor);
             if (!source) return;
@@ -146,7 +151,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             }
         };
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-text-to-array',
             label: settingsTxt.value.ctxTextToArray,
             contextMenuGroupId: '5_text',
@@ -154,7 +159,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: () => applyTextTransform((text) => buildArrayFromTextLines(text), settingsTxt.value.msgTextToArraySuccess, 'json'),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-batch-affix',
             label: settingsTxt.value.ctxBatchAffix,
             contextMenuGroupId: '5_text',
@@ -169,7 +174,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-remove-blank-lines',
             label: settingsTxt.value.ctxRemoveBlankLines,
             contextMenuGroupId: '5_text',
@@ -202,7 +207,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-trim-lines',
             label: settingsTxt.value.ctxTrimLines,
             contextMenuGroupId: '5_text',
@@ -229,7 +234,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-line-sort',
             label: settingsTxt.value.ctxLineSort,
             contextMenuGroupId: '5_text',
@@ -259,7 +264,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-line-dedupe',
             label: settingsTxt.value.ctxLineDedupe,
             contextMenuGroupId: '5_text',
@@ -356,7 +361,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             }
         };
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-array-sort',
             label: settingsTxt.value.ctxArraySort,
             contextMenuGroupId: '4_array',
@@ -374,7 +379,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-array-dedupe',
             label: settingsTxt.value.ctxArrayDedupe,
             contextMenuGroupId: '4_array',
@@ -386,7 +391,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 })),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-array-to-text',
             label: settingsTxt.value.ctxArrayToText,
             contextMenuGroupId: '4_array',
@@ -409,7 +414,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-extract-values-by-key',
             label: settingsTxt.value.ctxExtractValuesByKey,
             contextMenuGroupId: '4_array',
@@ -495,6 +500,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 }
             },
         });
+        return disposables;
     };
 
     /**
@@ -548,12 +554,17 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
      * 仅在目标 diff 草稿为空时展示对应菜单项，避免覆盖已有对比内容。
      * ContextKey 只依赖 diff 草稿状态，不读取输入区全文，避免大文件编辑卡顿。
      */
-    const registerInputDiffTransferActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
+    const registerInputDiffTransferActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
         const leftKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffLeft', false);
         const rightKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffRight', false);
         setInputSendToDiffContextKeys(leftKey as any, rightKey as any);
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-send-to-diff-left',
             label: settingsTxt.value.ctxSendToDiffLeft,
             contextMenuGroupId: '2_diff',
@@ -562,7 +573,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: () => sendInputContentToDiff('left'),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-send-to-diff-right',
             label: settingsTxt.value.ctxSendToDiffRight,
             contextMenuGroupId: '2_diff',
@@ -570,14 +581,20 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             precondition: 'jsonToolCanSendToDiffRight',
             run: () => sendInputContentToDiff('right'),
         });
+        return disposables;
     };
 
-    const registerOutputDiffTransferActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
+    const registerOutputDiffTransferActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
         const leftKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffLeft', false);
         const rightKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffRight', false);
         setInputSendToDiffContextKeys(leftKey as any, rightKey as any);
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-output-send-to-diff-left',
             label: settingsTxt.value.ctxSendToDiffLeft,
             contextMenuGroupId: '2_diff',
@@ -586,7 +603,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: (ed) => sendContentToDiff('left', ed.getValue(), settingsTxt.value.msgTransferOutputEmpty),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-output-send-to-diff-right',
             label: settingsTxt.value.ctxSendToDiffRight,
             contextMenuGroupId: '2_diff',
@@ -594,19 +611,25 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             precondition: 'jsonToolCanSendToDiffRight',
             run: (ed) => sendContentToDiff('right', ed.getValue(), settingsTxt.value.msgTransferOutputEmpty),
         });
+        return disposables;
     };
 
     /**
      * 注册始终显示的剪贴板菜单项，文案走本地 i18n；
      * 实际执行仍复用 Monaco 内置 cut/copy/paste 命令，避免重复维护浏览器兼容细节。
      */
-    const registerClipboardActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
+    const registerClipboardActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
         const runClipboardCommand = (commandId: string) => {
             editor.focus();
             editor.trigger('json-tool-context-menu', commandId, null);
         };
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-cut',
             label: settingsTxt.value.ctxCut,
             contextMenuGroupId: '1_clipboard',
@@ -614,7 +637,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: () => runClipboardCommand('editor.action.clipboardCutAction'),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-copy',
             label: settingsTxt.value.ctxCopy,
             contextMenuGroupId: '1_clipboard',
@@ -622,7 +645,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: () => runClipboardCommand('editor.action.clipboardCopyAction'),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-copy-path',
             label: settingsTxt.value.ctxCopyPath,
             contextMenuGroupId: '1_clipboard',
@@ -648,22 +671,28 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-paste',
             label: settingsTxt.value.ctxPaste,
             contextMenuGroupId: '1_clipboard',
             contextMenuOrder: 3,
             run: () => runClipboardCommand('editor.action.clipboardPasteAction'),
         });
+        return disposables;
     };
 
-    const registerReadonlyClipboardActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
+    const registerReadonlyClipboardActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
         const runClipboardCommand = (commandId: string) => {
             editor.focus();
             editor.trigger('json-tool-context-menu', commandId, null);
         };
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-readonly-copy',
             label: settingsTxt.value.ctxCopy,
             contextMenuGroupId: '1_clipboard',
@@ -671,7 +700,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             run: () => runClipboardCommand('editor.action.clipboardCopyAction'),
         });
 
-        editor.addAction({
+        addAction({
             id: 'json-tool-readonly-copy-path',
             label: settingsTxt.value.ctxCopyPath,
             contextMenuGroupId: '1_clipboard',
@@ -696,6 +725,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 showMessageSuccess(settingsTxt.value.msgCopyPathSuccess);
             },
         });
+        return disposables;
     };
 
     /**
@@ -703,8 +733,13 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
      * 普通模式与 Diff 模式（左右两个 Monaco）共用此函数，
      * 文案使用 settingsTxt 计算属性，自动根据 props.locale 切换中英文。
      */
-    const registerEncodingActions = (editor: monaco.editor.IStandaloneCodeEditor) => {
-        editor.addAction({
+    const registerEncodingActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
+        const disposables: monaco.IDisposable[] = [];
+        const addAction = (action: monaco.editor.IActionDescriptor) => {
+            const disposable = editor.addAction(action);
+            if (disposable && typeof disposable.dispose === 'function') disposables.push(disposable);
+        };
+        addAction({
             id: 'base64-encode',
             label: settingsTxt.value.ctxBase64Encode,
             contextMenuGroupId: '3_encoding',
@@ -730,7 +765,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'base64-decode',
             label: settingsTxt.value.ctxBase64Decode,
             contextMenuGroupId: '3_encoding',
@@ -756,7 +791,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'url-encode',
             label: settingsTxt.value.ctxUrlEncode,
             contextMenuGroupId: '3_encoding',
@@ -779,7 +814,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        editor.addAction({
+        addAction({
             id: 'url-decode',
             label: settingsTxt.value.ctxUrlDecode,
             contextMenuGroupId: '3_encoding',
@@ -801,6 +836,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 }
             },
         });
+        return disposables;
     };
 
     /**

@@ -16,20 +16,20 @@
                             <button
                                 type="button"
                                 class="diff-nav-action diff-nav-action-prev"
-                                :disabled="diffMode.diffCount.value === 0"
+                                :disabled="diffMode.comparisonBusy.value || diffMode.diffCount.value === 0"
                                 @click="diffMode.goToPrevDiff">
                                 <el-icon><ArrowLeft /></el-icon>
                                 <span>{{ settingsTxt.diffPrev }}</span>
                             </button>
                             <span class="diff-nav-status">
                                 <template v-if="comparisonMode && comparisonLoading">{{ comparisonKind === 'masking' ? settingsTxt.maskingCompareLoading : settingsTxt.repairCompareLoading }}</template>
-                                <template v-else-if="comparisonMode && diffMode.comparisonBusy.value">{{ settingsTxt.repairDiffWorking }}</template>
+                                <template v-else-if="diffMode.comparisonBusy.value">{{ settingsTxt.repairDiffWorking }}</template>
                                 <template v-else>{{ settingsTxt.diffCountSummary(diffMode.activeDiffIndex.value, diffMode.diffCount.value) }}</template>
                             </span>
                             <button
                                 type="button"
                                 class="diff-nav-action diff-nav-action-next"
-                                :disabled="diffMode.diffCount.value === 0"
+                                :disabled="diffMode.comparisonBusy.value || diffMode.diffCount.value === 0"
                                 @click="diffMode.goToNextDiff">
                                 <span>{{ settingsTxt.diffNext }}</span>
                                 <el-icon><ArrowRight /></el-icon>
@@ -87,6 +87,9 @@
                                         <el-dropdown-item command="xml">{{ settingsTxt.convertXml }}</el-dropdown-item>
                                         <el-dropdown-item command="go">{{ settingsTxt.convertGo }}</el-dropdown-item>
                                         <el-dropdown-item command="typescript">{{ settingsTxt.convertTypeScript }}</el-dropdown-item>
+                                        <el-dropdown-item command="java">{{ settingsTxt.convertJava }}</el-dropdown-item>
+                                        <el-dropdown-item command="python">{{ settingsTxt.convertPython }}</el-dropdown-item>
+                                        <el-dropdown-item command="cpp">{{ settingsTxt.convertCpp }}</el-dropdown-item>
                                         <el-dropdown-item command="cookie">{{ settingsTxt.convertCookie }}</el-dropdown-item>
                                     </el-dropdown-menu>
                                 </template>

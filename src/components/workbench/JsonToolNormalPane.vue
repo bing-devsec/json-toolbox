@@ -183,9 +183,11 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onUnmounted } from 'vue';
 import { ElButton, ElIcon } from 'element-plus';
 import { ArrowDown, ArrowUp, CopyDocument, Delete, Download, Loading, Upload, WarningFilled } from '@element-plus/icons-vue';
 import JsonToolArchiveSidebar from './JsonToolArchiveSidebar.vue';
+import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 import { useWorkbenchContext } from './context';
 
 const {
@@ -226,6 +228,15 @@ const {
     copyOutput,
     downloadOutput,
 } = useWorkbenchContext();
+
+let unmountingNormalContainer: HTMLElement | null = null;
+onBeforeUnmount(() => {
+    unmountingNormalContainer = mainEditorContainer.value;
+});
+onUnmounted(() => {
+    detachFormControlsForUnmount(unmountingNormalContainer);
+    unmountingNormalContainer = null;
+});
 </script>
 
 <style scoped src="./styles/normalPane.css"></style>

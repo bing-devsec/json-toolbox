@@ -1,6 +1,6 @@
 <template>
     <!-- 三列 flex = 左独立 Monaco + 35px 中间面板 + 右独立 Monaco -->
-    <div class="editor-container diff-editor-container">
+    <div ref="diffRootRef" class="editor-container diff-editor-container">
         <!-- 顶部 header 行 -->
         <div class="diff-row diff-header-row">
             <div class="diff-cell diff-cell-left diff-header-cell">
@@ -177,7 +177,7 @@ import 'element-plus/es/components/upload/style/css';
 
 import { ArrowDown, ArrowUp, WarningFilled } from '@element-plus/icons-vue';
 
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue';
 
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
@@ -185,6 +185,7 @@ import { DIFF_MODE_INJECTION_KEY, type UseDiffModeReturn } from '../composables/
 import { useDiffDepthGuard } from '../composables/useDiffDepthGuard';
 import type { ComparisonKind } from './context';
 import type { SettingsTxt } from '../utils/i18n';
+import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD, getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 import { showMessageError } from '@/utils/jsonToolMessage';
@@ -201,6 +202,7 @@ if (!injected) {
 }
 const diffMode: UseDiffModeReturn = injected;
 
+const diffRootRef = ref<HTMLElement | null>(null);
 // Vue 函数 ref：DOM 挂载/卸载时直接同步到 composable 持有的容器 ref
 const bindLeftHost = (el: Element | ComponentPublicInstance | null) => {
     diffMode.diffLeftEditorContainer.value = (el instanceof Element ? el : null) as HTMLElement | null;
@@ -219,6 +221,7 @@ const rightLongLineUnsafe = ref(false);
 const leftLongLineWrapRequested = ref(false);
 const rightLongLineWrapRequested = ref(false);
 const scanTokens: Record<DiffSide, number> = { left: 0, right: 0 };
+const scanTimers: Record<DiffSide, number | undefined> = { left: undefined, right: undefined };
 const boundEditors: Record<DiffSide, monaco.editor.IStandaloneCodeEditor | null> = { left: null, right: null };
 const disposables: Array<{ dispose: () => void }> = [];
 const diffDepthGuard = useDiffDepthGuard({
@@ -299,6 +302,10 @@ const goToNextDiffError = (side: DiffSide) => {
 
 const scanDiffLongLine = (side: DiffSide) => {
     const token = ++scanTokens[side];
+    if (scanTimers[side] !== undefined) {
+        window.clearTimeout(scanTimers[side]);
+        scanTimers[side] = undefined;
+    }
     const editor = diffMode.getDiffSideEditor(side);
     const model = editor?.getModel();
     if (!editor || !model || model.isDisposed()) {
@@ -324,7 +331,7 @@ const scanDiffLongLine = (side: DiffSide) => {
             setDiffLongLineUnsafe(side, false);
             return;
         }
-        window.setTimeout(scan, 0);
+        scanTimers[side] = window.setTimeout(scan, 0);
     };
     scan();
 };
@@ -412,14 +419,24 @@ onMounted(() => {
     }, 10000);
 });
 
+let unmountingDiffRootEl: HTMLElement | null = null;
 onBeforeUnmount(() => {
+    unmountingDiffRootEl = diffRootRef.value;
     scanTokens.left++;
     scanTokens.right++;
+    if (scanTimers.left !== undefined) { window.clearTimeout(scanTimers.left); scanTimers.left = undefined; }
+    if (scanTimers.right !== undefined) { window.clearTimeout(scanTimers.right); scanTimers.right = undefined; }
+    boundEditors.left = null;
+    boundEditors.right = null;
     diffDepthGuard.dispose();
     if (readyPoll !== undefined) window.clearInterval(readyPoll);
     if (readyPollTimeout !== undefined) window.clearTimeout(readyPollTimeout);
     disposables.forEach((disposable) => disposable.dispose());
     disposables.length = 0;
+});
+onUnmounted(() => {
+    detachFormControlsForUnmount(unmountingDiffRootEl);
+    unmountingDiffRootEl = null;
 });
 </script>
 
@@ -702,6 +719,17 @@ onBeforeUnmount(() => {
     overflow: hidden;
     flex-direction: row;
     align-items: center;
+}
+
+.diff-editor-row :deep(.monaco-editor .overflow-guard::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--json-tool-diff-gutter-width, 0px);
+    background-color: var(--json-tool-gutter-bg, var(--json-tool-surface-soft));
+    pointer-events: none;
 }
 }
 

@@ -276,6 +276,17 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         });
     };
 
+    let initialUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+    const transientTimers = new Set<ReturnType<typeof setTimeout>>();
+    const scheduleTransientTimer = (callback: () => void, delay: number) => {
+        const timer = setTimeout(() => {
+            transientTimers.delete(timer);
+            callback();
+        }, delay);
+        transientTimers.add(timer);
+        return timer;
+    };
+
     const disableUpdate = (duration: number = 5000) => {
         isUpdateDisabled = true;
         if (disableUpdateTimeout) clearTimeout(disableUpdateTimeout);
@@ -285,7 +296,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                 return;
             }
             isUpdateDisabled = false;
-            setTimeout(() => {
+            scheduleTransientTimer(() => {
                 const currentModel = getActiveModel();
                 if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
                     updateFoldingInfo();
@@ -308,7 +319,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             clearTimeout(updateTimer);
             updateTimer = null;
         }
-        setTimeout(() => {
+        scheduleTransientTimer(() => {
             const currentModel = getActiveModel();
             if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
                 updateFoldingInfo();
@@ -365,21 +376,22 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         }
     };
 
-    editor.onDidChangeModelContent(() => {
+    const editorDisposables: Array<{ dispose?: () => void } | void> = [];
+    editorDisposables.push(editor.onDidChangeModelContent(() => {
         syncFoldingDomObserverState();
         clearInfoElements();
         debouncedUpdate();
-    });
+    }));
 
-    editor.onDidChangeModel(() => {
+    editorDisposables.push(editor.onDidChangeModel(() => {
         clearInfoElements();
         syncFoldingDomObserverState();
         debouncedUpdate();
-    });
+    }));
 
-    editor.onDidFocusEditorText(() => {
+    editorDisposables.push(editor.onDidFocusEditorText(() => {
         scheduleImmediateUpdate();
-    });
+    }));
 
     syncFoldingDomObserverState();
 
@@ -402,7 +414,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
     const getScrollUpdateInterval = () =>
         (getActiveModel()?.getLineCount() ?? 0) >= FOLDING_INFO_HUGE_LINE_THRESHOLD ? FOLDING_INFO_HUGE_SCROLL_INTERVAL_MS : FOLDING_INFO_SCROLL_INTERVAL_MS;
 
-    editor.onDidScrollChange(() => {
+    editorDisposables.push(editor.onDidScrollChange(() => {
         const model = getActiveModel();
         if (!model || model.isDisposed() || isUpdateDisabled) {
             return;
@@ -449,15 +461,16 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                 scrollRafId = null;
             });
         }, FOLDING_INFO_LARGE_FILE_UPDATE_DELAY_MS);
-    });
+    }));
 
-    setTimeout(() => {
-        updateFoldingInfo();
+    initialUpdateTimer = setTimeout(() => {
+        initialUpdateTimer = null;
+        if (!disposed) updateFoldingInfo();
     }, 500);
 
-    editor.onDidChangeHiddenAreas(() => {
+    editorDisposables.push(editor.onDidChangeHiddenAreas(() => {
         scheduleImmediateUpdate();
-    });
+    }));
 
     editor.onDidDispose(() => {
         disposed = true;
@@ -467,8 +480,15 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         if (disableUpdateTimeout) clearTimeout(disableUpdateTimeout);
         if (updateTimer) clearTimeout(updateTimer);
         if (scrollTimer) clearTimeout(scrollTimer);
+        if (initialUpdateTimer) { clearTimeout(initialUpdateTimer); initialUpdateTimer = null; }
+        for (const timer of transientTimers) clearTimeout(timer);
+        transientTimers.clear();
         if (immediateUpdateRafId) cancelAnimationFrame(immediateUpdateRafId);
         if (scrollRafId) cancelAnimationFrame(scrollRafId);
+        for (const d of editorDisposables) {
+            try { d?.dispose?.(); } catch {}
+        }
+        editorDisposables.length = 0;
         clearInfoElements();
     });
 

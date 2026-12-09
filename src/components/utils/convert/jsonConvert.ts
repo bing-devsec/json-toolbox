@@ -1,4 +1,7 @@
 import { convertJsonToGo } from './jsonToGo';
+import { convertJsonToJava } from './jsonToJava';
+import { convertJsonToPython } from './jsonToPython';
+import { convertJsonToCpp } from './jsonToCpp';
 
 export type JsonConvertErrorCode =
     | 'CONVERT_YAML_FAILED'
@@ -6,6 +9,9 @@ export type JsonConvertErrorCode =
     | 'CONVERT_XML_FAILED'
     | 'CONVERT_GO_FAILED'
     | 'CONVERT_TYPESCRIPT_FAILED'
+    | 'CONVERT_JAVA_FAILED'
+    | 'CONVERT_PYTHON_FAILED'
+    | 'CONVERT_CPP_FAILED'
     | 'COOKIE_INPUT_EMPTY'
     | 'COOKIE_INPUT_IS_JSON'
     | 'COOKIE_NO_VALID_PAIRS'
@@ -273,6 +279,33 @@ export const convertToGo = (obj: any): string => {
         return convertJsonToGo(obj);
     } catch (error) {
         throw new JsonConvertError('CONVERT_GO_FAILED', getErrorDetail(error));
+    }
+};
+
+// JSON 转 Java：推断嵌套静态类与 Jackson @JsonProperty 注解。
+export const convertToJava = (obj: any): string => {
+    try {
+        return convertJsonToJava(obj);
+    } catch (error) {
+        throw new JsonConvertError('CONVERT_JAVA_FAILED', getErrorDetail(error));
+    }
+};
+
+// JSON 转 Python：推断 dataclass 与类型注解。
+export const convertToPython = (obj: any): string => {
+    try {
+        return convertJsonToPython(obj);
+    } catch (error) {
+        throw new JsonConvertError('CONVERT_PYTHON_FAILED', getErrorDetail(error));
+    }
+};
+
+// JSON 转 C++：推断 C++17 STL 结构体与安全前向引用/智能指针。
+export const convertToCpp = (obj: any): string => {
+    try {
+        return convertJsonToCpp(obj);
+    } catch (error) {
+        throw new JsonConvertError('CONVERT_CPP_FAILED', getErrorDetail(error));
     }
 };
 
