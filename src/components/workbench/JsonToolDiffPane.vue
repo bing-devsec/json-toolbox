@@ -315,6 +315,7 @@ const scanDiffLongLine = (side: DiffSide) => {
     const lineCount = model.getLineCount();
     let lineNumber = 1;
     const scan = () => {
+        scanTimers[side] = undefined;
         if (scanTokens[side] !== token || editor.getModel() !== model || model.isDisposed()) return;
         const startedAt = performance.now();
         let inspected = 0;

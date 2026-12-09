@@ -87,7 +87,7 @@ body[data-interface-style="glass"] .resizer {
 }
 body[data-interface-style="glass"] .resizer::after {
     background: var(--json-tool-resizer-grip);
-    border-radius: var(--glass-radius);
+    border-radius: 999px;
 }
 body[data-interface-style="glass"] .monaco-editor .margin {
     background: var(--json-tool-gutter-bg);

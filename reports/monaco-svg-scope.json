@@ -3299,7 +3299,7 @@
   "applicationFiles": {
     "src/components/JsonToolWorkbench.vue": "9f338a57c2acd172e6c75367e9f3d5378fa23fb25a3d0c7034e5ea4e0d0d7e9e",
     "src/components/composables/useEditorContextMenu.ts": "8830444d992bfdeddddd4602ac7a616ed6695a8254ff23f4cd099d529eb44ea5",
-    "src/components/utils/i18n/workbench.ts": "be481f02c71b5f6f2c9356a4354876cbc2a787bf0e15602d37e9ae3a7f7e233d",
+    "src/components/utils/i18n/workbench.ts": "c6c90fdb96f535873807ce848574d9a57cae66b1c32f64e94cc64d7c9f1399fa",
     "src/components/composables/useMonacoLanguageRegistry.ts": "685fc0c0e115e78dc088512ca38b7984fcebddcbf1ac69c2aa159b1248f6e1ba",
     "src/components/utils/monaco/jsonLanguageActivation.ts": "7e62d8c42e9aec40b7ed6aeb99da8a73697124cd29aa06f42d52382abf0c1f2c",
     "src/components/utils/monaco/monacoRuntime.ts": "515a1ce58e94032eb74c0d338347e898bd8f0ad551e989c9dccb79d4219ef386",
