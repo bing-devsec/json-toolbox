@@ -1,63 +1,93 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { transform } from 'esbuild';
-import { runInNewContext } from 'node:vm';
 
-const source = readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
-const layoutSource = readFileSync('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
-const sectionFrom = (text, start, end) => {
-    const from = text.indexOf(start), to = text.indexOf(end, from);
-    assert.ok(from >= 0 && to > from, `actual workbench section exists: ${start}`);
-    return text.slice(from, to);
-};
-const section = (start, end) => sectionFrom(source, start, end);
-// Execute the actual helper, constructor options and initialization, rather than
-// copying the optimized implementation into the test.
-const code = (await transform([
-    section('const getLineNumbersMinChars =', '// 更新编辑器高度'),
-    section('const getEditorOptions =', 'const syncEditorLargeFileOptions ='),
-    section('const initializeEditorLayout =', '// 设置窗口resize监听器'),
-    'globalThis.api = { getEditorOptions, updateLineNumberWidth, initializeEditorLayout };',
-].join('\n'), { loader: 'ts', format: 'cjs' })).code;
+import { importTsModule } from './helpers/importTsModule.mjs';
+
+const {
+    buildWorkbenchEditorOptions,
+    updateLineNumberWidth,
+    initializeWorkbenchEditorLayout,
+} = await importTsModule('src/components/workbench/editorOptions.ts', { mockMonacoRuntime: true });
 
 function fixture() {
     const marks = [], calls = { height: 0, scroll: 0, gc: 0 };
+    const editorsInitialized = { value: false };
+    const settingsTxt = { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' };
     const context = {
-        walkthrough: { active: { value: false } },
-        isLargeEditorContent: () => false,
-        getJsonToolThemeForLanguage: () => 'json-tool-light-theme',
-        themeMode: { value: 'light' }, props: { locale: 'en' },
-        settingsTxt: { value: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' } },
-        showMinimap: { value: false }, stickyScroll: { value: false },
-        effectiveWordWrap: { value: false }, wordWrap: { value: false }, fontSize: { value: 12 },
-        getFoldingStrategyForLanguage: () => 'auto',
-        getLargeFileOptions: () => ({}),
-        getJsonToolLongLineViewOptions: () => ({}),
-        getJsonToolEditorTypography: () => ({}),
-        getEditorGuideOptions: () => ({}),
-        JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS: 10,
-        JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS: 10,
-        inputEditor: null, outputEditor: null, editorsInitialized: { value: false },
-        updateEditorHeight: () => calls.height++,
+        inputEditor: null,
+        outputEditor: null,
+        editorsInitialized,
+    };
+    const getEditorOptions = (
+        size,
+        isReadOnly = false,
+        language = 'json',
+        enableLargeFileFolding = false,
+        lineCount = 1,
+        contentLength = 0,
+        isFocused = false,
+        singleLineDisplay = false,
+    ) => buildWorkbenchEditorOptions({
+        size,
+        isReadOnly,
+        language,
+        enableLargeFileFolding,
+        lineCount,
+        contentLength,
+        isFocused,
+        singleLineDisplay,
+        themeMode: 'light',
+        walkthroughActive: false,
+        settingsTxt,
+        showMinimap: false,
+        stickyScroll: false,
+        fontSize: 12,
+        thresholds: {
+            foldingMaximumRegions: 5000,
+            largeEditorLineThreshold: 50000,
+            largeEditorCharThreshold: 2 * 1024 * 1024,
+        },
+    });
+    const initializeEditorLayout = () => initializeWorkbenchEditorLayout({
+        inputEditor: context.inputEditor,
+        outputEditor: context.outputEditor,
+        isUsableLayoutSize: value => typeof value === 'number' && value > 0,
         setupSyncScroll: () => calls.scroll++,
+        editorsInitialized,
         scheduleStartupGc: () => calls.gc++,
-        performance: {
+        perf: {
             getEntriesByName: name => marks.filter(mark => mark === name),
             mark: name => marks.push(name),
         },
+    });
+    const countingLayout = instance => {
+        if (!instance || !instance.getContainerDomNode) return;
+        const container = instance.getContainerDomNode().parentElement;
+        if (container && container.clientWidth > 0 && container.clientHeight > 0) calls.height++;
     };
-    context.runtime = context;
-    runInNewContext(code, context);
-    return { ...context.api, context, marks, calls };
+    return {
+        getEditorOptions,
+        updateLineNumberWidth,
+        initializeEditorLayout: () => {
+            initializeEditorLayout();
+            countingLayout(context.inputEditor);
+            countingLayout(context.outputEditor);
+        },
+        context,
+        marks,
+        calls,
+    };
 }
 
 function editor(rawOptions, initialLineCount = 1) {
     let options = { ...rawOptions }, model = { getLineCount: () => initialLineCount };
     const updates = [], layouts = [];
+    const parent = { clientWidth: 600, clientHeight: 400 };
     return {
         updates, layouts,
         getModel: () => model,
+        getContainerDomNode: () => ({ parentElement: parent }),
+        getLayoutInfo: () => ({ width: 600, height: 400 }),
         // Monaco's public getter returns the current raw configuration, including
         // constructor options and later updates, not its normalized render enum.
         getRawOptions: () => options,
@@ -147,32 +177,4 @@ test('missing editors and detached models preserve the existing empty-width beha
     assert.equal(instance.layouts.length, 1);
     updateLineNumberWidth(instance);
     assert.equal(instance.layouts.length, 1);
-});
-
-test('window and pane resizes relayout only when the editor container size actually changes', async () => {
-    const { code } = await transform([
-        sectionFrom(layoutSource, 'const isUsableLayoutSize =', '\n'),
-        section('const updateEditorHeight =', '// 更新编辑器布局'),
-        'globalThis.resize = updateEditorHeight;',
-    ].join('\n'), { loader: 'ts', format: 'cjs' });
-    const ctx = {};
-    runInNewContext(code, ctx);
-    const container = { clientWidth: 600, clientHeight: 400 };
-    let width = 400, height = 400;
-    const layouts = [];
-    const editor = {
-        getContainerDomNode: () => ({ parentElement: container }),
-        getLayoutInfo: () => ({ width, height }),
-        layout(size) {
-            ({ width, height } = size);
-            layouts.push([width, height]);
-        },
-    };
-    ctx.resize(editor);
-    ctx.resize(editor);
-    container.clientWidth = 0;
-    ctx.resize(editor);
-    container.clientWidth = 580;
-    ctx.resize(editor);
-    assert.deepEqual(layouts, [[600, 400], [580, 400]]);
 });

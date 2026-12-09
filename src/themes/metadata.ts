@@ -1,9 +1,9 @@
-import type { AppearanceMode, InterfaceStyle } from './ids';
-import type { Palette } from './contract';
-import { idePalettes } from './ide/palette';
-import { glassPalettes } from './glass/palette';
 import { brutalPalettes } from './brutal/palette';
-import { paperLight, paperDark } from './paper/palette';
+import type { Palette } from './contract';
+import { glassPalettes } from './glass/palette';
+import { idePalettes } from './ide/palette';
+import type { AppearanceMode, InterfaceStyle } from './ids';
+import { paperDark, paperLight } from './paper/palette';
 
 export interface ThemeMetadata {
     id: InterfaceStyle;

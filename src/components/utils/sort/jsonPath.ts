@@ -1,3 +1,5 @@
+import { defineOwnJsonProperty } from '../common';
+
 // JSON 路径解析与读写工具
 // 支持点号路径（a.b.c）以及数组语法（a[0]、a[*]）
 
@@ -64,12 +66,12 @@ export const parsePathToParts = (path: string): PathPart[] => {
     return parts;
 };
 
-const ownArrayValue = (array: any[], index: number): any =>
+const ownArrayValue = (array: unknown[], index: number): unknown =>
     Object.hasOwn(array, index) ? array[index] ?? null : null;
 
 // 根据路径获取JSON对象中的值
-export const getValueByPathParts = (obj: any, parts: PathPart[]): any => {
-    let current = obj;
+export const getValueByPathParts = (obj: unknown, parts: PathPart[]): unknown => {
+    let current: unknown = obj;
 
     for (const part of parts) {
         if (current === null || current === undefined) {
@@ -93,7 +95,7 @@ export const getValueByPathParts = (obj: any, parts: PathPart[]): any => {
 
         if (part.key) {
             if (typeof current === 'object' && Object.hasOwn(current, part.key)) {
-                current = current[part.key];
+                current = (current as Record<string, unknown>)[part.key];
             } else {
                 return null;
             }
@@ -119,7 +121,7 @@ export const getValueByPathParts = (obj: any, parts: PathPart[]): any => {
 };
 
 // 获取对象中指定路径的值（支持数组索引语法）
-export const getValueByPath = (obj: any, path: string): any => {
+export const getValueByPath = (obj: unknown, path: string): unknown => {
     if (!path || !obj) return obj;
     if (!isValidJsonPath(path)) return null;
 
@@ -128,14 +130,14 @@ export const getValueByPath = (obj: any, path: string): any => {
 };
 
 // 设置对象中指定路径的值（支持数组索引语法）
-export const setValueByPath = (obj: any, path: string, value: any): boolean => {
+export const setValueByPath = (obj: unknown, path: string, value: unknown): boolean => {
     if (!path || !obj || !isValidJsonPath(path)) return false;
 
     const parts = parsePathToParts(path);
 
     if (parts.length === 0) return false;
 
-    let current = obj;
+    let current: unknown = obj;
 
     // 遍历到倒数第二个路径部分
     for (let i = 0; i < parts.length - 1; i++) {
@@ -165,7 +167,7 @@ export const setValueByPath = (obj: any, path: string, value: any): boolean => {
 
         if (part.key) {
             if (typeof current === 'object' && Object.hasOwn(current, part.key)) {
-                current = current[part.key];
+                current = (current as Record<string, unknown>)[part.key];
             } else {
                 return false;
             }
@@ -206,12 +208,12 @@ export const setValueByPath = (obj: any, path: string, value: any): boolean => {
             if (lastPart.arrayIndex < 0) {
                 return false;
             }
-            Object.defineProperty(current, lastPart.arrayIndex, { value, enumerable: true, configurable: true, writable: true });
+            defineOwnJsonProperty(current, lastPart.arrayIndex, value);
             return true;
         } else {
             // 默认设置第一个元素
             if (current.length > 0) {
-                Object.defineProperty(current, 0, { value, enumerable: true, configurable: true, writable: true });
+                defineOwnJsonProperty(current, 0, value);
                 return true;
             }
             return false;
@@ -224,7 +226,7 @@ export const setValueByPath = (obj: any, path: string, value: any): boolean => {
         // 整个数组替换掉，导致同级的其他元素丢失。
         if (lastPart.isArray) {
             if (!Object.hasOwn(current, lastPart.key)) return false;
-            const target = current[lastPart.key];
+            const target = (current as Record<string, unknown>)[lastPart.key];
             if (!Array.isArray(target) || lastPart.arrayIndex === '*') {
                 return false;
             }
@@ -233,19 +235,19 @@ export const setValueByPath = (obj: any, path: string, value: any): boolean => {
                 if (lastPart.arrayIndex < 0) {
                     return false;
                 }
-                Object.defineProperty(target, lastPart.arrayIndex, { value, enumerable: true, configurable: true, writable: true });
+                defineOwnJsonProperty(target, lastPart.arrayIndex, value);
                 return true;
             }
 
             if (target.length > 0) {
-                Object.defineProperty(target, 0, { value, enumerable: true, configurable: true, writable: true });
+                defineOwnJsonProperty(target, 0, value);
                 return true;
             }
             return false;
         }
 
         if (lastPart.key in current && !Object.hasOwn(current, lastPart.key)) return false;
-        Object.defineProperty(current, lastPart.key, { value, enumerable: true, configurable: true, writable: true });
+        defineOwnJsonProperty(current, lastPart.key, value);
         return true;
     }
 
@@ -259,12 +261,12 @@ export const setValueByPath = (obj: any, path: string, value: any): boolean => {
             if (lastPart.arrayIndex < 0) {
                 return false;
             }
-            Object.defineProperty(current, lastPart.arrayIndex, { value, enumerable: true, configurable: true, writable: true });
+            defineOwnJsonProperty(current, lastPart.arrayIndex, value);
             return true;
         } else {
             // 默认设置第一个元素
             if (current.length > 0) {
-                Object.defineProperty(current, 0, { value, enumerable: true, configurable: true, writable: true });
+                defineOwnJsonProperty(current, 0, value);
                 return true;
             }
             return false;

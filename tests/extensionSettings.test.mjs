@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+
 import { build } from 'esbuild';
 import { effectScope, nextTick } from 'vue';
 

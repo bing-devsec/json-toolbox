@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
 import { transform } from 'esbuild';
+
+import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
+
 const source = await readFile('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
 const start = source.indexOf('let tabInitialization:');
 const end = source.indexOf('// End page lifecycle', start);
@@ -13,6 +17,7 @@ function fixture() {
     const ctx = {
         window: target(events), document: { ...target(documentEvents), visibilityState: 'visible' },
         onMounted: fn => mounts.push(fn), onBeforeUnmount: fn => unmounts.push(fn),
+        createLatestOperationGuard,
         isTabPageClosing: { value: false }, comparisonMode: { value: false }, restoringLocaleDiff: false,
         runtimeInstanceId: 'instance', retainTabData: () => calls.push('retain'), releaseRetainedTabData: () => calls.push('release'),
         tabId: { value: 'original' }, IDB_STORE_TAB_HEARTBEATS: 'heartbeat',

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { build } from 'esbuild';
 
 const bundled = await build({ entryPoints: ['src/components/composables/useTabLifecycle.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });

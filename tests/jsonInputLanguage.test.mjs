@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+
 import { detectInputLanguage } from '../src/components/utils/common.ts';
 
 const body = '{\n  "payload": "{\\"id\\":1}",\n  "stats": {\n    "ok": true\n  }\n}';

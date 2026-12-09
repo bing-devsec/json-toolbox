@@ -135,21 +135,23 @@
 
 <script setup lang="ts">
 import { ElAutocomplete, ElButton, ElDialog, ElPopover, ElRadio, ElRadioGroup } from 'element-plus';
+import { computed } from 'vue';
+
 import 'element-plus/es/components/autocomplete/style/css';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/popover/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
-import '../styles/option-group.css';
 
-import { computed } from 'vue';
-import DialogCloseButton from './DialogCloseButton.vue';
-import type { SettingsTxt } from '../utils/i18n';
-import type { SortOrder } from '../composables/useToolSettings';
 import type { SortDemoStep } from '../composables/useJsonSort';
-
+import type { SortOrder } from '../composables/useToolSettings';
+import type { SettingsTxt } from '../utils/i18n';
 import type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
+
+import DialogCloseButton from './DialogCloseButton.vue';
+
+import '../styles/option-group.css';
 
 type SuggestionCallback = (suggestions: PathSuggestion[]) => void;
 

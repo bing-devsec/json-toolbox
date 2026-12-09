@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, watch, type Ref } from 'vue';
+
 import type { AppearanceMode, InterfaceStyle } from './ids';
 import { getLoadedInterfaceVariables } from './lazyRegistry';
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { observeWorkbenchViewport } from '../src/components/utils/workbenchViewport.ts';
 
 function viewport(wide) {

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
 import { transform } from 'esbuild';
-import { createOptionalLanguageLoader, createModelLanguageSetter } from '../src/components/utils/monaco/optionalLanguageLoader.ts';
+
+import { createModelLanguageSetter, createOptionalLanguageLoader } from '../src/components/utils/monaco/optionalLanguageLoader.ts';
 
 const deferred = () => {
     let resolve, reject;

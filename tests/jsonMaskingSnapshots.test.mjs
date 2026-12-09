@@ -3,9 +3,12 @@ import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
 import { transform } from 'esbuild';
-import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
+
+import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
 import { loadMaskingSnapshot, saveMaskingSnapshot } from '../src/components/utils/masking/maskingSnapshots.ts';
+import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
 
 function useSnapshotEnvironment(t, cryptoApi) {
     const records = new Map();
@@ -96,13 +99,14 @@ const deferred = () => {
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 async function createMaskingApplyHandler(context) {
-    const start = workbenchSource.indexOf('let maskingApplySequence = 0;');
-    const end = workbenchSource.indexOf('\n// 获取输入编辑器内容', start);
+    const start = workbenchSource.indexOf('const maskingApplyGuard =');
+    const endMatch = workbenchSource.slice(start).match(/\n\s*\/\/ 获取输入编辑器内容/);
+    const end = start + endMatch.index;
     const slice = workbenchSource
         .slice(start, end)
         .replace("import('../utils/masking/maskingSnapshots')", 'loadMaskingSnapshots()');
     const { code } = await transform(`${slice}\nglobalThis.handler = handleDataMaskingApply;`, { loader: 'ts' });
-    const sandbox = { Error, Promise, ...context };
+    const sandbox = { Error, Promise, createLatestOperationGuard, ...context };
     sandbox.runtime = sandbox;
     runInNewContext(code, sandbox);
     return sandbox.handler;

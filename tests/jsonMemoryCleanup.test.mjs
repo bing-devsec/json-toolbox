@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { build } from 'esbuild';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const bundled = await build({

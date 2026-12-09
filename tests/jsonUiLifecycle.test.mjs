@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 async function bundleComposable(path) {
     const result = await build({ entryPoints: [path], bundle: true, write: false, format: 'cjs', platform: 'node',

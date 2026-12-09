@@ -1,4 +1,5 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+
 import { monacoApi } from './monacoRuntime';
 
 /**

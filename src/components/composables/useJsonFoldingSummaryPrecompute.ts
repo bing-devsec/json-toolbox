@@ -1,6 +1,8 @@
 import { onBeforeUnmount } from 'vue';
-import JsonFoldingInfoWorker from '../workers/jsonFoldingInfo.worker?worker';
+
 import { buildJsonFoldingSummaryIndex, createEmptyJsonFoldingSummaryIndex, type JsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
+import { clearFoldingInfoDisplay, refreshFoldingInfoDisplay } from '../utils/monaco/foldingInfoDisplayRegistry';
+import JsonFoldingInfoWorker from '../workers/jsonFoldingInfo.worker?worker';
 
 const FOLDING_PRECOMPUTE_MAX_CHARS = 256 * 1024 * 1024;
 const FOLDING_INFO_WORKER_MIN_CHARS = 10 * 1024 * 1024;
@@ -25,14 +27,14 @@ interface FoldingInfoRequest {
     resolve: (result: boolean) => void;
 }
 
-interface FoldingInfoEditorHooks {
+interface FoldingInfoEditorTarget {
     getModel?: () => FoldingInfoModel | null;
-    __clearFoldingInfoElements?: () => void;
-    __enableFoldingInfoUpdateAndRefresh?: () => void;
 }
 
 interface UseJsonFoldingSummaryPrecomputeOptions {
-    getOutputEditor: () => FoldingInfoEditorHooks | null | undefined;
+    getOutputEditor: () => FoldingInfoEditorTarget | null | undefined;
+    onClearDisplay?: () => void;
+    onRefreshDisplay?: () => void;
 }
 
 export const shouldPrecomputeJsonFoldingInfo = (charCount: number) => charCount <= FOLDING_PRECOMPUTE_MAX_CHARS;
@@ -101,7 +103,11 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
 
     const clearOutputFoldingInfo = () => {
         resetPrecomputedFoldingInfo();
-        options.getOutputEditor()?.__clearFoldingInfoElements?.();
+        if (options.onClearDisplay) {
+            options.onClearDisplay();
+        } else {
+            clearFoldingInfoDisplay(options.getOutputEditor());
+        }
     };
 
     const buildFoldingInfoInWorker = (formattedText: string, requestId: number): Promise<JsonFoldingSummaryIndex | null> => {
@@ -158,7 +164,13 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
 
     const refreshFoldingInfo = () => {
         // A detached display hook must not leave a completed Worker promise unsettled.
-        try { options.getOutputEditor()?.__enableFoldingInfoUpdateAndRefresh?.(); } catch {}
+        try {
+            if (options.onRefreshDisplay) {
+                options.onRefreshDisplay();
+            } else {
+                refreshFoldingInfoDisplay(options.getOutputEditor());
+            }
+        } catch {}
     };
 
     const finishRequest = (request: FoldingInfoRequest, result: JsonFoldingSummaryIndex | null) => {

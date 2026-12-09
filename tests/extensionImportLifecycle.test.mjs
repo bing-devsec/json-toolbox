@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { createExternalImportGate } from '../src/extension/externalImport.ts';
 import { createCaptureImportSession } from '../src/extension/importSession.ts';
 

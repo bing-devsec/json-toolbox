@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+import { compileScript, parse } from '@vue/compiler-sfc';
 import { build } from 'esbuild';
-import { parse, compileScript } from '@vue/compiler-sfc';
 import * as vue from 'vue';
 
 const componentPath = 'src/components/dialogs/JsonToolWalkthrough.vue';

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
-import { bundleModule, createMutationCases, createBusinessEscapeCases, options } from '../scripts/compare-json-repair.mjs';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+import { bundleModule, createBusinessEscapeCases, createMutationCases, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');

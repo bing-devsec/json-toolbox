@@ -1,6 +1,7 @@
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 const bundle = await build({
     stdin: { contents: `

@@ -4,7 +4,7 @@ export const JSON_MAX_NESTING_LEVEL = 99;
 
 // 计算 JSON 对象的最大深度或最大层级
 export const calculateJsonStructure = (
-    obj: any,
+    obj: unknown,
     mode: 'depth' | 'level' = 'depth',
     currentValue: number = mode === 'depth' ? 0 : 1,
 ): number => {
@@ -13,7 +13,7 @@ export const calculateJsonStructure = (
     }
 
     let maxValue = currentValue;
-    const stack: Array<{ node: any; value: number }> = [{ node: obj, value: currentValue }];
+    const stack: Array<{ node: object; value: number }> = [{ node: obj, value: currentValue }];
 
     while (stack.length > 0) {
         const { node, value } = stack.pop()!;
@@ -39,7 +39,7 @@ export const calculateJsonStructure = (
         if (isArray) {
             const pushedStart = stack.length;
             for (let i = 0; i < node.length; i++) {
-                const item = node[i];
+                const item: unknown = node[i];
                 if (typeof item === 'object' && item !== null) {
                     stack.push({ node: item, value: nextValue });
                 } else {
@@ -54,9 +54,10 @@ export const calculateJsonStructure = (
                 stack[r] = tmp;
             }
         } else {
-            for (const key in node) {
-                if (Object.prototype.hasOwnProperty.call(node, key)) {
-                    const child = node[key];
+            const record = node as Record<string, unknown>;
+            for (const key in record) {
+                if (Object.prototype.hasOwnProperty.call(record, key)) {
+                    const child = record[key];
                     if (typeof child === 'object' && child !== null) {
                         stack.push({ node: child, value: nextValue });
                     } else {
@@ -73,7 +74,7 @@ export const calculateJsonStructure = (
 };
 
 // 计算 JSON 的最大层级
-export const calculateMaxLevel = (obj: any, currentLevel: number = 1): number => {
+export const calculateMaxLevel = (obj: unknown, currentLevel: number = 1): number => {
     return calculateJsonStructure(obj, 'level', currentLevel);
 };
 

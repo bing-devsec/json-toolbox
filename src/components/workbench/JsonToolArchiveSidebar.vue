@@ -81,8 +81,9 @@
 </template>
 
 <script setup lang="ts">
-import { ElIcon } from 'element-plus';
 import { Delete, Edit, Refresh } from '@element-plus/icons-vue';
+import { ElIcon } from 'element-plus';
+
 import { useWorkbenchContext } from './context';
 
 const {

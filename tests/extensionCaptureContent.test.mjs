@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
 const source = await readFile(new URL('../public/json-capture-content.js', import.meta.url), 'utf8');
 const CHUNK = 65_536;
 function fixture({ text = '{"ok":true}', mime = 'application/json', url = 'https://example.com/data', top = true, preCount = 1, fail, manualToken } = {}) {

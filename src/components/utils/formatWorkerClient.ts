@@ -1,5 +1,6 @@
-import type { FormatStage } from './repair/jsonRepair';
 import type { JsonFormatterOptions } from './jsonEngine/types';
+import type { FormatStage } from './repair/jsonRepair';
+
 export interface FormatWorkerResult { formatted: string; comparisonId?: string }
 export interface FormatTask { promise: Promise<FormatWorkerResult>; cancel: () => void }
 export const FORMAT_WORKER_TRANSFERABLE_MIN_CHARS = 8 * 1024 * 1024;

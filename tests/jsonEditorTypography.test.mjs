@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { JSON_TOOL_EDITOR_FONT_OPTIONS, getJsonToolEditorTypography } from '../src/components/utils/monaco/editorTypography.ts';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { getJsonToolEditorTypography, JSON_TOOL_EDITOR_FONT_OPTIONS } from '../src/components/utils/monaco/editorTypography.ts';
 
 test('manual editor sizes use matching integer line heights and the shared font family', () => {
     for (const [fontSize, lineHeight] of [[12, 16], [13, 18], [14, 20]]) {

@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
-import { api, createModel } from './helpers/selectionTextModel.mjs';
-import { vueDeclarations } from './helpers/vueDeclarations.mjs';
+
 import { detectIndentSize } from '../src/components/utils/monaco/indentUtils.ts';
 
-const bundled = await build({ entryPoints: ['src/components/utils/monaco/modelIndentSize.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
-const module = { exports: {} };
-runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports });
-const { getModelDisplayIndentSize: detect } = module.exports;
+import { importTsModule } from './helpers/importTsModule.mjs';
+import { api, createModel } from './helpers/selectionTextModel.mjs';
+import { vueDeclarations } from './helpers/vueDeclarations.mjs';
+
+const { getModelDisplayIndentSize: detect } = await importTsModule('src/components/utils/monaco/modelIndentSize.ts');
 
 function countedModel(text) {
     const model = createModel(text);
@@ -192,12 +190,12 @@ async function workbenchFixture() {
         getEditorOptions: (size, readOnly, language) => ({ tabSize: size, indentSize: size, readOnly, language }),
         getEditorLineCount: editor => editor.getModel().getLineCount(),
         configureJsonSchemaSupport() {}, forceJsonModelTokenization() {}, refreshInputEditorErrors() {},
-        updateLineNumberWidth() {}, updateEditorHeight() {}, refreshMaxFoldableLevel: async () => {},
+        updateLineNumberWidth() {}, layoutEditorToContainer() {}, refreshMaxFoldableLevel: async () => {},
         shouldUsePreparedJsonModel: () => false, scheduleInputLevelAnalysis() {}, refreshEditorStatus() {},
     };
     context.runtime = context;
     const functions = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', [
-        'detectIndentSizeWrapper', 'getDisplayIndentSizeForContent', 'updateModelDisplayOptions',
+        'detectEditorIndentSize', 'getDisplayIndentSizeForContent', 'updateModelDisplayOptions',
         'updateEditorDisplayIndentOptions', 'syncEditorDisplayOptions', 'updateInputEditorConfig', 'updateOutputEditorConfig',
         'syncInputEditorIndentFromContent', 'syncOutputEditorIndentFromContent', 'setInputEditorValue', 'setOutputEditorValue',
     ], context);

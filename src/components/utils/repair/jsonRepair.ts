@@ -1,9 +1,10 @@
-import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 import { JsonPlusFormatter } from '../jsonEngine/formatter';
-import { normalizeRepairValues } from './repairValueTokens';
+import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../jsonEngine/types';
-import { hasLeadingLogTimestamp, selectRepairRoots } from './repairRoots';
+
 import type { RepairEdit } from './contextualRepair/types';
+import { hasLeadingLogTimestamp, selectRepairRoots } from './repairRoots';
+import { normalizeRepairValues } from './repairValueTokens';
 
 export { normalizeRepairValues } from './repairValueTokens';
 export type FormatStage = 'parsing' | 'repairing' | 'formatting' | 'saving';

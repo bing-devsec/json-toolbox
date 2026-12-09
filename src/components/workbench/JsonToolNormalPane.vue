@@ -183,11 +183,13 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onUnmounted } from 'vue';
-import { ElButton, ElIcon } from 'element-plus';
 import { ArrowDown, ArrowUp, CopyDocument, Delete, Download, Loading, Upload, WarningFilled } from '@element-plus/icons-vue';
-import JsonToolArchiveSidebar from './JsonToolArchiveSidebar.vue';
+import { ElButton, ElIcon } from 'element-plus';
+import { onBeforeUnmount, onUnmounted } from 'vue';
+
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+
+import JsonToolArchiveSidebar from './JsonToolArchiveSidebar.vue';
 import { useWorkbenchContext } from './context';
 
 const {

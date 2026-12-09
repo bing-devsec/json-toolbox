@@ -23,20 +23,24 @@ export const createBlankMaskingRule = (): MaskingRule => ({
     isSaved: false,
 });
 
-const sanitizeFieldPathConfig = (raw: any, assignId: boolean): FieldPathConfig => {
-    const strategy: MaskingStrategy = VALID_STRATEGIES.has(raw?.strategy) ? raw.strategy : 'fixed';
+const sanitizeFieldPathConfig = (raw: unknown, assignId: boolean): FieldPathConfig => {
+    const rawObj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+    const rawStrategy = rawObj?.strategy;
+    const strategy: MaskingStrategy = typeof rawStrategy === 'string' && VALID_STRATEGIES.has(rawStrategy as MaskingStrategy)
+        ? (rawStrategy as MaskingStrategy)
+        : 'fixed';
     const result: FieldPathConfig = {
-        ...(assignId ? { id: typeof raw?.id === 'string' && raw.id ? raw.id : nextFieldPathId() } : {}),
-        fieldPath: typeof raw?.fieldPath === 'string' ? raw.fieldPath : '',
+        ...(assignId ? { id: typeof rawObj?.id === 'string' && rawObj.id ? rawObj.id : nextFieldPathId() } : {}),
+        fieldPath: typeof rawObj?.fieldPath === 'string' ? rawObj.fieldPath : '',
         strategy,
     };
 
     if (strategy === 'fixed') {
-        result.fixedValue = typeof raw?.fixedValue === 'string' ? raw.fixedValue : '***';
+        result.fixedValue = typeof rawObj?.fixedValue === 'string' ? rawObj.fixedValue : '***';
     } else if (strategy === 'partial') {
-        result.prefixLength = typeof raw?.prefixLength === 'number' && Number.isFinite(raw.prefixLength) ? raw.prefixLength : 3;
-        result.suffixLength = typeof raw?.suffixLength === 'number' && Number.isFinite(raw.suffixLength) ? raw.suffixLength : 4;
-        result.maskChar = typeof raw?.maskChar === 'string' && raw.maskChar ? raw.maskChar.slice(0, 1) : '*';
+        result.prefixLength = typeof rawObj?.prefixLength === 'number' && Number.isFinite(rawObj.prefixLength) ? rawObj.prefixLength : 3;
+        result.suffixLength = typeof rawObj?.suffixLength === 'number' && Number.isFinite(rawObj.suffixLength) ? rawObj.suffixLength : 4;
+        result.maskChar = typeof rawObj?.maskChar === 'string' && rawObj.maskChar ? rawObj.maskChar.slice(0, 1) : '*';
     }
 
     return result;
@@ -105,7 +109,7 @@ export const loadSavedRules = (storage?: Storage): SavedRule[] => {
                             : [sanitizeFieldPathConfig(rule, false)];
                         migratedRules.push({
                             name: typeof rule.name === 'string' ? rule.name : '',
-                            fieldPaths: fieldPaths.slice(0, MAX_FIELD_PATHS).map((fp: any) => sanitizeFieldPathConfig(fp, false)),
+                            fieldPaths: (fieldPaths as unknown[]).slice(0, MAX_FIELD_PATHS).map((fp) => sanitizeFieldPathConfig(fp, false)),
                             saveTime: typeof ruleSet.saveTime === 'string' ? ruleSet.saveTime : new Date().toISOString(),
                         });
                     }
@@ -118,8 +122,8 @@ export const loadSavedRules = (storage?: Storage): SavedRule[] => {
 
         let needsMigration = false;
         const migratedRules: SavedRule[] = parsed
-            .filter((rule: any) => rule && typeof rule === 'object')
-            .map((rule: any) => {
+            .filter((rule): rule is Record<string, unknown> => Boolean(rule && typeof rule === 'object'))
+            .map((rule) => {
                 if (rule.fieldPath && !rule.fieldPaths) {
                     needsMigration = true;
                     return {
@@ -131,7 +135,7 @@ export const loadSavedRules = (storage?: Storage): SavedRule[] => {
                 return {
                     name: typeof rule.name === 'string' ? rule.name : '',
                     fieldPaths: Array.isArray(rule.fieldPaths) && rule.fieldPaths.length > 0
-                        ? rule.fieldPaths.slice(0, MAX_FIELD_PATHS).map((fp: any) => sanitizeFieldPathConfig(fp, false))
+                        ? rule.fieldPaths.slice(0, MAX_FIELD_PATHS).map((fp) => sanitizeFieldPathConfig(fp, false))
                         : [createBlankFieldPath(false)],
                     saveTime: typeof rule.saveTime === 'string' ? rule.saveTime : '',
                 };

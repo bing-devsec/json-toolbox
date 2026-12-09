@@ -1,5 +1,6 @@
 import type { AppearanceMode, ThemeDefinition } from '../contract';
 import { getSharedThemeVariables, sharedDiffColors } from '../sharedVariables';
+
 import { getGlassVariables, glassPalettes } from './tokens';
 
 const palettes = glassPalettes;

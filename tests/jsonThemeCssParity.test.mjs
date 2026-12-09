@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import postcss from 'postcss';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+import postcss from 'postcss';
 
 // Reviewed baseline captured before shared nonDefaultBase & controlContract extraction.
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/themeCssBeforeSharedExtraction.json', import.meta.url), 'utf8'));

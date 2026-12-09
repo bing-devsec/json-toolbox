@@ -1,8 +1,10 @@
 import { shallowReactive } from 'vue';
-import type { AppearanceMode, InterfaceStyle } from './ids';
+
+import { createRetryableModuleLoader } from '../components/utils/jsonToolLoadController';
+
 import type { ThemeDefinition } from './contract';
 import defaultTheme from './default';
-import { createRetryableModuleLoader } from '../components/utils/jsonToolLoadController';
+import type { AppearanceMode, InterfaceStyle } from './ids';
 
 const loadedThemes = shallowReactive<Partial<Record<InterfaceStyle, ThemeDefinition>>>({
     default: defaultTheme,

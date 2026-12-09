@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { getModelUtf8ByteLength as count } from '../src/components/utils/monaco/modelUtf8ByteLength.ts';
+
+import { importTsModule } from './helpers/importTsModule.mjs';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
-import { vueDeclarations } from './helpers/vueDeclarations.mjs';
+
+const { updateEditorStatus } = await importTsModule('src/components/workbench/editorStatus.ts');
 
 const chunkModel = chunks => ({
     isDisposed: () => false,
@@ -78,11 +82,14 @@ test('numeric per-model cache invalidates on edit, undo, redo, EOL and setValue,
 
 test('Workbench full-selection status avoids text extraction and Blob, including repeated and edited selections', async () => {
     const txt = new Proxy({}, { get: (_, name) => (...args) => `${name}:${args.join(',')}` });
-    const { updateEditorStatus } = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', ['updateEditorStatus'], {
-        getModelUtf8ByteLength: count, settingsTxt: { value: txt }, formatFileSize: value => `${value}bytes`,
+    class FailBlob { constructor() { assert.fail('full selection must not encode a Blob'); } }
+    const origBlob = globalThis.Blob;
+    globalThis.Blob = FailBlob;
+    const counters = {
+        getModelUtf8ByteLength: count,
         countSelectionMatches: () => assert.fail('full selection must not search'),
-        Blob: class { constructor() { assert.fail('full selection must not encode a Blob'); } },
-    });
+        formatFileSize: value => `${value}bytes`,
+    };
     const model = createModel('\ufeffa\r\n中😀'), state = { value: '' };
     let focused = true;
     const editor = { getModel: () => model, hasWidgetFocus: () => focused,
@@ -94,13 +101,13 @@ test('Workbench full-selection status avoids text extraction and Blob, including
     model.getValueInRange = () => assert.fail('full selection must not extract the document');
     model.getValue = () => assert.fail('full selection must not extract the document');
     try {
-        updateEditorStatus(editor, state);
+        updateEditorStatus(editor, state, txt, counters);
         assert.equal(state.value, 'statusSelectedAll:2,6,10bytes');
-        updateEditorStatus(editor, state);
+        updateEditorStatus(editor, state, txt, counters);
         assert.equal(state.value, 'statusSelectedAll:2,6,10bytes');
         assert.equal(snapshots, 1);
         model.applyEdits([{ range: new api.Range(1, 1, 1, 2), text: 'é' }]);
-        updateEditorStatus(editor, state);
+        updateEditorStatus(editor, state, txt, counters);
         assert.equal(state.value, 'statusSelectedAll:2,6,11bytes');
         assert.equal(snapshots, 2);
         // Monaco itself reads text while changing EOL; only status must avoid it.
@@ -108,14 +115,17 @@ test('Workbench full-selection status avoids text extraction and Blob, including
         model.setEOL(0);
         model.getValueInRange = () => assert.fail('full selection must not extract the document');
         model.getValue = () => assert.fail('full selection must not extract the document');
-        updateEditorStatus(editor, state);
+        updateEditorStatus(editor, state, txt, counters);
         assert.equal(state.value, 'statusSelectedAll:2,5,10bytes');
         assert.equal(snapshots, 3);
         focused = false;
-        updateEditorStatus(editor, state);
+        updateEditorStatus(editor, state, txt, counters);
         assert.equal(state.value, 'statusCursor:1,1,2');
         assert.equal(snapshots, 3);
-    } finally { model.dispose(); }
+    } finally {
+        globalThis.Blob = origBlob;
+        model.dispose();
+    }
 });
 
 test('large single chunks and boundary code points match Blob without slicing or TextEncoder', () => {

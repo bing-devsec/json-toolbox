@@ -1,30 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { transform } from 'esbuild';
+
 import { parseTree, visit } from 'jsonc-parser';
+
 import { findJsonStringRangeByPrefix } from '../src/components/utils/monaco/jsonStringHitTest.ts';
+
+import { importTsModule } from './helpers/importTsModule.mjs';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 
 const workbench = 'src/components/workbench/useWorkbenchEditors.ts';
+const textTransformsModule = 'src/components/workbench/editorTextTransforms.ts';
 const names = ['findStringRangeByAst', 'findStringRangeByScan', 'findStringRange'];
 const globals = { parseTree, monacoApi: { Range: api.Range }, findJsonStringRangeByPrefix };
-const actual = await vueDeclarations(workbench, names, globals);
+const actual = await vueDeclarations(textTransformsModule, names, globals);
 // The unchanged AST fallback in the real workbench is the differential oracle.
-const baseline = await vueDeclarations(workbench, names, { ...globals, findJsonStringRangeByPrefix: () => null });
+const baseline = await vueDeclarations(textTransformsModule, names, { ...globals, findJsonStringRangeByPrefix: () => null });
 const rangeOffsets = (model, range) => range && {
     offset: model.getOffsetAt(range.getStartPosition()),
     length: model.getOffsetAt(range.getEndPosition()) - model.getOffsetAt(range.getStartPosition()),
 };
 
 test('bounded local gate never starts a second parse for numeric/boolean/null hits or long minified lines', async () => {
-    const source = readFileSync('src/components/utils/monaco/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
-    const { code } = await transform(source, { loader: 'ts', format: 'cjs' });
-    const module = { exports: {} };
-    runInNewContext(code, { module, exports: module.exports, visit: () => assert.fail('gate must not start a prefix parse') });
-    const gated = module.exports.findJsonStringRangeByPrefix;
+    const { findJsonStringRangeByPrefix: gated } = await importTsModule('src/components/utils/monaco/jsonStringHitTest.ts', {
+        plugins: [{
+            name: 'fail-visit',
+            setup(b) {
+                b.onResolve({ filter: /^jsonc-parser$/ }, () => ({ path: 'jsonc', namespace: 'mock' }));
+                b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ contents: 'export const visit = () => { throw new Error("gate must not start a prefix parse"); };' }));
+            },
+        }],
+    });
     for (const literal of ['123', 'true', 'false', 'null']) {
         const text = `[\n  {"id":${literal},"other":"text"}\n]`;
         assert.equal(gated(text, text.indexOf(literal) + 1), null);
@@ -59,15 +65,26 @@ test('prefix budget preserves complete boundary tokens and falls back for crossi
             assert.deepEqual(actual.findStringRangeByAst(model, position), baseline.findStringRangeByAst(model, position));
         } finally { model.dispose(); }
     }
-    const source = readFileSync('src/components/utils/monaco/jsonStringHitTest.ts', 'utf8').replace(/^import .* from 'jsonc-parser';\n/, '');
-    const { code } = await transform(source, { loader: 'ts', format: 'cjs' });
-    const module = { exports: {} }, scannedLengths = [];
-    runInNewContext(code, { module, exports: module.exports, visit: (text, ...args) => {
+    const scannedLengths = [];
+    globalThis.__testVisitSpy = (text, ...args) => {
         scannedLengths.push(text.length);
         return visit(text, ...args);
-    } });
-    assert.equal(module.exports.findJsonStringRangeByPrefix(inputs[1][0], 3), null);
-    assert.deepEqual(scannedLengths, [limit], 'the visitor never receives the unbounded token suffix');
+    };
+    const { findJsonStringRangeByPrefix: spyGated } = await importTsModule('src/components/utils/monaco/jsonStringHitTest.ts', {
+        plugins: [{
+            name: 'spy-visit',
+            setup(b) {
+                b.onResolve({ filter: /^jsonc-parser$/ }, () => ({ path: 'jsonc', namespace: 'mock' }));
+                b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ contents: 'export const visit = (...args) => globalThis.__testVisitSpy(...args);' }));
+            },
+        }],
+    });
+    try {
+        assert.equal(spyGated(inputs[1][0], 3), null);
+        assert.deepEqual(scannedLengths, [limit], 'the visitor never receives the unbounded token suffix');
+    } finally {
+        delete globalThis.__testVisitSpy;
+    }
     const unicodeToken = '"😀\\uD83D\\uDE00\\\"中"';
     for (let cut = 0; cut <= unicodeToken.length; cut++) {
         const text = ' '.repeat(limit - cut - 1) + '\n' + unicodeToken + ' trailing';
@@ -142,7 +159,7 @@ test('malformed prefix and ambiguous adjacent tokens use the exact AST fallback'
 });
 
 test('valid prefix bypasses AST allocation even when the unread suffix is malformed', async () => {
-    const fastOnly = await vueDeclarations(workbench, ['findStringRangeByAst'], {
+    const fastOnly = await vueDeclarations(textTransformsModule, ['findStringRangeByAst'], {
         ...globals, parseTree: () => assert.fail('eligible prefix must not build a full AST'),
     });
     const texts = [
@@ -207,8 +224,8 @@ test('seeded deletion/insertion/truncation differential covers partial and malfo
 test('existing double-click selects/copies exact UTF-16 source text on its original deferred turn', async () => {
     const pending = [], copied = [], selections = [], messages = [];
     const Position = class { constructor(lineNumber, column) { this.lineNumber = lineNumber; this.column = column; } };
-    const runtime = await vueDeclarations(workbench, [...names, 'setupDoubleClickSelectString'], {
-        ...globals, monacoApi: { Range: api.Range, Position },
+    const runtime = await vueDeclarations(workbench, ['setupDoubleClickSelectString'], {
+        ...globals, monacoApi: { Range: api.Range, Position }, findStringRange: actual.findStringRange,
         settingsTxt: { value: { msgStringCopied: 'copied' } },
         setTimeout: (callback, delay) => pending.push({ callback, delay }),
         copyToClipboard: value => copied.push(value), showMessageSuccess: value => messages.push(value),

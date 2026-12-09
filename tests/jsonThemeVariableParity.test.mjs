@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
-import { build } from 'esbuild';
+
+import { importTsModule } from './helpers/importTsModule.mjs';
 
 // Compact snapshots captured before extracting the shared mapping. Deliberate palette
 // changes should update these hashes after reviewing the complete variable-map diff.
@@ -18,14 +18,12 @@ const expected = {
     "paper/light": "a2419b7b0518a7b0e70053efbda170115419ce8f3919e7081ac426cad142aa2d",
     "paper/dark": "61a3b148d6179e9ca1174a408abead35ecaf733b68b1c90de0e8d86fc93f955a"
 };
-const bundle = await build({ entryPoints: ['src/themes/registry.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
-const module = { exports: {} };
-runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+const { getInterfaceVariables } = await importTsModule('src/themes/registry.ts');
 
 for (const [appearance, hash] of Object.entries(expected)) {
     test(appearance + ' preserves its complete pre-refactor variable map', () => {
         const [style, mode] = appearance.split('/');
-        const variables = module.exports.getInterfaceVariables(style, mode);
+        const variables = getInterfaceVariables(style, mode);
         const entries = Object.entries(variables).sort(([a], [b]) => a.localeCompare(b));
         assert.equal(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), hash);
     });

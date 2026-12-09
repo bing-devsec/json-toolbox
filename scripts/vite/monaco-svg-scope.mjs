@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
+
 import { collectMonacoIconScope } from '../collect-monaco-icon-scope.mjs';
 
 /** @typedef {Awaited<ReturnType<typeof collectMonacoIconScope>>} MonacoIconInventory */

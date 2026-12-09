@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { assertMonacoSvgScope, assertMonacoSvgBundleScope } from './monaco-svg-scope.mjs';
+import { resolve } from 'node:path';
+
+import { assertMonacoSvgBundleScope, assertMonacoSvgScope } from './monaco-svg-scope.mjs';
 
 const require = createRequire(import.meta.url);
 /** @param {import('node:crypto').BinaryLike} bytes */

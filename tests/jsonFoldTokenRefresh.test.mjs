@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 // Load the adapter and Monaco's real viewport and tokenization plumbing. The
 // fixture supplies only editor events, layout geometry, and a tiny test grammar.

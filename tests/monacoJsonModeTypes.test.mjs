@@ -1,13 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { transform } from 'esbuild';
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+
+import { transform } from 'esbuild';
 import ts from 'typescript';
+
 import { pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
+
 const root = path.dirname(import.meta.dirname);
 const file = path.join(root, 'node_modules/monaco-editor/esm/vs/language/json/jsonMode.js');
 test('pruned JSON mode preserves its public providers, tokenization, worker routing and lifecycle', async () => {

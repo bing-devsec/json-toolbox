@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { getOverlayScrollbarGeometry as geometry } from '../src/utils/overlayScrollbarGeometry.ts';
 
 test('large content retains a usable thumb and reaches the last scroll position', () => {

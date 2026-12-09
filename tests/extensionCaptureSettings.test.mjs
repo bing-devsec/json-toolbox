@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-    CAPTURE_LIMIT_BYTES, CAPTURE_MAX_CHUNK_CHARS, CaptureClientError, ackImport, captureErrorMessage,
-    setCaptureEnabled, getCaptureStatus, isCaptureAvailable, readImport, returnToSource,
-} from '../src/extension/captureClient.ts';
+
+import { ackImport, CAPTURE_LIMIT_BYTES, CAPTURE_MAX_CHUNK_CHARS, CaptureClientError, captureErrorMessage, getCaptureStatus, isCaptureAvailable, readImport, returnToSource, setCaptureEnabled } from '../src/extension/captureClient.ts';
 
 function mockChrome(overrides = {}) {
     const calls = [];

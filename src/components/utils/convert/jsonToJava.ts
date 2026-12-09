@@ -1,11 +1,4 @@
-import {
-    createNameAllocator,
-    inferJsonSchema,
-    toCamelCase,
-    toPascalCase,
-    type ObjectSchema,
-    type SchemaType,
-} from './jsonSchema';
+import { createNameAllocator, inferJsonSchema, toCamelCase, toPascalCase, type ObjectSchema, type SchemaType } from './jsonSchema';
 
 const JAVA_KEYWORDS = new Set([
     'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const',

@@ -1,14 +1,16 @@
-import { getRootPathSuggestions, getFieldPathSuggestions, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
-export type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { getCurrentScope, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue';
-import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
 
+import { defineOwnJsonProperty, getErrorMessage } from '../utils/common';
 import { replaceEditorValuePreservingUndo } from '../utils/diff/diffMonaco';
 import type { SettingsTxt } from '../utils/i18n';
 import { isValidJsonPath } from '../utils/sort/jsonPath';
-import { resolveFieldSortTargets } from '../utils/sort/jsonSortScope';
 import { sortJsonByField, sortJsonObject, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
+import { resolveFieldSortTargets } from '../utils/sort/jsonSortScope';
+import { getFieldPathSuggestions, getRootPathSuggestions, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
+import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
+
+export type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 
 export type FieldSortTarget = 'input' | 'diff-left' | 'diff-right';
 export type DemoPopoverPlacement = 'right-start' | 'left-start' | 'bottom-start' | 'top-start';
@@ -38,8 +40,8 @@ export interface UseJsonSortSharedState {
 }
 
 interface PreprocessResult {
-    data: any;
-    escapeMap: any;
+    data: unknown;
+    escapeMap: Map<string, string>;
 }
 
 export interface UseJsonSortCtx {
@@ -59,12 +61,12 @@ export interface UseJsonSortCtx {
     showMessageError: (msg: string) => void;
 
     preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => PreprocessResult;
-    formatJsonResult: (data: any, escapeMap: any) => string;
-    formatDemoResult: (data: any, originalData: any) => string;
+    formatJsonResult: (data: unknown, escapeMap: Map<string, string>) => string;
+    formatDemoResult: (data: unknown, originalData: unknown) => string;
     writeOutputJson: (content: string) => void;
     setOutputTypeJson: () => void;
     clearOutputEditor: () => void;
-    updateEditorHeight: (editor: monaco.editor.IStandaloneCodeEditor) => void;
+    layoutEditorToContainer: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     onDemoSessionStart?: () => void;
     onDemoSessionRestore?: () => void;
@@ -171,7 +173,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
     // 已由业务代码显式设置的行号栏最小字符数。
     const refreshEditorAfterDemoContentChange = (editor: monaco.editor.IStandaloneCodeEditor) => {
         ctx.updateLineNumberWidth(editor);
-        ctx.updateEditorHeight(editor);
+        ctx.layoutEditorToContainer(editor);
     };
 
     // Suggestions and execution must read the same editor and compatible JSON parser.
@@ -213,7 +215,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         return typeMap[type] || type;
     };
 
-    const performFieldSort = (data: any, rootPath: string, fieldName: string) => {
+    /** 在深拷贝上按根路径重排匹配字段；不修改输入对象。 */
+    const performFieldSort = (data: unknown, rootPath: string, fieldName: string) => {
         const path = rootPath.trim();
         const field = fieldName.trim();
         if (!isValidJsonPath(path)) throw new Error(ctx.settingsTxt.value.msgFieldSortInvalidPath(path));
@@ -226,7 +229,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         for (const target of targets) {
             const sorted = sortJsonByField(target.value, field, ctx.sortOrder.value);
             if (target.parent === null) result = sorted;
-            else Object.defineProperty(target.parent, target.key!, { value: sorted, enumerable: true, configurable: true, writable: true });
+            else defineOwnJsonProperty(target.parent, target.key!, sorted);
         }
         return result;
     };
@@ -414,8 +417,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             let finalResult;
             try {
                 finalResult = performFieldSort(result.data, rootPathTrim, fieldTrim);
-            } catch (e: any) {
-                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(e.message));
+            } catch (error: unknown) {
+                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
                 return;
             }
 
@@ -424,8 +427,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
 
             const rootDesc = rootPathTrim ? ctx.settingsTxt.value.fieldSortPathData(rootPathTrim) : ctx.settingsTxt.value.fieldSortRootData;
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgFieldSortSuccess(fieldTrim, rootDesc));
-        } catch (error: any) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(error.message));
+        } catch (error: unknown) {
+            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
         }
     };
 
@@ -454,8 +457,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             ctx.writeOutputJson(outputResult);
 
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortFormatSuccess(ctx.settingsTxt.value.sortFormatJson));
-        } catch (error: any) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(error.message));
+        } catch (error: unknown) {
+            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
         }
     };
 

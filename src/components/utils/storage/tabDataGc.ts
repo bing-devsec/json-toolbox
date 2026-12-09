@@ -1,10 +1,4 @@
-import {
-    IDB_STORE_ARCHIVES,
-    IDB_STORE_DIFF_DRAFTS,
-    IDB_STORE_TAB_HEARTBEATS,
-    openJsonToolDb,
-    type TabHeartbeatRecord,
-} from './idb';
+import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, openJsonToolDb, type TabHeartbeatRecord } from './idb';
 import { isTabDataRetained } from './tabRetention';
 
 /**

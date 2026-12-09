@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+
 import { verifyMonacoTransferFoldingContract } from './monaco-transfer-folding-contract.mjs';
 
 const MONACO_FOLDING_REGION_LIMIT = 1_000_000;

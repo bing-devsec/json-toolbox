@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { build } from 'esbuild';
+
 import { compareJsonNumberLiterals as compare } from '../src/components/utils/jsonEngine/compareNumberLiterals.ts';
 
 const bundled = await build({ stdin: { contents: `

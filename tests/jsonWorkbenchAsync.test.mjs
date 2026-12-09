@@ -1,19 +1,26 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
 import { build, transform } from 'esbuild';
+
+import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
+import { getErrorMessage } from '../src/components/utils/common.ts';
 import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
+
 const source = await readFile('src/components/workbench/useWorkbenchActions.ts','utf8');
+const fileImportSource = await readFile('src/components/workbench/useWorkbenchFileImport.ts','utf8');
 const deferred = () => {let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 function editor(text='{}') {const model={version:1,disposed:false,getVersionId(){return this.version;},isDisposed(){return this.disposed;}};return {model,text,getModel(){return this.model;},getValue(){return this.text;}};}
-async function handler(start,end,name,ctx) {
- const code=(await transform(source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start))),{loader:'ts',format:'cjs'})).code;
+async function handlerFrom(moduleSource,start,end,name,ctx) {
+ const code=(await transform(moduleSource.slice(moduleSource.indexOf(start),moduleSource.indexOf(end,moduleSource.indexOf(start))),{loader:'ts',format:'cjs'})).code;
  return new Function('ctx',`with(ctx){${code};return ${name};}`)(ctx);
 }
+const handler = (start,end,name,ctx) => handlerFrom(source,start,end,name,ctx);
 function context() {
  const writes=[],errors=[];
- const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},outputType:{value:'json'},captureEditorSnapshot,
-  ensureProcessingFeatureAvailable:()=>true,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
+ const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},captureEditorSnapshot,createLatestOperationGuard,outputType:{value:'json'},
+  ensureProcessingFeatureAvailable:()=>true,getErrorMessage,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
   preprocessJSON:()=>({data:{},escapeMap:new Map()}),prepareHighPrecisionConversion:data=>({data,restoreOutput:s=>s}),
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},
   showMessageError:m=>errors.push(m),showMessageSuccess:()=>{},localizeConvertError:e=>e.message,
@@ -34,7 +41,7 @@ test('snapshot uses identity/version/disposal and never copies editor text', () 
 
 test('actual conversion handler rejects older completions and does not publish a pending output type', async () => {
  const ctx=context();const yaml=deferred(),toml=deferred();ctx.loadJsonConvertModule=async()=>({convertToYAML:()=>yaml.promise,convertToTOML:()=>toml.promise});
- const run=await handler('let conversionSequence =','// 兼容性函数','handleConvert',ctx);
+ const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);
  const first=run('yaml');await Promise.resolve();const second=run('toml');await Promise.resolve();
  assert.equal(ctx.outputType.value,'json');toml.resolve('new');await second;yaml.resolve('old');await first;
  assert.deepEqual(ctx.writes,[['new','toml']]);assert.equal(ctx.outputType.value,'toml');
@@ -55,7 +62,7 @@ test('the workbench preserves exact hex values for data and Go and infers TypeSc
     ctx.preprocessJSON = (text, options) => api.parseJsonInput(text, { indentSize: 2, arrayNewLine: true, ...options });
     ctx.prepareHighPrecisionConversion = api.prepareHighPrecisionConversion;
     ctx.loadJsonConvertModule = async () => api;
-    const run = await handler('let conversionSequence =', '// 兼容性函数', 'handleConvert', ctx);
+    const run = await handler('const conversionGuard =', '// 兼容性函数', 'handleConvert', ctx);
     for (const [command, checks] of [
         ['go', [/ID uint64/, /Label string/]],
         ['typescript', [/id: number/, /scale: number/, /label: string/]],
@@ -74,18 +81,18 @@ test('the workbench preserves exact hex values for data and Go and infers TypeSc
 test('actual conversion handler rejects changed input, output, disposal and unmount through each await',async()=>{
  for(const change of [ctx=>ctx.inputEditor.model.version++,ctx=>ctx.outputEditor.model.version++,ctx=>ctx.inputEditor=editor(),ctx=>ctx.outputEditor.model.disposed=true,ctx=>ctx.isTabPageClosing.value=true,ctx=>ctx.repair.busy.value=true]){
   const ctx=context(),pending=deferred();ctx.loadJsonConvertModule=()=>pending.promise;
-  const run=await handler('let conversionSequence =','// 兼容性函数','handleConvert',ctx);
+  const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);
   const task=run('cookie');change(ctx);pending.resolve({cookieToJSON:()=>'{"stale":true}'});await task;
   assert.deepEqual(ctx.writes,[]);assert.equal(ctx.outputType.value,'json');
  }
  const ctx=context(),pending=deferred();ctx.loadJsonConvertModule=async()=>({convertToYAML:async()=> 'yaml'});ctx.loadMonacoLanguageContribution=()=>pending.promise;
- const run=await handler('let conversionSequence =','// 兼容性函数','handleConvert',ctx);const task=run('yaml');await new Promise(r=>setImmediate(r));ctx.outputEditor.model.version++;pending.resolve();await task;assert.deepEqual(ctx.writes,[]);
+ const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);const task=run('yaml');await new Promise(r=>setImmediate(r));ctx.outputEditor.model.version++;pending.resolve();await task;assert.deepEqual(ctx.writes,[]);
 });
 
 test('actual upload handler keeps the latest file and ignores edits made during FileReader',async()=>{
  for(const scenario of ['repeated','input-edit','output-edit','close']){
   const ctx=context(),readers=[];ctx.FileReader=class {readAsText(){readers.push(this);}};
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   const file={name:'a.json',size:20,type:'application/json'};const first=run(file);
   if(scenario==='repeated'){const second=run(file);readers[1].onload({target:{result:'new'}});await second;}
   else if(scenario==='input-edit')ctx.inputEditor.model.version++;
@@ -99,7 +106,7 @@ test('actual upload handler keeps the latest file and ignores edits made during 
 test('actual upload handler falls back cleanly when FileReader is unavailable',async()=>{
  {
   const ctx=context();ctx.FileReader=undefined;ctx.Response=undefined;
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   await run({name:'a.json',size:12,type:'application/json',text:async()=>'{"ok":true}'});
   assert.deepEqual(ctx.writes,['{"ok":true}',['','json']]);
   assert.deepEqual(ctx.errors,[]);
@@ -107,14 +114,14 @@ test('actual upload handler falls back cleanly when FileReader is unavailable',a
  {
   const ctx=context();ctx.FileReader=undefined;
   ctx.Response=class {constructor(file){this.file=file;} async text(){return this.file.raw;}};
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   await run({name:'b.json',size:14,type:'application/json',raw:'{"via":"resp"}'});
   assert.deepEqual(ctx.writes,['{"via":"resp"}',['','json']]);
   assert.deepEqual(ctx.errors,[]);
  }
  {
   const ctx=context();ctx.FileReader=undefined;ctx.Response=undefined;
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   await run({name:'c.json',size:10,type:'application/json'});
   assert.deepEqual(ctx.writes,[]);
   assert.equal(ctx.errors.length,1);
@@ -175,7 +182,7 @@ test('actual fold handler does not schedule summary work when a level has no tar
 test('actual upload handler resets stale level state on valid upload and leaves it intact on failure or supersession', async () => {
  {
   const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   await run({name:'small.json',size:10,type:'application/json',text:async()=>'{"a":1}'});
   assert.equal(ctx.maxLevel.value,0);
   assert.equal(ctx.selectedLevel.value,0);
@@ -183,7 +190,7 @@ test('actual upload handler resets stale level state on valid upload and leaves 
  }
  {
   const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   await run({name:'bad.txt',size:10,type:'text/plain',text:async()=>'oops'});
   assert.equal(ctx.maxLevel.value,15);
   assert.equal(ctx.selectedLevel.value,15);
@@ -192,7 +199,7 @@ test('actual upload handler resets stale level state on valid upload and leaves 
  {
   const ctx=context();ctx.maxLevel.value=15;ctx.selectedLevel.value=15;ctx.maxFoldableLevel.value=15;
   const pending=deferred();
-  const run=await handler('let inputFileSequence =','// 文件上传','processInputFileUpload',ctx);
+  const run=await handlerFrom(fileImportSource,'const inputFileGuard =','// 文件上传','processInputFileUpload',ctx);
   const first=run({name:'first.json',size:10,type:'application/json',text:()=>pending.promise});
   ctx.inputEditor.model.version++;
   pending.resolve('{"a":1}');

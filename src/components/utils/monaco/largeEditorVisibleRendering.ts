@@ -1,5 +1,6 @@
-import { ChunkedLineSums } from './chunkedLineSums';
 import { Range } from 'monaco-editor/esm/vs/editor/common/core/range.js';
+
+import { ChunkedLineSums } from './chunkedLineSums';
 
 const MAX_VIEW_ROWS = 8192;
 const adapted = new WeakSet<object>();
@@ -11,8 +12,45 @@ interface VisibleRun {
     modelEnd: number;
 }
 
+interface LineProjectionRange {
+    startLineNumber: number;
+    startColumn: number;
+    endLineNumber: number;
+    endColumn: number;
+}
+
+interface ModelDecorationLike {
+    id: string;
+    range: LineProjectionRange;
+}
+
+export interface VisibleRenderingLinesLike {
+    projectedModelLineLineCounts?: unknown;
+    modelLineProjections?: unknown[];
+    _toValidViewLineNumber?: (viewLineNumber: number) => number;
+    getViewLinesData?: (start: number, end: number, needed: boolean[]) => unknown[];
+    getViewLinesIndentGuides?: (start: number, end: number) => number[];
+    getDecorationsInRange?: (
+        range: LineProjectionRange,
+        ownerId: number,
+        filterOutValidation: boolean,
+        onlyMinimapDecorations: boolean,
+        onlyMarginDecorations: boolean,
+    ) => unknown[];
+    convertViewPositionToModelPosition?: (lineNumber: number, column: number) => { lineNumber: number; column: number };
+    model?: {
+        getDecorationsInRange?: (
+            range: Range,
+            ownerId: number,
+            filterOutValidation: boolean,
+            onlyMinimapDecorations: boolean,
+        ) => ModelDecorationLike[];
+        getLineMaxColumn?: (lineNumber: number) => number;
+    };
+}
+
 /** Split a viewport at hidden model ranges, visiting only its visible view rows. */
-const getRuns = (lines: any, start: number, end: number): VisibleRun[] | null => {
+const getRuns = (lines: VisibleRenderingLinesLike, start: number, end: number): VisibleRun[] | null => {
     const counts = lines.projectedModelLineLineCounts;
     if (!(counts instanceof ChunkedLineSums) || !Array.isArray(lines.modelLineProjections) || typeof lines._toValidViewLineNumber !== 'function') return null;
     start = lines._toValidViewLineNumber(start);
@@ -38,13 +76,13 @@ const getRuns = (lines: any, start: number, end: number): VisibleRun[] | null =>
  * Decoration queries follow Microsoft Monaco 0.52's MIT-licensed viewModelLines implementation.
  * Unrecognized internals or large non-viewport requests retain Monaco's original methods.
  */
-export const optimizeLargeEditorVisibleRendering = (lines: any) => {
+export const optimizeLargeEditorVisibleRendering = (lines: VisibleRenderingLinesLike | null | undefined) => {
     if (!lines || adapted.has(lines) || !Array.isArray(lines.modelLineProjections) || typeof lines._toValidViewLineNumber !== 'function') return;
     adapted.add(lines);
 
     const data = lines.getViewLinesData;
     if (typeof data === 'function') {
-        lines.getViewLinesData = function (start: number, end: number, needed: boolean[]) {
+        lines.getViewLinesData = function (this: VisibleRenderingLinesLike, start: number, end: number, needed: boolean[]) {
             const runs = Array.isArray(needed) ? getRuns(this, start, end) : null;
             if (!runs) return data.call(this, start, end, needed);
             const requestStart = runs[0].viewStart;
@@ -59,7 +97,7 @@ export const optimizeLargeEditorVisibleRendering = (lines: any) => {
 
     const indent = lines.getViewLinesIndentGuides;
     if (typeof indent === 'function') {
-        lines.getViewLinesIndentGuides = function (start: number, end: number) {
+        lines.getViewLinesIndentGuides = function (this: VisibleRenderingLinesLike, start: number, end: number) {
             const runs = getRuns(this, start, end);
             if (!runs) return indent.call(this, start, end);
             let result: number[] = [];
@@ -69,20 +107,24 @@ export const optimizeLargeEditorVisibleRendering = (lines: any) => {
     }
 
     const decorations = lines.getDecorationsInRange;
-    const compareRanges = (Range as any).compareRangesUsingStarts;
+    const compareRanges = (Range as unknown as {
+        compareRangesUsingStarts?: (a: LineProjectionRange, b: LineProjectionRange) => number;
+    }).compareRangesUsingStarts;
     if (typeof decorations !== 'function' || typeof compareRanges !== 'function'
         || typeof lines.convertViewPositionToModelPosition !== 'function' || typeof lines.model?.getDecorationsInRange !== 'function'
         || typeof lines.model?.getLineMaxColumn !== 'function') return;
-    lines.getDecorationsInRange = function (range: any, ownerId: number, filterOutValidation: boolean, onlyMinimapDecorations: boolean, onlyMarginDecorations: boolean) {
+    lines.getDecorationsInRange = function (this: VisibleRenderingLinesLike, range: LineProjectionRange, ownerId: number, filterOutValidation: boolean, onlyMinimapDecorations: boolean, onlyMarginDecorations: boolean) {
         const runs = getRuns(this, range.startLineNumber, range.endLineNumber);
-        if (!runs) return decorations.call(this, range, ownerId, filterOutValidation, onlyMinimapDecorations, onlyMarginDecorations);
+        if (!runs || !this.convertViewPositionToModelPosition || !this.model?.getDecorationsInRange || !this.model?.getLineMaxColumn) {
+            return decorations.call(this, range, ownerId, filterOutValidation, onlyMinimapDecorations, onlyMarginDecorations);
+        }
         const start = this.convertViewPositionToModelPosition(range.startLineNumber, range.startColumn);
         const end = this.convertViewPositionToModelPosition(range.endLineNumber, range.endColumn);
         // Monaco's fast path includes column 1 and forwards the margin filter. Preserve it unchanged.
         if (end.lineNumber - start.lineNumber <= range.endLineNumber - range.startLineNumber) {
             return decorations.call(this, range, ownerId, filterOutValidation, onlyMinimapDecorations, onlyMarginDecorations);
         }
-        let result: any[] = [];
+        let result: ModelDecorationLike[] = [];
         for (let i = 0; i < runs.length; i++) {
             const run = runs[i];
             const query = new Range(run.modelStart, i === 0 ? start.column : 1, run.modelEnd,

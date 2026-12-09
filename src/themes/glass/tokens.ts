@@ -1,5 +1,6 @@
-import type { AppearanceMode } from '../contract';
 import { getActionVariables } from '../actionTokens';
+import type { AppearanceMode } from '../contract';
+
 import { glassPageAccent, glassPalettes } from './palette';
 
 export { glassPageAccent, glassPalettes };

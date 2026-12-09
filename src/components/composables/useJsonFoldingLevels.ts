@@ -1,5 +1,6 @@
-import { computed, type Ref } from 'vue';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { computed, type Ref } from 'vue';
+
 import { sleep } from '../utils/common';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { rememberCurrentTransferFolding } from '../utils/monaco/editorTransferFolding';
@@ -29,12 +30,40 @@ export const resolveSelectedFoldLevel = (maxLevel: number, currentSelectedLevel:
     return Math.min(currentSelectedLevel, maxLevel);
 };
 
-export const getFoldingModelAsync = async (editor: monaco.editor.IStandaloneCodeEditor): Promise<any> => {
-    const controller = (editor as any).getContribution?.('editor.contrib.folding');
+interface FoldingRegionItem {
+    startLineNumber: number;
+    endLineNumber: number;
+    isCollapsed: boolean;
+}
+
+interface FoldingRegionsLike {
+    readonly length: number;
+    getStartLineNumber(index: number): number;
+    getEndLineNumber(index: number): number;
+    isCollapsed(index: number): boolean;
+    toRegion(index: number): FoldingRegionItem;
+}
+
+interface FoldingModelLike {
+    readonly regions?: FoldingRegionsLike | null;
+    toggleCollapseState(regions: FoldingRegionItem[]): void;
+}
+
+interface FoldingContributionLike extends monaco.editor.IEditorContribution {
+    getFoldingModel?: () => Promise<FoldingModelLike | null>;
+}
+
+/** 读取 Monaco 私有 folding contribution 的当前模型；未就绪时返回 null。 */
+export const getFoldingModelAsync = async (editor: monaco.editor.IStandaloneCodeEditor): Promise<FoldingModelLike | null> => {
+    const controller = editor.getContribution?.('editor.contrib.folding') as FoldingContributionLike | null | undefined;
     return controller?.getFoldingModel?.() ?? null;
 };
 
-const forEachFoldingRegionLevel = (regions: any, callback: (index: number, level: number) => void) => {
+/**
+ * 用父区域行区间栈推导每个折叠区域的层级。
+ * 前提是 regions 按起始行有序且嵌套/不交叉；层级 1 为最外层。
+ */
+const forEachFoldingRegionLevel = (regions: FoldingRegionsLike, callback: (index: number, level: number) => void) => {
     const parentStack: number[] = [];
 
     for (let i = 0; i < regions.length; i++) {
@@ -72,7 +101,8 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         if (!editor) return null;
         const model = editor.getModel();
         if (!model || model.getLanguageId() !== 'json') return null;
-        if (typeof (model as any).getValueLength === 'function' && (model as any).getValueLength() === 0) return 0;
+        const modelWithLength = model as monaco.editor.ITextModel & { getValueLength?: () => number };
+        if (typeof modelWithLength.getValueLength === 'function' && modelWithLength.getValueLength() === 0) return 0;
         const isCurrent = captureEditorSnapshot(() => editor);
 
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -117,8 +147,8 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         const regions = foldingModel.regions;
         if (!regions || regions.length === 0) return { firstTargetLevelLine: null, firstCollapsedLine: null, targetRegionCount: 0 };
 
-        const toExpand: any[] = [];
-        const toCollapse: any[] = [];
+        const toExpand: FoldingRegionItem[] = [];
+        const toCollapse: FoldingRegionItem[] = [];
         let firstCollapsedLine: number | null = null;
         let firstTargetLevelLine: number | null = null;
         let targetRegionCount = 0;

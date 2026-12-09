@@ -171,24 +171,24 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, WarningFilled } from '@element-plus/icons-vue';
 import { ElButton, ElIcon, ElUpload } from 'element-plus';
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/upload/style/css';
 
-import { ArrowDown, ArrowUp, WarningFilled } from '@element-plus/icons-vue';
-
-import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue';
-
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-
-import { DIFF_MODE_INJECTION_KEY, type UseDiffModeReturn } from '../composables/useDiffMode';
-import { useDiffDepthGuard } from '../composables/useDiffDepthGuard';
-import type { ComparisonKind } from './context';
-import type { SettingsTxt } from '../utils/i18n';
-import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
-import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD, getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
-import { monacoApi } from '../utils/monaco/monacoRuntime';
 import { showMessageError } from '@/utils/jsonToolMessage';
+
+import { useDiffDepthGuard } from '../composables/useDiffDepthGuard';
+import { DIFF_MODE_INJECTION_KEY, type UseDiffModeReturn } from '../composables/useDiffMode';
+import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import type { SettingsTxt } from '../utils/i18n';
+import { getJsonToolLongLineViewOptions, JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD } from '../utils/monaco/editorWordWrap';
+import { monacoApi } from '../utils/monaco/monacoRuntime';
+
+import type { ComparisonKind } from './context';
 
 const props = withDefaults(defineProps<{ settingsTxt: SettingsTxt; comparison?: boolean; comparisonKind?: ComparisonKind | null; wordWrap?: boolean; enableDiagnostics?: boolean }>(), {
     wordWrap: true,
@@ -326,7 +326,7 @@ const scanDiffLongLine = (side: DiffSide) => {
             }
             lineNumber++;
             inspected++;
-            if ((inspected & 1023) === 0 && performance.now() - startedAt >= 8) break;
+            if (inspected % 1024 === 0 && performance.now() - startedAt >= 8) break;
         }
         if (lineNumber > lineCount) {
             setDiffLongLineUnsafe(side, false);

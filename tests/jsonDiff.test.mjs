@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
 import * as engine from '../src/components/utils/diff/diffEngine.ts';
 import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker } from '../src/components/utils/diff/diffNavigation.ts';
 import { getVisibleDiffViewZone } from '../src/components/utils/diff/diffViewZoneGeometry.ts';

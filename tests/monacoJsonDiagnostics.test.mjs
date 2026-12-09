@@ -1,9 +1,12 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { patchMonacoJsonDiagnostics, monacoJsonDiagnosticsPlugin, verifyMonacoDiagnosticsWorkerContract } from '../scripts/vite/monaco-json-diagnostics.mjs';
-import { pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
+import test from 'node:test';
+
 import ts from 'typescript';
+
+import { monacoJsonDiagnosticsPlugin, patchMonacoJsonDiagnostics, verifyMonacoDiagnosticsWorkerContract } from '../scripts/vite/monaco-json-diagnostics.mjs';
+import { pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
+
 const mode = readFileSync(process.cwd() + '/node_modules/monaco-editor/esm/vs/language/json/jsonMode.js', 'utf8');
 const modeId = '/node_modules/monaco-editor/esm/vs/language/json/jsonMode.js';
 const pruned = pruneUnusedJsonModeTypes(mode, modeId);

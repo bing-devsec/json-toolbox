@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+
 import { build } from 'esbuild';
 import ts from 'typescript';
-import { monacoPasteGuardPlugin, patchMonacoPasteGuard } from '../scripts/vite/monaco-paste-guard.mjs';
-import { monacoSchemaDocumentationPlugin, pruneMonacoSchemaDocumentation } from '../scripts/vite/monaco-schema-documentation.mjs';
-import { monacoLargeFoldingPlugin, patchMonacoEditorOptions } from '../scripts/vite/monaco-large-folding.mjs';
-import { monacoSingleEditorPlugin } from '../scripts/vite/monaco-single-editor.mjs';
-import { monacoSvgPlugin } from '../scripts/vite/monaco-svg.mjs';
+
 import { monacoColorDocumentationPlugin } from '../scripts/vite/monaco-color-documentation.mjs';
-import { monacoJsonModeTypesPlugin, pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
 import { monacoJsonDiagnosticsPlugin, patchMonacoJsonDiagnostics } from '../scripts/vite/monaco-json-diagnostics.mjs';
 import { monacoJsonFoldingPlugin, patchMonacoJsonFolding } from '../scripts/vite/monaco-json-folding.mjs';
+import { monacoJsonModeTypesPlugin, pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
+import { monacoLargeFoldingPlugin, patchMonacoEditorOptions } from '../scripts/vite/monaco-large-folding.mjs';
+import { monacoPasteGuardPlugin, patchMonacoPasteGuard } from '../scripts/vite/monaco-paste-guard.mjs';
+import { monacoSchemaDocumentationPlugin, pruneMonacoSchemaDocumentation } from '../scripts/vite/monaco-schema-documentation.mjs';
+import { monacoSingleEditorPlugin } from '../scripts/vite/monaco-single-editor.mjs';
+import { monacoSvgPlugin } from '../scripts/vite/monaco-svg.mjs';
 
 const root = path.dirname(import.meta.dirname);
 const configRoot = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/common/config');

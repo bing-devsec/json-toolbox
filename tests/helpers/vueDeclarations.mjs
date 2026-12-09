@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import ts from 'typescript';
+
 import { transform } from 'esbuild';
+import ts from 'typescript';
 
 // Run selected real declarations from a Vue SFC (<script setup>) or controller TS module, supplying external dependencies explicitly.
 export async function vueDeclarations(file, names, globals = {}) {

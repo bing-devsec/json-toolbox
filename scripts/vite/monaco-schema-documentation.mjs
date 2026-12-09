@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+
 import ts from 'typescript';
+
 import { parseSource } from './typescript-ast.mjs';
 
 const MODULE_ROOT = '/monaco-editor/esm/vs/editor/common/config/';

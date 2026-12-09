@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 const bundle = await build({
     entryPoints: ['src/components/utils/loadJsonToolWorkbench.ts'], bundle: true, write: false,

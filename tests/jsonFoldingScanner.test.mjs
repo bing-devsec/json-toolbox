@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { buildJsonFoldingInfo, buildJsonFoldingSummaryIndex, findJsonFoldingSummaryIndexAtOrBefore, getJsonFoldingSummaryByIndex } from '../src/components/utils/monaco/foldingInfo.ts';
 
 const indexArrays = source => {

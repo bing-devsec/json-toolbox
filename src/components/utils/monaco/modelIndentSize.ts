@@ -1,4 +1,5 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+
 import { detectIndentSize } from './indentUtils';
 
 // Keep only numbers, never model text. The zero sentinel lets each caller apply

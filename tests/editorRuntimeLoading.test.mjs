@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 const runtimeBundle = await build({
     entryPoints: ['src/components/utils/monaco/monacoRuntime.ts'], bundle: true, write: false,

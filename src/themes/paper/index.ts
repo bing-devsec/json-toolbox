@@ -1,5 +1,6 @@
 import type { AppearanceMode, ThemeDefinition } from '../contract';
 import { getSharedThemeVariables, sharedDiffColors } from '../sharedVariables';
+
 import { getPaperControlVariables, paperDark, paperLight } from './tokens';
 
 const palettes = { light: paperLight, dark: paperDark };

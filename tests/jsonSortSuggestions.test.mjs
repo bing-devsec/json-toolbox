@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 const { getRootPathSuggestions: roots, getFieldPathSuggestions: fields } = await bundleModule('src/components/utils/sort/jsonSortSuggestions.ts');

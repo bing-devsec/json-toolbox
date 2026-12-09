@@ -1,11 +1,8 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+
+import { findJsonFoldingSummaryIndexAtOrBefore, getJsonFoldingSummaryByIndex, type JsonFoldingSummary, type JsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
+import { registerFoldingInfoController, unregisterFoldingInfoController, type JsonFoldingInfoController } from '../utils/monaco/foldingInfoDisplayRegistry';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
-import {
-    findJsonFoldingSummaryIndexAtOrBefore,
-    getJsonFoldingSummaryByIndex,
-    type JsonFoldingSummary,
-    type JsonFoldingSummaryIndex,
-} from '../utils/monaco/foldingInfo';
 
 const FOLDING_INFO_LOOK_BEHIND_LINES = 20;
 const FOLDING_INFO_VISIBLE_LINE_BUFFER = 50;
@@ -28,8 +25,15 @@ interface FoldingInfoElement {
 
 const hasInlineFoldedElement = (node: Node) => node instanceof Element && (node.classList.contains('inline-folded') || node.querySelector('.inline-folded') !== null);
 
-export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCodeEditor, options: JsonFoldingInfoDisplayOptions) => {
-    if (!editor) return;
+/**
+ * 在折叠行末尾叠加“n keys / n items”信息，并随滚动、折叠 DOM 变化增量更新。
+ * 返回启停更新、清理元素和释放监听的方法；不修改 Monaco 模型内容。
+ */
+export const setupJsonFoldingInfoDisplay = (
+    editor: monaco.editor.IStandaloneCodeEditor,
+    options: JsonFoldingInfoDisplayOptions,
+): JsonFoldingInfoController | undefined => {
+    if (!editor) return undefined;
 
     let disposed = false;
     const getActiveModel = () => disposed ? null : editor.getModel();
@@ -490,9 +494,14 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         }
         editorDisposables.length = 0;
         clearInfoElements();
+        unregisterFoldingInfoController(editor);
     });
 
-    (editor as any).__disableFoldingInfoUpdate = disableUpdate;
-    (editor as any).__enableFoldingInfoUpdateAndRefresh = enableUpdateAndRefresh;
-    (editor as any).__clearFoldingInfoElements = clearInfoElements;
+    const controller: JsonFoldingInfoController = {
+        disableUpdate,
+        enableUpdateAndRefresh,
+        clearInfoElements,
+    };
+    registerFoldingInfoController(editor, controller);
+    return controller;
 };

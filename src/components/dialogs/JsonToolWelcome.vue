@@ -16,11 +16,14 @@
     </el-dialog>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
 import { ElButton, ElDialog } from 'element-plus';
+import { computed } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
+
 import { getGuideTxt } from '../utils/i18n/guide';
+
 const props = defineProps<{ visible: boolean; locale?: 'zh' | 'en' }>();
 const emit = defineEmits<{ start: []; skip: [] }>();
 const guideTxt = computed(() => getGuideTxt(props.locale));

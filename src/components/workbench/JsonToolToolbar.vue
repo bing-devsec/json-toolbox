@@ -129,8 +129,9 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElButtonGroup, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElOption, ElSelect } from 'element-plus';
 import { ArrowDown, ArrowLeft, ArrowRight, Setting } from '@element-plus/icons-vue';
+import { ElButton, ElButtonGroup, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElOption, ElSelect } from 'element-plus';
+
 import { useWorkbenchContext } from './context';
 
 const {

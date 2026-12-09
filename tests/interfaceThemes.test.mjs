@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { build } from 'esbuild';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 const bundle = await build({
     stdin: {

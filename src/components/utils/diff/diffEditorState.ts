@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+
 import type { DiffLocaleState } from '../jsonToolLocaleTransition';
 
 /** State used before the Diff view exists: context menus, drafts and locale handoff. */

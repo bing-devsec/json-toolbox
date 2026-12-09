@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { detectNativeScrollbarOverlay, hasNativeScrollbarPresentation, shouldKeepNativeScrollbar } from '../src/utils/nativeScrollbarPreference.ts';
 
 const standard = { width: 'auto', color: 'auto', gutter: 'auto', webkitWidth: 'auto', webkitHeight: 'auto', webkitDisplay: 'inline' };

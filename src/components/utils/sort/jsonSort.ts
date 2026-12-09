@@ -1,7 +1,9 @@
 // JSON 排序工具：包含字典序、长度、字段值比较与递归排序
-import { getValueByPathParts, parsePathToParts } from './jsonPath';
+import { defineOwnJsonProperty } from '../common';
 import { compareJsonNumberLiterals } from '../jsonEngine/compareNumberLiterals';
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../jsonEngine/numberLiteral';
+
+import { getValueByPathParts, parsePathToParts } from './jsonPath';
 
 export type SortMethod = 'dictionary' | 'length' | 'field';
 export type SortOrder = 'asc' | 'desc';
@@ -10,8 +12,8 @@ export type SortOrder = 'asc' | 'desc';
 const dictionaryCollator = new Intl.Collator(undefined, { numeric: false, sensitivity: 'base' });
 
 // Preserve JSON's own __proto__ key without invoking Object.prototype's setter.
-const setOwnValue = (target: Record<string, any>, key: string, value: any): void => {
-    Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true });
+const setOwnValue = (target: Record<string, unknown>, key: string, value: unknown): void => {
+    defineOwnJsonProperty(target, key, value);
 };
 
 // 比较函数：字典序
@@ -28,7 +30,7 @@ export const compareLength = (a: string, b: string): number => {
 };
 
 // 比较两个值（用于字段排序）
-export const compareFieldValues = (a: any, b: any): number => {
+export const compareFieldValues = (a: unknown, b: unknown): number => {
     // JSON5 non-finite numbers are serialized as null, matching Diff sorting.
     const nullA = a == null || (typeof a === 'number' && !Number.isFinite(a));
     const nullB = b == null || (typeof b === 'number' && !Number.isFinite(b));
@@ -55,7 +57,7 @@ export const compareFieldValues = (a: any, b: any): number => {
 
     // Preserve array comma projection without calling JSON data named toString.
     // Equal object projections stay stable; this does not recursively sort fields.
-    const project = (value: any): string => {
+    const project = (value: unknown): string => {
         if (Array.isArray(value)) return value.map(item => item == null ? '' : project(item)).join(',');
         if (value !== null && typeof value === 'object') return Object.prototype.toString.call(value);
         return String(value);
@@ -65,23 +67,23 @@ export const compareFieldValues = (a: any, b: any): number => {
 
 // A field path is constant during a sort. Keep getValueByPath's empty-path and
 // falsy-root behavior while reusing the existing own-property traversal.
-const createFieldReader = (fieldPath: string): ((value: any) => any) => {
-    if (!fieldPath) return (value: any) => value;
+const createFieldReader = (fieldPath: string): ((value: unknown) => unknown) => {
+    if (!fieldPath) return (value: unknown) => value;
     const parts = parsePathToParts(fieldPath);
-    return (value: any) => value ? getValueByPathParts(value, parts) : value;
+    return (value: unknown) => value ? getValueByPathParts(value, parts) : value;
 };
 
 // 获取比较函数
-export const getCompareFunction = (method: SortMethod, fieldPath?: string): ((a: any, b: any) => number) => {
+export const getCompareFunction = (method: SortMethod, fieldPath?: string): ((a: unknown, b: unknown) => number) => {
     switch (method) {
         case 'dictionary':
-            return (a: any, b: any) => compareDictionary(String(a), String(b));
+            return (a: unknown, b: unknown) => compareDictionary(String(a), String(b));
         case 'length':
-            return (a: any, b: any) => compareLength(String(a), String(b));
+            return (a: unknown, b: unknown) => compareLength(String(a), String(b));
         case 'field': {
             if (!fieldPath) return () => 0;
             const readField = createFieldReader(fieldPath);
-            return (a: any, b: any) => {
+            return (a: unknown, b: unknown) => {
                 // 对于字段排序，a和b应该是对象或数组元素
                 const valueA = readField(a);
                 const valueB = readField(b);
@@ -90,11 +92,11 @@ export const getCompareFunction = (method: SortMethod, fieldPath?: string): ((a:
             };
         }
         default:
-            return (a: any, b: any) => compareDictionary(String(a), String(b));
+            return (a: unknown, b: unknown) => compareDictionary(String(a), String(b));
     }
 };
 
-const sortArrayByField = (items: any[], fieldPath: string, order: SortOrder): any[] => {
+const sortArrayByField = (items: unknown[], fieldPath: string, order: SortOrder): unknown[] => {
     const readField = createFieldReader(fieldPath);
     return [...items].sort((a, b) => {
         const result = compareFieldValues(readField(a), readField(b));
@@ -103,7 +105,7 @@ const sortArrayByField = (items: any[], fieldPath: string, order: SortOrder): an
 };
 
 // 递归排序JSON对象
-export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, fieldPath?: string): any => {
+export const sortJsonObject = (obj: unknown, method: SortMethod, order: SortOrder, fieldPath?: string): unknown => {
     if (obj === null || typeof obj !== 'object') {
         return obj;
     }
@@ -119,15 +121,16 @@ export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, f
     }
 
     // 对象处理
+    const record = obj as Record<string, unknown>;
     if (method === 'field' && fieldPath) {
         // 检查对象的值是否是数组，如果是则对数组进行排序
-        const values = Object.values(obj);
+        const values = Object.values(record);
         const hasArrayValues = values.some((val) => Array.isArray(val));
 
         if (hasArrayValues) {
             // 对象的值包含数组，对每个数组值进行排序
-            const sortedObj: any = {};
-            for (const [key, value] of Object.entries(obj)) {
+            const sortedObj: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(record)) {
                 // Recursive array handling already performs the same field sort.
                 setOwnValue(sortedObj, key, sortJsonObject(value, method, order, fieldPath));
             }
@@ -135,7 +138,7 @@ export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, f
         } else {
             // 对象的值不是数组，尝试对对象本身按字段排序
             // 这通常用于类似 {"1": {...}, "2": {...}} 的结构
-            const entries = Object.entries(obj);
+            const entries = Object.entries(record);
             const compareFn = getCompareFunction(method, fieldPath);
 
             const sortedEntries = entries.sort(([, valA], [, valB]) => {
@@ -143,7 +146,7 @@ export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, f
                 return order === 'asc' ? result : -result;
             });
 
-            const sortedObj: any = {};
+            const sortedObj: Record<string, unknown> = {};
             for (const [key, value] of sortedEntries) {
                 setOwnValue(sortedObj, key, sortJsonObject(value, method, order, fieldPath));
             }
@@ -152,15 +155,15 @@ export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, f
     } else {
         // 普通对象：对Key进行排序
         const compareFn = getCompareFunction(method, fieldPath);
-        const sortedKeys = Object.keys(obj).sort((a, b) => {
+        const sortedKeys = Object.keys(record).sort((a, b) => {
             const result = compareFn(a, b);
             return order === 'asc' ? result : -result;
         });
 
-        const sortedObj: any = {};
+        const sortedObj: Record<string, unknown> = {};
         for (const key of sortedKeys) {
             // 递归处理值
-            setOwnValue(sortedObj, key, sortJsonObject(obj[key], method, order, fieldPath));
+            setOwnValue(sortedObj, key, sortJsonObject(record[key], method, order, fieldPath));
         }
 
         return sortedObj;
@@ -168,7 +171,7 @@ export const sortJsonObject = (obj: any, method: SortMethod, order: SortOrder, f
 };
 
 // 按字段值排序数据
-export const sortJsonByField = (data: any, fieldPath: string, order: SortOrder = 'asc'): any => {
+export const sortJsonByField = (data: unknown, fieldPath: string, order: SortOrder = 'asc'): unknown => {
     if (!data) return data;
 
     // 如果是数组，检查数组元素是否也是数组（处理[*].path的情况）
@@ -182,19 +185,20 @@ export const sortJsonByField = (data: any, fieldPath: string, order: SortOrder =
     }
 
     // 如果是对象，检查对象的值是否是数组
-    if (typeof data === 'object') {
+    if (typeof data === 'object' && data !== null) {
+        const record = data as Record<string, unknown>;
         // 如果顶层是对象且其值不是数组（比如 map），支持按 value 的子字段对键进行排序
-        const values = Object.values(data);
+        const values = Object.values(record);
         const allValuesAreObjects = values.every((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
         const allValuesArePrimitive = values.every((v) => (typeof v !== 'object' || v === null) && !Array.isArray(v));
 
         // 情况A：每个 value 是对象（例如 { id: 1 }），且用户填写了 fieldPath 或者可以自动回退到 value.<field>
         if (allValuesAreObjects && fieldPath) {
-            const entries = Object.entries(data);
+            const entries = Object.entries(record);
             // 支持直接写 value.id，也支持简写 id（尝试回退）。
             const readField = createFieldReader(fieldPath);
             const readFallback = fieldPath.startsWith('value.') ? null : createFieldReader(fieldPath.startsWith('[') ? 'value' + fieldPath : 'value.' + fieldPath);
-            const extractValue = (obj: any) => {
+            const extractValue = (obj: unknown) => {
                 const value = readField(obj);
                 return value == null && readFallback ? readFallback(obj) : value;
             };
@@ -204,7 +208,7 @@ export const sortJsonByField = (data: any, fieldPath: string, order: SortOrder =
                 const cmp = compareFieldValues(valueA, valueB);
                 return order === 'asc' ? cmp : -cmp;
             });
-            const sortedObj: any = {};
+            const sortedObj: Record<string, unknown> = {};
             for (const [k, v] of entries) {
                 setOwnValue(sortedObj, k, v);
             }
@@ -212,14 +216,14 @@ export const sortJsonByField = (data: any, fieldPath: string, order: SortOrder =
         }
         // 情况B：每个 value 是原始类型（number/string/boolean/null），用户无需填写字段，直接按 value 排序
         if (allValuesArePrimitive) {
-            const entries = Object.entries(data);
+            const entries = Object.entries(record);
             entries.sort((a, b) => {
                 const valueA = a[1];
                 const valueB = b[1];
                 const cmp = compareFieldValues(valueA, valueB);
                 return order === 'asc' ? cmp : -cmp;
             });
-            const sortedObj: any = {};
+            const sortedObj: Record<string, unknown> = {};
             for (const [k, v] of entries) {
                 setOwnValue(sortedObj, k, v);
             }
@@ -227,8 +231,8 @@ export const sortJsonByField = (data: any, fieldPath: string, order: SortOrder =
         }
         // Only the mixed/array branch needs this reconstruction. Map sorts above
         // already build their own ordered object, so do not copy it twice.
-        const result: any = {};
-        for (const [key, value] of Object.entries(data)) {
+        const result: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(record)) {
             setOwnValue(result, key, Array.isArray(value) ? sortArrayByField(value, fieldPath, order) : value);
         }
         return result;

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { createRequire } from 'node:module';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
 import { build } from 'esbuild';
 import { effectScope, nextTick, ref } from 'vue';
 

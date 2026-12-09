@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+
 import { build } from 'esbuild';
 import ts from 'typescript';
+
 import { pruneUnusedMonacoDiffWidgets } from '../scripts/vite/monaco-single-editor.mjs';
 
 const root = path.dirname(import.meta.dirname);

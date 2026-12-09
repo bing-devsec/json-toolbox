@@ -1,5 +1,6 @@
 import type { AppearanceMode, ThemeDefinition } from '../contract';
 import { getSharedThemeVariables, sharedDiffColors } from '../sharedVariables';
+
 import { getIdeControlVariables, idePalettes } from './tokens';
 
 const palettes = idePalettes;

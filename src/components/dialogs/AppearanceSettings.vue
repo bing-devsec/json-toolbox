@@ -26,15 +26,18 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, useId } from 'vue';
+
+import type { AppearanceMode, InterfaceStyle } from '../../themes/ids';
+import { preloadThemeDefinitions } from '../../themes/lazyRegistry';
+import { interfaceStyles } from '../../themes/metadata';
+import { getSettingsSectionTxt } from '../utils/i18n/settings';
+
 import '../../themes/default/swatch.css';
 import '../../themes/ide/swatch.css';
 import '../../themes/glass/swatch.css';
 import '../../themes/brutal/swatch.css';
 import '../../themes/paper/swatch.css';
-import { interfaceStyles } from '../../themes/metadata';
-import { preloadThemeDefinitions } from '../../themes/lazyRegistry';
-import type { InterfaceStyle, AppearanceMode } from '../../themes/ids';
-import { getSettingsSectionTxt } from '../utils/i18n/settings';
+
 const props = defineProps<{ locale?: 'zh' | 'en'; interfaceStyle: InterfaceStyle; themeMode: AppearanceMode }>();
 const english = computed(() => props.locale === 'en');
 const txt = computed(() => getSettingsSectionTxt(props.locale));

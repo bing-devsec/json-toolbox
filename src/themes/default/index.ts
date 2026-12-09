@@ -1,4 +1,5 @@
 import type { ThemeDefinition } from '../contract';
+
 import { getDefaultVariables } from './tokens';
 
 /** Preserve the original layout and editor palette, with readable action colors. */

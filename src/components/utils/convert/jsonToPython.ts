@@ -1,12 +1,4 @@
-import {
-    createNameAllocator,
-    inferJsonSchema,
-    orderSchemasDependencyFirst,
-    toPascalCase,
-    toSnakeCase,
-    type ObjectSchema,
-    type SchemaType,
-} from './jsonSchema';
+import { createNameAllocator, inferJsonSchema, orderSchemasDependencyFirst, toPascalCase, toSnakeCase, type ObjectSchema, type SchemaType } from './jsonSchema';
 
 const PYTHON_KEYWORDS = new Set([
     'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue',

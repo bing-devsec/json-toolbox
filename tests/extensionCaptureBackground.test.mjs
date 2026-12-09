@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
 import { createCaptureController } from '../public/json-capture-background.js';
 import * as captureBackground from '../public/json-capture-background.js';
-import { CAPTURE_TYPE, CAPTURE_SETTINGS_KEY, CAPTURE_SCRIPT_ID, CAPTURE_LIMIT_BYTES } from '../public/json-capture-core.js';
+import { CAPTURE_LIMIT_BYTES, CAPTURE_SCRIPT_ID, CAPTURE_SETTINGS_KEY, CAPTURE_TYPE } from '../public/json-capture-core.js';
 
 const clone = value => value === undefined ? undefined : structuredClone(value);
 function memoryStore() {

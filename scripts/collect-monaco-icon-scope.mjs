@@ -1,16 +1,17 @@
 // Read-only source inventory, not a production build or proof of runtime reachability.
 // Usage: node collect-icon-scope.mjs /path/to/baseline > icon-scope.json
-import fs from 'node:fs';
-import path from 'node:path';
-import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 /** @param {string} projectRoot */
 export async function collectMonacoIconScope(projectRoot) {
 const root = path.resolve(projectRoot);
-const require = createRequire(path.join(root, 'package.json'));
+const localRequire = createRequire(path.join(root, 'package.json'));
 /** @type {typeof import('typescript')} */
-const ts = require('typescript');
+const ts = localRequire('typescript');
 /** @type {typeof import('./vite/monaco-single-editor.mjs')} */
 const { pruneUnusedMonacoDiffWidgets } = await import(pathToFileURL(path.join(root, 'scripts/vite/monaco-single-editor.mjs')).href);
 const base = path.join(root, 'node_modules/monaco-editor/esm');

@@ -1,6 +1,7 @@
 import type { AppearanceMode, ThemeDefinition } from '../contract';
 import { getSharedThemeVariables, sharedDiffColors } from '../sharedVariables';
-import { getBrutalVariables, brutalPalettes } from './tokens';
+
+import { brutalPalettes, getBrutalVariables } from './tokens';
 
 const palettes = brutalPalettes;
 

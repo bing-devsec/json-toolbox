@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+
 import { assertNoNativeMonacoDiffConsumers, pruneUnusedMonacoWorkerDiff } from './monaco-worker-diff.mjs';
 
 const MODULE_ROOT = '/monaco-editor/esm/vs/editor/standalone/browser/';

@@ -76,13 +76,16 @@
 
 <script setup lang="ts">
 import { ElButton, ElButtonGroup, ElDialog, ElInput } from 'element-plus';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/button-group/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/input/style/css';
 
 import type { SettingsTxt } from '../utils/i18n';
+
 import DialogCloseButton from './DialogCloseButton.vue';
+
 defineProps<{ settingsTxt: SettingsTxt }>();
 defineEmits<{ apply: [] }>();
 type AffixMode = 'none' | 'add' | 'remove';

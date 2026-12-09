@@ -1,5 +1,15 @@
+export type JsonPrimitive = string | number | boolean | null;
+
+export type JsonArray = JsonValue[];
+
+export interface JsonObject {
+    [key: string]: JsonValue;
+}
+
+export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
+
 export interface JsonParseResult {
-    data: any;
+    data: unknown;
     escapeMap: Map<string, string>;
     originalString?: string;
 }

@@ -1,22 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
 
-const bundled = await build({
-    stdin: {
-        contents: `
-            export { optimizeLargeEditorTokenCaches } from './src/components/utils/monaco/largeEditorTokenCaches';
-            export { isChunkedArray } from './src/components/utils/monaco/chunkedArray';
-            export { FixedArray } from 'monaco-editor/esm/vs/editor/common/model/fixedArray.js';
-            export { ContiguousTokensStore } from 'monaco-editor/esm/vs/editor/common/tokens/contiguousTokensStore.js';`,
-        resolveDir: process.cwd(),
-    },
-    bundle: true, platform: 'node', format: 'cjs', write: false,
-});
-const module = { exports: {} };
-runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports });
-const { optimizeLargeEditorTokenCaches, isChunkedArray, FixedArray, ContiguousTokensStore } = module.exports;
+import { importInlineTsModule } from './helpers/importTsModule.mjs';
+
+const { optimizeLargeEditorTokenCaches, isChunkedArray, FixedArray, ContiguousTokensStore } = await importInlineTsModule(`
+    export { optimizeLargeEditorTokenCaches } from './src/components/utils/monaco/largeEditorTokenCaches';
+    export { isChunkedArray } from './src/components/utils/monaco/chunkedArray';
+    export { FixedArray } from 'monaco-editor/esm/vs/editor/common/model/fixedArray.js';
+    export { ContiguousTokensStore } from 'monaco-editor/esm/vs/editor/common/tokens/contiguousTokensStore.js';`);
 
 const makeFixture = (fallback = null) => {
     const tokens = new ContiguousTokensStore({ encodeLanguageId: () => 1 });

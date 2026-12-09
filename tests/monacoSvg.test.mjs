@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import test from 'node:test';
 import vm from 'node:vm';
-import { build } from 'vite';
-import { monacoSvgPlugin, patchMonacoSvg, svgPseudoCSS } from '../scripts/vite/monaco-svg.mjs';
-import 'monaco-editor/esm/vs/base/common/codicons.js';
+
 import { getCodiconFontCharacters } from 'monaco-editor/esm/vs/base/common/codiconsUtil.js';
+import { build } from 'vite';
+
+import 'monaco-editor/esm/vs/base/common/codicons.js';
+
+import { monacoSvgPlugin, patchMonacoSvg, svgPseudoCSS } from '../scripts/vite/monaco-svg.mjs';
 
 const root = path.resolve('node_modules/monaco-editor/esm/vs');
 const scope = JSON.parse(fs.readFileSync('reports/monaco-svg-scope.json', 'utf8'));

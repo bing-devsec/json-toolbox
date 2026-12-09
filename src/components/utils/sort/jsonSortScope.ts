@@ -16,7 +16,7 @@ export function* resolveFieldSortTargets(data: unknown, scope: string): Generato
     if (!isValidJsonPath(path)) return;
     const parts = parsePathToParts(path);
     const endsInTraversal = path.endsWith('[*]');
-    function* walk(value: any, parent: FieldSortTarget['parent'], key: FieldSortTarget['key'], index: number): Generator<FieldSortTarget> {
+    function* walk(value: unknown, parent: FieldSortTarget['parent'], key: FieldSortTarget['key'], index: number): Generator<FieldSortTarget> {
         if (index === parts.length) {
             if (!Array.isArray(value) && !isRecord(value)) return;
             // A terminal wildcard visits elements. An ordinary record must not
@@ -27,7 +27,7 @@ export function* resolveFieldSortTargets(data: unknown, scope: string): Generato
         }
         const part = parts[index];
         if (part.key) {
-            if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part.key)) return;
+            if (!isRecord(value) || !Object.hasOwn(value, part.key)) return;
             parent = value;
             key = part.key;
             value = value[part.key];

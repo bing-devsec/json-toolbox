@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { createCaptureStore } from '../public/json-capture-store.js';
+
 import { CAPTURE_LIMIT_BYTES } from '../public/json-capture-core.js';
+import { createCaptureStore } from '../public/json-capture-store.js';
 
 // Minimal IndexedDB request/transaction implementation, independent of import-ticket logic.
 // It commits only on transaction completion and rolls back writes on abort.

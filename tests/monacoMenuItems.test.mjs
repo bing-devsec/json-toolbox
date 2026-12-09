@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
 import { build } from 'esbuild';
 
 const bundle = await build({ entryPoints: ['src/components/utils/monaco/monacoMenuItems.ts'], bundle: true, write: false, format: 'cjs', platform: 'node' });

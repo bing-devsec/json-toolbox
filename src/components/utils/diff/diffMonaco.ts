@@ -1,5 +1,6 @@
 // Monaco 相关的纯操作：view zone 渲染、行块尺寸计算、保留 undo 的全文替换
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+
 import { monacoApi } from '../monaco/monacoRuntime';
 
 import type { DiffLineChange } from './diffEngine';

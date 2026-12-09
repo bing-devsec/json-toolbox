@@ -1,5 +1,6 @@
-import type { AppearanceMode } from '../contract';
 import { getActionVariables } from '../actionTokens';
+import type { AppearanceMode } from '../contract';
+
 import { brutalPalettes } from './palette';
 
 export { brutalPalettes };

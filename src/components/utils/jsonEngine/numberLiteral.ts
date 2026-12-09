@@ -1,3 +1,5 @@
+import { defineOwnJsonProperty } from '../common';
+
 const HPN_WRAPPER_KEY = '__jsonToolHighPrecisionNumber';
 const HPN_WRAPPER_SECRET_KEY = '__jsonToolHighPrecisionNumberSecret';
 const HPN_WRAPPER_SECRET = createRuntimeSecret();
@@ -58,16 +60,17 @@ export const createHighPrecisionNumberWrapper = (literal: string): string => {
     });
 };
 
-export const tryReadHighPrecisionWrapperObject = (value: any): string | null => {
-    if (
-        value &&
-        typeof value === 'object' &&
-        value[HPN_WRAPPER_KEY] === true &&
-        value[HPN_WRAPPER_SECRET_KEY] === HPN_WRAPPER_SECRET &&
-        typeof value.originalString === 'string' &&
-        normalizeJsonNumberLiteral(value.originalString) !== null
-    ) {
-        return value.originalString;
+export const tryReadHighPrecisionWrapperObject = (value: unknown): string | null => {
+    if (value && typeof value === 'object') {
+        const record = value as Record<string, unknown>;
+        if (
+            record[HPN_WRAPPER_KEY] === true &&
+            record[HPN_WRAPPER_SECRET_KEY] === HPN_WRAPPER_SECRET &&
+            typeof record.originalString === 'string' &&
+            normalizeJsonNumberLiteral(record.originalString) !== null
+        ) {
+            return record.originalString;
+        }
     }
     return null;
 };
@@ -90,20 +93,21 @@ const CONVERSION_NUMBER_TOKEN = /__JSON_TOOL_NUM@\d+_\d+__/g;
 let conversionSequence = 0;
 
 /** 每次转换独立记录真实数字占位，跳过原始键和值中已经存在的标记。 */
-export const prepareHighPrecisionConversion = (data: any): { data: any; restoreOutput: (output: string) => string } => {
+export const prepareHighPrecisionConversion = (data: unknown): { data: unknown; restoreOutput: (output: string) => string } => {
     const reservedTokens = new Set<string>();
     const collectStringTokens = (text: string) => {
         for (const match of text.matchAll(CONVERSION_NUMBER_TOKEN)) reservedTokens.add(match[0]);
     };
-    const collect = (node: any): void => {
+    const collect = (node: unknown): void => {
         if (typeof node === 'string') {
             collectStringTokens(node);
         } else if (Array.isArray(node)) {
             for (const child of node) collect(child);
         } else if (node && typeof node === 'object') {
-            for (const key of Object.keys(node)) {
+            const record = node as Record<string, unknown>;
+            for (const key of Object.keys(record)) {
                 collectStringTokens(key);
-                collect(node[key]);
+                collect(record[key]);
             }
         }
     };
@@ -121,7 +125,7 @@ export const prepareHighPrecisionConversion = (data: any): { data: any; restoreO
         literals.set(token, literal);
         return token;
     };
-    const walk = (node: any): any => {
+    const walk = (node: unknown): unknown => {
         if (node === null || node === undefined) return node;
         if (typeof node === 'string') {
             const literal = tryParseHighPrecisionWrapper(node);
@@ -140,11 +144,10 @@ export const prepareHighPrecisionConversion = (data: any): { data: any; restoreO
         }
         if (Array.isArray(node)) return node.map(walk);
         if (typeof node === 'object') {
-            const result: Record<string, any> = {};
-            for (const key of Object.keys(node)) {
-                Object.defineProperty(result, key, {
-                    value: walk(node[key]), enumerable: true, configurable: true, writable: true,
-                });
+            const record = node as Record<string, unknown>;
+            const result: Record<string, unknown> = {};
+            for (const key of Object.keys(record)) {
+                defineOwnJsonProperty(result, key, walk(record[key]));
             }
             return result;
         }

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-    REVIEW_TYPE, REVIEW_STORAGE_KEY, REVIEW_STORE_URL, REVIEW_DAY_MS, REVIEW_MIN_AGE_MS,
-    REVIEW_USAGE_INTERVAL_MS, REVIEW_COOLDOWN_MS, REVIEW_MAX_SHOWS, REVIEW_CLAIM_TTL_MS,
-    normalizeReviewState, isReviewEligible, recordReviewUsage, reviewDayKey,
-} from '../public/json-review-policy.js';
+
 import { createReviewController } from '../public/json-review-background.js';
+import { isReviewEligible, normalizeReviewState, recordReviewUsage, REVIEW_CLAIM_TTL_MS, REVIEW_COOLDOWN_MS, REVIEW_DAY_MS, REVIEW_MAX_SHOWS, REVIEW_MIN_AGE_MS, REVIEW_STORAGE_KEY, REVIEW_STORE_URL, REVIEW_TYPE, REVIEW_USAGE_INTERVAL_MS, reviewDayKey } from '../public/json-review-policy.js';
+
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const baseTime = Date.UTC(2026,0,10,12);
 const sessionId = uuid(9000);

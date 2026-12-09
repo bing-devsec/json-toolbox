@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { after, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+
 import { build } from 'esbuild';
 import { load as loadYaml } from 'js-yaml';
 

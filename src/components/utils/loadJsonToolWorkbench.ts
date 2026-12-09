@@ -1,6 +1,7 @@
-import { createRetryableModuleLoader } from './jsonToolLoadController';
-import { loadThemeStyles } from '../../themes/styles';
 import { normalizeInterfaceStyle } from '../../themes/ids';
+import { loadThemeStyles } from '../../themes/styles';
+
+import { createRetryableModuleLoader } from './jsonToolLoadController';
 
 type WorkbenchComponent = typeof import('../JsonToolWorkbench.vue')['default'];
 

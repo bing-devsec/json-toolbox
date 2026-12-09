@@ -1,4 +1,4 @@
-import { computeLineDiff, computeInlineDiff, refineRepairLineChanges, type DiffLineChange } from '../utils/diff/diffEngine';
+import { computeInlineDiff, computeLineDiff, refineRepairLineChanges, type DiffLineChange } from '../utils/diff/diffEngine';
 import { findFirstIntersectingChangeIndex } from '../utils/diff/diffViewport';
 
 interface CompareWorkerPayload {

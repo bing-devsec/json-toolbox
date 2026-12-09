@@ -1,15 +1,16 @@
 import { JsonPlusFormatter } from '../jsonEngine/formatter';
 import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../jsonEngine/types';
+
+import { findEmbeddedJsonStringRepair } from './repairEmbeddedJsonStrings';
 import { selectRepairRoots } from './repairRoots';
 import { findStringBoundaryRepair, insertMissingObjectCommas } from './repairStringBoundaries';
-import { findEmbeddedJsonStringRepair } from './repairEmbeddedJsonStrings';
+// Keep the compatibility pipeline, but share the precision-safe lexical normalizer.
+import { normalizeRepairValues } from './repairValueTokens';
 
 export type FormatStage = 'parsing' | 'repairing' | 'formatting' | 'saving';
 export interface RepairFormatResult { formatted: string; repaired?: string }
 
-// Keep the compatibility pipeline, but share the precision-safe lexical normalizer.
-import { normalizeRepairValues } from './repairValueTokens';
 export { normalizeRepairValues } from './repairValueTokens';
 
 export async function formatWithOptionalRepair(

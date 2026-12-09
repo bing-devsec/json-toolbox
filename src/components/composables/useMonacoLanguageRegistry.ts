@@ -1,12 +1,9 @@
 import { onBeforeUnmount, type Ref } from 'vue';
-import { monacoApi, createMonacoWorker } from '../utils/monaco/monacoRuntime';
-import { createOptionalLanguageLoader } from '../utils/monaco/optionalLanguageLoader';
+
 import { createJsonLanguageActivation } from '../utils/monaco/jsonLanguageActivation';
-import {
-    defineJsonToolMonacoThemes,
-    getJsonToolThemeForLanguage,
-    type JsonToolThemeMode,
-} from '../utils/monaco/monacoThemes';
+import { createMonacoWorker, monacoApi } from '../utils/monaco/monacoRuntime';
+import { defineJsonToolMonacoThemes, getJsonToolThemeForLanguage, type JsonToolThemeMode } from '../utils/monaco/monacoThemes';
+import { createOptionalLanguageLoader } from '../utils/monaco/optionalLanguageLoader';
 
 /**
  * 集中管理 JSON 工具的 Monaco Worker、主题与可选语言贡献。

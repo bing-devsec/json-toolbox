@@ -1,5 +1,5 @@
-import { getInterfaceVariables, normalizeInterfaceStyle } from './registry';
 import type { AppearanceMode } from './ids';
+import { getInterfaceVariables, normalizeInterfaceStyle } from './registry';
 
 const appliedVariables = new Set<string>();
 

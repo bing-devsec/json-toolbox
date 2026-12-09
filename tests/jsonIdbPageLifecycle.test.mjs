@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
 import { transform } from 'esbuild';
 
 const { code } = await transform(await readFile('src/components/utils/storage/idb.ts', 'utf8'), { loader: 'ts', format: 'cjs' });

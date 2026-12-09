@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+
 import { createReviewClient, type ReviewChoice, type ReviewUsageSignal } from '../extension/reviewClient';
 import { createReviewInvitationScheduler, type ReviewEnvironment } from '../extension/reviewInvitationScheduler';
 

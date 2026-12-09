@@ -1,9 +1,4 @@
-import {
-    executeJsonMasking,
-    MaskingInvalidJsonError,
-    type MaskingExecutionResult,
-    type MaskingRule,
-} from './maskingEngine';
+import { executeJsonMasking, MaskingInvalidJsonError, type MaskingExecutionResult, type MaskingRule } from './maskingEngine';
 
 export const MASKING_WORKER_THRESHOLD_CHARS = 200 * 1024;
 

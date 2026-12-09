@@ -16,7 +16,15 @@ export const setupLargeEditorFoldTokenRefresh = (editor: monaco.editor.IStandalo
             if (disposed || !model || editor.getModel() !== model || model.isDisposed()
                 || model.getLanguageId() !== 'json' || model.getLineCount() < 300000) return;
             // Keep access to Monaco internals guarded and scoped to this editor.
-            const view = (editor as any)._modelData?.viewModel;
+            const modelData = (editor as unknown as {
+                _modelData?: {
+                    viewModel?: {
+                        model?: unknown;
+                        visibleLinesStabilized?: () => void;
+                    };
+                };
+            })._modelData;
+            const view = modelData?.viewModel;
             if (view?.model === model && typeof view.visibleLinesStabilized === 'function') {
                 view.visibleLinesStabilized();
             }

@@ -34,11 +34,12 @@
 
 <script setup lang="ts">
 import { ElButton, ElDialog, ElInput } from 'element-plus';
+import { computed, nextTick, ref, watch } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/input/style/css';
 
-import { ref, watch, nextTick, computed } from 'vue';
 import { getSettingsTxt } from '../utils/i18n';
 
 interface JsonArchive {

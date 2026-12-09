@@ -1,6 +1,8 @@
 import parseJSON5 from 'json5/lib/parse.js';
-import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
+
+import { defineOwnJsonProperty } from '../common';
 import { tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
+import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 
 /** Internal numeric values must have the engine's runtime seal, not a user-forgeable marker. */
 export const isMarkedNumberString = (value: unknown): value is string =>
@@ -13,7 +15,7 @@ export const extractMarkedNumber = (value: string): string => {
 };
 
 /** Masking operates on semantic strings, never the formatter's multi-character tokens. */
-export const parseMaskingInput = (input: string, indentSize = 2): { data: any; stringify: (value: any) => string } => {
+export const parseMaskingInput = (input: string, indentSize = 2): { data: unknown; stringify: (value: unknown) => string } => {
     const options = { indentSize, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
     const parsed = parseJsonInput(input, options);
     const decodedEscapes = new Map<string, string>();
@@ -66,35 +68,39 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: any; s
         }
         return result;
     };
-    const mapStrings = (value: any, transform: (text: string) => string): any => {
+    const mapStrings = (value: unknown, transform: (text: string) => string): unknown => {
         if (typeof value === 'string') return isMarkedNumberString(value) ? value : transform(value);
         if (Array.isArray(value)) return value.map(item => mapStrings(item, transform));
         if (value && typeof value === 'object') {
-            const result = Object.create(null);
-            for (const key of Object.keys(value)) {
-                Object.defineProperty(result, transform(key), {
-                    value: mapStrings(value[key], transform), enumerable: true, writable: true, configurable: true,
-                });
+            const record = value as Record<string, unknown>;
+            const result = Object.create(null) as Record<string, unknown>;
+            for (const key of Object.keys(record)) {
+                defineOwnJsonProperty(result, transform(key), mapStrings(record[key], transform));
             }
             return result;
         }
         return value;
     };
-    const restoreSpellings = (value: any, original: any): any => {
+    const restoreSpellings = (value: unknown, original: unknown): unknown => {
         if (typeof value === 'string') return isMarkedNumberString(value) ? value : encodeString(value, original);
         if (Array.isArray(value)) return value.map((item, index) => restoreSpellings(item, Array.isArray(original) ? original[index] : undefined));
         if (value && typeof value === 'object') {
+            const record = value as Record<string, unknown>;
+            const originalRecord = original && typeof original === 'object' && !Array.isArray(original)
+                ? (original as Record<string, unknown>)
+                : null;
             const sourceKeys = new Map<string, string>();
-            if (original && typeof original === 'object' && !Array.isArray(original)) {
-                for (const key of Object.keys(original)) sourceKeys.set(decodeString(key), key);
+            if (originalRecord) {
+                for (const key of Object.keys(originalRecord)) sourceKeys.set(decodeString(key), key);
             }
-            const result = Object.create(null);
-            for (const key of Object.keys(value)) {
+            const result = Object.create(null) as Record<string, unknown>;
+            for (const key of Object.keys(record)) {
                 const sourceKey = sourceKeys.get(key);
-                Object.defineProperty(result, encodeString(key, sourceKey), {
-                    value: restoreSpellings(value[key], sourceKey === undefined ? undefined : original[sourceKey]),
-                    enumerable: true, writable: true, configurable: true,
-                });
+                defineOwnJsonProperty(
+                    result,
+                    encodeString(key, sourceKey),
+                    restoreSpellings(record[key], sourceKey === undefined || !originalRecord ? undefined : originalRecord[sourceKey]),
+                );
             }
             return result;
         }

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { createRequire } from 'node:module';
+import test from 'node:test';
+
 import { build } from 'esbuild';
 import { effectScope, nextTick, ref } from 'vue';
-import { SETTINGS_TXT_ZH, SETTINGS_TXT_EN } from '../src/components/utils/i18n/workbench.ts';
+
+import { SETTINGS_TXT_EN, SETTINGS_TXT_ZH } from '../src/components/utils/i18n/workbench.ts';
 
 const bundled = await build({
     stdin: { contents: "export { useJsonSort } from './src/components/composables/useJsonSort'; export { createEditorDemoSession } from './src/components/utils/walkthrough/editorDemoSession';", resolveDir: process.cwd(), loader: 'ts' },
@@ -62,7 +64,7 @@ function fixture(t, { diff = false, exitDiffMode } = {}) {
         preprocessJSON: value => ({ data: JSON.parse(value), escapeMap: new Map() }),
         formatJsonResult: value => JSON.stringify(value), formatDemoResult: value => JSON.stringify(value),
         writeOutputJson: value => output.setValue(value), setOutputTypeJson() {},
-        clearOutputEditor: () => output.setValue(''), updateEditorHeight() {}, updateLineNumberWidth() {},
+        clearOutputEditor: () => output.setValue(''), layoutEditorToContainer() {}, updateLineNumberWidth() {},
         onDemoSessionStart: () => events.push('start session'), onDemoSessionRestore: () => events.push('restore session'),
     }));
     t.after(() => scope.stop());

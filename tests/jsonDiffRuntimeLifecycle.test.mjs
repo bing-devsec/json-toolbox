@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
 import { api, createModel } from './helpers/selectionTextModel.mjs';
 
 const bundled = await build({

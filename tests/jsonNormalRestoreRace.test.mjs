@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { transform } from 'esbuild';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+import { transform } from 'esbuild';
 
 // Execute the real workbench lifecycle and mode state machine, not a mirrored implementation.
 const workbench = readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
@@ -34,7 +35,7 @@ function fixture(localeTransitionState) {
         setInputEditorValue(value) { context.inputEditor.text = value; }, setOutputEditorValue(value) { context.outputEditor.text = value; void context.loadMonacoLanguageContribution().catch(() => {}); },
         useDiffEditors: () => new Proxy({ diffDraftLeftText: ref(''), diffDraftRightText: ref(''), diffCount: ref(0), activeDiffIndex: ref(0) }, { get: (target, key) => target[key] ?? (() => {}) }),
     };
-    for (const name of ['configureInputEditor', 'configureOutputEditor', 'initializeEditorLayout', 'setupResizeObservers', 'refreshInputEditorErrors', 'updateLineNumberWidth', 'updateEditorHeight', 'refreshEditorStatus']) context[name] = () => {};
+    for (const name of ['configureInputEditor', 'configureOutputEditor', 'initializeEditorLayout', 'setupResizeObservers', 'refreshInputEditorErrors', 'disposeDiagnostics', 'updateLineNumberWidth', 'layoutEditorToContainer', 'refreshEditorStatus']) context[name] = () => {};
     context.runtime = context;
     runInNewContext(code, context);
     return { ...context.api, context, calls, loads, ticks, hooks, async languages(start = 0, fail = false) { loads.slice(start).forEach(d => fail ? d.reject(Error('offline')) : d.resolve()); await flush(); }, async tick() { while (ticks.length) { const item = ticks.shift(); if (typeof item === 'function') item(); else item?.resolve(); } await flush(); } };
@@ -101,18 +102,28 @@ test('real empty editor values replace snapshots while detached extension editor
 });
 
 test('disposing normal editors clears lastFocusedEditor, longLineScannedModels and folding cache', async () => {
-    const revStart = workbench.indexOf('const longLineDetectionRevision:');
-    const revEnd = workbench.indexOf('let inputEditorResizeObserver:');
-    const disposeStart = workbench.indexOf('const disposeTextModel =');
-    const disposeEnd = workbench.indexOf('const shouldUsePreparedJsonModel =');
-    const cleanupSlice = `${workbench.slice(revStart, revEnd)}\n${workbench.slice(disposeStart, disposeEnd)}`;
-    const focusStart = workbench.indexOf('let lastFocusedEditor:');
-    const focusEnd = workbench.indexOf('const openFindWidgetWithFocus =');
-    const focusSlice = workbench.slice(focusStart, focusEnd);
-    const clearStart = workbench.indexOf('const clearLastFocusedEditor =');
-    const clearEnd = workbench.indexOf('const disposeEditors =');
-    const clearSlice = workbench.slice(clearStart, clearEnd);
-    const sliced = `${cleanupSlice}\n${focusSlice}\n${clearSlice}\nglobalThis.cleanupApi = { runtime, longLineScannedModels, disposeInputEditorWithModel, disposeOutputEditorWithModel, trackEditorFocus, lastFocusedEditor: () => lastFocusedEditor };`;
+    const longLineGuard = readFileSync('src/components/workbench/useEditorLongLineGuard.ts', 'utf8');
+    const findWidget = readFileSync('src/components/workbench/useEditorFindWidget.ts', 'utf8');
+    const revSlice = longLineGuard.slice(
+        longLineGuard.indexOf('const longLineDetectionRevision:'),
+        longLineGuard.indexOf('const syncLongLineWrapLock ='),
+    );
+    const resetSlice = longLineGuard.slice(
+        longLineGuard.indexOf('const resetLongLineGuardSide ='),
+        longLineGuard.indexOf('\n    return {', longLineGuard.indexOf('const resetLongLineGuardSide =')),
+    );
+    const disposeModelSlice = workbench.slice(
+        workbench.indexOf('const disposeTextModel ='),
+        workbench.indexOf('const trackedEditorTimers ='),
+    );
+    const disposeHandlersSlice = workbench.slice(
+        workbench.indexOf('const disposeOutputEditorWithModel ='),
+        workbench.indexOf('const shouldUsePreparedJsonModel ='),
+    );
+    const focusStart = findWidget.indexOf('let lastFocusedEditor:');
+    const focusEnd = findWidget.indexOf('const openFindWidgetWithFocus =');
+    const focusSlice = findWidget.slice(focusStart, focusEnd);
+    const sliced = `${revSlice}\n${resetSlice}\n${focusSlice}\n${disposeModelSlice}\n${disposeHandlersSlice}\nglobalThis.cleanupApi = { runtime, longLineScannedModels, disposeInputEditorWithModel, disposeOutputEditorWithModel, trackEditorFocus, lastFocusedEditor: () => lastFocusedEditor };`;
     const transpiled = (await transform(sliced, { loader: 'ts', format: 'cjs' })).code;
     let foldingCleared = 0;
     const inputModel = { isDisposed: () => false, dispose() {} };
@@ -136,6 +147,9 @@ test('disposing normal editors clears lastFocusedEditor, longLineScannedModels a
         outputHasUnsafeLongLine: { value: false },
         inputLongLineWrapRequested: { value: false },
         outputLongLineWrapRequested: { value: false },
+        inputEditorDisposables: [],
+        outputEditorDisposables: [],
+        syncScrollDisposables: [],
         clearOutputFoldingInfo() { foldingCleared++; },
     };
     runInNewContext(transpiled, ctx);

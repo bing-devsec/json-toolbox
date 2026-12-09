@@ -1,4 +1,5 @@
 // JSON 规范排序工具：Diff 模式与右键数组排序共用同一套递归比较规则。
+import { defineOwnJsonProperty } from '../common';
 import { compareJsonNumberLiterals } from '../jsonEngine/compareNumberLiterals';
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../jsonEngine/numberLiteral';
 
@@ -18,12 +19,12 @@ const applySortOrder = (result: number, order: DiffSortOptions['sortOrder']): nu
     return order === 'asc' ? result : -result;
 };
 
-const getHighPrecisionNumberLiteral = (value: any): string | null => {
+const getHighPrecisionNumberLiteral = (value: unknown): string | null => {
     const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : tryReadHighPrecisionWrapperObject(value);
     return literal === null ? null : normalizeJsonNumberLiteral(literal);
 };
 
-const getDiffSortRank = (value: any): 0 | 1 | 2 | 3 | 4 | 5 => {
+const getDiffSortRank = (value: unknown): 0 | 1 | 2 | 3 | 4 | 5 => {
     if (value === null || value === undefined || typeof value === 'function' || typeof value === 'symbol') {
         return 0;
     }
@@ -38,11 +39,11 @@ const getDiffSortRank = (value: any): 0 | 1 | 2 | 3 | 4 | 5 => {
     return 0;
 };
 
-const getNumberLiteralForDiffSort = (value: any): string => {
+const getNumberLiteralForDiffSort = (value: unknown): string => {
     return getHighPrecisionNumberLiteral(value) ?? (typeof value === 'number' && Number.isFinite(value) ? String(value) : '0');
 };
 
-const compareDiffSortValues = (a: any, b: any): number => {
+const compareDiffSortValues = (a: unknown, b: unknown): number => {
     const rankA = getDiffSortRank(a);
     const rankB = getDiffSortRank(b);
     if (rankA !== rankB) return rankA - rankB;
@@ -59,15 +60,15 @@ const compareDiffSortValues = (a: any, b: any): number => {
         case 3:
             return compareText(String(a), String(b));
         case 4:
-            return compareDiffSortArrays(a, b);
+            return compareDiffSortArrays(a as unknown[], b as unknown[]);
         case 5:
-            return compareDiffSortObjects(a, b);
+            return compareDiffSortObjects(a as Record<string, unknown>, b as Record<string, unknown>);
         default:
             return 0;
     }
 };
 
-const compareDiffSortArrays = (a: any[], b: any[]): number => {
+const compareDiffSortArrays = (a: unknown[], b: unknown[]): number => {
     const maxLength = Math.min(a.length, b.length);
     for (let i = 0; i < maxLength; i++) {
         const result = compareDiffSortValues(a[i], b[i]);
@@ -76,7 +77,7 @@ const compareDiffSortArrays = (a: any[], b: any[]): number => {
     return a.length - b.length;
 };
 
-const compareDiffSortObjects = (a: Record<string, any>, b: Record<string, any>): number => {
+const compareDiffSortObjects = (a: Record<string, unknown>, b: Record<string, unknown>): number => {
     const keysA = Object.keys(a).sort(compareText);
     const keysB = Object.keys(b).sort(compareText);
     const maxLength = Math.min(keysA.length, keysB.length);
@@ -92,7 +93,7 @@ const compareDiffSortObjects = (a: Record<string, any>, b: Record<string, any>):
     return keysA.length - keysB.length;
 };
 
-const normalizeNodeForDiffSort = (value: any, options: DiffSortOptions, seen: WeakMap<object, any>): any => {
+const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen: WeakMap<object, unknown>): unknown => {
     if (value === null || value === undefined || typeof value !== 'object') {
         return value;
     }
@@ -105,7 +106,7 @@ const normalizeNodeForDiffSort = (value: any, options: DiffSortOptions, seen: We
     if (cached) return cached;
 
     if (Array.isArray(value)) {
-        const normalizedItems: any[] = [];
+        const normalizedItems: unknown[] = [];
         seen.set(value, normalizedItems);
 
         for (const item of value) {
@@ -130,24 +131,22 @@ const normalizeNodeForDiffSort = (value: any, options: DiffSortOptions, seen: We
         return sortedItems;
     }
 
-    const result: Record<string, any> = {};
+    const result: Record<string, unknown> = {};
+    const record = value as Record<string, unknown>;
     seen.set(value, result);
 
-    for (const key of Object.keys(value).sort((a, b) => applySortOrder(compareText(a, b), options.sortOrder))) {
+    for (const key of Object.keys(record).sort((a, b) => applySortOrder(compareText(a, b), options.sortOrder))) {
         // JSON keys are data, including __proto__; never invoke inherited setters.
-        Object.defineProperty(result, key, {
-            value: normalizeNodeForDiffSort(value[key], options, seen),
-            enumerable: true, configurable: true, writable: true,
-        });
+        defineOwnJsonProperty(result, key, normalizeNodeForDiffSort(record[key], options, seen));
     }
 
     return result;
 };
 
-export const sortJsonForDiff = (data: any, options: DiffSortOptions): any => {
-    return normalizeNodeForDiffSort(data, options, new WeakMap<object, any>());
+export const sortJsonForDiff = (data: unknown, options: DiffSortOptions): unknown => {
+    return normalizeNodeForDiffSort(data, options, new WeakMap<object, unknown>());
 };
 
-export const sortJsonArrayByCanonicalKey = (array: any[], sortOrder: JsonCanonicalSortOrder): any[] => {
-    return normalizeNodeForDiffSort(array, { sortArrays: true, sortOrder }, new WeakMap<object, any>());
+export const sortJsonArrayByCanonicalKey = (array: unknown[], sortOrder: JsonCanonicalSortOrder): unknown[] => {
+    return normalizeNodeForDiffSort(array, { sortArrays: true, sortOrder }, new WeakMap<object, unknown>()) as unknown[];
 };

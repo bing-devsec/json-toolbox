@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { build } from 'esbuild';
-import { scheduleIdleTask } from '../src/components/utils/idleTask.ts';
+
 import { getJsonToolManualChunk } from '../scripts/vite/monaco-chunks.mjs';
+import { scheduleIdleTask } from '../src/components/utils/idleTask.ts';
 
 const bundled = await build({ entryPoints: ['src/components/composables/useTabLifecycle.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const importLifecycle = () => import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text + `\n// ${Math.random()}`).toString('base64')}`);

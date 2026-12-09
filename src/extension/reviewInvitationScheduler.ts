@@ -1,4 +1,5 @@
 import type { ReviewChoice, ReviewClient, ReviewUsageSignal } from './reviewClient';
+
 export const REVIEW_AFTER_USE_DELAY_MS = 1_000;
 export const REVIEW_IDLE_DELAY_MS = 1_000;
 export interface ReviewEnvironment { visible: boolean; focused: boolean; blocked: boolean }

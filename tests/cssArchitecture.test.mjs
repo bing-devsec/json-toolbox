@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import postcss from 'postcss';
 import test from 'node:test';
+
+import postcss from 'postcss';
+
 import { CSS_CASCADE_LAYER_ORDER, wrapVendorCssInLayer } from '../scripts/vite/css-cascade-layers.mjs';
 
 const roots = ['src'];

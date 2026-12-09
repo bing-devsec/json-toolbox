@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { startImportedResponseFormat, fitsResponseFormatBudget, createFormattedImportController } from '../src/extension/formatImportedResponse.ts';
-import { createExternalImportGate } from '../src/extension/externalImport.ts';
+
 import { formatJsonInput } from '../src/components/utils/jsonEngine/service.ts';
+import { createExternalImportGate } from '../src/extension/externalImport.ts';
+import { createFormattedImportController, fitsResponseFormatBudget, startImportedResponseFormat } from '../src/extension/formatImportedResponse.ts';
+
 const settings = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
 const engine = (input, options, repair) => {
     assert.equal(repair, false);

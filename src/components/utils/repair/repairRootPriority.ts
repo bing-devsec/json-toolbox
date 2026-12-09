@@ -137,7 +137,7 @@ export function selectRepairRootCandidates(input: string, roots: readonly Repair
             families.set(shape, (families.get(shape) ?? 0) + 1);
         }
     }
-    const selected = roots.filter((root, index) => {
+    const selected = roots.filter((_root, index) => {
         const item = known[index];
         if (framed[index] || isDocument(item)) return true;
         if (item.primitiveKind) return (valueFamilies.get(item.primitiveKind) ?? 0) > 1;

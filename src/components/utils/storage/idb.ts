@@ -185,7 +185,7 @@ const writeTransaction = async (storeName: string, operation: (store: IDBObjectS
     });
 };
 
-export const idbPut = (storeName: string, value: any): Promise<void> =>
+export const idbPut = <T>(storeName: string, value: T): Promise<void> =>
     writeTransaction(storeName, (store) => store.put(value));
 
 export const idbCount = async (storeName: string): Promise<number> => {

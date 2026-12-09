@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getValueByPath, setValueByPath, parsePathToParts } from '../src/components/utils/sort/jsonPath.ts';
+
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
+import { getValueByPath, parsePathToParts, setValueByPath } from '../src/components/utils/sort/jsonPath.ts';
+
 const { sortJsonByField } = await bundleModule('src/components/utils/sort/jsonSort.ts');
 
 test('indexed paths preserve falsy values at root and nested locations', () => {

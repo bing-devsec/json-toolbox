@@ -11,9 +11,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ElSwitch } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+
 import 'element-plus/es/components/switch/style/css';
+
 import { captureErrorMessage, getCaptureStatus, isCaptureAvailable, setCaptureEnabled } from '../extension/captureClient';
 
 const props = withDefaults(defineProps<{ locale?: 'zh' | 'en'; active?: boolean }>(), { locale: 'zh', active: false });

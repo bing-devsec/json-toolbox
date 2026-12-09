@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+import { compileScript, parse } from '@vue/compiler-sfc';
 import { build } from 'esbuild';
-import { parse, compileScript } from '@vue/compiler-sfc';
 
 const descriptor = parse(await readFile('src/components/JsonResponseCaptureSwitch.vue', 'utf8')).descriptor;
 const script = compileScript(descriptor, { id: 'capture-switch-regression' }).content;

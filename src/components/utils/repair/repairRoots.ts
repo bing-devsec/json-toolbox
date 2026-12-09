@@ -6,14 +6,23 @@ const logTimestamp = /^\[[ \t]*\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])[ 
 
 const primitiveValue = /^(?:true|false|null|undefined|[+-]?(?:NaN|Infinity|0[xX][\da-fA-F]+|(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))$/;
 
-const quoteEnd = (char: string): string | undefined =>
-    char === '"' || char === "'" ? char : char === '“' ? '”' : char === '‘' ? '’' : undefined;
+const OPEN_TO_CLOSE_QUOTE: Record<string, string> = {
+    '"': '"',
+    "'": "'",
+    '“': '”',
+    '‘': '’',
+};
+
+const quoteEnd = (char: string): string | undefined => OPEN_TO_CLOSE_QUOTE[char];
 
 const skipString = (input: string, start: number): number => {
     const endQuote = quoteEnd(input[start]);
     let index = start + 1;
     while (index < input.length) {
-        if (input[index] === '\\') { index = Math.min(index + 2, input.length); continue; }
+        if (input[index] === '\\') {
+            index = Math.min(index + 2, input.length);
+            continue;
+        }
         if (input[index++] === endQuote) break;
     }
     return index;
@@ -56,11 +65,20 @@ const containerEnd = (input: string, start: number): number => {
     let depth = 0, index = start;
     while (index < input.length) {
         const char = input[index];
-        if (quoteEnd(char)) { index = skipString(input, index); continue; }
+        if (quoteEnd(char)) {
+            index = skipString(input, index);
+            continue;
+        }
         const commentEnd = skipComment(input, index);
-        if (commentEnd !== index) { index = commentEnd; continue; }
+        if (commentEnd !== index) {
+            index = commentEnd;
+            continue;
+        }
         const regexEnd = skipRegex(input, index);
-        if (regexEnd !== index) { index = regexEnd; continue; }
+        if (regexEnd !== index) {
+            index = regexEnd;
+            continue;
+        }
         if (char === '{' || char === '[') depth++;
         else if (char === '}' || char === ']') {
             if (--depth === 0) return index + 1;
@@ -85,12 +103,20 @@ export function selectRepairRoots(
     readContainerEnd?: (input: string, start: number) => number | RepairRootBoundary | undefined,
 ): string {
     const values: RepairRootCandidate[] = [];
-    let hasContainer = false, ignoredLogTimestamp = false, index = 0;
+    let hasContainer = false;
+    let ignoredLogTimestamp = false;
+    let index = 0;
     while (index < input.length) {
         const char = input[index];
-        if (/\s/.test(char) || char === ',' || char === ';') { index++; continue; }
+        if (/\s/.test(char) || char === ',' || char === ';') {
+            index++;
+            continue;
+        }
         const commentEnd = skipComment(input, index);
-        if (commentEnd !== index) { index = commentEnd; continue; }
+        if (commentEnd !== index) {
+            index = commentEnd;
+            continue;
+        }
         if (quoteEnd(char)) {
             const end = skipString(input, index);
             // Root selection must not turn a following orphaned field into prose.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
+
 import { getFirstUseRegressionSampleJson } from './fixtures/firstUseRegressionSample.ts';
 
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/index.ts');

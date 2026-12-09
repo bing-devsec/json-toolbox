@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+
 import ts from 'typescript';
+
 import { parseSource } from './typescript-ast.mjs';
 
 /** @type {Record<string, {sha256: string, className: string, methods: Record<string, {async: boolean, static: boolean}>, imports: Record<string, string[]>}>} */

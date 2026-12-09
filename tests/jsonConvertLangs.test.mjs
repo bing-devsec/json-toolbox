@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
-import path from 'node:path';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
-import { build } from 'esbuild';
+import path from 'node:path';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { build } from 'esbuild';
+
 import { goConversionCases } from './fixtures/jsonGoCases.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));

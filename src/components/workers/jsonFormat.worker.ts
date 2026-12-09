@@ -1,7 +1,7 @@
-import { formatWithOptionalRepair } from '../utils/repair/jsonRepair';
-import { saveRepairSnapshot } from '../utils/repair/repairSnapshots';
 import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
+import { formatWithOptionalRepair } from '../utils/repair/jsonRepair';
+import { saveRepairSnapshot } from '../utils/repair/repairSnapshots';
 
 interface FormatWorkerRequest {
     input?: string;

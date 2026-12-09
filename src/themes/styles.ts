@@ -1,5 +1,6 @@
-import type { InterfaceStyle } from './ids';
 import { createRetryableModuleLoader } from '../components/utils/jsonToolLoadController';
+
+import type { InterfaceStyle } from './ids';
 
 const loadThemeDefinitionIfPresent = async (style: InterfaceStyle) => {
     const mod = await import('./lazyRegistry');

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { decodeUTF8Bytes } from '../src/components/utils/convert/decode.ts';
 import { getDiffLineRangeInfo } from '../src/components/utils/diff/diffLineRange.ts';
 

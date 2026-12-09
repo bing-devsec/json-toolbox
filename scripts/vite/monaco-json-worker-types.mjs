@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+
 import ts from 'typescript';
+
 import { parseSource } from './typescript-ast.mjs';
 
 const SUFFIX = '/monaco-editor/esm/vs/language/json/json.worker.js';

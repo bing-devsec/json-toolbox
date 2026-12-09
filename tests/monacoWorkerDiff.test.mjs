@@ -3,11 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
+
 import { build } from 'esbuild';
 import ts from 'typescript';
+
 import { monacoSingleEditorPlugin } from '../scripts/vite/monaco-single-editor.mjs';
-import { monacoWorkerResourcesPlugin } from '../scripts/vite/monaco-worker-resources.mjs';
 import { assertNoNativeMonacoDiffConsumers, pruneUnusedMonacoWorkerDiff } from '../scripts/vite/monaco-worker-diff.mjs';
+import { monacoWorkerResourcesPlugin } from '../scripts/vite/monaco-worker-resources.mjs';
 
 const root = path.dirname(import.meta.dirname);
 const vsRoot = path.join(root, 'node_modules/monaco-editor/esm/vs');

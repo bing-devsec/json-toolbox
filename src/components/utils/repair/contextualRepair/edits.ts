@@ -1,4 +1,5 @@
 import { ChunkedStringBuilder } from '../../jsonEngine/stringBuilder';
+
 import type { RepairEdit } from './types';
 
 /** Apply non-overlapping source edits once, preserving every untouched code unit. */

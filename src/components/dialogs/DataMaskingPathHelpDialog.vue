@@ -119,11 +119,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { ElButton, ElDialog } from 'element-plus';
+import { computed } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
+
 import type { MaskTxt } from '../utils/i18n/dataMasking';
+
 import DialogCloseButton from './DialogCloseButton.vue';
 
 const props = defineProps<{

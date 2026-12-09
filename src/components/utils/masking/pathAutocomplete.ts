@@ -50,11 +50,11 @@ export const parsePathToTokens = (path: string): PathToken[] => {
     return tokens;
 };
 
-export const getCandidateValuesByTokens = (obj: any, tokens: PathToken[], limit: number = 20): any[] => {
-    let candidates: any[] = [obj];
+export const getCandidateValuesByTokens = (obj: unknown, tokens: PathToken[], limit: number = 20): unknown[] => {
+    let candidates: unknown[] = [obj];
 
     for (const token of tokens) {
-        const next: any[] = [];
+        const next: unknown[] = [];
 
         for (const candidate of candidates) {
             if (next.length >= limit) break;
@@ -62,7 +62,7 @@ export const getCandidateValuesByTokens = (obj: any, tokens: PathToken[], limit:
 
             if (token.type === 'key') {
                 if (typeof candidate === 'object' && !Array.isArray(candidate) && Object.hasOwn(candidate, token.value)) {
-                    next.push((candidate as any)[token.value]);
+                    next.push((candidate as Record<string, unknown>)[token.value]);
                 }
             } else if (Array.isArray(candidate)) {
                 if (token.value === '*') {
@@ -87,7 +87,7 @@ export const getCandidateValuesByTokens = (obj: any, tokens: PathToken[], limit:
     return candidates;
 };
 
-export const getNextLevelKeys = (jsonObj: any, currentPath: string): PathSuggestion[] => {
+export const getNextLevelKeys = (jsonObj: unknown, currentPath: string): PathSuggestion[] => {
     const suggestions: PathSuggestion[] = [];
 
     if (!currentPath || !currentPath.trim()) {

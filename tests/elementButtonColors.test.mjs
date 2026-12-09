@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { resolve, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+
+import { renderToString } from '@vue/server-renderer';
 import { build } from 'esbuild';
 import { createSSRApp, h } from 'vue';
-import { renderToString } from '@vue/server-renderer';
-import {
-    auditElementButtonApplicationSource, auditElementButtonApplication,
-    auditElementButtonDependencies, pruneUnusedElementButtonColors, elementButtonColorsPlugin,
-} from '../scripts/vite/element-button-colors.mjs';
+
+import { auditElementButtonApplication, auditElementButtonApplicationSource, auditElementButtonDependencies, elementButtonColorsPlugin, pruneUnusedElementButtonColors } from '../scripts/vite/element-button-colors.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const file = resolve(root, 'node_modules/element-plus/es/components/button/src/button-custom.mjs');

@@ -2,8 +2,34 @@ import { createChunkedArray, isChunkedArray } from './chunkedArray';
 
 const MAX_LOCAL_INSERT = 8192;
 
+interface LineTokensStoreLike {
+    _lineTokens: unknown[];
+    _len: number;
+    _insertLines: (at: number, count: number) => void;
+    _ensureLine: (lineIndex: number) => void;
+}
+
+interface LineEndStatesStoreLike {
+    _store: unknown[];
+    _default: unknown;
+    replace: (at: number, removed: number, added: number) => void;
+    insert: (at: number, count: number) => void;
+    set: (index: number, value: unknown) => void;
+}
+
+export interface LargeEditorGrammarLike {
+    _tokens?: LineTokensStoreLike;
+    _tokenizer?: {
+        store?: {
+            _tokenizationStateStore?: {
+                _lineEndStates?: LineEndStatesStoreLike;
+            };
+        };
+    };
+}
+
 /** Adapt Monaco 0.52's dense token caches without changing their default values or edit semantics. */
-export const optimizeLargeEditorTokenCaches = (grammar: any, adapted: WeakSet<object>) => {
+export const optimizeLargeEditorTokenCaches = (grammar: LargeEditorGrammarLike | null | undefined, adapted: WeakSet<object>) => {
     const tokens = grammar?._tokens;
     const supportsTokens = tokens && Array.isArray(tokens._lineTokens) && typeof tokens._len === 'number'
         && typeof tokens._insertLines === 'function' && typeof tokens._ensureLine === 'function';

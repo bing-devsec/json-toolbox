@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TAB_RETENTION_MS, isTabDataRetained, releaseRetainedTabData, retainTabData } from '../src/components/utils/storage/tabRetention.ts';
+
+import { isTabDataRetained, releaseRetainedTabData, retainTabData, TAB_RETENTION_MS } from '../src/components/utils/storage/tabRetention.ts';
 
 function setup(t, storage) {
     const previous = globalThis.window;

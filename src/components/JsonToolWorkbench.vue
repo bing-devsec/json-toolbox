@@ -111,6 +111,10 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton } from 'element-plus';
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/button-group/style/css';
 import 'element-plus/es/components/dropdown/style/css';
@@ -121,12 +125,44 @@ import 'element-plus/es/components/message/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue';
-import { ElButton } from 'element-plus';
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { bindJsonToolMessageToolbar, showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
-import JsonToolToolbar from './workbench/JsonToolToolbar.vue';
+import { createExternalImportGate, type ExternalJsonImport } from '../extension/externalImport';
+import { createFormattedImportController } from '../extension/formatImportedResponse';
+import type { ImportFormatWarning } from '../extension/importSession';
+import type { ReviewUsageKind } from '../extension/reviewClient';
+import { clearEarlyTheme } from '../themes/early';
+import { loadThemeDefinition, preloadThemeDefinitions } from '../themes/lazyRegistry';
+import { loadThemeStyles, preloadThemeStyles } from '../themes/styles';
+import { useInterfaceTheme } from '../themes/useInterfaceTheme';
+
+import { DIFF_MODE_INJECTION_KEY, useDiffMode } from './composables/useDiffMode';
+import type { AffixMode } from './composables/useEditorContextMenu';
+import { useJsonArchives } from './composables/useJsonArchives';
+import { useJsonEngine } from './composables/useJsonEngine';
+import { useJsonRepair } from './composables/useJsonRepair';
+import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegistry';
+import { useToolSettings } from './composables/useToolSettings';
+import type { EditorContentLanguage } from './utils/common';
+import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
+import { getSettingsTxt, type SettingsTxt } from './utils/i18n';
+import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
+import type { JsonToolOutputType } from './utils/jsonToolLocaleTransition';
+import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
 import JsonToolNormalPane from './workbench/JsonToolNormalPane.vue';
+import JsonToolToolbar from './workbench/JsonToolToolbar.vue';
+import { WORKBENCH_CONTEXT_KEY, type WorkbenchRuntimeState } from './workbench/context';
+import { useWorkbenchActions } from './workbench/useWorkbenchActions';
+import { useWorkbenchEditors } from './workbench/useWorkbenchEditors';
+import { useWorkbenchLayoutAndTabs } from './workbench/useWorkbenchLayoutAndTabs';
+import { useWorkbenchShellFeatures } from './workbench/useWorkbenchShellFeatures';
+
+import '../themes/actions.css';
+import '../themes/nonDefaultBase.css';
+import '../themes/default/workbench.css';
+import './workbench/styles/statusBar.css';
+import './styles/dialogs.css';
+
 const BatchAffixDialog = defineAsyncComponent(() => import('./dialogs/BatchAffixDialog.vue'));
 const ArchiveNameDialog = defineAsyncComponent(() => import('./dialogs/ArchiveNameDialog.vue'));
 const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/DataMaskingDialog.vue'));
@@ -143,43 +179,7 @@ const SettingsDialog = defineAsyncComponent(async () => {
 const JsonToolWelcome = defineAsyncComponent(() => import('./dialogs/JsonToolWelcome.vue'));
 const JsonToolWalkthrough = defineAsyncComponent(() => import('./dialogs/JsonToolWalkthrough.vue'));
 
-import { showMessageError, showMessageSuccess, showMessageWarning, bindJsonToolMessageToolbar } from '@/utils/jsonToolMessage';
-import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
-import { DIFF_MODE_INJECTION_KEY, useDiffMode } from './composables/useDiffMode';
-import type { AffixMode } from './composables/useEditorContextMenu';
-import { useJsonArchives } from './composables/useJsonArchives';
-import { useJsonEngine } from './composables/useJsonEngine';
-import { useJsonRepair } from './composables/useJsonRepair';
-import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegistry';
-import { useToolSettings } from './composables/useToolSettings';
-import { useInterfaceTheme } from '../themes/useInterfaceTheme';
-import { clearEarlyTheme } from '../themes/early';
-import { loadThemeStyles, preloadThemeStyles } from '../themes/styles';
-import { loadThemeDefinition, preloadThemeDefinitions } from '../themes/lazyRegistry';
-import '../themes/actions.css';
-import '../themes/nonDefaultBase.css';
-import '../themes/default/workbench.css';
-import './workbench/styles/statusBar.css';
-import './styles/dialogs.css';
-
-import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
-import { type EditorContentLanguage } from './utils/common';
-import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
-import { type JsonToolOutputType } from './utils/jsonToolLocaleTransition';
-import { getSettingsTxt, type SettingsTxt } from './utils/i18n';
-
 const loadJsonDiffSortModule = createRetryableModuleLoader(() => import('./utils/sort/jsonDiffSort'));
-
-import { createExternalImportGate, type ExternalJsonImport } from '../extension/externalImport';
-import { createFormattedImportController } from '../extension/formatImportedResponse';
-import type { ImportFormatWarning } from '../extension/importSession';
-import type { ReviewUsageKind } from '../extension/reviewClient';
-
-import { WORKBENCH_CONTEXT_KEY, type WorkbenchRuntimeState } from './workbench/context';
-import { useWorkbenchLayoutAndTabs } from './workbench/useWorkbenchLayoutAndTabs';
-import { useWorkbenchEditors } from './workbench/useWorkbenchEditors';
-import { useWorkbenchActions } from './workbench/useWorkbenchActions';
-import { useWorkbenchShellFeatures } from './workbench/useWorkbenchShellFeatures';
 
 const props = defineProps<{ locale?: 'zh' | 'en'; externalImport?: ExternalJsonImport | null }>();
 const emit = defineEmits<{
@@ -340,7 +340,7 @@ const diffMode = useDiffMode({
     filterBuiltinContextMenuActions: (editor, hiddenIds) => editorsApi.filterBuiltinContextMenuActions(editor, hiddenIds),
     setupSelectionListener: (editor, statusRef) => editorsApi.setupSelectionListener(editor, statusRef),
     updateLineNumberWidth: (editor) => editorsApi.updateLineNumberWidth(editor),
-    detectIndentSize: (content) => editorsApi.detectIndentSizeWrapper(content),
+    detectIndentSize: (content) => editorsApi.detectEditorIndentSize(content),
     getBuiltinIndentFallback: () => indentSize.value,
     onBeforeDisposeEditor: (editor) => editorsApi.clearLastFocusedEditor(editor),
     formatJsonValue: (value: string) => jsonEngine.formatInput(value).formatted,
@@ -354,105 +354,193 @@ const diffMode = useDiffMode({
 });
 provide(DIFF_MODE_INJECTION_KEY, diffMode);
 
+const workbenchCoreBase = {
+    props,
+    runtime,
+    settingsTxt,
+    diffMode,
+};
+
+const workbenchSettings = {
+    themeMode,
+    interfaceStyle,
+    indentSize,
+    recursiveUnescape,
+    wordWrap,
+    fontSize,
+    arrayNewLine,
+    repairOnFormat,
+    preserveNumberLiterals,
+    showMinimap,
+    stickyScroll,
+    enableDiagnostics,
+    preferredStickyScroll,
+    preferredEnableDiagnostics,
+    encodingMode,
+    sortMethod,
+    sortOrder,
+    buttonVisibility,
+    syncScrollEnabled,
+};
+
+const workbenchDocument = {
+    outputType,
+    maxLevel,
+    maxFoldableLevel,
+    selectedLevel,
+    inputContentLanguage,
+    editorsInitialized,
+    editorRuntimeReady,
+    editorRuntimeError,
+    inputEditorErrors,
+    currentErrorIndex,
+    currentInputLineCount,
+    isInputDragActive,
+    inputDragEnterDepth,
+    countLinesWithoutSplit,
+};
+
+const workbenchLayoutDom = {
+    leftPanelWidth,
+    stableLeftPanelWidth,
+    isInputMaximized,
+    isOutputMaximized,
+    isResizing,
+    mainEditorContainer,
+    inputEditorContainer,
+    outputEditorContainer,
+    editorContainerWidth,
+    toolBarRef,
+    canScrollLeft,
+    canScrollRight,
+};
+
+const workbenchDialogs = {
+    dataMaskingDialogVisible,
+    affixDialogVisible,
+    affixPrefixMode,
+    affixSuffixMode,
+    affixPrefixValue,
+    affixSuffixValue,
+    archiveNameDialogVisible,
+    archiveNameDialogTitle,
+    archiveNameDialogInputValue,
+    archiveNameDialogPlaceholder,
+    archiveNameDialogExcludeId,
+    archiveNameDialogCallback,
+};
+
+const workbenchEngine = {
+    jsonEngine,
+    preprocessJSON,
+    repair,
+    isMonacoLanguageRegistered,
+    ensureMonacoLanguageRegistered,
+    configureJsonLanguageFeatures,
+    loadMonacoLanguageContribution,
+    MAX_FILE_SIZE,
+    JSON_PREVIEW_TOKENIZATION_MAX_LINES,
+    JSON_PREVIEW_TOKENIZATION_MAX_CHARS,
+    JSON_FOLDING_MAXIMUM_REGIONS,
+    LARGE_EDITOR_LINE_THRESHOLD,
+    LARGE_EDITOR_CHAR_THRESHOLD,
+};
+
 layoutApi = useWorkbenchLayoutAndTabs({
-    runtime, settingsTxt, outputType, indentSize, inputContentLanguage, leftPanelWidth, stableLeftPanelWidth,
-    isInputMaximized, isOutputMaximized, editorsInitialized, isResizing, mainEditorContainer,
-    editorContainerWidth, toolBarRef, canScrollLeft, canScrollRight, diffMode,
+    core: workbenchCoreBase,
+    settings: workbenchSettings,
+    document: workbenchDocument,
+    layoutDom: workbenchLayoutDom,
     getArchives: () => archivesApi,
-    isComparisonMode: () => shellFeaturesApi.comparisonMode.value,
-    getIsDemoMode: () => shellFeaturesApi.isDemoMode.value,
-    isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
-    onExitComparisonMode: () => shellFeaturesApi.exitComparisonMode(),
-    onHandleResize: () => editorsApi.handleResize(),
-    onUpdateEditorLayout: () => editorsApi.updateEditorLayout(),
-    onSetInputEditorValue: (v, l, bw) => editorsApi.setInputEditorValue(v, l, bw),
-    onSetOutputEditorValue: (v, l, fp) => editorsApi.setOutputEditorValue(v, l, fp),
-    onSyncEditorDisplayOptions: (ed, l, f, c) => (ed ? editorsApi.syncEditorDisplayOptions(ed, l, f, c) : 0),
-    onRefreshEditorStatus: (ed, statusRef) => editorsApi.refreshEditorStatus(ed, statusRef),
-    inputEditorStatus: computed({ get: () => editorsApi.inputEditorStatus.value, set: (v) => { editorsApi.inputEditorStatus.value = v; } }),
-    onClearOutputFoldingInfo: () => editorsApi.clearOutputFoldingInfo(),
+    callbacks: {
+        isComparisonMode: () => shellFeaturesApi.comparisonMode.value,
+        getIsDemoMode: () => shellFeaturesApi.isDemoMode.value,
+        isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
+        onExitComparisonMode: () => shellFeaturesApi.exitComparisonMode(),
+        onHandleResize: () => editorsApi.handleResize(),
+        onUpdateEditorLayout: () => editorsApi.updateEditorLayout(),
+        onSetInputEditorValue: (v, l, bw) => editorsApi.setInputEditorValue(v, l, bw),
+        onSetOutputEditorValue: (v, l, fp) => editorsApi.setOutputEditorValue(v, l, fp),
+        onSyncEditorDisplayOptions: (ed, l, f, c) => (ed ? editorsApi.syncEditorDisplayOptions(ed, l, f, c) : 0),
+        onRefreshEditorStatus: (ed, statusRef) => editorsApi.refreshEditorStatus(ed, statusRef),
+        inputEditorStatus: computed({ get: () => editorsApi.inputEditorStatus.value, set: (v) => { editorsApi.inputEditorStatus.value = v; } }),
+        onClearOutputFoldingInfo: () => editorsApi.clearOutputFoldingInfo(),
+    },
 });
 watch(layoutApi.tabId, (id) => { tabId.value = id; }, { immediate: true });
 
+const workbenchCore = {
+    ...workbenchCoreBase,
+    isTabPageClosing: layoutApi.isTabPageClosing,
+};
+
 archivesApi = useJsonArchives({
     tabId: layoutApi.tabId, settingsTxt, inputEditorContainer,
-    updateEditorLayouts: (updateOutputEditor) => layoutApi.updateEditorLayouts(updateOutputEditor),
+    updateEditorLayouts: (updateOutputEditor) => layoutApi.relayoutVisibleEditors(updateOutputEditor),
 });
 
 let externalImportController!: ReturnType<typeof createFormattedImportController>;
 
 editorsApi = useWorkbenchEditors({
-    props, runtime, settingsTxt, themeMode, interfaceStyle,
-    isTabPageClosing: layoutApi.isTabPageClosing, diffMode, jsonEngine, preprocessJSON, repair, outputType,
-    maxLevel, maxFoldableLevel, selectedLevel, inputContentLanguage, indentSize, wordWrap, stickyScroll,
-    fontSize, showMinimap, enableDiagnostics, syncScrollEnabled, editorsInitialized, editorRuntimeReady,
-    inputEditorErrors, currentErrorIndex, currentInputLineCount, countLinesWithoutSplit, editorContainerWidth,
-    inputEditorContainer, outputEditorContainer, isMonacoLanguageRegistered, ensureMonacoLanguageRegistered,
-    configureJsonLanguageFeatures, affixDialogVisible, affixPrefixMode, affixSuffixMode, affixPrefixValue,
-    affixSuffixValue, sortMethod, sortOrder, JSON_PREVIEW_TOKENIZATION_MAX_LINES, JSON_PREVIEW_TOKENIZATION_MAX_CHARS,
-    JSON_FOLDING_MAXIMUM_REGIONS, LARGE_EDITOR_LINE_THRESHOLD, LARGE_EDITOR_CHAR_THRESHOLD,
-    getMainEditorContainer: layoutApi.getMainEditorContainer, isUsableLayoutSize: layoutApi.isUsableLayoutSize,
-    scheduleStartupGc: layoutApi.scheduleStartupGc,
-    isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
-    hasInputContent: () => shellFeaturesApi.inputHasContent.value,
-    onSetInputHasContent: (next) => { shellFeaturesApi.inputHasContent.value = next; },
-    onSyncWordWrap: () => shellFeaturesApi.updateWordWrap(),
-    onInputModelOrContentChanged: () => externalImportController?.editorChanged(),
-    onAfterEditorsInitialized: () => { externalEditorReady.value = true; },
+    core: workbenchCore,
+    settings: workbenchSettings,
+    document: workbenchDocument,
+    layoutDom: workbenchLayoutDom,
+    dialogs: workbenchDialogs,
+    engine: workbenchEngine,
+    callbacks: {
+        getMainEditorContainer: layoutApi.getMainEditorContainer,
+        isUsableLayoutSize: layoutApi.isUsableLayoutSize,
+        scheduleStartupGc: layoutApi.scheduleStartupGc,
+        isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
+        hasInputContent: () => shellFeaturesApi.inputHasContent.value,
+        onSetInputHasContent: (next) => { shellFeaturesApi.inputHasContent.value = next; },
+        onSyncWordWrap: () => shellFeaturesApi.updateWordWrap(),
+        onInputModelOrContentChanged: () => externalImportController?.editorChanged(),
+        onAfterEditorsInitialized: () => { externalEditorReady.value = true; },
+    },
 });
 
 actionsApi = useWorkbenchActions({
-    runtime, settingsTxt, appendErrorDetail, isTabPageClosing: layoutApi.isTabPageClosing,
-    jsonEngine, preprocessJSON, repair, outputType, indentSize, arrayNewLine, repairOnFormat, preserveNumberLiterals,
-    recursiveUnescape, encodingMode, maxLevel, maxFoldableLevel, selectedLevel, currentInputLineCount,
-    loadMonacoLanguageContribution, MAX_FILE_SIZE, dataMaskingDialogVisible,
-    archiveNameDialogVisible, archiveNameDialogTitle, archiveNameDialogInputValue, archiveNameDialogPlaceholder,
-    archiveNameDialogExcludeId, archiveNameDialogCallback, isInputDragActive, inputDragEnterDepth,
-    archives: archivesApi.archives, activeArchiveId: archivesApi.activeArchiveId, dragEnabledArchiveId: archivesApi.dragEnabledArchiveId,
-    saveArchives: archivesApi.saveArchives, getArchivesTotalSizeInfo: archivesApi.getArchivesTotalSizeInfo,
-    ensureProcessingFeatureAvailable: editorsApi.ensureProcessingFeatureAvailable,
-    ensureCollapseFeatureAvailable: editorsApi.ensureCollapseFeatureAvailable,
-    setInputEditorValue: editorsApi.setInputEditorValue, setOutputEditorValue: editorsApi.setOutputEditorValue,
-    writeProcessingResultToOutput: editorsApi.writeProcessingResultToOutput,
-    updateModelDisplayOptions: editorsApi.updateModelDisplayOptions,
-    updateEditorDisplayIndentOptions: editorsApi.updateEditorDisplayIndentOptions,
-    updateInputEditorConfig: editorsApi.updateInputEditorConfig, updateOutputEditorConfig: editorsApi.updateOutputEditorConfig,
-    updateEditorHeight: editorsApi.updateEditorHeight, refreshEditorStatus: editorsApi.refreshEditorStatus,
-    outputEditorStatus: editorsApi.outputEditorStatus, clearOutputFoldingInfo: editorsApi.clearOutputFoldingInfo,
-    cancelPendingLevelAnalysis: editorsApi.cancelPendingLevelAnalysis,
-    shouldPrecomputeFoldingInfo: editorsApi.shouldPrecomputeFoldingInfo,
-    schedulePrecomputeFoldingInfo: editorsApi.schedulePrecomputeFoldingInfo,
-    getFoldingInfoPrecomputeDelay: editorsApi.getFoldingInfoPrecomputeDelay,
-    resolveMaxFoldableLevel: editorsApi.resolveMaxFoldableLevel, foldByIndentation: editorsApi.foldByIndentation,
-    precomputeFoldingInfo: editorsApi.precomputeFoldingInfo,
-    openRepairComparisonById: (id) => shellFeaturesApi.openRepairComparisonById(id),
-    openMaskingComparisonById: (id) => shellFeaturesApi.openMaskingComparisonById(id),
-    applySort: () => shellFeaturesApi.applySort(),
-    reviewConversionBusy,
-    recordReviewUse,
+    core: workbenchCore,
+    settings: workbenchSettings,
+    document: workbenchDocument,
+    dialogs: workbenchDialogs,
+    engine: workbenchEngine,
+    archives: {
+        archives: archivesApi.archives,
+        activeArchiveId: archivesApi.activeArchiveId,
+        dragEnabledArchiveId: archivesApi.dragEnabledArchiveId,
+        saveArchives: archivesApi.saveArchives,
+        getArchivesTotalSizeInfo: archivesApi.getArchivesTotalSizeInfo,
+    },
+    editors: editorsApi,
+    callbacks: {
+        appendErrorDetail,
+        openRepairComparisonById: (id) => shellFeaturesApi.openRepairComparisonById(id),
+        openMaskingComparisonById: (id) => shellFeaturesApi.openMaskingComparisonById(id),
+        applySort: () => shellFeaturesApi.applySort(),
+        reviewConversionBusy,
+        recordReviewUse,
+    },
 });
 
 shellFeaturesApi = useWorkbenchShellFeatures({
-    props, onSwitchLocale: () => emit('switchLocale'),
-    runtime, settingsTxt, diffMode, outputType, repair,
-    selectedLevel, maxLevel, maxFoldableLevel, sortMethod, sortOrder, encodingMode,
-    jsonEngine, preprocessJSON, wordWrap, fontSize, indentSize, arrayNewLine, showMinimap, stickyScroll,
-    enableDiagnostics, preferredStickyScroll, preferredEnableDiagnostics, buttonVisibility, editorsInitialized,
-    isInputDragActive, editorRuntimeError, inputContentLanguage, leftPanelWidth, stableLeftPanelWidth,
-    isInputMaximized, isOutputMaximized, affixDialogVisible, themeMode, isTabPageClosing: layoutApi.isTabPageClosing,
-    updateEditorLayout: editorsApi.updateEditorLayout, configureJsonSchemaSupport: editorsApi.configureJsonSchemaSupport,
-    refreshInputEditorErrors: editorsApi.refreshInputEditorErrors, clearOutputFoldingInfo: editorsApi.clearOutputFoldingInfo,
-    ensureProcessingFeatureAvailable: editorsApi.ensureProcessingFeatureAvailable,
-    setOutputEditorValue: editorsApi.setOutputEditorValue,
-    shouldPrecomputeFoldingInfo: editorsApi.shouldPrecomputeFoldingInfo,
-    schedulePrecomputeFoldingInfo: editorsApi.schedulePrecomputeFoldingInfo,
-    getFoldingInfoPrecomputeDelay: editorsApi.getFoldingInfoPrecomputeDelay,
-    updateEditorHeight: editorsApi.updateEditorHeight, updateLineNumberWidth: editorsApi.updateLineNumberWidth,
-    inputEffectiveSingleLine: editorsApi.inputEffectiveSingleLine, outputEffectiveSingleLine: editorsApi.outputEffectiveSingleLine,
-    cancelPendingLevelAnalysis: editorsApi.cancelPendingLevelAnalysis, setInputEditorValue: editorsApi.setInputEditorValue,
-    cancelPendingExtraction: editorsApi.cancelPendingExtraction, onCancelPendingFold: actionsApi.cancelPendingFold,
-    onCancelPendingTransfer: layoutApi.cancelPendingTransfer, onCheckToolBarScroll: layoutApi.checkToolBarScroll,
-    formatJSON: actionsApi.formatJSON, stringifyJsonValueForCurrentSettings: actionsApi.stringifyJsonValueForCurrentSettings,
+    core: workbenchCore,
+    settings: workbenchSettings,
+    document: workbenchDocument,
+    layoutDom: workbenchLayoutDom,
+    dialogs: workbenchDialogs,
+    engine: workbenchEngine,
+    editors: editorsApi,
+    callbacks: {
+        onSwitchLocale: () => emit('switchLocale'),
+        onCancelPendingFold: actionsApi.cancelPendingFold,
+        onCancelPendingTransfer: layoutApi.cancelPendingTransfer,
+        onCheckToolBarScroll: layoutApi.checkToolBarScroll,
+        formatJSON: actionsApi.formatJSON,
+        stringifyJsonValueForCurrentSettings: actionsApi.stringifyJsonValueForCurrentSettings,
+    },
 });
 
 // Format captured responses independently; preserve edits made while the worker runs.

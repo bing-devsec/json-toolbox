@@ -301,7 +301,10 @@
 </template>
 
 <script setup lang="ts">
+import { Brush, Compass, Document, Edit, Operation, Refresh, Sort } from '@element-plus/icons-vue';
 import { ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElDialog, ElIcon, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSwitch } from 'element-plus';
+import { computed, useId } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/checkbox/style/css';
 import 'element-plus/es/components/collapse/style/css';
@@ -314,18 +317,18 @@ import 'element-plus/es/components/radio-group/style/css';
 import 'element-plus/es/components/select/style/css';
 import 'element-plus/es/components/switch/style/css';
 
+import type { AppearanceMode, InterfaceStyle } from '../../themes/ids';
 import { interfaceStyles } from '../../themes/metadata';
-import { getSettingsSectionTxt } from '../utils/i18n/settings';
-import '../styles/option-group.css';
-import './settingsLayout.css';
-import { computed, useId } from 'vue';
-import { Brush, Compass, Document, Edit, Operation, Refresh, Sort } from '@element-plus/icons-vue';
+import JsonResponseCaptureSwitch from '../JsonResponseCaptureSwitch.vue';
+import type { ButtonVisibility, SortMethod, SortOrder } from '../composables/useToolSettings';
 import type { SettingsTxt } from '../utils/i18n';
+import { getSettingsSectionTxt } from '../utils/i18n/settings';
+
 import AppearanceSettings from './AppearanceSettings.vue';
 import DialogCloseButton from './DialogCloseButton.vue';
-import JsonResponseCaptureSwitch from '../JsonResponseCaptureSwitch.vue';
-import type { InterfaceStyle, AppearanceMode } from '../../themes/ids';
-import type { ButtonVisibility, SortMethod, SortOrder } from '../composables/useToolSettings';
+
+import '../styles/option-group.css';
+import './settingsLayout.css';
 
 interface Props {
     walkthroughActive?: boolean;

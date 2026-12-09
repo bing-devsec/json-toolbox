@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
+
 const { useJsonFoldingLevels }=await bundleModule('src/components/composables/useJsonFoldingLevels.ts');
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function fixture(){

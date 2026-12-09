@@ -5,10 +5,51 @@ export type EditorContentLanguage = 'json' | 'yaml' | 'toml' | 'xml' | 'html' | 
 // 异步延时
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// 统一从未知异常值中提取可读错误信息
+export const getErrorMessage = (error: unknown, fallback: string = ''): string => {
+    if (error instanceof Error) {
+        return error.message || fallback;
+    }
+    if (typeof error === 'string') {
+        return error || fallback;
+    }
+    if (error && typeof error === 'object' && 'message' in error) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === 'string' && message) {
+            return message;
+        }
+    }
+    return fallback;
+};
+
+// 从异常值中提取错误名称（兼容跨 realm Error 与轻量模拟异常对象）
+export const getErrorName = (error: unknown): string | undefined => {
+    if (error instanceof Error) {
+        return error.name || undefined;
+    }
+    if (error && typeof error === 'object' && 'name' in error) {
+        const name = (error as { name?: unknown }).name;
+        if (typeof name === 'string' && name) {
+            return name;
+        }
+    }
+    return undefined;
+};
+
+// 统一设置 JSON 自有属性，避免 key 为 __proto__ 时误触原型链 setter
+export const defineOwnJsonProperty = (target: object, key: PropertyKey, value: unknown): void => {
+    Object.defineProperty(target, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+    });
+};
+
 // 防抖函数：在 delay 毫秒内多次触发只执行最后一次
-export const debounce = <T extends (...args: any[]) => any>(fn: T, delay: number) => {
+export const debounce = <T extends (...args: never[]) => unknown>(fn: T, delay: number) => {
     let timer: number | null = null;
-    return function (this: any, ...args: Parameters<T>) {
+    return function (this: unknown, ...args: Parameters<T>) {
         if (timer) {
             clearTimeout(timer);
         }

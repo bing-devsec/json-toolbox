@@ -5,7 +5,10 @@ self.onmessage = (event: MessageEvent<JsonLevelAnalysisRequest>) => {
     try {
         const level = analyzeJsonLevelInput(input, mode, options);
         self.postMessage({ id, level } satisfies JsonLevelAnalysisResponse);
-    } catch (error: any) {
-        self.postMessage({ id, error: error?.message ?? String(error) } satisfies JsonLevelAnalysisResponse);
+    } catch (error) {
+        self.postMessage({
+            id,
+            error: error instanceof Error ? error.message : String(error),
+        } satisfies JsonLevelAnalysisResponse);
     }
 };

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 const engine = await bundleModule('src/components/utils/masking/maskingEngine.ts');

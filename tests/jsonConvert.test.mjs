@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
+
 import { load as loadYaml } from 'js-yaml';
 
-const built = await build({
-    stdin: { contents: `
+import { importInlineTsModule } from './helpers/importTsModule.mjs';
+
+const api = await importInlineTsModule(`
         export { convertToYAML, convertToXML, convertToTOML } from './src/components/utils/convert/jsonConvert';
         export { parseJsonInput } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
         export { useMonacoLanguageRegistry } from './src/components/composables/useMonacoLanguageRegistry';
         export { captures } from 'monaco-editor/esm/vs/editor/editor.api';
-    `, resolveDir: process.cwd(), loader: 'ts' },
-    bundle: true, platform: 'node', format: 'cjs', write: false,
+    `, {
     plugins: [{ name: 'capture-editor-registration', setup(build) {
         build.onResolve({ filter: /utils\/(?:monaco\/)?monacoRuntime$/ }, () => ({ path: 'runtime', namespace: 'runtime-fixture' }));
         build.onLoad({ filter: /.*/, namespace: 'runtime-fixture' }, () => ({ contents: `export * as monacoApi from 'monaco-editor/esm/vs/editor/editor.api'; export const createMonacoWorker = () => ({});` }));
@@ -31,9 +30,6 @@ const built = await build({
         ` : args.path === 'vue' ? 'export const onBeforeUnmount = () => {}; export const inject = () => undefined;' : 'export default class TestWorker {};' }));
     } }],
 });
-const module = { exports: {} };
-runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, console, TextEncoder, TextDecoder, setTimeout, clearTimeout, URL, Buffer, process });
-const api = module.exports;
 const options = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: true };
 const parseForConvert = text => api.prepareHighPrecisionConversion(api.parseJsonInput(text, options).data).data;
 

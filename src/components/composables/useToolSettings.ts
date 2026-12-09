@@ -8,6 +8,7 @@
 // - 暴露 markInitialized() 给 onMounted 末尾调用，正式开启持久化。
 
 import { ref, watch, type Ref } from 'vue';
+
 import { normalizeInterfaceStyle, type InterfaceStyle } from '../../themes/ids';
 
 const SETTINGS_STORAGE_KEY = 'json-tool-settings';
@@ -32,6 +33,11 @@ export interface ButtonVisibility {
 export interface PersistedSettings {
     buttonVisibility: ButtonVisibility;
     recursiveUnescape: boolean;
+    /**
+     * Persisted key kept as `wordWrap` for backwards compatibility with existing user profiles.
+     * Note the legacy semantic inversion: `true` enables single-line horizontal scrolling,
+     * while `false` enables wrapping lines inside the viewport.
+     */
     wordWrap: boolean;
     fontSize: number;
     syncScrollEnabled: boolean;

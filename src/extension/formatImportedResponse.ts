@@ -1,7 +1,8 @@
 import { startFormatTask, type FormatTask } from '../components/utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../components/utils/jsonEngine/types';
-import type { ImportFormatWarning } from './importSession';
+
 import type { ExternalJsonImport, ImportApplyResult } from './externalImport';
+import type { ImportFormatWarning } from './importSession';
 
 export interface PreparedResponse { text: string; warning?: ImportFormatWarning }
 export interface ResponseFormatTask { promise: Promise<PreparedResponse>; cancel: () => void }

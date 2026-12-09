@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc';
+import test from 'node:test';
+
+import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
+
 import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 
-const file = 'src/components/workbench/useWorkbenchActions.ts';
+const file = 'src/components/workbench/useWorkbenchFileImport.ts';
 const paneFile = 'src/components/workbench/JsonToolNormalPane.vue';
 const source = readFileSync(paneFile, 'utf8');
 const normalCss = readFileSync('src/components/workbench/styles/normalPane.css', 'utf8');

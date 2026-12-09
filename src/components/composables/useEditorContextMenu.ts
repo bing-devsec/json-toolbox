@@ -4,15 +4,15 @@
 // 这里只负责「调用 monaco editor.addAction 注册菜单」与「批量前后缀对话框的处理」，
 // 不持有任何业务状态：所有 ref 都从 ctx 读，工具函数都从 ctx 调。
 // 主文件保留：affix 对话框模板，并注入 jsonEngine 相关包装函数。
-
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
-import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 import { onBeforeUnmount, type Ref } from 'vue';
-import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
-import { runCancellableExtractionPrompt } from '../utils/cancellableExtractionPrompt';
 
+import { runCancellableExtractionPrompt } from '../utils/cancellableExtractionPrompt';
+import { getErrorMessage } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
+import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
+import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
+import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import type { SortMethod, SortOrder } from '../utils/sort/jsonSort';
 
 type Base64Module = typeof import('js-base64');
@@ -26,7 +26,7 @@ const loadJsonDiffSortModule = createRetryableModuleLoader<JsonDiffSortModule>((
 export type AffixMode = 'none' | 'add' | 'remove';
 
 export interface PreprocessJsonResult {
-    data: any;
+    data: unknown;
     escapeMap: Map<string, string>;
 }
 
@@ -68,9 +68,9 @@ export interface EditorContextMenuCtx {
     transformLines: (raw: string, transform: (line: string) => string) => string;
     buildArrayFromTextLines: (raw: string) => string;
     preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => PreprocessJsonResult;
-    formatJsonValueForContextAction: (data: any, escapeMap?: Map<string, string>, compressed?: boolean) => string;
-    dedupeSimpleArray: (arr: any[]) => any[];
-    extractValuesByKey: (data: any, targetKey: string) => { values: any[]; skippedComplex: number };
+    formatJsonValueForContextAction: (data: unknown, escapeMap?: Map<string, string>, compressed?: boolean) => string;
+    dedupeSimpleArray: (arr: unknown[]) => unknown[];
+    extractValuesByKey: (data: unknown, targetKey: string) => { values: unknown[]; skippedComplex: number };
     sendInputContentToDiff: (side: 'left' | 'right') => void | Promise<void>;
     sendContentToDiff: (side: 'left' | 'right', content: string, emptyMessage?: string) => void | Promise<void>;
     setInputSendToDiffContextKeys: (left: { set: (v: boolean) => void } | null, right: { set: (v: boolean) => void } | null) => void;
@@ -87,9 +87,14 @@ interface MonacoContextMenuActionLike {
 
 interface MonacoContextMenuContributionLike {
     _getMenuActions?: (model: monaco.editor.ITextModel, menuId: unknown) => MonacoContextMenuActionLike[];
-    __jsonToolHiddenCommandIds?: string[];
 }
 
+const hiddenContextMenuIdsByContribution = new WeakMap<MonacoContextMenuContributionLike, readonly string[]>();
+
+/**
+ * 为普通/Diff Monaco 注册项目自定义右键菜单。
+ * 只负责注册 action 与权限上下文，具体 JSON/文本变换由 ctx 注入。
+ */
 export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
     let disposed = false;
     let extractionRequest = 0;
@@ -146,8 +151,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 const nextText = await transform(source.text);
                 if (!writeProcessingResultToOutput(nextText, outputKind)) return;
                 showMessageSuccess(successMessage);
-            } catch (error: any) {
-                showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+            } catch (error: unknown) {
+                showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
             }
         };
 
@@ -201,8 +206,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     const nextText = kept.join('\n') + (trailingEmpty ? '\n' : '');
                     if (!writeProcessingResultToOutput(nextText, 'text')) return;
                     showMessageSuccess(settingsTxt.value.msgRemoveBlankLinesSuccess(removed));
-                } catch (error: any) {
-                    showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                } catch (error: unknown) {
+                    showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                 }
             },
         });
@@ -228,8 +233,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     }
                     if (!writeProcessingResultToOutput(nextText, 'text')) return;
                     showMessageSuccess(settingsTxt.value.msgTrimLinesSuccess);
-                } catch (error: any) {
-                    showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                } catch (error: unknown) {
+                    showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                 }
             },
         });
@@ -258,8 +263,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     const sorted = sortStringLines(source.text, method, sortOrder.value);
                     if (!writeProcessingResultToOutput(sorted, 'text')) return;
                     showMessageSuccess(settingsTxt.value.msgLineSortSuccess);
-                } catch (error: any) {
-                    showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                } catch (error: unknown) {
+                    showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                 }
             },
         });
@@ -298,15 +303,15 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     const nextText = kept.join('\n') + (trailingEmpty ? '\n' : '');
                     if (!writeProcessingResultToOutput(nextText, 'text')) return;
                     showMessageSuccess(settingsTxt.value.msgLineDedupeSuccess(removed));
-                } catch (error: any) {
-                    showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                } catch (error: unknown) {
+                    showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                 }
             },
         });
 
         const parseJsonActionSource = (
             editor: monaco.editor.IStandaloneCodeEditor,
-            shouldUseSelectedData: (data: any) => boolean,
+            shouldUseSelectedData: (data: unknown) => boolean,
         ): PreprocessJsonResult => {
             const source = getEditorSelectedOrFullSource(editor);
             if (!source) {
@@ -340,12 +345,12 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
         const parseArrayActionSource = (editor: monaco.editor.IStandaloneCodeEditor): PreprocessJsonResult =>
             parseJsonActionSource(editor, (data) => Array.isArray(data));
 
-        const formatArrayItemAsTextLine = (item: any, escapeMap: Map<string, string>): string => {
+        const formatArrayItemAsTextLine = (item: unknown, escapeMap: Map<string, string>): string => {
             if (item === null || item === undefined) return '';
             return formatJsonValueForContextAction(item, escapeMap, true);
         };
 
-        const runArrayAction = async (handler: (array: any[], escapeMap: Map<string, string>) => { data: any; successMessage: string }) => {
+        const runArrayAction = async (handler: (array: unknown[], escapeMap: Map<string, string>) => { data: unknown; successMessage: string }) => {
             try {
                 // 不再要求数组同质或仅含原始值；混合类型由各 handler 自行处理。
                 const result = parseArrayActionSource(editor);
@@ -356,8 +361,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 const nextText = formatJsonValueForContextAction(data, result.escapeMap);
                 if (!writeProcessingResultToOutput(nextText, 'json')) return;
                 showMessageSuccess(successMessage);
-            } catch (error: any) {
-                showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+            } catch (error: unknown) {
+                showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
             }
         };
 
@@ -404,12 +409,12 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     }
                     // 数组每项变一行：字符串输出为 JSON 字符串字面量，null 输出空字符串；
                     // 其他值使用项目 JSON formatter 紧凑序列化。
-                    const lines = result.data.map((item: any) => formatArrayItemAsTextLine(item, result.escapeMap));
+                    const lines = result.data.map((item: unknown) => formatArrayItemAsTextLine(item, result.escapeMap));
                     const nextText = lines.join('\n');
                     if (!writeProcessingResultToOutput(nextText, 'text')) return;
                     showMessageSuccess(settingsTxt.value.msgArrayToTextSuccess(lines.length));
-                } catch (error: any) {
-                    showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                } catch (error: unknown) {
+                    showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                 }
             },
         });
@@ -438,14 +443,14 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                     }
 
                     // 先解析 JSON：如果连解析都失败，没必要再让用户输入 key。
-                    let parsed: any;
+                    let parsed: unknown;
                     let escapeMap: Map<string, string>;
                     try {
                         const result = parseJsonActionSource(editor, (data) => data !== null && typeof data === 'object');
                         parsed = result.data;
                         escapeMap = result.escapeMap;
-                    } catch (error: any) {
-                        showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                    } catch (error: unknown) {
+                        showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                         return;
                     }
 
@@ -492,8 +497,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                         } else {
                             showMessageSuccess(settingsTxt.value.msgExtractValuesByKeySuccess(values.length));
                         }
-                    } catch (error: any) {
-                        showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+                    } catch (error: unknown) {
+                        showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
                     }
                 } finally {
                     if (activeExtraction === controller) activeExtraction = null;
@@ -544,8 +549,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             if (!writeProcessingResultToOutput(result, 'text')) return;
             showMessageSuccess(settingsTxt.value.msgAffixApplied);
             affix.dialogVisible.value = false;
-        } catch (error: any) {
-            showMessageError(error?.message || settingsTxt.value.msgUnknownError);
+        } catch (error: unknown) {
+            showMessageError(getErrorMessage(error, settingsTxt.value.msgUnknownError));
         }
     };
 
@@ -562,7 +567,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
         };
         const leftKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffLeft', false);
         const rightKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffRight', false);
-        setInputSendToDiffContextKeys(leftKey as any, rightKey as any);
+        setInputSendToDiffContextKeys(leftKey, rightKey);
 
         addAction({
             id: 'json-tool-send-to-diff-left',
@@ -592,7 +597,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
         };
         const leftKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffLeft', false);
         const rightKey = editor.createContextKey<boolean>('jsonToolCanSendToDiffRight', false);
-        setInputSendToDiffContextKeys(leftKey as any, rightKey as any);
+        setInputSendToDiffContextKeys(leftKey, rightKey);
 
         addAction({
             id: 'json-tool-output-send-to-diff-left',
@@ -849,17 +854,18 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
         const contribution = editor.getContribution('editor.contrib.contextmenu') as MonacoContextMenuContributionLike | null;
         if (!contribution || typeof contribution._getMenuActions !== 'function') return;
 
-        const nextHiddenIds = Array.from(new Set([...(contribution.__jsonToolHiddenCommandIds ?? []), ...hiddenCommandIds]));
+        const previousHiddenIds = hiddenContextMenuIdsByContribution.get(contribution);
+        const nextHiddenIds = Array.from(new Set([...(previousHiddenIds ?? []), ...hiddenCommandIds]));
         if (
-            contribution.__jsonToolHiddenCommandIds &&
-            nextHiddenIds.length === contribution.__jsonToolHiddenCommandIds.length &&
-            nextHiddenIds.every((id) => contribution.__jsonToolHiddenCommandIds?.includes(id))
+            previousHiddenIds &&
+            nextHiddenIds.length === previousHiddenIds.length &&
+            nextHiddenIds.every((id) => previousHiddenIds.includes(id))
         ) {
             return;
         }
 
         const originalGetMenuActions = contribution._getMenuActions.bind(contribution);
-        contribution.__jsonToolHiddenCommandIds = nextHiddenIds;
+        hiddenContextMenuIdsByContribution.set(contribution, nextHiddenIds);
 
         const isSeparator = (action: MonacoContextMenuActionLike) => action.class === 'separator' || action.label === '';
 

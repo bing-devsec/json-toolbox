@@ -1,4 +1,5 @@
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
+
 import { invalidGoJSONTagCharacter } from './goJsonTagCharacters';
 
 const INITIALISMS = new Map([

@@ -37,10 +37,12 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+
 import { getGuideTxt } from '../utils/i18n/guide';
 import { getWalkthroughTopics } from '../utils/walkthrough/jsonToolWalkthroughContent';
 import { calculateWalkthroughGeometry, type WalkthroughGeometry } from '../utils/walkthrough/walkthroughGeometry';
 import type { DemoPointer } from '../utils/walkthrough/walkthroughPlayback';
+
 const props = withDefaults(defineProps<{ locale?: 'zh' | 'en'; active: boolean; step: number; busy: boolean; done: boolean; error?: string; target?: HTMLElement | null; embedded?: boolean; extension?: boolean; pointer?: DemoPointer; caption?: string; awaitingContinue?: boolean }>(), { locale: 'zh', error: '', target: null, embedded: false, extension: false, caption: '' });
 const emit = defineEmits<{ action: []; select: [index: number]; next: []; back: []; close: [] }>();
 const overlayTarget = 'body';
@@ -58,29 +60,58 @@ const controlRect = ref<{ x: number; y: number; width: number; height: number } 
 const viewport = ref({ width: 1440, height: 960 });
 const visibleRect = ref<{ x: number; y: number; width: number; height: number } | null>(null);
 const geometry = ref<WalkthroughGeometry | null>(null);
-const arrowPath = computed(() => { const a = geometry.value?.arrow; return a ? `M${a.start.x},${a.start.y} Q${a.control.x},${a.control.y} ${a.end.x},${a.end.y}` : ''; });
+const arrowPath = computed(() => {
+    const a = geometry.value?.arrow;
+    return a ? `M${a.start.x},${a.start.y} Q${a.control.x},${a.control.y} ${a.end.x},${a.end.y}` : '';
+});
 let disposed = false;
 let observer: ResizeObserver | undefined;
 let frame: number | undefined;
+
 const measure = () => {
     frame = undefined;
     viewport.value = { width: document.documentElement.clientWidth, height: window.innerHeight };
     const toolbar = controls.value?.getBoundingClientRect();
     controlRect.value = toolbar ? { x: toolbar.x, y: toolbar.y, width: toolbar.width, height: toolbar.height } : null;
     const target = props.target;
-    if (!props.active || !target?.isConnected) { geometry.value = null; visibleRect.value = null; return; }
-    const bounds = target.getBoundingClientRect();
-    let left = Math.max(0, bounds.left), top = Math.max(0, bounds.top), right = Math.min(viewport.value.width, bounds.right), bottom = Math.min(viewport.value.height - 80, bounds.bottom);
-    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
-        const style = getComputedStyle(parent), rect = parent.getBoundingClientRect();
-        if (/^(auto|scroll|hidden|clip)$/.test(style.overflowX)) { left = Math.max(left, rect.left + parent.clientLeft); right = Math.min(right, rect.left + parent.clientLeft + parent.clientWidth); }
-        if (/^(auto|scroll|hidden|clip)$/.test(style.overflowY)) { top = Math.max(top, rect.top + parent.clientTop); bottom = Math.min(bottom, rect.top + parent.clientTop + parent.clientHeight); }
+    if (!props.active || !target?.isConnected) {
+        geometry.value = null;
+        visibleRect.value = null;
+        return;
     }
-    if (right <= left || bottom <= top) { geometry.value = null; visibleRect.value = null; return; }
+    const bounds = target.getBoundingClientRect();
+    let left = Math.max(0, bounds.left);
+    let top = Math.max(0, bounds.top);
+    let right = Math.min(viewport.value.width, bounds.right);
+    let bottom = Math.min(viewport.value.height - 80, bounds.bottom);
+    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const rect = parent.getBoundingClientRect();
+        if (/^(auto|scroll|hidden|clip)$/.test(style.overflowX)) {
+            left = Math.max(left, rect.left + parent.clientLeft);
+            right = Math.min(right, rect.left + parent.clientLeft + parent.clientWidth);
+        }
+        if (/^(auto|scroll|hidden|clip)$/.test(style.overflowY)) {
+            top = Math.max(top, rect.top + parent.clientTop);
+            bottom = Math.min(bottom, rect.top + parent.clientTop + parent.clientHeight);
+        }
+    }
+    if (right <= left || bottom <= top) {
+        geometry.value = null;
+        visibleRect.value = null;
+        return;
+    }
     visibleRect.value = { x: left, y: top, width: right - left, height: bottom - top };
     geometry.value = calculateWalkthroughGeometry({ target: visibleRect.value, viewport: viewport.value, note: { width: 270, height: note.value?.offsetHeight || 116 } });
 };
-const schedule = () => { if (disposed) return; if (frame === undefined) frame = requestAnimationFrame(measure); };
+
+const schedule = () => {
+    if (disposed) return;
+    if (frame === undefined) {
+        frame = requestAnimationFrame(measure);
+    }
+};
+
 const track = async () => {
     observer?.disconnect();
     await nextTick();
@@ -90,10 +121,14 @@ const track = async () => {
     if (controls.value) observer?.observe(controls.value);
     schedule();
 };
+
 const escape = (event: KeyboardEvent) => {
     if (!props.active || !event.isTrusted || event.key !== 'Escape') return;
-    event.preventDefault(); event.stopImmediatePropagation(); emit('close');
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    emit('close');
 };
+
 onMounted(() => {
     observer = new ResizeObserver(schedule);
     window.addEventListener('resize', schedule, { passive: true });
@@ -103,12 +138,24 @@ onMounted(() => {
     window.addEventListener('animationend', schedule, true);
     void track();
 });
+
 watch(() => [props.active, props.target, props.step, props.caption, props.done], track, { flush: 'post' });
-watch([note, controls], elements => { for (const element of elements) if (element) observer?.observe(element); schedule(); }, { flush: 'post' });
+watch([note, controls], elements => {
+    for (const element of elements) {
+        if (element) observer?.observe(element);
+    }
+    schedule();
+}, { flush: 'post' });
+
 onBeforeUnmount(() => {
     disposed = true;
-    observer?.disconnect(); if (frame !== undefined) cancelAnimationFrame(frame);
-    window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true); window.removeEventListener('keydown', escape, true);
+    observer?.disconnect();
+    if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+    }
+    window.removeEventListener('resize', schedule);
+    window.removeEventListener('scroll', schedule, true);
+    window.removeEventListener('keydown', escape, true);
     window.removeEventListener('transitionend', schedule, true);
     window.removeEventListener('animationend', schedule, true);
 });

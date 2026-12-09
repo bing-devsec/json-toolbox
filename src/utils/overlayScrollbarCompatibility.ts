@@ -1,8 +1,11 @@
 import { OverlayScrollbars } from 'overlayscrollbars';
+
 import 'overlayscrollbars/overlayscrollbars.scriptingenabled.css';
-import '../assets/overlay-scrollbars-custom.css';
-import { attachTextareaOverlayScrollbar } from './textareaOverlayScrollbar';
+
 import { hasNativeScrollbarPresentation, shouldKeepNativeScrollbar, type NativeScrollbarPresentation } from './nativeScrollbarPreference';
+import { attachTextareaOverlayScrollbar } from './textareaOverlayScrollbar';
+
+import '../assets/overlay-scrollbars-custom.css';
 
 // Loaded only for classic system scrollbars or author-customized scrollbars.
 export function attachCompatibleScrollbar(element: HTMLElement, style: CSSStyleDeclaration, presentation: NativeScrollbarPresentation) {

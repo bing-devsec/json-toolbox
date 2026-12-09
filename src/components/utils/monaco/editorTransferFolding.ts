@@ -5,29 +5,84 @@ const MAX_TRANSFER_REGIONS = 1_000_000;
 type Editor = monaco.editor.IStandaloneCodeEditor;
 type ViewState = monaco.editor.ICodeEditorViewState;
 type FoldRange = { startLineNumber: number; endLineNumber: number; isCollapsed?: boolean; source?: number; checksum?: number };
-type FoldStamp = { version: number; language: string; controller: any; promise: any; folding: any; regions: any };
+interface FoldingRegionsConstructor {
+    new (starts: Uint32Array, ends: Uint32Array, types?: Array<string | undefined>): FoldingRegionsLike;
+    fromFoldRanges: (ranges: FoldRange[]) => FoldingRegionsLike;
+    sanitizeAndMerge: (a: FoldRange[], b: FoldRange[], maxLineCount: number) => FoldRange[];
+}
+export interface FoldingRegionsLike {
+    readonly length: number;
+    readonly constructor: FoldingRegionsConstructor;
+    getStartLineNumber(index: number): number;
+    getEndLineNumber(index: number): number;
+    getType(index: number): string | undefined;
+    hasTypes(): boolean;
+    isCollapsed(index: number): boolean;
+    setCollapsed(index: number, isCollapsed: boolean): void;
+    getSource(index: number): number;
+    setSource(index: number, source: number): void;
+}
+interface FoldingModelLike {
+    readonly textModel?: unknown;
+    readonly regions?: FoldingRegionsLike;
+    updatePost?: (regions: FoldingRegionsLike) => void;
+    _getLinesChecksum?: (startLineNumber: number, endLineNumber: number) => number;
+}
+interface FoldingControllerLike extends monaco.editor.IEditorContribution {
+    readonly foldingModel?: FoldingModelLike | null;
+    readonly hiddenRangeModel?: { readonly _foldingModel?: FoldingModelLike | null };
+    getFoldingModel?: () => Promise<FoldingModelLike | null> | undefined;
+}
+type FoldStamp = {
+    version: number;
+    language: string;
+    controller: FoldingControllerLike | null;
+    promise: unknown;
+    folding: FoldingModelLike;
+    regions: FoldingRegionsLike;
+};
 const currentFolding = new WeakMap<object, FoldStamp>();
 
-const getController = (editor: Editor): any => editor.getContribution(FOLDING_ID);
-const hasRegionsShape = (regions: any): boolean => Boolean(regions && Number.isInteger(regions.length)
-    && regions.length >= 0 && regions.length <= MAX_TRANSFER_REGIONS
-    && ['getStartLineNumber', 'getEndLineNumber', 'getType', 'hasTypes', 'isCollapsed', 'setCollapsed', 'getSource', 'setSource']
-        .every(key => typeof regions[key] === 'function')
-    && typeof regions.constructor?.fromFoldRanges === 'function' && typeof regions.constructor?.sanitizeAndMerge === 'function');
+const getController = (editor: Editor): FoldingControllerLike | null =>
+    editor.getContribution(FOLDING_ID) as FoldingControllerLike | null;
+const hasRegionsShape = (regions: unknown): regions is FoldingRegionsLike => {
+    if (!regions || typeof regions !== 'object') return false;
+    const candidate = regions as Partial<Record<keyof FoldingRegionsLike, unknown>> & {
+        constructor?: Partial<FoldingRegionsConstructor>;
+    };
+    return Boolean(
+        Number.isInteger(candidate.length)
+        && (candidate.length as number) >= 0
+        && (candidate.length as number) <= MAX_TRANSFER_REGIONS
+        && (['getStartLineNumber', 'getEndLineNumber', 'getType', 'hasTypes', 'isCollapsed', 'setCollapsed', 'getSource', 'setSource'] as const)
+            .every(key => typeof candidate[key] === 'function')
+        && typeof candidate.constructor?.fromFoldRanges === 'function'
+        && typeof candidate.constructor?.sanitizeAndMerge === 'function',
+    );
+};
 
 /** Record only folding that was awaited and checked against the current model version.
  * A later native region replacement or text change invalidates this stamp automatically.
  */
-export const rememberCurrentTransferFolding = (editor: Editor, folding: any): void => {
+export const rememberCurrentTransferFolding = (editor: Editor, folding: unknown): void => {
     const model = editor.getModel();
-    if (!model || model.isDisposed() || folding?.textModel !== model || !hasRegionsShape(folding.regions)
-        || getController(editor)?.foldingModel !== folding) return;
+    if (!model || model.isDisposed() || !folding || typeof folding !== 'object') return;
+    const candidate = folding as FoldingModelLike;
     const controller = getController(editor);
-    currentFolding.set(model, { version: model.getVersionId(), language: model.getLanguageId(), controller,
-        promise: controller.getFoldingModel?.(), folding, regions: folding.regions });
+    if (candidate.textModel !== model || !hasRegionsShape(candidate.regions) || controller?.foldingModel !== candidate) {
+        return;
+    }
+    currentFolding.set(model, {
+        version: model.getVersionId(),
+        language: model.getLanguageId(),
+        controller,
+        promise: controller.getFoldingModel?.(),
+        folding: candidate,
+        regions: candidate.regions,
+    });
 };
 
-const cloneRegions = (regions: any): any => {
+const cloneRegions = (regions: FoldingRegionsLike): FoldingRegionsLike => {
     const starts = new Uint32Array(regions.length), ends = new Uint32Array(regions.length);
     const types = regions.hasTypes() ? new Array(regions.length) : undefined;
     for (let i = 0; i < regions.length; i++) {
@@ -49,7 +104,7 @@ export interface TransferFoldingSnapshot {
     readonly lineCount: number;
     readonly language: string;
     readonly ranges: readonly FoldRange[];
-    readonly topology: any | null;
+    readonly topology: FoldingRegionsLike | null;
 }
 
 /** The view state must have just been saved from this editor, before its content changes. */
@@ -63,8 +118,8 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
         || (range.source !== undefined && ![0, 1, 2].includes(range.source))
         || (range.checksum !== undefined && !Number.isFinite(range.checksum)))) return null;
     const stamp = currentFolding.get(model), controller = getController(editor), folding = controller?.foldingModel;
-    let topology = null;
-    if (unchangedText && stamp && stamp.version === model.getVersionId() && stamp.language === model.getLanguageId()
+    let topology: FoldingRegionsLike | null = null;
+    if (unchangedText && stamp && controller && stamp.version === model.getVersionId() && stamp.language === model.getLanguageId()
         && stamp.controller === controller && stamp.promise === controller.getFoldingModel?.() && stamp.folding === folding
         && stamp.regions === folding?.regions && hasRegionsShape(stamp.regions)) {
         try { topology = cloneRegions(stamp.regions); } catch { /* Unsupported runtime stays on the native memento path. */ }
@@ -72,17 +127,17 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
     return { lineCount: state.lineCount, language: model.getLanguageId(), ranges, topology };
 };
 
-const getTargetFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null): any => {
+const getTargetFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null): FoldingModelLike | null => {
     const model = editor.getModel(), controller = getController(editor), folding = controller?.foldingModel;
     return snapshot && model && !model.isDisposed() && model.getLineCount() === snapshot.lineCount
-        && folding?.textModel === model && controller.hiddenRangeModel?._foldingModel === folding && typeof folding.updatePost === 'function'
+        && folding?.textModel === model && controller?.hiddenRangeModel?._foldingModel === folding && typeof folding.updatePost === 'function'
         && typeof folding._getLinesChecksum === 'function' && hasRegionsShape(folding.regions) ? folding : null;
 };
 
-const getRestoredRanges = (snapshot: TransferFoldingSnapshot, folding: any, unchangedText: boolean): FoldRange[] => {
+const getRestoredRanges = (snapshot: TransferFoldingSnapshot, folding: FoldingModelLike, unchangedText: boolean): FoldRange[] => {
     const ranges: FoldRange[] = [];
     for (const range of snapshot.ranges) {
-        const checksum = folding._getLinesChecksum(range.startLineNumber + 1, range.endLineNumber);
+        const checksum = folding._getLinesChecksum?.(range.startLineNumber + 1, range.endLineNumber);
         // A trusted indentation-only transformation preserves logical line numbers. Rebase
         // its endpoint checksum; unchanged text retains Monaco's original validation.
         if (!unchangedText || !range.checksum || range.checksum === checksum) ranges.push({ ...range, checksum });
@@ -98,7 +153,7 @@ export const restoreTransferFolding = (editor: Editor, snapshot: TransferFolding
     viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): boolean => {
     if (!isCurrent()) return false;
     const folding = getTargetFolding(editor, snapshot);
-    if (!folding || !snapshot) return false;
+    if (!folding || !folding.regions || !snapshot || typeof folding.updatePost !== 'function') return false;
     const Regions = folding.regions.constructor;
     const regions = unchangedText && snapshot.topology && snapshot.topology.constructor === Regions
         && editor.getModel()?.getLanguageId() === snapshot.language
@@ -121,7 +176,7 @@ export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: 
     if (!isCurrent()) return;
     const controller = getController(editor);
     const folding = await controller?.getFoldingModel?.();
-    if (!isCurrent() || getController(editor) !== controller || (folding && controller.foldingModel !== folding)) return;
+    if (!isCurrent() || !controller || getController(editor) !== controller || (folding && controller.foldingModel !== folding)) return;
     if (restoreTransferFolding(editor, snapshot, viewState, unchangedText, isCurrent)) return;
     // setValue destroys the old fold decorations. The native update awaited above therefore
     // already discarded those old collapsed ranges; an extra asynchronous unfold is unsafe.

@@ -1,6 +1,8 @@
 import { onBeforeUnmount } from 'vue';
-import { createDiffEditorState } from '../utils/diff/diffEditorState';
+
 import { createDiffDrafts } from '../utils/diff/diffDrafts';
+import { createDiffEditorState } from '../utils/diff/diffEditorState';
+
 import type { UseDiffEditorsOptions, UseDiffEditorsReturn } from './diffEditorRuntime';
 
 export type { UseDiffEditorsOptions, UseDiffEditorsReturn } from './diffEditorRuntime';

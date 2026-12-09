@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+
 import { transform } from 'esbuild';
 
 export async function resolve(specifier, context, nextResolve) {

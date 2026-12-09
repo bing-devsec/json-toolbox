@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { calculateWalkthroughGeometry } from '../src/components/utils/walkthrough/walkthroughGeometry.ts';
 
 const note = { width: 270, height: 110 };

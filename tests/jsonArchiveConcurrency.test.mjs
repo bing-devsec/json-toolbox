@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
 const { outputFiles } = await build({entryPoints:['src/components/composables/useJsonArchives.ts'],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'boundaries',setup(b){
  b.onResolve({filter:/^(vue|@\/utils\/jsonToolMessage)$|\/utils\/(?:storage\/)?(idb|byteUtils|common)$/},args=>({path:args.path,namespace:'mock'}));
- b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`export const ref=v=>({value:v}); export const watch=(s,c,o)=>{watches.push([s,c,o]);}; export const onBeforeUnmount=f=>unmounts.push(f); export const nextTick=f=>Promise.resolve().then(f); export const IDB_STORE_ARCHIVES='archives'; export const idbGet=(...a)=>get(...a); export const idbPut=(...a)=>put(...a); export const showMessageError=e=>errors.push(e); export const formatFileSize=String; export const measureTextWidth=s=>s.length;`,loader:'js'}));
+ b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`export const ref=v=>({value:v}); export const watch=(s,c,o)=>{watches.push([s,c,o]);}; export const onBeforeUnmount=f=>unmounts.push(f); export const nextTick=f=>Promise.resolve().then(f); export const IDB_STORE_ARCHIVES='archives'; export const idbGet=(...a)=>get(...a); export const idbPut=(...a)=>put(...a); export const showMessageError=e=>errors.push(e); export const formatFileSize=String; export const measureTextWidth=s=>s.length; export const getErrorName=e=>e?.name||''; export const getErrorMessage=e=>e?.message||'';`,loader:'js'}));
 }}]});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
 function setup(){const reads=[],writes=[],errors=[],unmounts=[],watches=[];const module={exports:{}};runInNewContext(outputFiles[0].text,{module,exports:module.exports,window:{},document:{body:{style:{}}},errors,unmounts,watches,get:()=>{const d=deferred();reads.push(d);return d.promise},put:()=>{const d=deferred();writes.push(d);return d.promise}});const tabId={value:'one'};const api=module.exports.useJsonArchives({tabId,settingsTxt:{value:{msgArchiveLoadFail:String,msgArchiveSaveFail:String}},inputEditorContainer:{value:null},updateEditorLayouts(){}});return{api,tabId,reads,writes,errors,unmounts,watches};}

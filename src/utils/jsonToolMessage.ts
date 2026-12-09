@@ -1,5 +1,6 @@
 import { ElMessage, type MessageHandler } from 'element-plus';
 import { h } from 'vue';
+
 import './jsonToolMessage.css';
 
 const MESSAGE_CUSTOM_CLASS = 'json-tool-message';

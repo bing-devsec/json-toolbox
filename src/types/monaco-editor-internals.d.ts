@@ -42,14 +42,14 @@ declare module 'monaco-editor/esm/vs/editor/contrib/folding/browser/foldingRange
 
 declare module 'monaco-editor/esm/vs/editor/browser/controller/textAreaState.js' {
     export class TextAreaState {
-        constructor(value: string, selectionStart: number, selectionEnd: number, selection: any, newlineCountBeforeSelection: number | undefined);
+        constructor(value: string, selectionStart: number, selectionEnd: number, selection: unknown, newlineCountBeforeSelection: number | undefined);
         value: string;
         selectionStart: number;
         selectionEnd: number;
-        selection: any;
+        selection: unknown;
         newlineCountBeforeSelection: number | undefined;
     }
     export class PagedScreenReaderStrategy {
-        static fromEditorSelection(model: any, selection: any, linesPerPage: number, trimLongText: boolean): TextAreaState;
+        static fromEditorSelection(model: unknown, selection: unknown, linesPerPage: number, trimLongText: boolean): TextAreaState;
     }
 }

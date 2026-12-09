@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { api, createModel, nativeCount } from './helpers/selectionTextModel.mjs';
-import { vueDeclarations } from './helpers/vueDeclarations.mjs';
+import test from 'node:test';
+
 import { getModelUtf8ByteLength } from '../src/components/utils/monaco/modelUtf8ByteLength.ts';
+
+import { importTsModule } from './helpers/importTsModule.mjs';
+import { api, createModel, nativeCount } from './helpers/selectionTextModel.mjs';
+
+const { updateEditorStatus } = await importTsModule('src/components/workbench/editorStatus.ts');
 
 const { countSelectionMatches: count } = api;
 const boundedCount = (model, text) => api.countLargeOrMultiline(model, text, text.includes('\n'));
@@ -253,21 +257,18 @@ test('clearing selection content releases a short SlicedString parent without re
 
 test('Workbench status retains exact text, all-selection bytes, blank selection and focus behavior', async () => {
     const txt = new Proxy({}, { get: (_, name) => (...args) => `${name}:${args.join(',')}` });
-    const { updateEditorStatus } = await vueDeclarations('src/components/workbench/useWorkbenchEditors.ts', ['updateEditorStatus'], {
-        countSelectionMatches: count, getModelUtf8ByteLength, settingsTxt: { value: txt }, Blob, formatFileSize: value => `${value}bytes`,
-    });
     const model = createModel('a aa\na'), state = { value: '' };
     let selection = new api.Selection(1, 1, 1, 2), focused = true;
     const editor = { getModel: () => model, getSelection: () => selection, hasWidgetFocus: () => focused };
     try {
-        updateEditorStatus(editor, state); assert.equal(state.value, 'statusSelectedCharsWithMatches:1,4');
+        updateEditorStatus(editor, state, txt, { getModelUtf8ByteLength, countSelectionMatches: count, formatFileSize: value => `${value}bytes` }); assert.equal(state.value, 'statusSelectedCharsWithMatches:1,4');
         selection = new api.Selection(1, 2, 1, 3);
-        updateEditorStatus(editor, state); assert.equal(state.value, 'statusSelectedChars:1');
+        updateEditorStatus(editor, state, txt, { getModelUtf8ByteLength, countSelectionMatches: count, formatFileSize: value => `${value}bytes` }); assert.equal(state.value, 'statusSelectedChars:1');
         selection = new api.Selection(1, 1, 2, 2);
-        updateEditorStatus(editor, state); assert.equal(state.value, 'statusSelectedAll:2,6,6bytes');
+        updateEditorStatus(editor, state, txt, { getModelUtf8ByteLength, countSelectionMatches: count, formatFileSize: value => `${value}bytes` }); assert.equal(state.value, 'statusSelectedAll:2,6,6bytes');
         focused = false;
-        updateEditorStatus(editor, state); assert.equal(state.value, 'statusCursor:1,1,2');
+        updateEditorStatus(editor, state, txt, { getModelUtf8ByteLength, countSelectionMatches: count, formatFileSize: value => `${value}bytes` }); assert.equal(state.value, 'statusCursor:1,1,2');
         focused = true; selection = new api.Selection(2, 2, 2, 2);
-        updateEditorStatus(editor, state); assert.equal(state.value, 'statusCursor:2,2,2');
+        updateEditorStatus(editor, state, txt, { getModelUtf8ByteLength, countSelectionMatches: count, formatFileSize: value => `${value}bytes` }); assert.equal(state.value, 'statusCursor:2,2,2');
     } finally { model.dispose(); }
 });

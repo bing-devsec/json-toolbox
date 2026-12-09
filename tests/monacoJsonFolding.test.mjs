@@ -1,11 +1,13 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
 import { build } from 'esbuild';
 import ts from 'typescript';
-import { pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
+
 import { patchMonacoJsonDiagnostics } from '../scripts/vite/monaco-json-diagnostics.mjs';
-import { patchMonacoJsonFolding, monacoJsonFoldingPlugin } from '../scripts/vite/monaco-json-folding.mjs';
+import { monacoJsonFoldingPlugin, patchMonacoJsonFolding } from '../scripts/vite/monaco-json-folding.mjs';
+import { pruneUnusedJsonModeTypes } from '../scripts/vite/monaco-json-mode-types.mjs';
 
 const id = '/node_modules/monaco-editor/esm/vs/language/json/jsonMode.js';
 const original = readFileSync(process.cwd() + id, 'utf8');

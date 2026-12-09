@@ -1,11 +1,20 @@
-import { inject, type ComputedRef, type InjectionKey, type Ref } from 'vue';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import { inject, type ComputedRef, type InjectionKey, type Ref } from 'vue';
+
+import type { ExternalJsonImport } from '../../extension/externalImport';
+import type { InterfaceStyle } from '../../themes/ids';
 import type { UseDiffModeReturn } from '../composables/useDiffMode';
+import type { AffixMode } from '../composables/useEditorContextMenu';
 import type { JsonArchive } from '../composables/useJsonArchives';
+import type { useJsonEngine } from '../composables/useJsonEngine';
 import type { useJsonRepair } from '../composables/useJsonRepair';
-import type { ButtonVisibility } from '../composables/useToolSettings';
+import type { useMonacoLanguageRegistry } from '../composables/useMonacoLanguageRegistry';
+import type { ButtonVisibility, JsonToolThemeMode, SortMethod, SortOrder } from '../composables/useToolSettings';
 import type { EditorContentLanguage } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
+import type { JsonParseResult } from '../utils/jsonEngine';
+import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
+
 import type { useWorkbenchLayoutAndTabs } from './useWorkbenchLayoutAndTabs';
 import type { useWorkbenchShellFeatures } from './useWorkbenchShellFeatures';
 
@@ -19,6 +28,107 @@ export interface WorkbenchRuntimeState {
     isFoldOperationLocked: boolean;
     restoringLocaleDiff: boolean;
     restoringLocaleNormal: boolean;
+}
+
+export interface WorkbenchCoreRefs {
+    props: { locale?: 'zh' | 'en'; externalImport?: ExternalJsonImport | null };
+    runtime: WorkbenchRuntimeState;
+    settingsTxt: ComputedRef<SettingsTxt>;
+    isTabPageClosing: Ref<boolean>;
+    diffMode: UseDiffModeReturn;
+}
+
+export interface WorkbenchSettingsState {
+    themeMode: Ref<JsonToolThemeMode>;
+    interfaceStyle: Ref<InterfaceStyle>;
+    indentSize: Ref<number>;
+    recursiveUnescape: Ref<boolean>;
+    wordWrap: Ref<boolean>;
+    fontSize: Ref<number>;
+    arrayNewLine: Ref<boolean>;
+    repairOnFormat: Ref<boolean>;
+    preserveNumberLiterals: { readonly value: boolean };
+    showMinimap: Ref<boolean>;
+    stickyScroll: Ref<boolean>;
+    enableDiagnostics: Ref<boolean>;
+    preferredStickyScroll: Ref<boolean>;
+    preferredEnableDiagnostics: Ref<boolean>;
+    encodingMode: Ref<boolean>;
+    sortMethod: Ref<SortMethod>;
+    sortOrder: Ref<SortOrder>;
+    buttonVisibility: Ref<ButtonVisibility>;
+    syncScrollEnabled: Ref<boolean>;
+}
+
+export interface WorkbenchDocumentState {
+    outputType: Ref<JsonToolOutputType>;
+    maxLevel: Ref<number>;
+    maxFoldableLevel: Ref<number | null>;
+    selectedLevel: Ref<number>;
+    inputContentLanguage: Ref<EditorContentLanguage>;
+    editorsInitialized: Ref<boolean>;
+    editorRuntimeReady: Ref<boolean>;
+    editorRuntimeError: Ref<boolean>;
+    inputEditorErrors: Ref<monaco.editor.IMarker[]>;
+    currentErrorIndex: Ref<number>;
+    currentInputLineCount: Ref<number>;
+    isInputDragActive: Ref<boolean>;
+    inputDragEnterDepth: Ref<number>;
+    countLinesWithoutSplit: (text: string) => number;
+}
+
+export interface WorkbenchLayoutDomState {
+    leftPanelWidth: Ref<number>;
+    stableLeftPanelWidth: Ref<number>;
+    isInputMaximized: Ref<boolean>;
+    isOutputMaximized: Ref<boolean>;
+    isResizing: Ref<boolean>;
+    mainEditorContainer: Ref<HTMLElement | null>;
+    inputEditorContainer: Ref<HTMLElement | null>;
+    outputEditorContainer: Ref<HTMLElement | null>;
+    editorContainerWidth: Ref<number>;
+    toolBarRef: Ref<HTMLElement | null>;
+    canScrollLeft: Ref<boolean>;
+    canScrollRight: Ref<boolean>;
+}
+
+export interface WorkbenchEngineServices {
+    jsonEngine: ReturnType<typeof useJsonEngine>;
+    preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => JsonParseResult;
+    repair: ReturnType<typeof useJsonRepair>;
+    isMonacoLanguageRegistered: ReturnType<typeof useMonacoLanguageRegistry>['isMonacoLanguageRegistered'];
+    ensureMonacoLanguageRegistered: ReturnType<typeof useMonacoLanguageRegistry>['ensureMonacoLanguageRegistered'];
+    configureJsonLanguageFeatures: ReturnType<typeof useMonacoLanguageRegistry>['configureJsonLanguageFeatures'];
+    loadMonacoLanguageContribution: ReturnType<typeof useMonacoLanguageRegistry>['loadMonacoLanguageContribution'];
+    MAX_FILE_SIZE: number;
+    JSON_PREVIEW_TOKENIZATION_MAX_LINES: number;
+    JSON_PREVIEW_TOKENIZATION_MAX_CHARS: number;
+    JSON_FOLDING_MAXIMUM_REGIONS: number;
+    LARGE_EDITOR_LINE_THRESHOLD: number;
+    LARGE_EDITOR_CHAR_THRESHOLD: number;
+}
+
+export interface WorkbenchDialogsState {
+    dataMaskingDialogVisible: Ref<boolean>;
+    affixDialogVisible: Ref<boolean>;
+    affixPrefixMode: Ref<AffixMode>;
+    affixSuffixMode: Ref<AffixMode>;
+    affixPrefixValue: Ref<string>;
+    affixSuffixValue: Ref<string>;
+    archiveNameDialogVisible: Ref<boolean>;
+    archiveNameDialogTitle: Ref<string>;
+    archiveNameDialogInputValue: Ref<string>;
+    archiveNameDialogPlaceholder: Ref<string>;
+    archiveNameDialogExcludeId: Ref<string | undefined>;
+    archiveNameDialogCallback: Ref<((name: string) => Promise<void> | void) | null>;
+}
+
+export interface WorkbenchArchiveBridge {
+    archives: Ref<JsonArchive[]>;
+    activeArchiveId: Ref<string | null>;
+    dragEnabledArchiveId: Ref<string | null>;
+    saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
+    getArchivesTotalSizeInfo: () => string;
 }
 
 export interface WorkbenchContext {

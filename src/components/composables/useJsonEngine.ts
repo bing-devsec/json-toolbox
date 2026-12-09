@@ -1,12 +1,4 @@
-import {
-    compressJsonInput,
-    formatJsonInput,
-    parseJsonInput,
-    stringifyJsonValue,
-    type JsonFormatResult,
-    type JsonFormatterOptions,
-    type JsonParseResult,
-} from '../utils/jsonEngine';
+import { compressJsonInput, formatJsonInput, parseJsonInput, stringifyJsonValue, type JsonFormatResult, type JsonFormatterOptions, type JsonParseResult } from '../utils/jsonEngine';
 
 interface ReadonlyValueRef<T> {
     readonly value: T;
@@ -41,7 +33,7 @@ export const useJsonEngine = (ctx: UseJsonEngineCtx) => {
     const compressInput = (input: string, options?: JsonEngineRuntimeOptions): JsonFormatResult => compressJsonInput(input, resolveOptions(options));
 
     const stringify = (
-        data: any,
+        data: unknown,
         escapeMap: Map<string, string> = new Map<string, string>(),
         options?: JsonEngineRuntimeOptions,
         compressed: boolean = false,

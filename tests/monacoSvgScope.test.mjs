@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertMonacoSvgScope, assertMonacoSvgBundleScope, readMonacoSvgScope } from '../scripts/vite/monaco-svg-scope.mjs';
+
+import { assertMonacoSvgBundleScope, assertMonacoSvgScope, readMonacoSvgScope } from '../scripts/vite/monaco-svg-scope.mjs';
 
 test('current import closure, transformed native Diff boundary and reviewed dynamic-label sources match', async () => {
     await assertMonacoSvgScope();

@@ -1,5 +1,5 @@
-import type { ExternalJsonImport } from './externalImport';
 import type { CapturedImport, ReadImportOptions } from './captureClient';
+import type { ExternalJsonImport } from './externalImport';
 
 export type ImportFormatWarning = 'FORMAT_FAILED' | 'FORMAT_TOO_LARGE';
 

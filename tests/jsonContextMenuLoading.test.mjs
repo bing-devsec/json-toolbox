@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 import ts from 'typescript';
+
 const bundle = await build({
     stdin: { contents: `export { useEditorContextMenu } from './src/components/composables/useEditorContextMenu';`, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, write: false, platform: 'node', format: 'cjs',
@@ -165,8 +167,11 @@ test('reentry cancels the old open prompt and old finally cannot detach cancella
 
 // Execute the workbench's actual extraction/formatting functions, not copies of
 // their algorithms. This checks the menu against the same lossless JSON engine.
-const workbenchSource = await readFile('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
-const ast = ts.createSourceFile('workbench.ts', workbenchSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+const script = [
+    await readFile('src/components/workbench/useWorkbenchEditors.ts', 'utf8'),
+    await readFile('src/components/workbench/editorTextTransforms.ts', 'utf8'),
+].join('\n');
+const ast = ts.createSourceFile('workbench.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 const expressions = new Map();
 const findExpressions = node => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer

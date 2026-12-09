@@ -14,7 +14,7 @@ export const parseJsonInput = (input: string, options: JsonFormatterOptions): Js
 };
 
 export const stringifyJsonValue = (
-    data: any,
+    data: unknown,
     escapeMap: Map<string, string>,
     options: JsonFormatterOptions,
     compressed: boolean = false,

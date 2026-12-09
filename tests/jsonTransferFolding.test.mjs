@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
 import { build, transform } from 'esbuild';
-import { patchMonacoFoldingRanges, monacoLargeFoldingPlugin } from '../scripts/vite/monaco-large-folding.mjs';
+
+import { monacoLargeFoldingPlugin, patchMonacoFoldingRanges } from '../scripts/vite/monaco-large-folding.mjs';
 import { assertMonacoTransferFoldingSource, verifyMonacoTransferFoldingContract } from '../scripts/vite/monaco-transfer-folding-contract.mjs';
+import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
+import { getErrorMessage } from '../src/components/utils/common.ts';
 import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
 import { reformatJsonIndentation } from '../src/components/utils/monaco/indentUtils.ts';
 
@@ -250,7 +254,7 @@ test('malformed source mementos cannot cross the snapshot trust boundary', () =>
 });
 
 const workbench = readFileSync('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
-const handlerCode = (await transform(workbench.slice(workbench.indexOf('let transferRequestSequence ='), workbench.indexOf('// End transferToInput', workbench.indexOf('let transferRequestSequence ='))), { loader: 'ts', format: 'cjs' })).code;
+const handlerCode = (await transform(workbench.slice(workbench.indexOf('const transferRequestGuard ='), workbench.indexOf('// End transferToInput', workbench.indexOf('const transferRequestGuard ='))), { loader: 'ts', format: 'cjs' })).code;
 function handlerFixture() {
     const ticks = [], unmount = [], messages = [], pending = deferred();
     const editor = (value = '{}') => {
@@ -262,7 +266,7 @@ function handlerFixture() {
     };
     const ctx = { inputEditor: editor(), outputEditor: editor(text), inputContentLanguage: { value: 'json' }, outputType: { value: 'json' }, indentSize: { value: 2 },
         isTabPageClosing: { value: false }, normalEditorsDisposed: false, diffMode: { isDiffMode: { value: false } }, comparisonMode: { value: false },
-        captureEditorSnapshot, reformatJsonIndentation, ...api, detectInputLanguage: () => 'yaml',
+        captureEditorSnapshot, createLatestOperationGuard, reformatJsonIndentation, ...api, getErrorMessage, detectInputLanguage: () => 'yaml',
         nextTick: fn => ticks.push(fn), onBeforeUnmount: fn => unmount.push(fn),
         syncEditorDisplayOptions() {}, refreshEditorStatus() {}, inputEditorStatus: {}, clearOutputFoldingInfo() {},
         settingsTxt: { value: { msgTransferOutputEmpty: 'empty', msgTransferSuccess: 'success', msgTransferFail: message => message } },

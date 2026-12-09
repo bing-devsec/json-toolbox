@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+
 import { build } from 'esbuild';
 
 async function bundle(path) {

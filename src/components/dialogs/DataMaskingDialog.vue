@@ -159,7 +159,7 @@
                                                     :debounce="100"
                                                     :fit-input-width="true"
                                                     popper-class="field-path-autocomplete"
-                                                    @select="(item: Record<string, any>) => handleFieldPathSelect(item, pathIndex)"
+                                                    @select="(item: Record<string, unknown>) => handleFieldPathSelect(item, pathIndex)"
                                                     @input="(value: string | number) => handleFieldPathInput(String(value), pathIndex)"
                                                     @keyup.enter="(event: KeyboardEvent) => handleFieldPathEnter(event, pathIndex)">
                                                     <template #default="{ item }">
@@ -309,7 +309,10 @@
 </template>
 
 <script setup lang="ts">
+import { Delete, DocumentAdd, FolderOpened, Plus, QuestionFilled, Rank, RefreshLeft } from '@element-plus/icons-vue';
 import { ElAlert, ElAutocomplete, ElButton, ElDialog, ElIcon, ElInput, ElInputNumber, ElMessageBox, ElOption, ElSelect } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import 'element-plus/es/components/alert/style/css';
 import 'element-plus/es/components/autocomplete/style/css';
 import 'element-plus/es/components/button/style/css';
@@ -321,43 +324,20 @@ import 'element-plus/es/components/message-box/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { Plus, Delete, DocumentAdd, FolderOpened, QuestionFilled, Rank, RefreshLeft } from '@element-plus/icons-vue';
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
+
+import { getErrorMessage } from '../utils/common';
 import { getMaskTxt, type MaskTxt } from '../utils/i18n/dataMasking';
-import {
-    compareRuleContent,
-    MaskingInvalidJsonError,
-    reorderFieldPaths,
-    validateMaskingRule,
-    type FieldPathConfig,
-    type MaskingRule,
-    type RuleValidationError,
-    type SavedRule,
-} from '../utils/masking/maskingEngine';
+import { compareRuleContent, MaskingInvalidJsonError, validateMaskingRule, type FieldPathConfig, type MaskingRule, type SavedRule } from '../utils/masking/maskingEngine';
 import { startMaskingTask, type MaskingTask } from '../utils/masking/maskingWorkerClient';
-import {
-    parseJsonForAutocomplete,
-    resolvePathSuggestions,
-    type PathSuggestion,
-} from '../utils/masking/pathAutocomplete';
-import {
-    clearLastMaskingRule,
-    cloneRuleWithIds,
-    createBlankFieldPath,
-    createBlankMaskingRule,
-    isBlankMaskingRule,
-    loadLastMaskingRule,
-    loadSavedRules,
-    MAX_FIELD_PATHS,
-    MAX_SAVED_RULES,
-    saveLastMaskingRule,
-    saveSavedRules,
-    stripRuleRuntimeFields,
-} from '../utils/masking/ruleStorage';
-import DialogCloseButton from './DialogCloseButton.vue';
+import { clearLastMaskingRule, cloneRuleWithIds, createBlankFieldPath, createBlankMaskingRule, isBlankMaskingRule, loadLastMaskingRule, loadSavedRules, MAX_FIELD_PATHS, MAX_SAVED_RULES, saveLastMaskingRule, saveSavedRules, stripRuleRuntimeFields } from '../utils/masking/ruleStorage';
+
 import DataMaskingManageRulesDialog from './DataMaskingManageRulesDialog.vue';
 import DataMaskingPathHelpDialog from './DataMaskingPathHelpDialog.vue';
+import DialogCloseButton from './DialogCloseButton.vue';
+import { extractPromptInputValue, formatRuleSaveTime, resolveMaskingValidationErrorMessage } from './dataMaskingDialogHelpers';
+import { useMaskingFieldPathAutocomplete } from './useMaskingFieldPathAutocomplete';
+import { useMaskingRuleDrag } from './useMaskingRuleDrag';
 
 interface Props {
     modelValue: boolean;
@@ -382,45 +362,36 @@ const dialogVisible = computed({
 const suppressDirtyTracking = ref(false);
 const currentRule = ref<MaskingRule>(loadLastMaskingRule());
 const applying = ref(false);
-const fieldPathAutocompleteRef = ref<any>(null);
 const pathHelpDialogVisible = ref(false);
 const savedRulesList = ref<SavedRule[]>([]);
 const manageRulesDialogVisible = ref(false);
 
-const fieldPathBeforeSelect = ref<Map<number, string>>(new Map());
-const fieldPathLastDotValue = ref<Map<number, string>>(new Map());
-const isHandlingSelect = ref<Map<number, boolean>>(new Map());
-
-const dragReadyIndex = ref<number | null>(null);
-const draggingIndex = ref<number | null>(null);
-const dropIndicatorIndex = ref<number | null>(null);
-
 let activeMaskingTask: MaskingTask | null = null;
-let cachedSuggestionSource: string | null = null;
-let cachedSuggestionTree: unknown = undefined;
 
-const clearFieldPathInputCaches = () => {
-    fieldPathBeforeSelect.value.clear();
-    fieldPathLastDotValue.value.clear();
-    isHandlingSelect.value.clear();
-};
+const {
+    fieldPathAutocompleteRef,
+    clearFieldPathInputCaches,
+    queryFieldPaths,
+    handleFieldPathInput,
+    handleFieldPathSelect,
+    handleFieldPathEnter,
+} = useMaskingFieldPathAutocomplete(() => props.jsonData, currentRule);
 
-const clearDragReady = () => {
-    dragReadyIndex.value = null;
-};
-
-const clearDragReadyListeners = () => {
-    if (typeof window === 'undefined') return;
-    window.removeEventListener('pointerup', clearDragReady);
-    window.removeEventListener('mouseup', clearDragReady);
-};
-
-const clearDragState = () => {
-    draggingIndex.value = null;
-    dropIndicatorIndex.value = null;
-    dragReadyIndex.value = null;
-    clearDragReadyListeners();
-};
+const {
+    dragReadyIndex,
+    draggingIndex,
+    dropIndicatorIndex,
+    clearDragReadyListeners,
+    clearDragState,
+    onDragHandlePressStart,
+    onFieldPathDragStart,
+    onFieldPathDragOver,
+    onFieldPathsContainerDragOver,
+    onFieldPathDrop,
+    onFieldPathsContainerDrop,
+    onFieldPathDragEnd,
+    onDragHandleKeydown,
+} = useMaskingRuleDrag(currentRule, clearFieldPathInputCaches);
 
 const openPathHelpDialog = () => {
     pathHelpDialogVisible.value = true;
@@ -454,14 +425,6 @@ watch(
     { deep: true, flush: 'sync' },
 );
 
-watch(
-    () => props.jsonData,
-    () => {
-        cachedSuggestionSource = null;
-        cachedSuggestionTree = undefined;
-    },
-);
-
 const isCurrentRuleBlank = computed(() => isBlankMaskingRule(currentRule.value));
 
 const hasUnsavedRule = computed(
@@ -484,30 +447,6 @@ const canSaveNewRule = computed(() => {
     return true;
 });
 
-const getValidationErrorMessage = (error: RuleValidationError): string => {
-    const num = (error.pathIndex ?? 0) + 1;
-    switch (error.code) {
-        case 'ruleNameEmpty':
-            return maskTxt.value.msgRuleNameEmpty;
-        case 'ruleNameTooLong':
-            return maskTxt.value.msgRuleNameTooLong;
-        case 'fieldPathRequired':
-            return maskTxt.value.msgFieldPathRequired;
-        case 'fieldPathEmpty':
-            return maskTxt.value.msgFieldPathEmpty(num);
-        case 'fieldPathTooLong':
-            return maskTxt.value.msgFieldPathTooLong(num);
-        case 'fieldPathInvalidArrayIndex':
-            return maskTxt.value.msgFieldPathInvalidArrayIndex(num);
-        case 'fixedValueTooLong':
-            return maskTxt.value.msgFixedValueTooLong(num);
-        case 'prefixRange':
-            return maskTxt.value.msgPrefixRange(num);
-        case 'suffixRange':
-            return maskTxt.value.msgSuffixRange(num);
-    }
-};
-
 const markRuleAsSaved = (ruleName: string) => {
     suppressDirtyTracking.value = true;
     currentRule.value.isSaved = true;
@@ -525,13 +464,6 @@ const resetCurrentRule = () => {
     suppressDirtyTracking.value = false;
 };
 
-const formatSaveTime = (): string => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(
-        now.getHours(),
-    ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-};
-
 const saveCurrentRule = async () => {
     if (!currentRule.value.fieldPaths.some((fieldPath) => fieldPath.fieldPath.trim())) {
         showMessageWarning(maskTxt.value.msgFieldPathRequired);
@@ -541,7 +473,7 @@ const saveCurrentRule = async () => {
     let ruleName = currentRule.value.name?.trim() || '';
     if (!ruleName) {
         try {
-            const { value: inputName }: any = await ElMessageBox.prompt('', maskTxt.value.promptRuleNameTitle, {
+            const promptResult: unknown = await ElMessageBox.prompt('', maskTxt.value.promptRuleNameTitle, {
                 confirmButtonText: maskTxt.value.btnConfirm,
                 cancelButtonText: maskTxt.value.btnCancel,
                 inputPlaceholder: maskTxt.value.promptRuleNameMessage,
@@ -555,6 +487,7 @@ const saveCurrentRule = async () => {
                     return true;
                 },
             });
+            const inputName = extractPromptInputValue(promptResult);
             if (inputName && inputName.trim()) {
                 ruleName = inputName.trim();
                 currentRule.value.name = ruleName;
@@ -568,7 +501,7 @@ const saveCurrentRule = async () => {
 
     const validation = validateMaskingRule(currentRule.value, { requireName: true });
     if (!validation.valid) {
-        showMessageError(getValidationErrorMessage(validation.error) || maskTxt.value.msgRuleValidateFail);
+        showMessageError(resolveMaskingValidationErrorMessage(validation.error, maskTxt.value) || maskTxt.value.msgRuleValidateFail);
         return;
     }
 
@@ -597,7 +530,7 @@ const saveCurrentRule = async () => {
 
             savedRulesList.value[existingSameNameIndex] = {
                 ...newRuleContent,
-                saveTime: formatSaveTime(),
+                saveTime: formatRuleSaveTime(),
             };
             persistSavedRulesList();
             showMessageSuccess(maskTxt.value.msgRuleOverwriteSaved(ruleName));
@@ -618,7 +551,7 @@ const saveCurrentRule = async () => {
             savedRulesList.value.splice(existingSameContentIndex, 1);
             savedRulesList.value.push({
                 ...newRuleContent,
-                saveTime: formatSaveTime(),
+                saveTime: formatRuleSaveTime(),
             });
             persistSavedRulesList();
             showMessageSuccess(maskTxt.value.msgRuleSavedOldDeleted(ruleName, existingSameContentRule.name));
@@ -636,7 +569,7 @@ const saveCurrentRule = async () => {
 
     savedRulesList.value.push({
         ...newRuleContent,
-        saveTime: formatSaveTime(),
+        saveTime: formatRuleSaveTime(),
     });
     persistSavedRulesList();
     showMessageSuccess(maskTxt.value.msgRuleSaved(ruleName));
@@ -710,105 +643,6 @@ const removeFieldPath = (pathIndex: number) => {
     }
 };
 
-const onDragHandlePressStart = (index: number) => {
-    if (currentRule.value.fieldPaths.length <= 1) return;
-    dragReadyIndex.value = index;
-    if (typeof window !== 'undefined') {
-        clearDragReadyListeners();
-        window.addEventListener('pointerup', clearDragReady, { once: true });
-        window.addEventListener('mouseup', clearDragReady, { once: true });
-    }
-};
-
-const onFieldPathDragStart = (index: number, event: DragEvent) => {
-    if (currentRule.value.fieldPaths.length <= 1 || dragReadyIndex.value !== index) {
-        event.preventDefault();
-        return;
-    }
-    draggingIndex.value = index;
-    dropIndicatorIndex.value = index;
-    if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(index));
-    }
-};
-
-const onFieldPathDragOver = (index: number, event: DragEvent) => {
-    if (draggingIndex.value === null) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = 'move';
-    }
-    const target = event.currentTarget as HTMLElement | null;
-    if (!target) {
-        dropIndicatorIndex.value = index;
-        return;
-    }
-    const rect = target.getBoundingClientRect();
-    dropIndicatorIndex.value = event.clientY < rect.top + rect.height / 2 ? index : index + 1;
-};
-
-const onFieldPathsContainerDragOver = (event: DragEvent) => {
-    if (draggingIndex.value === null) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = 'move';
-    }
-    if (dropIndicatorIndex.value === null) {
-        dropIndicatorIndex.value = currentRule.value.fieldPaths.length;
-    }
-};
-
-const commitFieldPathReorder = (fromIndex: number, targetInsertIndex: number) => {
-    const nextPaths = reorderFieldPaths(currentRule.value.fieldPaths, fromIndex, targetInsertIndex);
-    const changed = nextPaths.some((item, idx) => item !== currentRule.value.fieldPaths[idx]);
-    if (!changed) return;
-
-    currentRule.value.fieldPaths = nextPaths;
-    clearFieldPathInputCaches();
-};
-
-const onFieldPathDrop = (index: number, event: DragEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const fromIndex = draggingIndex.value;
-    const targetInsertIndex = dropIndicatorIndex.value ?? index;
-    clearDragState();
-    if (fromIndex === null) return;
-    commitFieldPathReorder(fromIndex, targetInsertIndex);
-};
-
-const onFieldPathsContainerDrop = (event: DragEvent) => {
-    event.preventDefault();
-    const fromIndex = draggingIndex.value;
-    const targetInsertIndex = dropIndicatorIndex.value ?? currentRule.value.fieldPaths.length;
-    clearDragState();
-    if (fromIndex === null) return;
-    commitFieldPathReorder(fromIndex, targetInsertIndex);
-};
-
-const onFieldPathDragEnd = () => {
-    clearDragState();
-};
-
-const onDragHandleKeydown = (index: number, event: KeyboardEvent) => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    if (currentRule.value.fieldPaths.length <= 1) return;
-
-    event.preventDefault();
-    const nextIndex = event.key === 'ArrowUp' ? Math.max(0, index - 1) : Math.min(currentRule.value.fieldPaths.length - 1, index + 1);
-    if (nextIndex === index) return;
-
-    const targetInsertIndex = event.key === 'ArrowUp' ? nextIndex : nextIndex + 1;
-    commitFieldPathReorder(index, targetInsertIndex);
-
-    nextTick(() => {
-        if (typeof document !== 'undefined') {
-            document.querySelector<HTMLButtonElement>(`.field-path-drag-handle[data-drag-handle-index="${nextIndex}"]`)?.focus();
-        }
-    });
-};
-
 const handleStrategyChange = (fieldPathConfig: FieldPathConfig, _pathIndex: number) => {
     if (fieldPathConfig.strategy === 'partial') {
         if (fieldPathConfig.prefixLength === undefined) fieldPathConfig.prefixLength = 3;
@@ -816,341 +650,6 @@ const handleStrategyChange = (fieldPathConfig: FieldPathConfig, _pathIndex: numb
         if (!fieldPathConfig.maskChar) fieldPathConfig.maskChar = '*';
     } else if (fieldPathConfig.strategy === 'fixed' && !fieldPathConfig.fixedValue) {
         fieldPathConfig.fixedValue = maskTxt.value.defaultMaskedValue;
-    }
-};
-
-const getSuggestionTree = (): unknown => {
-    if (!props.jsonData || !props.jsonData.trim()) {
-        cachedSuggestionSource = '';
-        cachedSuggestionTree = undefined;
-        return undefined;
-    }
-    if (cachedSuggestionSource !== props.jsonData) {
-        cachedSuggestionSource = props.jsonData;
-        cachedSuggestionTree = parseJsonForAutocomplete(props.jsonData);
-    }
-    return cachedSuggestionTree;
-};
-
-const queryFieldPaths = (queryString: string, cb: (suggestions: PathSuggestion[]) => void) => {
-    if (!props.jsonData || !props.jsonData.trim()) {
-        cb([]);
-        return;
-    }
-    try {
-        cb(resolvePathSuggestions(getSuggestionTree(), queryString));
-    } catch {
-        cb([]);
-    }
-};
-
-const handleFieldPathInput = (value: string, pathIndex?: number) => {
-    if (pathIndex !== undefined && isHandlingSelect.value.get(pathIndex)) {
-        return;
-    }
-
-    if (pathIndex !== undefined) {
-        if (!value || !value.trim()) {
-            fieldPathBeforeSelect.value.delete(pathIndex);
-            fieldPathLastDotValue.value.delete(pathIndex);
-            return;
-        }
-
-        const previousValue = fieldPathBeforeSelect.value.get(pathIndex);
-        if (!value.includes('|')) {
-            const prevHasOr = previousValue && previousValue.includes('|');
-            const prevHasPathPrefix =
-                previousValue && (previousValue.includes('.') || previousValue.includes(']') || previousValue.includes('|'));
-            const valueIsBareKey = value && !value.includes('.') && !value.includes('|');
-
-            if (prevHasOr && !previousValue.startsWith(value)) {
-                return;
-            }
-
-            if (!prevHasOr) {
-                const prevEndsWithPathSeparator =
-                    previousValue && (previousValue.endsWith('.') || previousValue.endsWith(']') || /\|\s*$/.test(previousValue));
-
-                if (previousValue && !value.startsWith(previousValue) && !prevEndsWithPathSeparator) {
-                    if (prevHasPathPrefix && valueIsBareKey) {
-                        return;
-                    }
-                    fieldPathBeforeSelect.value.delete(pathIndex);
-                }
-            }
-        }
-
-        if (value.includes('|')) {
-            const orMatches = value.match(/\s*\|\s*/g) || [];
-            const orCount = orMatches.length;
-            const endsWithOr = /\s*\|\s*$/.test(value);
-
-            if ((orCount >= 4 && !endsWithOr) || orCount > 4) {
-                if (previousValue) {
-                    nextTick(() => {
-                        const fieldPathConfig = currentRule.value.fieldPaths[pathIndex];
-                        if (fieldPathConfig && fieldPathConfig.fieldPath !== previousValue) {
-                            fieldPathConfig.fieldPath = previousValue;
-                        }
-                    });
-                }
-                return;
-            }
-        }
-
-        if (previousValue && (previousValue.endsWith('.') || previousValue.endsWith(']') || /\|\s*$/.test(previousValue))) {
-            let isManualDeletion = false;
-            if (previousValue.endsWith('.')) {
-                isManualDeletion = value === previousValue.slice(0, -1);
-            } else if (previousValue.endsWith(']')) {
-                isManualDeletion = value === previousValue.slice(0, -1) || value === previousValue.replace(/\*?\]$/, '');
-            } else if (/\|\s*$/.test(previousValue)) {
-                const trimmedPrevious = previousValue.replace(/\s*\|\s*$/, '');
-                isManualDeletion = value === trimmedPrevious;
-            }
-
-            if (isManualDeletion) {
-                fieldPathBeforeSelect.value.set(pathIndex, value);
-                return;
-            }
-
-            if (value !== previousValue && !value.startsWith(previousValue) && !/\|\s*$/.test(value)) {
-                let keptSeparator = false;
-                if (previousValue.endsWith('.') && value.endsWith('.')) keptSeparator = true;
-                if (previousValue.endsWith(']') && value.endsWith(']')) keptSeparator = true;
-                if (/\|\s*$/.test(previousValue) && /\|\s*$/.test(value)) keptSeparator = true;
-
-                if (!keptSeparator) {
-                    return;
-                }
-            }
-        }
-
-        fieldPathBeforeSelect.value.set(pathIndex, value);
-        if (value.endsWith('.')) {
-            fieldPathLastDotValue.value.set(pathIndex, value);
-        }
-    }
-
-    if (value && value.endsWith('.')) {
-        nextTick(() => {
-            queryFieldPaths(value, (suggestions: PathSuggestion[]) => {
-                if (fieldPathAutocompleteRef.value) {
-                    const refs = Array.isArray(fieldPathAutocompleteRef.value)
-                        ? fieldPathAutocompleteRef.value
-                        : [fieldPathAutocompleteRef.value];
-
-                    refs.forEach((autocompleteInstance: any) => {
-                        if (autocompleteInstance) {
-                            const inputEl: HTMLInputElement | null = autocompleteInstance.$el?.querySelector
-                                ? autocompleteInstance.$el.querySelector('input')
-                                : null;
-
-                            if (inputEl && inputEl.value === value) {
-                                if (autocompleteInstance.suggestions !== undefined) {
-                                    autocompleteInstance.suggestions = suggestions;
-                                    autocompleteInstance.activated = true;
-                                    autocompleteInstance.loading = false;
-                                }
-                                inputEl.focus();
-                            }
-                        }
-                    });
-                }
-            });
-        });
-    }
-
-    if (value && /\s*\|\s*$/.test(value)) {
-        nextTick(() => {
-            queryFieldPaths(value, (suggestions: PathSuggestion[]) => {
-                if (fieldPathAutocompleteRef.value && pathIndex !== undefined) {
-                    const refs = Array.isArray(fieldPathAutocompleteRef.value)
-                        ? fieldPathAutocompleteRef.value
-                        : [fieldPathAutocompleteRef.value];
-
-                    const targetInstance = refs[pathIndex];
-                    if (targetInstance) {
-                        const inputEl: HTMLInputElement | null = targetInstance.$el?.querySelector
-                            ? targetInstance.$el.querySelector('input')
-                            : null;
-
-                        if (inputEl && inputEl.value === value) {
-                            if (targetInstance.suggestions !== undefined) {
-                                targetInstance.suggestions = suggestions;
-                                targetInstance.activated = true;
-                                targetInstance.loading = false;
-                            }
-                            inputEl.focus();
-                        }
-                    }
-                }
-            });
-        });
-    }
-};
-
-const handleFieldPathSelect = (item: Record<string, any>, pathIndex?: number) => {
-    if (!item || !item.value) {
-        return;
-    }
-
-    if (pathIndex === undefined || pathIndex < 0 || pathIndex >= currentRule.value.fieldPaths.length) {
-        return;
-    }
-
-    isHandlingSelect.value.set(pathIndex, true);
-
-    const fieldPathConfig = currentRule.value.fieldPaths[pathIndex];
-    const savedValue = fieldPathBeforeSelect.value.get(pathIndex);
-    const currentValue = fieldPathConfig.fieldPath || '';
-
-    let beforeSelectValue = savedValue ? savedValue : !currentValue || !currentValue.trim() ? '' : currentValue;
-    if (item.value.startsWith('[') && beforeSelectValue === item.value) {
-        const dotValue = fieldPathLastDotValue.value.get(pathIndex);
-        if (dotValue && dotValue.endsWith('.') && dotValue.slice(0, -1) === item.value) {
-            beforeSelectValue = dotValue;
-        }
-    }
-
-    let pathBeforeOr = '';
-    let pathAfterOr = '';
-    let orOperator = '';
-
-    if (beforeSelectValue.includes('|')) {
-        const lastOrMatch = beforeSelectValue.match(/(.+?)(\s*\|\s*)$/);
-
-        if (lastOrMatch) {
-            pathBeforeOr = lastOrMatch[1];
-            orOperator = lastOrMatch[2];
-            pathAfterOr = '';
-        } else {
-            const orOperatorRegex = /(\s*\|\s*)/g;
-            let lastOrIndex = -1;
-            let lastOrMatchResult: RegExpMatchArray | null = null;
-            let match: RegExpMatchArray | null;
-
-            while ((match = orOperatorRegex.exec(beforeSelectValue)) !== null) {
-                if (match.index !== undefined) {
-                    lastOrIndex = match.index;
-                    lastOrMatchResult = match;
-                }
-            }
-
-            if (lastOrIndex !== -1 && lastOrMatchResult) {
-                pathBeforeOr = beforeSelectValue.substring(0, lastOrIndex);
-                orOperator = lastOrMatchResult[1];
-                pathAfterOr = beforeSelectValue.substring(lastOrIndex + lastOrMatchResult[1].length);
-            } else {
-                pathAfterOr = beforeSelectValue;
-            }
-        }
-    } else {
-        pathAfterOr = beforeSelectValue;
-    }
-
-    if (pathBeforeOr) {
-        const orCount = (pathBeforeOr.match(/\s*\|\s*/g) || []).length;
-        if (orCount >= 4) {
-            isHandlingSelect.value.delete(pathIndex);
-            return;
-        }
-    }
-
-    let newPathAfterOr: string;
-
-    if (pathAfterOr === item.value) {
-        newPathAfterOr = item.value;
-    } else if (pathAfterOr.endsWith('.')) {
-        newPathAfterOr = item.value.startsWith('[') ? pathAfterOr.slice(0, -1) + item.value : pathAfterOr + item.value;
-    } else if (pathAfterOr.endsWith(']')) {
-        newPathAfterOr = item.value.startsWith('[') ? pathAfterOr + item.value : pathAfterOr + '.' + item.value;
-    } else if (pathAfterOr.startsWith(item.value)) {
-        newPathAfterOr = pathAfterOr;
-    } else if (item.value.startsWith(pathAfterOr)) {
-        newPathAfterOr = item.value;
-    } else {
-        const lastDotIndex = pathAfterOr.lastIndexOf('.');
-        const lastBracketIndex = pathAfterOr.lastIndexOf(']');
-        const pathEndIndex = Math.max(lastDotIndex, lastBracketIndex);
-
-        if (pathEndIndex !== -1) {
-            const completedPath = pathAfterOr.substring(0, pathEndIndex + 1);
-            if (pathAfterOr[pathEndIndex] === ']' && !item.value.startsWith('[')) {
-                newPathAfterOr = completedPath + '.' + item.value;
-            } else {
-                newPathAfterOr = completedPath + item.value;
-            }
-        } else {
-            newPathAfterOr = item.value;
-        }
-    }
-
-    const newPath = pathBeforeOr ? `${pathBeforeOr}${orOperator}${newPathAfterOr}` : newPathAfterOr;
-    fieldPathConfig.fieldPath = newPath;
-
-    nextTick(() => {
-        if (fieldPathConfig.fieldPath !== newPath) {
-            fieldPathConfig.fieldPath = newPath;
-        }
-        isHandlingSelect.value.delete(pathIndex);
-    });
-
-    fieldPathBeforeSelect.value.delete(pathIndex);
-};
-
-const handleFieldPathEnter = (event: KeyboardEvent, pathIndex?: number) => {
-    if (pathIndex === undefined || pathIndex < 0 || pathIndex >= currentRule.value.fieldPaths.length) {
-        return;
-    }
-
-    if (!fieldPathAutocompleteRef.value) {
-        return;
-    }
-
-    const refs = Array.isArray(fieldPathAutocompleteRef.value)
-        ? fieldPathAutocompleteRef.value
-        : [fieldPathAutocompleteRef.value];
-
-    const autocompleteInstance = refs[pathIndex];
-    if (!autocompleteInstance) {
-        return;
-    }
-
-    const suggestions = autocompleteInstance.suggestions || [];
-    const highlightedIndex = autocompleteInstance.highlightedIndex !== undefined ? autocompleteInstance.highlightedIndex : -1;
-
-    if (suggestions.length > 0 && autocompleteInstance.activated) {
-        const selectedItem: Record<string, any> | null =
-            highlightedIndex >= 0 && highlightedIndex < suggestions.length
-                ? suggestions[highlightedIndex]
-                : suggestions[0] ?? null;
-
-        if (selectedItem) {
-            event.preventDefault();
-            event.stopPropagation();
-
-            isHandlingSelect.value.set(pathIndex, true);
-
-            const savedValue = fieldPathBeforeSelect.value.get(pathIndex);
-            if (!savedValue) {
-                const inputEl: HTMLInputElement | null = autocompleteInstance.$el?.querySelector
-                    ? autocompleteInstance.$el.querySelector('input')
-                    : null;
-
-                const currentInputValue = inputEl ? inputEl.value || '' : currentRule.value.fieldPaths[pathIndex]?.fieldPath || '';
-
-                if (currentInputValue) {
-                    fieldPathBeforeSelect.value.set(pathIndex, currentInputValue);
-                    if (currentInputValue.endsWith('.')) {
-                        fieldPathLastDotValue.value.set(pathIndex, currentInputValue);
-                    }
-                }
-            }
-
-            handleFieldPathSelect(selectedItem, pathIndex);
-            autocompleteInstance.activated = false;
-        }
     }
 };
 
@@ -1169,7 +668,7 @@ const confirmApply = async () => {
 
     const validation = validateMaskingRule(currentRule.value, { requireName: false });
     if (!validation.valid) {
-        showMessageWarning(getValidationErrorMessage(validation.error));
+        showMessageWarning(resolveMaskingValidationErrorMessage(validation.error, maskTxt.value));
         return;
     }
 
@@ -1189,15 +688,20 @@ const confirmApply = async () => {
 
         emit('apply', maskedJson, { originalJson, maskedCount });
         handleDialogClose();
-    } catch (error: any) {
-        if (error?.name === 'AbortError') return;
+    } catch (error: unknown) {
+        const errorName = error instanceof Error
+            ? error.name
+            : typeof error === 'object' && error !== null && 'name' in error
+                ? String((error as { name?: unknown }).name)
+                : '';
+        if (errorName === 'AbortError') return;
         if (activeMaskingTask === task) {
             activeMaskingTask = null;
         }
-        if (error instanceof MaskingInvalidJsonError || error?.name === 'MaskingInvalidJsonError') {
+        if (error instanceof MaskingInvalidJsonError || errorName === 'MaskingInvalidJsonError') {
             showMessageError(maskTxt.value.msgInvalidJson);
         } else {
-            showMessageError(maskTxt.value.msgMaskFail(error?.message || maskTxt.value.msgUnknownError));
+            showMessageError(maskTxt.value.msgMaskFail(getErrorMessage(error, maskTxt.value.msgUnknownError)));
         }
     } finally {
         if (activeMaskingTask === null || activeMaskingTask === task) {

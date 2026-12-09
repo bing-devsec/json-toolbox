@@ -1,12 +1,4 @@
-import {
-    createNameAllocator,
-    inferJsonSchema,
-    orderSchemasDependencyFirst,
-    toPascalCase,
-    toSnakeCase,
-    type ObjectSchema,
-    type SchemaType,
-} from './jsonSchema';
+import { createNameAllocator, inferJsonSchema, orderSchemasDependencyFirst, toPascalCase, toSnakeCase, type ObjectSchema, type SchemaType } from './jsonSchema';
 
 const CPP_KEYWORDS = new Set([
     'alignas', 'alignof', 'and', 'and_eq', 'asm', 'auto', 'bitand', 'bitor', 'bool', 'break',

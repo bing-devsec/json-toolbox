@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { ChunkedLineSums } from '../src/components/utils/monaco/chunkedLineSums.ts';
+
+import { build } from 'esbuild';
+
 import { getChangedLineRanges } from '../src/components/utils/monaco/changedLineRanges.ts';
-import { getVisibleLineRuns } from '../src/components/utils/monaco/visibleLineRuns.ts';
-import { optimizeLargeEditorFolding } from '../src/components/utils/monaco/largeEditorFolding.ts';
 import { createChunkedArray, isChunkedArray } from '../src/components/utils/monaco/chunkedArray.ts';
+import { ChunkedLineSums } from '../src/components/utils/monaco/chunkedLineSums.ts';
+import { optimizeLargeEditorFolding } from '../src/components/utils/monaco/largeEditorFolding.ts';
+import { getVisibleLineRuns } from '../src/components/utils/monaco/visibleLineRuns.ts';
 
 const verify = (index, values) => {
     let sum = 0;

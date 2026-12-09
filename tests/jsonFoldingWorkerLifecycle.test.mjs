@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 const bundled = await build({
     stdin: { contents: `export { useJsonFoldingSummaryPrecompute } from './src/components/composables/useJsonFoldingSummaryPrecompute';`, resolveDir: process.cwd(), loader: 'ts' },
@@ -23,7 +24,13 @@ function setup(model = null) {
     runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, fixture, console,
         setTimeout: callback => { timers.set(++id, callback); return id; }, clearTimeout: handle => timers.delete(handle),
     });
-    const controller = module.exports.useJsonFoldingSummaryPrecompute({ getOutputEditor: () => ({ getModel: () => fixture.model, __enableFoldingInfoUpdateAndRefresh: () => { fixture.refreshes++; if (fixture.throwRefresh) throw Error('detached display'); } }) });
+    const controller = module.exports.useJsonFoldingSummaryPrecompute({
+        getOutputEditor: () => ({ getModel: () => fixture.model }),
+        onRefreshDisplay: () => {
+            fixture.refreshes++;
+            if (fixture.throwRefresh) throw Error('detached display');
+        },
+    });
     return { fixture, timers, controller, flush() { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } } };
 }
 const large = ' '.repeat(10 * 1024 * 1024);

@@ -26,7 +26,10 @@ self.onmessage = (event: MessageEvent<FoldingInfoRequest>) => {
             } satisfies FoldingInfoResponse,
             [index.startLines.buffer, index.counts.buffer, index.types.buffer],
         );
-    } catch (error: any) {
-        self.postMessage({ id, error: error?.message ?? String(error) } satisfies FoldingInfoResponse);
+    } catch (error) {
+        self.postMessage({
+            id,
+            error: error instanceof Error ? error.message : String(error),
+        } satisfies FoldingInfoResponse);
     }
 };

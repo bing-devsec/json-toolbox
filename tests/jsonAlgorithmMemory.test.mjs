@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { build } from 'esbuild';
+
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 // Exercise collision registration directly without adding a production export.

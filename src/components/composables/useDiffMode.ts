@@ -13,19 +13,20 @@
 //     普通编辑器生命周期、字段排序对话框入口、jsonEngine 包装回调
 //   - 子组件 JsonToolDiffPane 通过 inject 拿到本 composable 的返回值，自行渲染模板
 
-import { type UploadFile } from 'element-plus';
+import type { UploadFile } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { type Ref, type InjectionKey, onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch, type InjectionKey, type Ref } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
-import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
-import { exceedsJsonNestingLimit } from '../utils/sort/jsonLevelAnalysis';
-import { type SettingsTxt } from '../utils/i18n';
+import { getErrorMessage } from '../utils/common';
+import type { SettingsTxt } from '../utils/i18n';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
-import { type SortOrder } from '../utils/sort/jsonSort';
+import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
 import type { JsonToolThemeMode } from '../utils/monaco/monacoThemes';
+import { exceedsJsonNestingLimit } from '../utils/sort/jsonLevelAnalysis';
+import type { SortOrder } from '../utils/sort/jsonSort';
 
-import { type UseDiffEditorsReturn, useDiffEditors } from './useDiffEditors';
+import { useDiffEditors, type UseDiffEditorsReturn } from './useDiffEditors';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 
@@ -327,8 +328,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             const formatted = ctx.formatJsonValue(value);
             replaceEditorValuePreservingUndo(editor, formatted, `diff-format-${side}`);
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgFormatSuccess);
-        } catch (error: any) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgFormatFail(error?.message ?? String(error)));
+        } catch (error) {
+            ctx.showMessageError(
+                ctx.settingsTxt.value.msgFormatFail(getErrorMessage(error, String(error))),
+            );
         }
     };
 
@@ -354,8 +357,10 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             }
             replaceEditorValuePreservingUndo(editor, sorted, `diff-sort-${side}`);
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortSuccess);
-        } catch (error: any) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(error?.message ?? String(error)));
+        } catch (error) {
+            ctx.showMessageError(
+                ctx.settingsTxt.value.msgSortFail(getErrorMessage(error, String(error))),
+            );
         }
     };
 

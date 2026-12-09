@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { ChunkedLineSums } from '../src/components/utils/monaco/chunkedLineSums.ts';
 
 test('million-line deletion rebuilds offsets once and retains both boundary fragments', () => {

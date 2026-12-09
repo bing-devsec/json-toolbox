@@ -1,12 +1,15 @@
+import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
-import {
-    analyzeJsonLevelInput,
-    getJsonLevelAnalysisPlan,
-    JSON_MAX_NESTING_LEVEL,
-    type JsonLevelAnalysisResponse,
-} from '../utils/sort/jsonLevelAnalysis';
 
 export type DiffDepthSide = 'left' | 'right';
+
+export interface DiffDepthRangeLike {
+    startLineNumber: number;
+    startColumn: number;
+    endLineNumber: number;
+    endColumn: number;
+    isEmpty: () => boolean;
+}
 
 export interface DiffDepthModelLike {
     isDisposed: () => boolean;
@@ -14,12 +17,18 @@ export interface DiffDepthModelLike {
     getLineCount: () => number;
     getValueLength: () => number;
     getValue: () => string;
-    getFullModelRange: () => { isEmpty: () => boolean };
+    getFullModelRange: () => DiffDepthRangeLike;
 }
 
 export interface DiffDepthEditorLike {
     getModel: () => DiffDepthModelLike | null;
-    executeEdits: (source: string, edits: Array<{ range: any; text: string }>) => unknown;
+    executeEdits: (
+        source: string,
+        edits: Array<{
+            range: DiffDepthRangeLike;
+            text: string;
+        }>,
+    ) => unknown;
 }
 
 export interface UseDiffDepthGuardOptions {

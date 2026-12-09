@@ -52,13 +52,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { Warning } from '@element-plus/icons-vue';
 import { ElButton, ElDialog, ElEmpty, ElIcon } from 'element-plus';
+import { computed, ref } from 'vue';
+
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/empty/style/css';
 import 'element-plus/es/components/icon/style/css';
-import { Warning } from '@element-plus/icons-vue';
+
 import type { MaskTxt } from '../utils/i18n/dataMasking';
 import type { SavedRule } from '../utils/masking/maskingEngine';
 

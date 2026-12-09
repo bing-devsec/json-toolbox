@@ -1,11 +1,12 @@
 import parseJSON5 from 'json5/lib/parse.js';
-import { JsonInputParseError } from './types';
 
 import { decodeUTF8Bytes, getUtf8SequenceLength, smartDecode } from '../convert/decode';
+
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from './numberLiteral';
 import { preprocessSpecialJsonValues, scanOutsideStringsAndComments } from './preprocess';
 import { getNextSignificantChar, isLineTerminator } from './scanner';
 import { ChunkedStringBuilder } from './stringBuilder';
+import { JsonInputParseError } from './types';
 
 interface PendingHexByte {
     value: number;
@@ -227,7 +228,7 @@ export class JsonPlusFormatter {
     }
 
     // 解析 JSON5 字符串，支持非法转义和特殊值
-    parseJson5(input: string): { data: any; escapeMap: Map<string, string> } {
+    parseJson5(input: string): { data: unknown; escapeMap: Map<string, string> } {
         this.prepareEscapePlaceholders(input);
         const escapeMap = new Map<string, string>();
         const needsNumberProtection = this.preserveNumberLiterals && this.mayContainNumberLiteralNeedingProtection(input);
@@ -253,7 +254,7 @@ export class JsonPlusFormatter {
         processedInput = this.preprocessString(processedInput, escapeMap);
 
         try {
-            let data: any;
+            let data: unknown;
             try {
                 data = JSON.parse(processedInput);
             } catch (error) {
@@ -271,19 +272,29 @@ export class JsonPlusFormatter {
         }
     }
 
-    private decodeParsedData(value: any): any {
+    private decodeParsedData(value: unknown): unknown {
         if (typeof value === 'string') return smartDecode(value);
         if (value === null || typeof value !== 'object') return value;
 
         // These are fresh parser-owned containers. Update existing own properties so keys
         // such as __proto__ stay data properties and nesting does not consume the call stack.
-        const pending = [value];
+        const pending: unknown[] = [value];
         while (pending.length) {
             const container = pending.pop();
-            for (const key of Object.keys(container)) {
-                const child = container[key];
-                if (typeof child === 'string') container[key] = smartDecode(child);
-                else if (child !== null && typeof child === 'object') pending.push(child);
+            if (container === null || typeof container !== 'object') continue;
+            if (Array.isArray(container)) {
+                for (let i = 0; i < container.length; i++) {
+                    const child = container[i];
+                    if (typeof child === 'string') container[i] = smartDecode(child);
+                    else if (child !== null && typeof child === 'object') pending.push(child);
+                }
+            } else {
+                const record = container as Record<string, unknown>;
+                for (const key of Object.keys(record)) {
+                    const child = record[key];
+                    if (typeof child === 'string') record[key] = smartDecode(child);
+                    else if (child !== null && typeof child === 'object') pending.push(child);
+                }
             }
         }
         return value;
@@ -538,12 +549,12 @@ export class JsonPlusFormatter {
     }
 
     // 格式化输出
-    format(data: any, escapeMap: Map<string, string>): string {
+    format(data: unknown, escapeMap: Map<string, string>): string {
         return this.customStringify(data, escapeMap);
     }
 
     // 压缩模式 - 生成紧凑的JSON字符串，不带缩进和换行
-    compress(data: any, escapeMap: Map<string, string>): string {
+    compress(data: unknown, escapeMap: Map<string, string>): string {
         return this.customStringify(data, escapeMap, 0, true);
     }
 
@@ -604,7 +615,7 @@ export class JsonPlusFormatter {
         return Object.is(num, -0) ? '-0' : num.toString();
     }
 
-    private formatPrimitiveOrWrapper(data: any, escapeMap: Map<string, string>): string | null {
+    private formatPrimitiveOrWrapper(data: unknown, escapeMap: Map<string, string>): string | null {
         if (data === null || data === undefined) {
             return 'null';
         }
@@ -631,7 +642,7 @@ export class JsonPlusFormatter {
         return null;
     }
 
-    private isSimpleInlineArray(arr: any[]): boolean {
+    private isSimpleInlineArray(arr: unknown[]): boolean {
         for (let i = 0; i < arr.length; i++) {
             const item = arr[i];
             if (!(typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item === null)) {
@@ -642,20 +653,20 @@ export class JsonPlusFormatter {
     }
 
     // 迭代字符串化函数（避免深层嵌套导致调用栈溢出）
-    private customStringify(data: any, escapeMap: Map<string, string>, indent: number = 0, compressed: boolean = false): string {
+    private customStringify(data: unknown, escapeMap: Map<string, string>, indent: number = 0, compressed: boolean = false): string {
         const rootPrimitive = this.formatPrimitiveOrWrapper(data, escapeMap);
         if (rootPrimitive !== null) {
             return rootPrimitive;
         }
 
         type StringifyFrame =
-            | { kind: 'array'; items: any[]; index: number; indent: number; compressed: boolean; simpleInline: boolean }
-            | { kind: 'object'; obj: any; keys: string[]; index: number; indent: number; compressed: boolean };
+            | { kind: 'array'; items: unknown[]; index: number; indent: number; compressed: boolean; simpleInline: boolean }
+            | { kind: 'object'; obj: Record<string, unknown>; keys: string[]; index: number; indent: number; compressed: boolean };
 
         const out = new ChunkedStringBuilder();
         const stack: StringifyFrame[] = [];
 
-        const appendValue = (value: any, indentLevel: number, isCompressed: boolean) => {
+        const appendValue = (value: unknown, indentLevel: number, isCompressed: boolean) => {
             const primitive = this.formatPrimitiveOrWrapper(value, escapeMap);
             if (primitive !== null) {
                 out.append(primitive);
@@ -673,13 +684,14 @@ export class JsonPlusFormatter {
                 return;
             }
 
-            const keys = Object.keys(value);
+            const obj = value as Record<string, unknown>;
+            const keys = Object.keys(obj);
             if (keys.length === 0) {
                 out.append('{}');
                 return;
             }
             out.append(isCompressed ? '{' : '{\n');
-            stack.push({ kind: 'object', obj: value, keys, index: 0, indent: indentLevel, compressed: isCompressed });
+            stack.push({ kind: 'object', obj, keys, index: 0, indent: indentLevel, compressed: isCompressed });
         };
 
         appendValue(data, indent, compressed);

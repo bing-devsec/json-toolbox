@@ -1,11 +1,10 @@
-import defaultTheme from './default';
-import ideTheme from './ide';
-import glassTheme from './glass';
 import brutalTheme from './brutal';
-import paperTheme from './paper';
-import { INTERFACE_STYLE_IDS, normalizeInterfaceStyle } from './ids';
-import type { AppearanceMode, InterfaceStyle } from './ids';
 import type { Palette, ThemeDefinition } from './contract';
+import defaultTheme from './default';
+import glassTheme from './glass';
+import ideTheme from './ide';
+import { INTERFACE_STYLE_IDS, normalizeInterfaceStyle, type AppearanceMode, type InterfaceStyle } from './ids';
+import paperTheme from './paper';
 
 /** Registry only dispatches. It contains no colors and no visual rules. */
 export const themes: readonly ThemeDefinition[] = [defaultTheme, ideTheme, glassTheme, brutalTheme, paperTheme];

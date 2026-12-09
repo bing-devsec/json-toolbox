@@ -1,9 +1,10 @@
-import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { performance } from 'node:perf_hooks';
 import { dirname, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { build } from 'esbuild';
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const options = Object.freeze({ indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false });

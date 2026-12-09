@@ -1,13 +1,6 @@
-import {
-    parseJsonInput,
-    getNextSignificantChar,
-    stringifyJsonValue,
-    tryParseHighPrecisionWrapper,
-    tryReadHighPrecisionWrapperObject,
-    type JsonFormatterOptions,
-} from '../jsonEngine';
-import { detectIllegalEscapes, detectInconsistentEscapeLevels } from '../sort/jsonStructure';
+import { getNextSignificantChar, parseJsonInput, stringifyJsonValue, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject, type JsonFormatterOptions } from '../jsonEngine/index';
 import { ChunkedStringBuilder } from '../jsonEngine/stringBuilder';
+import { detectIllegalEscapes, detectInconsistentEscapeLevels } from '../sort/jsonStructure';
 
 const DEFAULT_MAX_PARSE_ITERATIONS = 30;
 const DEFAULT_MAX_DEPTH = 100;
@@ -45,7 +38,7 @@ type ParseFailureReason = JsonUnescapeErrorCode;
 type ParseLayerResult =
     | {
           ok: true;
-          value: any;
+          value: unknown;
       }
     | {
           ok: false;
@@ -55,7 +48,7 @@ type ParseLayerResult =
 type StringExpandResult =
     | {
           expanded: true;
-          value: any;
+          value: unknown;
           layers: number;
       }
     | {
@@ -127,11 +120,11 @@ const collectLiteralEscapePlaceholders = (input: string): Set<string> | undefine
 
 // Only collision handling needs the occupied tree tokens. Avoid serializing the
 // whole tree, and make candidate allocation a Set lookup rather than a text scan.
-const collectOccupiedEscapePlaceholders = (value: any, sourceEscapeMap: Map<string, string>, literals?: Set<string>): Set<string> => {
+const collectOccupiedEscapePlaceholders = (value: unknown, sourceEscapeMap: Map<string, string>, literals?: Set<string>): Set<string> => {
     const occupied = new Set(sourceEscapeMap.keys());
     if (literals) for (const token of literals) occupied.add(token);
     const collectString = (text: string): void => collectStringEscapePlaceholders(text, occupied, text.indexOf(ESCAPE_PLACEHOLDER_START));
-    const pending = [value];
+    const pending: unknown[] = [value];
     while (pending.length > 0) {
         const current = pending.pop();
         if (typeof current === 'string') {
@@ -139,9 +132,10 @@ const collectOccupiedEscapePlaceholders = (value: any, sourceEscapeMap: Map<stri
         } else if (Array.isArray(current)) {
             for (const item of current) pending.push(item);
         } else if (current && typeof current === 'object') {
-            for (const key of Object.keys(current)) {
+            const record = current as Record<string, unknown>;
+            for (const key of Object.keys(record)) {
                 collectString(key);
-                pending.push(current[key]);
+                pending.push(record[key]);
             }
         }
     }
@@ -168,7 +162,7 @@ const replaceEscapePlaceholdersInString = (value: string, placeholderMap: Map<st
     return output.toString();
 };
 
-const replaceEscapePlaceholdersInValue = (value: any, placeholderMap: Map<string, string>): any => {
+const replaceEscapePlaceholdersInValue = (value: unknown, placeholderMap: Map<string, string>): unknown => {
     if (typeof value === 'string') {
         return replaceEscapePlaceholdersInString(value, placeholderMap);
     }
@@ -176,9 +170,10 @@ const replaceEscapePlaceholdersInValue = (value: any, placeholderMap: Map<string
         return value.map((item) => replaceEscapePlaceholdersInValue(item, placeholderMap));
     }
     if (value && typeof value === 'object') {
-        const output: Record<string, any> = Object.create(null);
-        for (const key of Object.keys(value)) {
-            output[replaceEscapePlaceholdersInString(key, placeholderMap)] = replaceEscapePlaceholdersInValue(value[key], placeholderMap);
+        const record = value as Record<string, unknown>;
+        const output: Record<string, unknown> = Object.create(null);
+        for (const key of Object.keys(record)) {
+            output[replaceEscapePlaceholdersInString(key, placeholderMap)] = replaceEscapePlaceholdersInValue(record[key], placeholderMap);
         }
         return output;
     }
@@ -186,7 +181,7 @@ const replaceEscapePlaceholdersInValue = (value: any, placeholderMap: Map<string
 };
 
 // 复用 parser 返回的完整 placeholder，避免去除转义阶段泄漏内部私有区字符。
-const registerParsedEscapes = (ctx: JsonUnescapeContext, value: any, sourceEscapeMap: Map<string, string>): any => {
+const registerParsedEscapes = (ctx: JsonUnescapeContext, value: unknown, sourceEscapeMap: Map<string, string>): unknown => {
     if (sourceEscapeMap.size === 0) return value;
 
     let occupiedPlaceholders: Set<string> | undefined;
@@ -242,7 +237,7 @@ const isExpandableJsonDocument = (value: string): boolean => {
 
 const looksLikeEscapedJsonContainer = (value: string): boolean => value.includes('\\"');
 
-const isHighPrecisionValue = (value: any): boolean => {
+const isHighPrecisionValue = (value: unknown): boolean => {
     if (typeof value === 'string') {
         return tryParseHighPrecisionWrapper(value) !== null;
     }
@@ -272,7 +267,7 @@ const tryExpandStringOnce = (ctx: JsonUnescapeContext, source: string, maxTransp
         if (!looksLikeEscapedJsonContainer(candidate)) break;
 
         const decoded = decodeJsonStringLiteral(ctx, candidate);
-        if (!decoded.ok || decoded.value === candidate) break;
+        if (!decoded.ok || typeof decoded.value !== 'string' || decoded.value === candidate) break;
         candidate = decoded.value.trim();
         if (!isExpandableJsonDocument(candidate)) continue;
 
@@ -286,8 +281,8 @@ const tryExpandStringOnce = (ctx: JsonUnescapeContext, source: string, maxTransp
     return { expanded: false };
 };
 
-const expandTopLevelString = (ctx: JsonUnescapeContext, source: string, recursive: boolean): { value: any; layers: number } => {
-    let current: any = source;
+const expandTopLevelString = (ctx: JsonUnescapeContext, source: string, recursive: boolean): { value: unknown; layers: number } => {
+    let current: unknown = source;
     let layers = 0;
     let remainingIterations = recursive ? ctx.maxParseIterations : 1;
 
@@ -303,8 +298,8 @@ const expandTopLevelString = (ctx: JsonUnescapeContext, source: string, recursiv
     return { value: current, layers };
 };
 
-const expandNestedString = (ctx: JsonUnescapeContext, source: string, recursive: boolean, depth: number): { value: any; layers: number } => {
-    let current: any = source;
+const expandNestedString = (ctx: JsonUnescapeContext, source: string, recursive: boolean, depth: number): { value: unknown; layers: number } => {
+    let current: unknown = source;
     let layers = 0;
     let remainingIterations = recursive ? ctx.maxParseIterations : 1;
 
@@ -326,7 +321,7 @@ const expandNestedString = (ctx: JsonUnescapeContext, source: string, recursive:
     return { value: current, layers };
 };
 
-const processValue = (ctx: JsonUnescapeContext, value: any, recursive: boolean, depth: number): any => {
+const processValue = (ctx: JsonUnescapeContext, value: unknown, recursive: boolean, depth: number): unknown => {
     if (depth > ctx.maxDepth || value === null || value === undefined || isHighPrecisionValue(value)) {
         return value;
     }
@@ -340,9 +335,10 @@ const processValue = (ctx: JsonUnescapeContext, value: any, recursive: boolean, 
     }
 
     if (typeof value === 'object') {
-        const output: Record<string, any> = Object.create(null);
-        for (const key of Object.keys(value)) {
-            output[key] = processValue(ctx, value[key], recursive, depth + 1);
+        const record = value as Record<string, unknown>;
+        const output: Record<string, unknown> = Object.create(null);
+        for (const key of Object.keys(record)) {
+            output[key] = processValue(ctx, record[key], recursive, depth + 1);
         }
         return output;
     }

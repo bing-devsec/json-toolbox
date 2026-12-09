@@ -1,6 +1,7 @@
-import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from './jsonStructure';
 import { parseJsonInput } from '../jsonEngine/service';
 import type { JsonFormatterOptions } from '../jsonEngine/types';
+
+import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from './jsonStructure';
 
 export { JSON_MAX_NESTING_LEVEL };
 

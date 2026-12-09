@@ -1,11 +1,13 @@
-import type { Ref } from 'vue';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
-import { resolveSelectedFoldLevel } from './useJsonFoldingLevels';
-import { type EditorContentLanguage, detectInputLanguage } from '../utils/common';
-import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
-import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import type { Ref } from 'vue';
+
+import { detectInputLanguage, type EditorContentLanguage } from '../utils/common';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
+import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
+import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
+
+import { resolveSelectedFoldLevel } from './useJsonFoldingLevels';
 
 interface UseJsonLevelAnalysisOptions {
     maxLevel: Ref<number>;
@@ -32,7 +34,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
     let timer: number | null = null;
     let depthLimitTimer: number | null = null;
     let requestId = 0;
-    let workerRunning = false;
     interface AnalysisContext { id: number; model: monaco.editor.ITextModel; version: number; }
     let activeRequest: AnalysisContext | null = null;
 
@@ -69,7 +70,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         if (worker) {
             worker.terminate();
             worker = null;
-            workerRunning = false;
         }
     };
 
@@ -122,7 +122,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 const { id, level, error } = event.data;
                 const request = activeRequest;
                 if (!request || id !== request.id) return;
-                workerRunning = false;
                 activeRequest = null;
                 ownWorker.terminate();
                 worker = null;
@@ -138,7 +137,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 const request = activeRequest;
                 ownWorker.terminate();
                 worker = null;
-                workerRunning = false;
                 activeRequest = null;
                 if (request && isCurrent(request)) resetLevelAnalysisState();
             };
@@ -154,7 +152,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         cancelPendingLevelAnalysis();
         worker?.terminate();
         worker = null;
-        workerRunning = false;
     };
 
     /**
@@ -205,7 +202,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
             try {
                 if (plan.useWorker) {
                     activeRequest = request;
-                    workerRunning = true;
                     getWorker().postMessage({ id: request.id, input: value, mode: plan.mode, options: options.getParserOptions?.() });
                     return;
                 }
@@ -214,7 +210,6 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 if (activeRequest === request) {
                     worker?.terminate();
                     worker = null;
-                    workerRunning = false;
                     activeRequest = null;
                 }
                 if (isCurrent(request)) resetLevelAnalysisState();

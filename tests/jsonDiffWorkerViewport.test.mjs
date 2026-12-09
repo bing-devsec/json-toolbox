@@ -1,22 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
 import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
 import { computeLineDiff } from '../src/components/utils/diff/diffEngine.ts';
-import {
-    DIFF_VIEWPORT_MAX_INLINE_LINES,
-    LARGE_DIFF_VIEW_ZONE_LIMIT,
-    collectVisibleInlinePairs,
-    collectVisibleLineDecorations,
-    collectVisibleSyncButtonIndices,
-    createInlineDiffCache,
-    expandVisibleLineWindow,
-    findFirstIntersectingChangeIndex,
-} from '../src/components/utils/diff/diffViewport.ts';
-import {
-    DIFF_WORKER_TRANSFERABLE_MIN_CHARS,
-    createDiffWorkerController,
-} from '../src/components/utils/diff/diffWorkerClient.ts';
+import { collectVisibleInlinePairs, collectVisibleLineDecorations, collectVisibleSyncButtonIndices, createInlineDiffCache, DIFF_VIEWPORT_MAX_INLINE_LINES, expandVisibleLineWindow, findFirstIntersectingChangeIndex, LARGE_DIFF_VIEW_ZONE_LIMIT } from '../src/components/utils/diff/diffViewport.ts';
+import { createDiffWorkerController, DIFF_WORKER_TRANSFERABLE_MIN_CHARS } from '../src/components/utils/diff/diffWorkerClient.ts';
 
 test('diffViewport binary search handles empty lists, boundaries, and pure insertions/deletions', () => {
     assert.equal(findFirstIntersectingChangeIndex([], 'left', 1), 0);

@@ -80,7 +80,8 @@ const arrayIndex = (key: PropertyKey) => {
     return Number.isInteger(value) && value >= 0 && String(value) === key ? value : -1;
 };
 
-export const isChunkedArray = (values: unknown) => Boolean((values as any)?.[CHUNKED]);
+export const isChunkedArray = (values: unknown) =>
+    Boolean(values && typeof values === 'object' && (values as { [CHUNKED]?: boolean })[CHUNKED]);
 
 /** Preserve the indexed-array surface used by Monaco without moving a million cache entries per edit. */
 export const createChunkedArray = <T>(values: T[], fallback: T): T[] => {
@@ -90,7 +91,10 @@ export const createChunkedArray = <T>(values: T[], fallback: T): T[] => {
             if (key === CHUNKED) return true;
             if (key === 'length') return storage.length;
             if (key === 'slice') return storage.slice.bind(storage);
-            if (key === 'splice') return (...args: any[]) => storage.splice(args[0] ?? 0, args.length < 2 ? storage.length : args[1] ?? 0, args.slice(2));
+            if (key === 'splice') {
+                return (start?: number, deleteCount?: number, ...items: T[]) =>
+                    storage.splice(start ?? 0, deleteCount === undefined ? storage.length : deleteCount, items);
+            }
             const index = arrayIndex(key);
             return index >= 0 ? storage.get(index) : Reflect.get(target, key, receiver);
         },

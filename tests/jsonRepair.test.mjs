@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
 import { build } from 'esbuild';
+
 async function bundle(path) {
     const result = await build({ entryPoints: [path], bundle: true, write: false, format: 'esm', platform: 'node' });
     return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);

@@ -1,25 +1,49 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import fs from 'node:fs';
+import test from 'node:test';
 import vm from 'node:vm';
-import { transform } from 'esbuild';
-const source = fs.readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
-const start = source.indexOf('const getEditorOptions = (');
-const end = source.indexOf('\nconst syncEditorLargeFileOptions', start);
-assert(start > 0 && end > start);
-const { code } = await transform(source.slice(start, end) + '\nglobalThis.getOptions = getEditorOptions;', { loader: 'ts' });
+
+import { importTsModule } from './helpers/importTsModule.mjs';
+
+const { buildWorkbenchEditorOptions } = await importTsModule('src/components/workbench/editorOptions.ts', {
+    mockMonacoRuntime: true,
+});
 const context = {
     walkthrough: { active: { value: false } },
-    isLargeEditorContent: (lines, bytes) => lines > 10000 || bytes > 1000000,
-    getJsonToolThemeForLanguage: () => 'theme', themeMode: { value: 'light' }, props: { locale: 'en' },
-    settingsTxt: { value: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' } },
-    showMinimap: { value: true }, stickyScroll: { value: true }, effectiveWordWrap: { value: true }, wordWrap: { value: true }, fontSize: { value: 12 },
-    getLineNumbersMinChars: () => 2, getFoldingStrategyForLanguage: () => 'auto',
-    getLargeFileOptions: () => ({}), getJsonToolLongLineViewOptions: () => ({}),
-    getJsonToolEditorTypography: () => ({}), getEditorGuideOptions: () => ({}),
-    JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS: 10, JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS: 10,
+    props: { locale: 'en' },
+    getOptions(
+        size,
+        isReadOnly = false,
+        language = 'json',
+        enableLargeFileFolding = false,
+        lineCount = 1,
+        contentLength = 0,
+        isFocused = false,
+        singleLineDisplay = true,
+    ) {
+        return buildWorkbenchEditorOptions({
+            size,
+            isReadOnly,
+            language,
+            enableLargeFileFolding,
+            lineCount,
+            contentLength,
+            isFocused,
+            singleLineDisplay,
+            themeMode: 'light',
+            walkthroughActive: context.walkthrough.active.value,
+            settingsTxt: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' },
+            showMinimap: true,
+            stickyScroll: true,
+            fontSize: 12,
+            thresholds: {
+                foldingMaximumRegions: 5000,
+                largeEditorLineThreshold: 10000,
+                largeEditorCharThreshold: 1000000,
+            },
+        });
+    },
 };
-vm.runInNewContext(code, context);
 test('normal input remains editable and preview uses native readonly across language, locale and size', () => {
     for (const locale of ['en', 'zh']) for (const language of ['json', 'yaml', 'xml', 'plaintext', 'typescript']) {
         context.props.locale = locale;

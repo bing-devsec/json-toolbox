@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
+
 import { computeLineDiff as normalDiff } from '../src/components/utils/diff/diffEngine.ts';
 
-const built = await build({
-    stdin: { contents: `export { computeLineDiff } from './src/components/utils/diff/diffEngine';`, resolveDir: process.cwd(), loader: 'ts' },
-    bundle: true, write: false, platform: 'node', format: 'cjs',
-    plugins: [{ name: 'fail-histogram-only', setup(build) {
-        build.onResolve({ filter: /^histogram-diff$/ }, () => ({ path: 'histogram', namespace: 'fixture' }));
-        build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'export const histogramDiff = () => { throw Error("Controlled histogram failure"); };' }));
-    } }],
-});
-const module = { exports: {} };
-runInNewContext(built.outputFiles[0].text, { module, exports: module.exports, console });
-const fallback = (left, right) => JSON.parse(JSON.stringify(module.exports.computeLineDiff(left, right, { exact: true })));
+import { importInlineTsModule } from './helpers/importTsModule.mjs';
+
+const { computeLineDiff: fallbackDiff } = await importInlineTsModule(
+    `export { computeLineDiff } from './src/components/utils/diff/diffEngine';`,
+    {
+        plugins: [{ name: 'fail-histogram-only', setup(build) {
+            build.onResolve({ filter: /^histogram-diff$/ }, () => ({ path: 'histogram', namespace: 'fixture' }));
+            build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'export const histogramDiff = () => { throw Error("Controlled histogram failure"); };' }));
+        } }],
+    },
+);
+const fallback = (left, right) => JSON.parse(JSON.stringify(fallbackDiff(left, right, { exact: true })));
 const reconstruct = (left, right, changes) => {
     let cursor = 0, previousRightEnd = 0;
     const result = [];

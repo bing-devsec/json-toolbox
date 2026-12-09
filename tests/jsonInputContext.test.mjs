@@ -1,20 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
-import { runInNewContext } from 'node:vm';
 
-const bundled = await build({
-    stdin: { contents: `
-        export { optimizeLargeEditorInputContext } from './src/components/utils/monaco/largeEditorInputContext';
-        export { PagedScreenReaderStrategy, TextAreaState } from 'monaco-editor/esm/vs/editor/browser/controller/textAreaState.js';
-        export { Range } from 'monaco-editor/esm/vs/editor/common/core/range.js';
-        export { Selection } from 'monaco-editor/esm/vs/editor/common/core/selection.js';
-        export { Position } from 'monaco-editor/esm/vs/editor/common/core/position.js';`, resolveDir: process.cwd() },
-    bundle: true, platform: 'node', format: 'cjs', write: false,
-});
-const module = { exports: {} };
-runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports });
-const api = module.exports;
+import { importInlineTsModule } from './helpers/importTsModule.mjs';
+
+const api = await importInlineTsModule(`
+    export { optimizeLargeEditorInputContext } from './src/components/utils/monaco/largeEditorInputContext';
+    export { PagedScreenReaderStrategy, TextAreaState } from 'monaco-editor/esm/vs/editor/browser/controller/textAreaState.js';
+    export { Range } from 'monaco-editor/esm/vs/editor/common/core/range.js';
+    export { Selection } from 'monaco-editor/esm/vs/editor/common/core/selection.js';
+    export { Position } from 'monaco-editor/esm/vs/editor/common/core/position.js';`);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // A million-line virtual text model avoids allocating the entire document in this test.

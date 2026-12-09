@@ -1,9 +1,11 @@
 import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
-import { formatFileSize } from '../utils/byteUtils';
-import { measureTextWidth } from '../utils/common';
-import { IDB_STORE_ARCHIVES, idbGet, idbPut } from '../utils/storage/idb';
-import type { SettingsTxt } from '../utils/i18n';
+
 import { showMessageError } from '@/utils/jsonToolMessage';
+
+import { formatFileSize } from '../utils/byteUtils';
+import { getErrorMessage, getErrorName, measureTextWidth } from '../utils/common';
+import type { SettingsTxt } from '../utils/i18n';
+import { IDB_STORE_ARCHIVES, idbGet, idbPut } from '../utils/storage/idb';
 
 export const MAX_ARCHIVE_COUNT = 30;
 
@@ -75,14 +77,19 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             if (!isCurrent()) return;
             archives.value = Array.isArray(record?.archives) ? record.archives : [];
             snapshotReady = true;
-        } catch (error: any) {
-            if (!isCurrent() || error?.name === 'AbortError') return;
+        } catch (error) {
+            const errorName = getErrorName(error);
+            if (!isCurrent() || errorName === 'AbortError') return;
             archives.value = [];
-            if (error?.name === 'IndexedDbUnavailableError') {
+            if (errorName === 'IndexedDbUnavailableError') {
                 snapshotReady = true;
                 return;
             }
-            showMessageError(options.settingsTxt.value.msgArchiveLoadFail(error?.message ?? String(error)));
+            showMessageError(
+                options.settingsTxt.value.msgArchiveLoadFail(
+                    getErrorMessage(error, String(error)),
+                ),
+            );
         }
     };
 
@@ -113,15 +120,16 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             };
             await idbPut(IDB_STORE_ARCHIVES, record);
             return true;
-        } catch (error: any) {
-            if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || error?.name === 'AbortError') return false;
-            if (error?.name === 'IndexedDbUnavailableError') {
+        } catch (error) {
+            const errorName = getErrorName(error);
+            if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || errorName === 'AbortError') return false;
+            if (errorName === 'IndexedDbUnavailableError') {
                 if (!onlyIfLoaded) showMessageError(options.settingsTxt.value.msgArchiveSaveFail(options.settingsTxt.value.msgArchiveStorageError));
                 return false;
             }
             showMessageError(
                 options.settingsTxt.value.msgArchiveSaveFail(
-                    error?.message ?? options.settingsTxt.value.msgArchiveStorageError,
+                    getErrorMessage(error, options.settingsTxt.value.msgArchiveStorageError),
                 ),
             );
             return false;

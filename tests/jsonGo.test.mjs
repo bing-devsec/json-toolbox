@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
-import path from 'node:path';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
 import { build } from 'esbuild';
+
 import { goConversionCases } from './fixtures/jsonGoCases.mjs';
 import { goQualityGoals } from './fixtures/jsonGoQuality.mjs';
 

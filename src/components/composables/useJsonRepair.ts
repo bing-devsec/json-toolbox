@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue';
+
 import { startFormatTask, type FormatTask } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 import type { FormatStage } from '../utils/repair/jsonRepair';

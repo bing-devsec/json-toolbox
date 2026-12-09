@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import ts from 'typescript';
+
 import { parse } from '@vue/compiler-sfc';
+import ts from 'typescript';
 
 const PREFIX = '[element-button-colors]';
 const MODULE_SUFFIX = '/element-plus/es/components/button/src/button-custom.mjs';

@@ -2,6 +2,7 @@
  * Toolbar/process actions use brown, file transfer uses warm gray, copy uses green,
  * and clearing uses red. Icons always inherit their action's text color. */
 import { getActionVariables } from '../actionTokens';
+
 import { paperDark, paperLight } from './palette';
 
 export { paperDark, paperLight };

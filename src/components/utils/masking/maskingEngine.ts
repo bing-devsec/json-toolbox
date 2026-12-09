@@ -1,3 +1,4 @@
+import { defineOwnJsonProperty } from '../common';
 import { extractMarkedNumber, isMarkedNumberString, parseMaskingInput } from '../convert/jsonMaskingCodec';
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral } from '../jsonEngine/numberLiteral';
 
@@ -419,10 +420,10 @@ const maskTextPartially = (text: string, prefixLen: number, suffixLen: number, m
 };
 
 export const applyMaskingStrategy = (
-    value: any,
+    value: unknown,
     fieldPathConfig: FieldPathConfig,
     defaultMaskedValue: string,
-): any => {
+): unknown => {
     if (value === undefined) {
         return value;
     }
@@ -444,12 +445,12 @@ export const applyMaskingStrategy = (
             const suffixLen = fieldPathConfig.suffixLength || 0;
             const maskChar = fieldPathConfig.maskChar || '*';
 
-            if (valueType === 'string') {
+            if (valueType === 'string' && typeof value === 'string') {
                 return maskTextPartially(value, prefixLen, suffixLen, maskChar);
             }
 
             if (valueType === 'number') {
-                const rawNumStr = isMarkedNumber ? extractMarkedNumber(value) : String(value);
+                const rawNumStr = isMarkedNumber && typeof value === 'string' ? extractMarkedNumber(value) : String(value);
                 const isNegative = rawNumStr.startsWith('-');
                 const numStr = isNegative ? rawNumStr.slice(1) : rawNumStr;
                 const sign = isNegative ? '-' : '';
@@ -505,11 +506,11 @@ const isPrimitiveJsonValue = (value: unknown): boolean => {
 };
 
 const maskNode = (
-    node: any,
+    node: unknown,
     compiledEntries: CompiledMaskingEntry[],
     parentPath: string,
     defaultMaskedValue: string,
-): { result: any; count: number } => {
+): { result: unknown; count: number } => {
     if (node === null || node === undefined || typeof node !== 'object') {
         return { result: node, count: 0 };
     }
@@ -517,7 +518,7 @@ const maskNode = (
     let maskedCount = 0;
 
     if (Array.isArray(node)) {
-        const maskedArray: any[] = [];
+        const maskedArray: unknown[] = [];
 
         for (let index = 0; index < node.length; index++) {
             const item = node[index];
@@ -571,10 +572,10 @@ const maskNode = (
         return { result: maskedArray, count: maskedCount };
     }
 
-    const maskedObj: any = Object.create(null);
+    const maskedObj: Record<string, unknown> = Object.create(null);
     const isRootLevel = parentPath === '';
 
-    for (const [key, value] of Object.entries(node)) {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
         const fullPath = parentPath ? `${parentPath}.${key}` : key;
 
         let matchedConfig: FieldPathConfig | null = null;
@@ -595,7 +596,7 @@ const maskNode = (
 
         if (matchedConfig) {
             if (matchedTrailingArrayWildcard && Array.isArray(value)) {
-                const maskedArray: any[] = [];
+                const maskedArray: unknown[] = [];
                 for (let idx = 0; idx < value.length; idx++) {
                     const item = value[idx];
                     if (isPrimitiveJsonValue(item)) {
@@ -608,16 +609,11 @@ const maskNode = (
                         maskedArray.push(item);
                     }
                 }
-                Object.defineProperty(maskedObj, key, {
-                    value: maskedArray,
-                    enumerable: true,
-                    writable: true,
-                    configurable: true,
-                });
+                defineOwnJsonProperty(maskedObj, key, maskedArray);
             } else {
                 const maskedValue = applyMaskingStrategy(value, matchedConfig, defaultMaskedValue);
                 if (maskedValue !== undefined) {
-                    let finalValue = maskedValue;
+                    let finalValue: unknown = maskedValue;
                     if (typeof maskedValue === 'object' && maskedValue !== null) {
                         const child = maskNode(maskedValue, compiledEntries, fullPath, defaultMaskedValue);
                         finalValue = child.result;
@@ -625,12 +621,7 @@ const maskNode = (
                     } else {
                         maskedCount++;
                     }
-                    Object.defineProperty(maskedObj, key, {
-                        value: finalValue,
-                        enumerable: true,
-                        writable: true,
-                        configurable: true,
-                    });
+                    defineOwnJsonProperty(maskedObj, key, finalValue);
                 } else {
                     maskedCount++;
                 }
@@ -638,19 +629,9 @@ const maskNode = (
         } else if (typeof value === 'object' && value !== null) {
             const child = maskNode(value, compiledEntries, fullPath, defaultMaskedValue);
             maskedCount += child.count;
-            Object.defineProperty(maskedObj, key, {
-                value: child.result,
-                enumerable: true,
-                writable: true,
-                configurable: true,
-            });
+            defineOwnJsonProperty(maskedObj, key, child.result);
         } else {
-            Object.defineProperty(maskedObj, key, {
-                value,
-                enumerable: true,
-                writable: true,
-                configurable: true,
-            });
+            defineOwnJsonProperty(maskedObj, key, value);
         }
     }
 
@@ -658,10 +639,10 @@ const maskNode = (
 };
 
 export const maskObject = (
-    obj: any,
+    obj: unknown,
     rulesOrCompiled: MaskingRule[] | CompiledMaskingEntry[],
     defaultMaskedValue: string = '[MASKED]',
-): { result: any; count: number } => {
+): { result: unknown; count: number } => {
     const compiled =
         Array.isArray(rulesOrCompiled) && rulesOrCompiled.length > 0 && 'branches' in rulesOrCompiled[0]
             ? (rulesOrCompiled as CompiledMaskingEntry[])

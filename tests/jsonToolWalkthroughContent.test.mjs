@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
 import { getWalkthroughTopics } from '../src/components/utils/walkthrough/jsonToolWalkthroughContent.ts';
 
 const extension = true;
