@@ -10,7 +10,7 @@
 - **可选容错修复**：兼容解析失败后可在独立 Worker 中尝试修复，并打开只读 Diff 核对修复前后差异。
 - **数据脱敏**：支持自定义与预设规则，大文件自动切入 Worker 异步执行，脱敏前后提供只读 Diff 对比。
 - **排序与双栏对比**：支持全量排序、按字段排序、实时错误定位导航以及双栏 Diff 差异跳转。
-- **多格式转换**：支持一键转换为 YAML、TOML、XML、Go 结构体、TypeScript 类型与 Cookie 键值对。
+- **多格式转换**：支持一键转换为 YAML、TOML、XML、Go 结构体、TypeScript 类型、Java 类、Python Dataclass、C++ 结构体与 Cookie 键值对。
 - **网页 JSON 导入**：支持点击插件图标通过 `activeTab` 临时导入当前 JSON 文档；自动接收默认关闭，可在通用设置按需启用。
 - **编辑器右键工具**：内置格式化、压缩、JSONPath 复制、按 Key 提取 Value、批量前后缀与文本/数组去重排序等高频操作。
 - **主题与大文件体验**：内置默认、专业 IDE、柔光玻璃、新粗野、温润纸感五套主题及明暗切换；支持本地存档、中英双语及最高 100 MB / 百万行级大文件折叠与超长行保护。
@@ -43,7 +43,7 @@ npm run verify-package
 ```
 
 - `build` 依次执行类型检查、生产构建与本地离线依赖/权限检查；构建后需在扩展管理页点击「重新加载」生效。
-- `package` 生成 `release/json-tool-extension-1.2.11.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
+- `package` 生成 `release/json-tool-extension-1.2.12.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
 - 专项校验：运行 `npm run score:go` 查看 JSON 转 Go 推断质量评分，运行 `npm run test:settings-scrollbar` 核对设置面板滚动条宽度回归；历史验证明细见 [docs/VALIDATION.md](./docs/VALIDATION.md)。
 
 ## 目录结构
@@ -70,6 +70,12 @@ tests/                           核心功能、修复、折叠、性能与双�
 工作台默认采用双栏桌面布局，浏览器宽度低于 `901px` 时会显示大屏使用提示。
 
 ## 版本更新记录
+
+### 2026-12-10：新增 Java / Python / C++ 转换、普通 Diff 后台化与内存清理（1.2.12）
+
+- 新增 JSON 转 Java、Python（Dataclass）与 C++17 结构体三种代码转换，自动处理嵌套类/循环引用/高精度数值，并按需懒加载对应 Monaco 语法高亮与导出文件后缀（`.java` / `.py` / `.hpp`）。
+- 普通 Diff 对比切入后台 Worker（大文本走 UTF-8 Transferable 零拷贝）并改为视口懒渲染装饰器与同步按钮，消除大文件对比卡顿；修复单侧空白或百万行 Diff 滚动超过 62,500 行后右侧行号栏变白截断的问题。
+- 补全编辑器与 Diff 实例销毁时的监听、定时器、rAF 与表单控件引用清理，降低反复切换模式或关闭页面后的内存残留；同步在双语商店简介中补充 Java / Python / C++ 转换能力。
 
 ### 2026-12-08：大文件防崩溃优化、格式化修复与 Diff 100 MB 支持（1.2.11）
 
