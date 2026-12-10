@@ -7,6 +7,8 @@ import { collectVisibleInlinePairs, collectVisibleLineDecorations, createInlineD
 import type { DiffWorkerInlineRow } from './diffWorkerClient';
 
 const getModelLineText = (model: monaco.editor.ITextModel, lineNumber: number): string => {
+    const lineCount = model.getLineCount();
+    if (lineNumber < 1 || lineNumber > lineCount) return '';
     const modelWithLine = model as monaco.editor.ITextModel & { getLineContent?: (line: number) => string };
     if (typeof modelWithLine.getLineContent === 'function') return modelWithLine.getLineContent(lineNumber);
     return model.getLinesContent()[lineNumber - 1] ?? '';
@@ -104,7 +106,10 @@ export const applyVisibleDiffDecorations = (state: VisibleDiffDecorationState): 
             } else {
                 const leftVer = leftModel.getVersionId();
                 const rightVer = rightModel.getVersionId();
+                const leftLineCount = leftModel.getLineCount();
+                const rightLineCount = rightModel.getLineCount();
                 for (const { leftLine, rightLine } of inlinePairs) {
+                    if (leftLine < 1 || leftLine > leftLineCount || rightLine < 1 || rightLine > rightLineCount) continue;
                     const pairKey = `${leftVer}:${rightVer}:${leftLine}:${rightLine}`;
                     let inline = inlineDiffCache.get(pairKey);
                     if (inline === undefined && !inlineDiffCache.has(pairKey)) {

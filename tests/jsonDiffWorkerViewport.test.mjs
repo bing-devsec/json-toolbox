@@ -215,7 +215,7 @@ const runtimeBundled = await build({
                                 : `
                                     export const buildDiffViewZoneSpecs = () => ({ leftSpecs: [], rightSpecs: [] });
                                     export const replaceDiffViewZones = (editor, cur, specs) => { fixture.viewZoneCalls.push(specs.length); return []; };
-                                    export const getDiffChangeTop = () => { fixture.getDiffChangeTopCalls++; return 50; };
+                                    export const getDiffChangeTop = () => { fixture.getDiffChangeTopCalls++; return fixture.customDiffChangeTop ?? 50; };
                                     export const layoutOneDiffEditor = editor => editor?.layout();
                                 `,
             }));
@@ -475,4 +475,419 @@ test('replaceDiffViewZones forces editor.render(true) after adding or clearing z
         onDidDispose: disposable,
     };
     assert.deepEqual([...mod.exports.replaceDiffViewZones(editorWithoutRender, [], [{ afterLineNumber: 1, heightInPx: 100, side: 'left' }])], ['z-2']);
+});
+
+test('collectVisibleSyncButtonIndices falls back to left visible range when right side sits inside a ViewZone', () => {
+    const millionChange = [{
+        originalStartLineNumber: 1,
+        originalEndLineNumber: 1_000_000,
+        modifiedStartLineNumber: 1,
+        modifiedEndLineNumber: 0,
+    }];
+    assert.deepEqual(collectVisibleSyncButtonIndices(millionChange, 1, 0, 499_980, 500_020), [0]);
+    assert.deepEqual(collectVisibleSyncButtonIndices(millionChange, 1, 1, 499_980, 500_020), [0]);
+});
+
+test('diffEditorRuntime goToNextDiff/goToPrevDiff center a million-line empty-right block on its sync arrow', async () => {
+    const noop = () => {};
+    const disposable = () => ({ dispose: noop });
+    const singleHugeChange = [{
+        originalStartLineNumber: 1,
+        originalEndLineNumber: 1_000_000,
+        modifiedStartLineNumber: 1,
+        modifiedEndLineNumber: 0,
+    }];
+    const fixture = {
+        changes: singleHugeChange,
+        editors: [],
+        viewZoneCalls: [],
+        getDiffChangeTopCalls: 0,
+        customDiffChangeTop: 10_000_000,
+    };
+    const makeModel = (lineCount) => ({
+        version: 1,
+        disposed: false,
+        getValue: () => '',
+        getValueLength: () => lineCount * 10,
+        getLinesContent: () => [],
+        getLineContent: () => '',
+        getLineCount: () => lineCount,
+        getVersionId() { return this.version; },
+        isDisposed() { return this.disposed; },
+        dispose() { this.disposed = true; },
+        updateOptions: noop,
+        onDidChangeContent: disposable,
+    });
+    let side = 0;
+    const makeEditor = () => {
+        const isLeft = side++ === 0;
+        const model = makeModel(isLeft ? 1_000_000 : 1);
+        const editor = {
+            scrollTop: 0,
+            dispose: noop,
+            getModel: () => model,
+            getLayoutInfo: () => ({ height: 800, horizontalScrollbarHeight: 0, decorationsLeft: 20, decorationsWidth: 10, width: 600, contentLeft: 20, verticalScrollbarWidth: 10 }),
+            getScrollTop() { return this.scrollTop; },
+            setScrollTop(v) { this.scrollTop = v; },
+            getScrollLeft: () => 0,
+            setScrollLeft: noop,
+            setScrollPosition: noop,
+            getOption: () => 20,
+            deltaDecorations: () => [],
+            layout: noop,
+            getTopForLineNumber: (line) => (line - 1) * 20,
+            getBottomForLineNumber: (line) => line * 20,
+            getVisibleRanges: () => {
+                if (!isLeft && editor.scrollTop > 100) return [];
+                const startLine = Math.floor(editor.scrollTop / 20) + 1;
+                return [{ startLineNumber: startLine, endLineNumber: startLine + 40 }];
+            },
+            updateOptions: noop,
+            addOverlayWidget: noop,
+            layoutOverlayWidget: noop,
+            onDidScrollChange: disposable,
+            onDidLayoutChange: disposable,
+        };
+        fixture.editors.push(editor);
+        return editor;
+    };
+    fixture.monaco = {
+        editor: { createModel: () => makeModel(1), create: makeEditor, EditorOption: { lineHeight: 1 } },
+        Range: class { constructor(sl, sc, el, ec) { this.startLineNumber = sl; this.startColumn = sc; this.endLineNumber = el; this.endColumn = ec; } },
+    };
+    class MockWorker {
+        postMessage(msg) {
+            Promise.resolve().then(() => this.onmessage?.({ data: { type: 'changes', requestId: msg.requestId, changes: fixture.changes, navigationChanges: fixture.changes } }));
+        }
+        terminate() {}
+    }
+    const module = { exports: {} };
+    runInNewContext(runtimeBundled.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        fixture,
+        Worker: MockWorker,
+        URL,
+        console,
+        TextEncoder,
+        TextDecoder,
+        setTimeout,
+        clearTimeout,
+        window: { matchMedia: () => ({ matches: true }) },
+        document: { documentElement: { lang: 'en' }, createElement: () => ({ className: '', dataset: {}, style: {}, setAttribute: noop, appendChild: noop, animate: () => ({ cancel: noop }) }) },
+        requestAnimationFrame: () => 1,
+        cancelAnimationFrame: noop,
+    });
+
+    const ref = (value) => ({ value });
+    const state = { comparisonBusy: ref(false), diffCount: ref(0), activeDiffIndex: ref(-1), diffSyncButtons: ref([]), diffDraftLeftText: ref(''), diffDraftRightText: ref('') };
+    const runtime = module.exports.createDiffEditorRuntime({
+        leftContainerRef: ref({}),
+        rightContainerRef: ref({}),
+        leftStatusRef: ref(''),
+        rightStatusRef: ref(''),
+        tabId: ref('tab'),
+        onError: (msg) => { throw new Error(msg); },
+        showMinimap: ref(false),
+        fontSize: ref(12),
+        wordWrap: ref(true),
+        themeMode: ref('light'),
+        exactComparison: ref(false),
+        trackEditorFocus: noop,
+        setupDoubleClickSelectString: noop,
+        registerClipboardActions: noop,
+        registerEncodingActions: noop,
+        filterBuiltinContextMenuActions: noop,
+        setupSelectionListener: () => [],
+        updateLineNumberWidth: noop,
+        detectIndentSize: () => 2,
+    }, state, {
+        captureDiffDraftFromEditors: noop,
+        saveDiffDraft: async () => {},
+        loadDiffDraftSnapshot: async () => {},
+        restoreDiffDraftIntoEditors: async () => {},
+        invalidate: noop,
+        dispose: noop,
+    });
+
+    runtime.createDiffEditor();
+    runtime.recomputeDiff();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+
+    assert.equal(state.diffCount.value, 1);
+    assert.equal(state.diffSyncButtons.value.length, 0);
+
+    runtime.goToNextDiff();
+    assert.equal(fixture.editors[0].scrollTop, 9_999_600);
+    assert.equal(fixture.editors[1].scrollTop, 9_999_600);
+    assert.deepEqual(JSON.parse(JSON.stringify(state.diffSyncButtons.value)), [{ top: 400, changeIndex: 0 }]);
+
+    fixture.editors[0].scrollTop = 0;
+    fixture.editors[1].scrollTop = 0;
+    runtime.goToPrevDiff();
+    assert.equal(fixture.editors[0].scrollTop, 9_999_600);
+    assert.equal(fixture.editors[1].scrollTop, 9_999_600);
+    assert.deepEqual(JSON.parse(JSON.stringify(state.diffSyncButtons.value)), [{ top: 400, changeIndex: 0 }]);
+    runtime.destroyDiffEditor();
+});
+
+test('applyVisibleDiffDecorations and applyDiffChangeSync ignore out-of-range stale lineNumbers safely', async () => {
+    const helperBundled = await build({
+        stdin: {
+            contents: `
+                export { applyVisibleDiffDecorations } from './src/components/utils/diff/diffViewportRendering';
+                export { applyDiffChangeSync } from './src/components/utils/diff/diffSyncActions';
+            `,
+            resolveDir: process.cwd(),
+            loader: 'ts',
+        },
+        bundle: true,
+        write: false,
+        format: 'cjs',
+        platform: 'node',
+        plugins: [{
+            name: 'helper-monaco-stub',
+            setup(b) {
+                b.onResolve({ filter: /monacoRuntime$/ }, (args) => ({ path: args.path, namespace: 'stub' }));
+                b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+                    contents: `
+                        export const monacoApi = {
+                            Range: class { constructor(sl, sc, el, ec) { this.startLineNumber = sl; this.startColumn = sc; this.endLineNumber = el; this.endColumn = ec; } },
+                        };
+                    `,
+                }));
+            },
+        }],
+    });
+    const mod = { exports: {} };
+    runInNewContext(helperBundled.outputFiles[0].text, { module: mod, exports: mod.exports });
+    const { applyVisibleDiffDecorations, applyDiffChangeSync } = mod.exports;
+
+    const makeStrictModel = (lines, version = 1) => ({
+        lines,
+        version,
+        getVersionId() { return this.version; },
+        getLineCount() { return this.lines.length; },
+        getLineContent(line) {
+            if (line < 1 || line > this.lines.length) throw new Error('Illegal value for lineNumber');
+            return this.lines[line - 1];
+        },
+        getLineMaxColumn(line) {
+            if (line < 1 || line > this.lines.length) throw new Error('Illegal value for lineNumber');
+            return this.lines[line - 1].length + 1;
+        },
+        getValueInRange() { return 'range'; },
+        pushStackElement() {},
+    });
+
+    const leftModel = makeStrictModel(Array.from({ length: 50 }, (_, i) => `"a": ${i}`), 1);
+    const shrunkRightModel = makeStrictModel(['{}'], 2);
+    const leftDecos = [];
+    const rightDecos = [];
+    const leftEdits = [];
+    const rightEdits = [];
+    const makeEditor = (model, edits, visibleEnd) => ({
+        getModel: () => model,
+        getVisibleRanges: () => [{ startLineNumber: 1, endLineNumber: visibleEnd }],
+        deltaDecorations: (_prev, next) => next.map((_, i) => `d-${i}`),
+        executeEdits: (_src, list) => edits.push(...list),
+    });
+
+    const staleChange = [{ originalStartLineNumber: 1, originalEndLineNumber: 50, modifiedStartLineNumber: 1, modifiedEndLineNumber: 50 }];
+    const result = applyVisibleDiffDecorations({
+        leftEditor: makeEditor(leftModel, leftEdits, 50),
+        rightEditor: makeEditor(shrunkRightModel, rightEdits, 1),
+        changes: staleChange,
+        diffRevision: 1,
+        isExact: false,
+        lastViewportDecorationKey: '',
+        leftDecorations: leftDecos,
+        rightDecorations: rightDecos,
+        inlineLeftDecorations: [],
+        inlineRightDecorations: [],
+        inlineDiffCache: createInlineDiffCache(),
+        loadedComputeInlineDiff: () => ({ leftSegments: [{ startCol: 1, endCol: 3 }], rightSegments: [{ startCol: 1, endCol: 3 }], tooLarge: false }),
+        onRequestLoadDiffEngine: () => {},
+        force: true,
+    });
+    assert.ok(result !== null);
+
+    applyDiffChangeSync(
+        makeEditor(leftModel, leftEdits, 50),
+        makeEditor(shrunkRightModel, rightEdits, 1),
+        staleChange[0],
+        'right',
+    );
+    applyDiffChangeSync(
+        makeEditor(leftModel, leftEdits, 50),
+        makeEditor(shrunkRightModel, rightEdits, 1),
+        staleChange[0],
+        'left',
+    );
+    assert.equal(rightEdits.length, 0);
+    assert.equal(leftEdits.length, 0);
+});
+
+test('diffEditorRuntime rejects stale render/sync/navigation actions when models mutate before Worker finishes', async () => {
+    const noop = () => {};
+    const disposable = () => ({ dispose: noop });
+    let pendingWorker = null;
+    const fixture = {
+        changes: [{ originalStartLineNumber: 1, originalEndLineNumber: 10, modifiedStartLineNumber: 1, modifiedEndLineNumber: 10 }],
+        editors: [],
+        viewZoneCalls: [],
+        getDiffChangeTopCalls: 0,
+        customDiffChangeTop: 100,
+    };
+
+    const makeStrictModel = (lines) => {
+        let changeCb = null;
+        return {
+            lines,
+            version: 1,
+            disposed: false,
+            getValue() { return this.lines.join('\n'); },
+            getValueLength() { return this.lines.join('\n').length; },
+            getLinesContent() { return this.lines; },
+            getLineContent(line) {
+                if (line < 1 || line > this.lines.length) throw new Error('Illegal value for lineNumber');
+                return this.lines[line - 1];
+            },
+            getLineMaxColumn(line) {
+                if (line < 1 || line > this.lines.length) throw new Error('Illegal value for lineNumber');
+                return this.lines[line - 1].length + 1;
+            },
+            getValueInRange: () => '',
+            pushStackElement: noop,
+            getLineCount() { return this.lines.length; },
+            getVersionId() { return this.version; },
+            isDisposed() { return this.disposed; },
+            dispose() { this.disposed = true; },
+            updateOptions: noop,
+            onDidChangeContent(cb) { changeCb = cb; return disposable(); },
+            triggerShrink(nextLines) {
+                this.lines = nextLines;
+                this.version += 1;
+                changeCb?.({});
+            },
+        };
+    };
+
+    const models = [
+        makeStrictModel(Array.from({ length: 10 }, (_, i) => `"left": ${i}`)),
+        makeStrictModel(Array.from({ length: 10 }, (_, i) => `"right": ${i}`)),
+    ];
+    let nextModel = 0;
+    const makeEditor = (_container, options) => {
+        const model = options.model;
+        const editor = {
+            scrollTop: 0,
+            dispose: noop,
+            getModel: () => model,
+            getLayoutInfo: () => ({ height: 600, horizontalScrollbarHeight: 0, decorationsLeft: 20, decorationsWidth: 10, width: 600, contentLeft: 20, verticalScrollbarWidth: 10 }),
+            getScrollTop() { return this.scrollTop; },
+            setScrollTop(v) { this.scrollTop = v; },
+            getScrollLeft: () => 0,
+            setScrollLeft: noop,
+            setScrollPosition: noop,
+            executeEdits: () => { throw new Error('should not execute stale sync'); },
+            getOption: () => 20,
+            deltaDecorations: () => [],
+            layout: noop,
+            getTopForLineNumber: (line) => (line - 1) * 20,
+            getBottomForLineNumber: (line) => line * 20,
+            getVisibleRanges: () => [{ startLineNumber: 1, endLineNumber: model.getLineCount() }],
+            updateOptions: noop,
+            addOverlayWidget: noop,
+            layoutOverlayWidget: noop,
+            onDidScrollChange(cb) { editor.scrollCb = cb; return disposable(); },
+            onDidLayoutChange: disposable,
+        };
+        fixture.editors.push(editor);
+        return editor;
+    };
+
+    fixture.monaco = {
+        editor: { createModel: () => models[nextModel++], create: makeEditor, EditorOption: { lineHeight: 1 } },
+        Range: class { constructor(sl, sc, el, ec) { this.startLineNumber = sl; this.startColumn = sc; this.endLineNumber = el; this.endColumn = ec; } },
+    };
+
+    class DeferredWorker {
+        postMessage(msg) {
+            pendingWorker = () => this.onmessage?.({ data: { type: 'changes', requestId: msg.requestId, changes: fixture.changes, navigationChanges: fixture.changes } });
+        }
+        terminate() {}
+    }
+
+    const module = { exports: {} };
+    runInNewContext(runtimeBundled.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        fixture,
+        Worker: DeferredWorker,
+        URL,
+        console,
+        TextEncoder,
+        TextDecoder,
+        setTimeout,
+        clearTimeout,
+        window: { matchMedia: () => ({ matches: true }) },
+        document: { documentElement: { lang: 'en' }, createElement: () => ({ className: '', dataset: {}, style: {}, setAttribute: noop, appendChild: noop, animate: () => ({ cancel: noop }) }) },
+        requestAnimationFrame: (cb) => { cb(); return 1; },
+        cancelAnimationFrame: noop,
+    });
+
+    const ref = (value) => ({ value });
+    const state = { comparisonBusy: ref(false), diffCount: ref(0), activeDiffIndex: ref(-1), diffSyncButtons: ref([]), diffDraftLeftText: ref(''), diffDraftRightText: ref('') };
+    const runtime = module.exports.createDiffEditorRuntime({
+        leftContainerRef: ref({}),
+        rightContainerRef: ref({}),
+        leftStatusRef: ref(''),
+        rightStatusRef: ref(''),
+        tabId: ref('tab'),
+        onError: (msg) => { throw new Error(msg); },
+        showMinimap: ref(false),
+        fontSize: ref(12),
+        wordWrap: ref(true),
+        themeMode: ref('light'),
+        exactComparison: ref(false),
+        trackEditorFocus: noop,
+        setupDoubleClickSelectString: noop,
+        registerClipboardActions: noop,
+        registerEncodingActions: noop,
+        filterBuiltinContextMenuActions: noop,
+        setupSelectionListener: () => [],
+        updateLineNumberWidth: noop,
+        detectIndentSize: () => 2,
+    }, state, {
+        captureDiffDraftFromEditors: noop,
+        saveDiffDraft: async () => {},
+        loadDiffDraftSnapshot: async () => {},
+        restoreDiffDraftIntoEditors: async () => {},
+        invalidate: noop,
+        dispose: noop,
+    });
+
+    runtime.createDiffEditor();
+    runtime.recomputeDiff();
+    pendingWorker();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    assert.equal(state.diffSyncButtons.value.length, 1);
+
+    // Shrink the right model without awaiting recompute: all stale actions must safely bail out.
+    models[1].triggerShrink(['{}']);
+    assert.equal(state.diffSyncButtons.value.length, 0);
+    fixture.editors[0].scrollCb({ scrollTop: 0, scrollLeft: 0 });
+    runtime.updateDiffSyncButtons();
+    runtime.handleDiffSync(0, 'right');
+    runtime.goToNextDiff();
+    assert.equal(state.diffSyncButtons.value.length, 0);
+
+    // Commit fresh diff results matching the shrunk model -> sync buttons resume cleanly.
+    fixture.changes = [{ originalStartLineNumber: 1, originalEndLineNumber: 10, modifiedStartLineNumber: 1, modifiedEndLineNumber: 1 }];
+    runtime.recomputeDiff();
+    pendingWorker();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    assert.equal(state.diffSyncButtons.value.length, 1);
+    runtime.destroyDiffEditor();
 });

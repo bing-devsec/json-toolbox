@@ -1,6 +1,7 @@
 import parseJSON5 from 'json5/lib/parse.js';
 
 import { defineOwnJsonProperty } from '../common';
+import { ESCAPE_PLACEHOLDER_LENGTH, ESCAPE_PLACEHOLDER_START } from '../jsonEngine/formatter';
 import { tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 
@@ -32,11 +33,11 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
         }
     }
     const decodeString = (value: string): string => {
-        // Registered escapes always start with U+E000; ordinary strings need no rebuild.
-        if (decodedEscapes.size === 0 || !value.includes('\uE000')) return value;
+        // Registered escapes always start with ESCAPE_PLACEHOLDER_START; ordinary strings need no rebuild.
+        if (decodedEscapes.size === 0 || !value.includes(ESCAPE_PLACEHOLDER_START)) return value;
         let result = '';
         for (let i = 0; i < value.length;) {
-            const token = value[i] === '\uE000' ? value.slice(i, i + 14) : '';
+            const token = value[i] === ESCAPE_PLACEHOLDER_START ? value.slice(i, i + ESCAPE_PLACEHOLDER_LENGTH) : '';
             const decoded = decodedEscapes.get(token);
             if (decoded !== undefined) { result += decoded; i += token.length; }
             else { result += value[i++]; }
@@ -44,7 +45,7 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
         return result;
     };
     const encodeString = (value: string, original: unknown): string => {
-        if (typeof original !== 'string' || outputEscapes.size === 0 || !original.includes('\uE000')) return value;
+        if (typeof original !== 'string' || outputEscapes.size === 0 || !original.includes(ESCAPE_PLACEHOLDER_START)) return value;
         const decoded = decodeString(original);
         let prefix = 0;
         while (prefix < value.length && prefix < decoded.length && value[prefix] === decoded[prefix]) prefix++;
@@ -53,7 +54,7 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
             value[value.length - 1 - suffix] === decoded[decoded.length - 1 - suffix]) suffix++;
         const spellings = new Map<number, string>();
         for (let i = 0, position = 0; i < original.length;) {
-            const token = original[i] === '\uE000' ? original.slice(i, i + 14) : '';
+            const token = original[i] === ESCAPE_PLACEHOLDER_START ? original.slice(i, i + ESCAPE_PLACEHOLDER_LENGTH) : '';
             const text = decodedEscapes.get(token);
             if (text !== undefined) {
                 if (outputEscapes.has(token)) spellings.set(position, token);

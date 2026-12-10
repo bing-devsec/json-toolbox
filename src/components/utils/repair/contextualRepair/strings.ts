@@ -1,18 +1,8 @@
+import { canonicalPunctuation, getClosingQuote, IDENTIFIER_CONTINUE, IDENTIFIER_START, VALUE_KEYWORD_PREFIX_PATTERN } from '../repairLexicon';
+
 import type { RepairEdit, RepairStringContext, RepairStringScan } from './types';
 
-const OPEN_TO_CLOSE_QUOTE: Record<string, string> = {
-    '"': '"',
-    "'": "'",
-    '“': '”',
-    '‘': '’',
-};
-
-const getClosingQuote = (char: string): string | undefined => OPEN_TO_CLOSE_QUOTE[char];
 const isWhitespaceChar = (char: string | undefined): boolean => char !== undefined && /\s/u.test(char);
-const identifierStart = /[$_\p{ID_Start}]/u;
-const identifierPart = /[$_\u200c\u200d\p{ID_Continue}]/u;
-const FULLWIDTH_PUNCTUATION_MAP: Record<string, string> = { '，': ',', '：': ':', '｛': '{', '｝': '}', '［': '[', '］': ']' };
-const normalizeFullwidthPunctuation = (char: string): string => FULLWIDTH_PUNCTUATION_MAP[char] || char;
 const NUMBER_LITERAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const JSON_ESCAPE_CHAR_MAP: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 
@@ -63,7 +53,14 @@ function skipEscapedLineBreak(input: string, index: number, context: RepairStrin
 }
 
 /** Probe a bounded next key; this never interprets strings as a JavaScript value. */
-function isLikelyObjectKey(input: string, start: number, limit: number, context: RepairStringContext, allowMissingColon = false): boolean {
+function isLikelyObjectKey(
+    input: string,
+    start: number,
+    limit: number,
+    context: RepairStringContext,
+    allowMissingColon = false,
+    requireValueForUnquoted = false,
+): boolean {
     let index = start;
     const quote = getClosingQuote(input[index]);
     if (quote) {
@@ -77,37 +74,45 @@ function isLikelyObjectKey(input: string, start: number, limit: number, context:
         index++;
     } else {
         const first = input.codePointAt(index);
-        if (first === undefined || !identifierStart.test(String.fromCodePoint(first))) return false;
+        if (first === undefined || !IDENTIFIER_START.test(String.fromCodePoint(first))) return false;
         index += first > 0xffff ? 2 : 1;
         while (index < input.length && index < limit) {
             charge(context);
             const point = input.codePointAt(index)!;
-            if (!identifierPart.test(String.fromCodePoint(point))) break;
+            if (!IDENTIFIER_CONTINUE.test(String.fromCodePoint(point))) break;
             index += point > 0xffff ? 2 : 1;
         }
+        if (input.startsWith('://', index) && /\S/u.test(input[index + 3] || '')) return false;
     }
     const next = skipWhitespaceAndComments(input, index, limit, context);
-    return normalizeFullwidthPunctuation(input[next]) === ':' || allowMissingColon && quote !== undefined && valueStart(input, next, context);
+    if (canonicalPunctuation(input[next]) === ':') {
+        if (quote === undefined && requireValueForUnquoted) {
+            const afterColon = skipWhitespaceAndComments(input, next + 1, limit, context);
+            return afterColon < limit && valueStart(input, afterColon, context);
+        }
+        return true;
+    }
+    return allowMissingColon && quote !== undefined && valueStart(input, next, context);
 }
 
 function valueStart(input: string, index: number, context: RepairStringContext): boolean {
     charge(context);
     return getClosingQuote(input[index]) !== undefined || /[\[\{\d+\-]/u.test(input[index] || '')
         || (input[index] === '.' && /\d/u.test(input[index + 1] || ''))
-        || /^(?:true|false|null|undefined|NaN|Infinity)\b/u.test(input.slice(index, index + 10));
+        || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(index, index + 12));
 }
 
 function outerEnd(input: string, quote: number, context: RepairStringContext, hadInnerQuote = false): boolean {
     const limit = Math.min(input.length, quote + 1 + context.maxLookahead);
     const next = skipWhitespaceAndComments(input, quote + 1, limit, context);
     if (next >= input.length || next >= limit) return true;
-    const char = normalizeFullwidthPunctuation(input[next]);
+    const char = canonicalPunctuation(input[next]);
     if (context.role === 'key') return char === ':' || char === ',' || char === '}' || char === ']';
     if (char === '}' || char === ']' || char === ')' || char === '+') return true;
     if (char === ',') {
         if (!hadInnerQuote) return true;
         const after = skipWhitespaceAndComments(input, next + 1, limit, context);
-        return after >= input.length || after >= limit || normalizeFullwidthPunctuation(input[after]) === '}' || normalizeFullwidthPunctuation(input[after]) === ']'
+        return after >= input.length || after >= limit || canonicalPunctuation(input[after]) === '}' || canonicalPunctuation(input[after]) === ']'
             || (context.container === 'object' ? isLikelyObjectKey(input, after, limit, context, true) : valueStart(input, after, context));
     }
     if (context.container === 'object' && isLikelyObjectKey(input, next, limit, context, true)) return true;
@@ -127,12 +132,12 @@ function uncertain(end: number): RepairStringScan {
 function newlineBoundary(input: string, start: number, context: RepairStringContext): { boundary?: number; probed: number } {
     const limit = Math.min(input.length, start + context.maxLookahead);
     let index = skipWhitespaceAndComments(input, start, limit, context);
-    if (context.container === 'object' && isLikelyObjectKey(input, index, limit, context)) return { boundary: start, probed: index };
+    if (context.container === 'object' && isLikelyObjectKey(input, index, limit, context, false, true)) return { boundary: start, probed: index };
     let depth = context.expectedClosers.length;
     let seen = false;
     while (index < limit) {
         charge(context);
-        const char = normalizeFullwidthPunctuation(input[index]);
+        const char = canonicalPunctuation(input[index]);
         if (char === '}' || char === ']') {
             if (context.expectedClosers[depth - 1] !== char) return { probed: index };
             seen = true;
@@ -147,7 +152,7 @@ function newlineBoundary(input: string, start: number, context: RepairStringCont
     }
     if (!seen || index >= limit && index < input.length) return { probed: index };
     if (index === input.length || depth > 0 && (context.expectedClosers[depth - 1] === '}'
-        ? isLikelyObjectKey(input, index, limit, context) : valueStart(input, index, context))) return { boundary: start, probed: index };
+        ? isLikelyObjectKey(input, index, limit, context, false, true) : valueStart(input, index, context))) return { boundary: start, probed: index };
     return { probed: index };
 }
 
@@ -284,6 +289,12 @@ function embeddedString(input: string, start: number, context: RepairStringConte
         }
         if (frame?.state === 'separator') {
             if (char === ',') {
+                const afterComma = decodedTrivia(input, end, limit, context);
+                if (afterComma < limit && decodeOuter(input, afterComma, context)?.char === frame.close) {
+                    if (!append({ start: index, end, text: '', reason: 'Remove a trailing comma inside encoded JSON', risk: 'syntax' })) return uncertain(index);
+                    index = end;
+                    continue;
+                }
                 frame.state = frame.close === '}' ? 'key' : 'value';
                 frame.empty = false;
                 index = end;
@@ -419,7 +430,7 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
     // A lost final inner quote escape may be followed by the inner container's
     // closers and then the real outer quote. Verify the ENTIRE inner grammar
     // before treating that earlier quote as an ordinary outer string ending.
-    if (input[start] === '"' && context.role === 'value' && /[}\]]/u.test(normalizeFullwidthPunctuation(input[afterQuote] || ''))
+    if (input[start] === '"' && context.role === 'value' && /[}\]]/u.test(canonicalPunctuation(input[afterQuote] || ''))
         && input.slice(start + 1, index).includes('\\"')) {
         const limit = Math.min(input.length, afterQuote + context.maxLookahead);
         let end = afterQuote;
@@ -435,21 +446,35 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
 
     if (index < input.length && (context.role === 'key' || !quotedBracket && !embeddedContinuation && outerEnd(input, index, context))) {
         const edits: RepairEdit[] = [];
-        if (input[start] === '“' || input[start] === '‘') {
-            const regular = input[start] === '“' ? '"' : "'";
+        const isSmart = input[start] === '“' || input[start] === '‘';
+        const regular = input[start] === '“' ? '"' : "'";
+        if (isSmart) {
             if (context.maxEdits < 2) return uncertain(index);
             edits.push({ start, end: start + 1, text: regular, reason: 'Normalize an opening smart quote', risk: 'syntax' });
-            for (let inner = start + 1; inner < index; inner++) {
-                charge(context);
-                if (input[inner] === '\\') {
-                    inner = skipEscapedLineBreak(input, inner, context) - 1;
-                    continue;
-                }
-                if (input[inner] === regular) {
-                    if (edits.length + 1 >= context.maxEdits) return uncertain(inner);
-                    edits.push(insertion(inner, '\\', 'Keep a business quote inside smart quote delimiters'));
-                }
+        }
+        const closeReserve = isSmart ? 1 : 0;
+        for (let inner = start + 1; inner < index; inner++) {
+            charge(context);
+            if (input[inner] === '\\') {
+                inner = skipEscapedLineBreak(input, inner, context) - 1;
+                continue;
             }
+            if (isSmart && input[inner] === regular) {
+                if (edits.length + closeReserve >= context.maxEdits) return uncertain(inner);
+                edits.push(insertion(inner, '\\', 'Keep a business quote inside smart quote delimiters'));
+            } else if (input[inner] === '\n' || input[inner] === '\r' || input[inner] === '\t') {
+                if (edits.length + closeReserve >= context.maxEdits) return uncertain(inner);
+                edits.push({
+                    start: inner,
+                    end: inner + 1,
+                    text: input[inner] === '\n' ? '\\n' : input[inner] === '\r' ? '\\r' : '\\t',
+                    reason: 'Escape a control character inside a string',
+                    risk: 'syntax',
+                });
+            }
+        }
+        if (isSmart) {
+            if (edits.length >= context.maxEdits) return uncertain(index);
             edits.push({ start: index, end: index + 1, text: regular, reason: 'Normalize a closing smart quote', risk: 'syntax' });
         }
         return edits.length <= context.maxEdits ? { end: index + 1, edits, closed: true } : uncertain(index);
@@ -468,7 +493,7 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
             suffix--;
         }
         let depth = context.expectedClosers.length;
-        while (suffix > start + 1 && depth > 0 && normalizeFullwidthPunctuation(input[suffix - 1]) === context.expectedClosers[depth - 1]) {
+        while (suffix > start + 1 && depth > 0 && canonicalPunctuation(input[suffix - 1]) === context.expectedClosers[depth - 1]) {
             charge(context);
             suffix--;
             depth--;

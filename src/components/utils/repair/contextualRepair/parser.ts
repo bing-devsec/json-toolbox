@@ -1,3 +1,5 @@
+import { canonicalPunctuation, EXTENDED_VALUE_LITERALS, FULLWIDTH_PUNCTUATION, getClosingQuote, IDENTIFIER_CONTINUE, IDENTIFIER_START, isQuoteChar, VALUE_KEYWORD_PREFIX_PATTERN } from '../repairLexicon';
+
 import { applyRepairEdits } from './edits';
 import { createRepairLimits } from './limits';
 import { scanRepairString } from './strings';
@@ -12,13 +14,7 @@ type Frame = {
     keyEnd: number;
 };
 
-const punctuation: Record<string, string> = { '｛': '{', '｝': '}', '［': '[', '］': ']', '：': ':', '，': ',' };
-const canonical = (char: string): string => punctuation[char] ?? char;
-const isQuote = (char: string): boolean => char === '"' || char === "'" || char === '“' || char === '‘';
-const isWhitespace = (char: string): boolean => char !== undefined && /\s/.test(char);
-const identifierStart = /[$_\p{ID_Start}]/u;
-const identifierContinue = /[$_\u200c\u200d\p{ID_Continue}]/u;
-const completeNumber = /^[+-]?(?:0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|Infinity|NaN)$/;
+const completeNumber = /^[+-]?(?:0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|Infinity|Inf|inf|NaN|nan)$/;
 const numericStart = /^[+\-.\d]/;
 
 /** A bounded container parser: edits refer to the source and never synthesize data values. */
@@ -29,10 +25,11 @@ export function repairJsonWithContext(
     const started = Date.now();
     const edits: RepairEdit[] = [];
     const stack: Frame[] = [];
-    let index = 0, work = 0, nextClockCheck = 0, finished = false;
+    let index = 0, work = 0, nextClockCheck = 0, inferredEdits = 0, finished = false;
     let unsupportedReason: string | undefined;
     let rootClose: { frame: Frame; offset: number } | undefined;
     let failure: ContextRepairResult | undefined;
+    const isWhitespace = (char: string | undefined): boolean => char !== undefined && /\s/.test(char);
     const result = (status: ContextRepairResult['status'], reason?: string): ContextRepairResult =>
         ({ status, edits: status === 'repaired' || status === 'unchanged' ? edits : [], reason, work });
     const fail = (status: 'unsupported' | 'unsafe' | 'limit', reason: string): false => {
@@ -50,11 +47,13 @@ export function repairJsonWithContext(
     };
     const addEdit = (start: number, end: number, text: string, reason: string, risk: RepairEdit['risk'] = 'syntax'): boolean => {
         if (edits.length >= limits.maxEdits) return fail('limit', 'JSON repair edit limit reached');
+        if (risk === 'inferred' && inferredEdits >= limits.maxInferredEdits) return fail('limit', 'JSON repair inferred edit limit reached');
         edits.push({ start, end, text, reason, risk });
+        if (risk === 'inferred') inferredEdits++;
         return true;
     };
     const normalizePunctuation = (): boolean => {
-        const replacement = punctuation[input[index]];
+        const replacement = FULLWIDTH_PUNCTUATION[input[index]];
         return replacement === undefined || addEdit(index, index + 1, replacement, 'Normalize structural punctuation');
     };
     const skipTrivia = (): boolean => {
@@ -123,29 +122,90 @@ export function repairJsonWithContext(
         let point = input.codePointAt(start);
         if (point === undefined) return start;
         let char = String.fromCodePoint(point);
-        if (!identifierStart.test(char)) return start;
+        if (!IDENTIFIER_START.test(char)) return start;
         let end = start + char.length;
         while ((point = input.codePointAt(end)) !== undefined) {
             char = String.fromCodePoint(point);
-            if (!identifierContinue.test(char)) break;
+            if (!IDENTIFIER_CONTINUE.test(char)) break;
             if (!budget(char.length)) return end;
             end += char.length;
         }
         return end;
     };
     const isBoundary = (char: string | undefined): boolean => char === undefined || isWhitespace(char)
-        || '{}[],:()'.includes(canonical(char)) || isQuote(char) || char === '#' || char === '/';
+        || '{}[],:();'.includes(canonicalPunctuation(char)) || char === '；' || isQuoteChar(char) || char === '#' || char === '/';
+    const skipTriviaFrom = (start: number): number | undefined => {
+        let cursor = start;
+        const limit = Math.min(input.length, start + limits.maxLookahead);
+        while (cursor < limit) {
+            if (!budget()) return undefined;
+            if (input[cursor] === '\u200b' || isWhitespace(input[cursor])) {
+                cursor++;
+                continue;
+            }
+            if (input[cursor] === '#' || input.startsWith('//', cursor)) {
+                while (cursor < limit && !/[\r\n\u2028\u2029]/.test(input[cursor])) {
+                    cursor++;
+                    if (!budget()) return undefined;
+                }
+                continue;
+            }
+            if (input.startsWith('/*', cursor)) {
+                cursor += 2;
+                while (cursor < limit && !input.startsWith('*/', cursor)) {
+                    cursor++;
+                    if (!budget()) return undefined;
+                }
+                if (cursor >= limit || !input.startsWith('*/', cursor)) return undefined;
+                cursor += 2;
+                continue;
+            }
+            break;
+        }
+        return cursor;
+    };
+    const looksLikeObjectKeyAt = (start: number): boolean => {
+        let cursor = start;
+        const limit = Math.min(input.length, start + limits.maxLookahead);
+        const quote = getClosingQuote(input[cursor]);
+        if (quote) {
+            cursor++;
+            let closed = false;
+            while (cursor < limit) {
+                if (!budget()) return false;
+                if (input[cursor] === '\\') { cursor += 2; continue; }
+                if (input[cursor++] === quote) { closed = true; break; }
+            }
+            if (!closed) return false;
+        } else {
+            const end = identifierEnd(cursor);
+            if (failure || end === cursor) return false;
+            cursor = end;
+        }
+        const next = skipTriviaFrom(cursor);
+        if (next === undefined || next >= input.length) return false;
+        const sep = canonicalPunctuation(input[next]);
+        return sep === ':' || ((sep === '=' || sep === '＝') && input[next + 1] !== '=' && input[next + 1] !== '>');
+    };
+    const looksLikeValueStartAt = (start: number): boolean => {
+        const char = input[start];
+        if (!char) return false;
+        const normalized = canonicalPunctuation(char);
+        return isQuoteChar(char) || normalized === '{' || normalized === '['
+            || numericStart.test(char) || (char === '.' && /\d/.test(input[start + 1] || ''))
+            || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(start, start + 12));
+    };
     const nextLooksLikeKey = (): boolean => {
         // A quoted token followed by ':' is a sibling field, not a missing value.
-        if (!isQuote(input[index])) return false;
-        const quote = input[index] === '“' ? '”' : input[index] === '‘' ? '’' : input[index];
+        if (!isQuoteChar(input[index])) return false;
+        const quote = getClosingQuote(input[index]);
         let end = index + 1;
         while (end < input.length && end - index <= limits.maxLookahead) {
             if (!budget()) return false;
             if (input[end] === '\\') { end += 2; continue; }
             if (input[end++] === quote) {
                 while (isWhitespace(input[end])) { if (!budget()) return false; end++; }
-                return canonical(input[end]) === ':';
+                return canonicalPunctuation(input[end]) === ':';
             }
         }
         return false;
@@ -169,7 +229,7 @@ export function repairJsonWithContext(
             const end = cursor;
             index = cursor;
             if (!skipTrivia()) return false;
-            if ((!',}])'.includes(canonical(input[index]) || '') && !nextLooksLikeKey()) || index === input.length) {
+            if ((!',}])'.includes(canonicalPunctuation(input[index]) || '') && !nextLooksLikeKey()) || index === input.length) {
                 return fail('unsupported', 'A regex value has an uncertain separator');
             }
             unsupportedReason ??= 'A regex value requires the extension repair engine';
@@ -178,17 +238,17 @@ export function repairJsonWithContext(
         }
         while (cursor < input.length) {
             if (!budget()) return false;
-            const char = canonical(input[cursor]);
+            const char = canonicalPunctuation(input[cursor]);
             if (',}])'.includes(char)) break;
             if ('{[('.includes(char)) return fail('unsupported', 'An extension value has an uncertain container boundary');
-            if (isQuote(input[cursor])) {
+            if (isQuoteChar(input[cursor])) {
                 const saved = index;
                 index = cursor;
                 const sibling = nextLooksLikeKey();
                 index = saved;
                 if (failure) return false;
                 if (cursor > start && sibling) break;
-                const quote = input[cursor] === '“' ? '”' : input[cursor] === '‘' ? '’' : input[cursor];
+                const quote = getClosingQuote(input[cursor]);
                 cursor++;
                 let closed = false;
                 while (cursor < input.length) {
@@ -208,7 +268,7 @@ export function repairJsonWithContext(
         return true;
     };
     const readValue = (): boolean => {
-        const char = canonical(input[index]);
+        const char = canonicalPunctuation(input[index]);
         if (char === '{' || char === '[') {
             if (stack.length >= limits.maxDepth) return fail('limit', 'JSON nesting depth limit reached');
             if (!normalizePunctuation()) return false;
@@ -217,7 +277,7 @@ export function repairJsonWithContext(
             index++;
             return true;
         }
-        if (isQuote(input[index])) {
+        if (isQuoteChar(input[index])) {
             const end = readString('value');
             if (end === undefined) return false;
             index = end;
@@ -225,7 +285,7 @@ export function repairJsonWithContext(
             return true;
         }
         if (char === ',' || char === '}' || char === ']' || char === ')') return fail('unsafe', 'A JSON value is missing');
-        for (const literal of ['true', 'false', 'null', 'undefined', 'NaN', 'Infinity']) {
+        for (const literal of EXTENDED_VALUE_LITERALS) {
             if (input.startsWith(literal, index) && isBoundary(input[index + literal.length])) {
                 index += literal.length;
                 finishValue(index);
@@ -260,7 +320,7 @@ export function repairJsonWithContext(
         if (end > start) {
             index = end;
             if (!skipTrivia()) return false;
-            const next = canonical(input[index]);
+            const next = canonicalPunctuation(input[index]);
             if (next === '(') {
                 if (stack.length >= limits.maxDepth) return fail('limit', 'JSON nesting depth limit reached');
                 unsupportedReason ??= 'A wrapper value requires the extension repair engine';
@@ -282,7 +342,7 @@ export function repairJsonWithContext(
         return result('limit', 'Invalid JSON repair limits');
     }
     if (!skipTrivia()) return failure!;
-    if (canonical(input[index]) !== '{' && canonical(input[index]) !== '[') {
+    if (canonicalPunctuation(input[index]) !== '{' && canonicalPunctuation(input[index]) !== '[') {
         return result('unsupported', 'Contextual repair expects an object or array root');
     }
     if (!readValue()) return failure!;
@@ -292,7 +352,7 @@ export function repairJsonWithContext(
             // Inspect it before exposing a root boundary to the extraction layer.
             const end = index;
             if (!skipTrivia()) break;
-            if (canonical(input[index]) === ',') {
+            if (canonicalPunctuation(input[index]) === ',') {
                 index++;
                 if (!skipTrivia()) break;
             }
@@ -316,7 +376,7 @@ export function repairJsonWithContext(
             break;
         }
         if (finished || !stack.length) {
-            const trailing = canonical(input[index]);
+            const trailing = canonicalPunctuation(input[index]);
             if (trailing === '}' || trailing === ']') {
                 if (!addEdit(index, index + 1, '', 'Remove an extra root closing bracket')) break;
                 index++;
@@ -345,7 +405,7 @@ export function repairJsonWithContext(
             break;
         }
         const frame = stack[stack.length - 1];
-        const char = canonical(input[index]);
+        const char = canonicalPunctuation(input[index]);
         if (char === '}' || char === ']' || char === ')') {
             if (frame.state === 'colon' || (frame.kind === 'object' && frame.state === 'value')) {
                 fail('unsafe', 'A JSON field has no complete value');
@@ -357,6 +417,36 @@ export function repairJsonWithContext(
             }
             if (char !== frame.closer) {
                 const parentMatches = stack.slice(0, -1).some(parent => parent.closer === char);
+                let redundantCloser = false;
+                if (frame.state === 'separator' && (frame.kind === 'object' || frame.kind === 'array')) {
+                    const afterCloser = skipTriviaFrom(index + 1);
+                    if (failure) break;
+                    if (afterCloser !== undefined && afterCloser < input.length) {
+                        const nextChar = canonicalPunctuation(input[afterCloser]);
+                        if (nextChar === frame.closer) {
+                            redundantCloser = true;
+                        } else if (nextChar === ',' || nextChar === ';' || input[afterCloser] === '；') {
+                            const afterSep = skipTriviaFrom(afterCloser + 1);
+                            if (failure) break;
+                            if (afterSep !== undefined && afterSep < input.length) {
+                                if (canonicalPunctuation(input[afterSep]) === frame.closer) redundantCloser = true;
+                                else if (frame.kind === 'object' && looksLikeObjectKeyAt(afterSep)) redundantCloser = true;
+                                else if (frame.kind === 'array' && !parentMatches && looksLikeValueStartAt(afterSep)) redundantCloser = true;
+                                if (failure) break;
+                            }
+                        } else if (!parentMatches) {
+                            redundantCloser = frame.kind === 'object'
+                                ? looksLikeObjectKeyAt(afterCloser)
+                                : looksLikeValueStartAt(afterCloser);
+                            if (failure) break;
+                        }
+                    }
+                }
+                if (redundantCloser) {
+                    if (!addEdit(index, index + 1, '', 'Remove an extra closing bracket', 'inferred')) break;
+                    index++;
+                    continue;
+                }
                 if (parentMatches) {
                     if (!addEdit(index, index, frame.closer, 'Close a container before its parent')) break;
                     stack.pop();
@@ -376,6 +466,16 @@ export function repairJsonWithContext(
                 if (!normalizePunctuation()) break;
                 frame.state = frame.kind === 'object' ? 'key' : 'value';
                 index++;
+            } else if (char === ';' || input[index] === '；') {
+                const afterSemi = skipTriviaFrom(index + 1);
+                if (failure) break;
+                if (afterSemi !== undefined && canonicalPunctuation(input[afterSemi]) === frame.closer) {
+                    if (!addEdit(index, index + 1, '', 'Remove a trailing semicolon separator')) break;
+                } else {
+                    if (!addEdit(index, index + 1, ',', 'Replace a semicolon with a comma separator')) break;
+                    frame.state = frame.kind === 'object' ? 'key' : 'value';
+                }
+                index++;
             } else {
                 if (char === ':') { fail('unsafe', 'Unexpected colon after a complete value'); break; }
                 if (char === '+') { if (!readOpaqueValue(index)) break; continue; }
@@ -385,9 +485,13 @@ export function repairJsonWithContext(
             continue;
         }
         if (frame.state === 'key') {
-            if (char === ',') { fail('unsafe', 'An object field name is missing'); break; }
+            if (char === ',') {
+                if (!addEdit(index, index + 1, '', 'Remove a redundant comma in object')) break;
+                index++;
+                continue;
+            }
             let end: number | undefined;
-            if (isQuote(input[index])) end = readString('key');
+            if (isQuoteChar(input[index])) end = readString('key');
             else end = identifierEnd(index);
             if (failure) break;
             if (end === undefined || end === index) {
@@ -402,6 +506,9 @@ export function repairJsonWithContext(
         if (frame.state === 'colon') {
             if (char === ':') {
                 if (!normalizePunctuation()) break;
+                index++;
+            } else if ((char === '=' || input[index] === '＝') && input[index + 1] !== '=' && input[index + 1] !== '>') {
+                if (!addEdit(index, index + 1, ':', 'Replace an equals sign with a colon separator')) break;
                 index++;
             } else {
                 const sibling = nextLooksLikeKey();

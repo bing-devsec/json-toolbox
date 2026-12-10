@@ -123,6 +123,8 @@ export const updateEditorStatus = (
         : settingsTxt.statusSelectedLines(selectedLines, selectedChars);
 };
 
+const LARGE_SELECTION_COALESCE_LIMIT = 512 * 1024;
+
 export const setupEditorSelectionListener = (options: {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     statusRef: { value: string };
@@ -131,6 +133,17 @@ export const setupEditorSelectionListener = (options: {
 }): monaco.IDisposable[] => {
     const { editor, statusRef, onSyncGuideFocus, onUpdateStatus } = options;
     if (!editor) return [];
+
+    let disposed = false;
+    let selectionPending = false;
+    const scheduleLargeSelectionUpdate = () => {
+        if (selectionPending) return;
+        selectionPending = true;
+        queueMicrotask(() => {
+            selectionPending = false;
+            if (!disposed) onUpdateStatus(editor, statusRef);
+        });
+    };
 
     const focusDisposable = editor.onDidFocusEditorWidget(() => {
         onSyncGuideFocus(editor);
@@ -141,6 +154,11 @@ export const setupEditorSelectionListener = (options: {
         onUpdateStatus(editor, statusRef);
     });
     const selectionDisposable = editor.onDidChangeCursorSelection(() => {
+        const model = editor.getModel();
+        if (model && !model.isDisposed() && model.getValueLength() > LARGE_SELECTION_COALESCE_LIMIT) {
+            scheduleLargeSelectionUpdate();
+            return;
+        }
         onUpdateStatus(editor, statusRef);
     });
     const contentDisposable = editor.onDidChangeModelContent(() => {
@@ -152,5 +170,12 @@ export const setupEditorSelectionListener = (options: {
 
     onSyncGuideFocus(editor);
     onUpdateStatus(editor, statusRef);
-    return [focusDisposable, blurDisposable, selectionDisposable, contentDisposable, modelDisposable];
+    return [
+        focusDisposable,
+        blurDisposable,
+        selectionDisposable,
+        contentDisposable,
+        modelDisposable,
+        { dispose: () => { disposed = true; } },
+    ];
 };

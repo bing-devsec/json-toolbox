@@ -69,8 +69,10 @@ for (const locale of ['zh', 'en']) {
         const result = unescapeJsonText(formatted, { ...options, recursive: true });
         assert.equal(result.ok, true);
         const data = JSON.parse(result.text);
-        assert.deepEqual(data.recursiveEscapedJson.payload, { unicode: '你好', hex: "\\x48\\x65\\x6C\\x6C\\x6F", english: 'hello recursive escape' });
-        assert.deepEqual(data.recursiveEscapedJsonArray, [{ message: 'English text', unicode: '世界', hex: "\\x4A\\x53\\x4F\\x4E" }]);
+        assert.deepEqual(data.recursiveEscapedJson.payload, { unicode: '你好', hex: 'Hello', english: 'hello recursive escape' });
+        assert.deepEqual(data.recursiveEscapedJsonArray, [{ message: 'English text', unicode: '世界', hex: 'JSON' }]);
+        assert(result.text.includes(String.raw`"hex": "\u0048\u0065\u006C\u006C\u006F"`));
+        assert(result.text.includes(String.raw`"hex": "\u004A\u0053\u004F\u004E"`));
         assert.deepEqual(data.users, before.users);
         assert.deepEqual(data.metadata, before.metadata);
         assert.deepEqual(data.specialValueCases, before.specialValueCases);

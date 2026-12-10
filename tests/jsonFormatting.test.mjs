@@ -72,8 +72,8 @@ test('hex and Unicode escape policies remain consistent through chunk boundaries
     const prefix = '前'.repeat(70_000);
     const input = '{"text":"' + prefix + String.raw`\xE4\xB8\xAD\u6587\q","tail":40.40}`;
     const preserved = format(input);
-    assert(preserved.includes(String.raw`\\xE4\\xB8\\xAD\u6587`));
-    assert.equal(JSON.parse(preserved).text, prefix + String.raw`\xE4\xB8\xAD` + '文\\q');
+    assert(preserved.includes(String.raw`\u00E4\u00B8\u00AD\u6587\\q`));
+    assert.equal(JSON.parse(preserved).text, prefix + '\u00E4\u00B8\u00AD文\\q');
     assert.equal(JSON.parse(format(input, true)).text, prefix + '中文\\q');
     assert.match(preserved, /"tail": 40\.40/);
 });
@@ -235,5 +235,95 @@ test('deeply nested arrays and objects format and compress iteratively without s
                 }
             }
         }
+    }
+});
+
+test('block comments keep lexical separation without gluing adjacent tokens', () => {
+    for (const invalidInput of ['[1/*comment*/2]', '{a/*c*/b: 1}']) {
+        assert.throws(() => format(invalidInput), /JSON5 解析失败/);
+    }
+    assert.equal(format('{"a":/*c*/1}'), '{\n  "a": 1\n}');
+    assert.equal(format('/*head*/{"a":1}/*tail*/'), '{\n  "a": 1\n}');
+});
+
+test('high-precision number protection rejects invalid leading zeros consistently and preserves valid numbers', () => {
+    for (const invalidInput of ['{"a": 00.5}', '{"a": 009007199254740993}']) {
+        for (const preserve of [false, true]) {
+            const formatter = new JsonPlusFormatter(false, 2, true, preserve);
+            assert.throws(() => formatter.parseJson5(invalidInput), /JSON5 解析失败/);
+        }
+    }
+    assert.equal(format('{"a":0.5,"b":0.00,"c":-0.00,"d":.5,"e":5.,"id":9007199254740993,"hex":0x20000000000001}'),
+        '{\n  "a": 0.5,\n  "b": 0.00,\n  "c": -0.00,\n  "d": 0.5,\n  "e": 5.0,\n  "id": 9007199254740993,\n  "hex": 9007199254740993\n}');
+});
+
+test('escape placeholder generator supports 30-bit IDs without 21-bit wraparound collision', () => {
+    const formatter = createFormatter(false);
+    formatter.prepareEscapePlaceholders('{"a":"b"}');
+    const first = formatter.createEscapePlaceholder();
+    formatter.escapePlaceholderCounter = 1 << 21;
+    const after21Bit = formatter.createEscapePlaceholder();
+    assert.equal(first.length, 14);
+    assert.equal(after21Bit.length, 14);
+    assert.notEqual(first, after21Bit);
+});
+
+test('extended cross-language value keywords format directly without repair and keep keys/strings/identifiers intact', () => {
+    for (const decode of [false, true]) {
+        const input = `{
+            pyNone: None,
+            pyTrue: True,
+            pyFalse: False,
+            goNil: nil,
+            cNull: NULL,
+            cppNull: nullptr,
+            cTrue: TRUE,
+            cFalse: FALSE,
+            floats: [inf, +inf, -inf, Inf, +Inf, -Inf, nan, +nan, -nan, Infinity, -Infinity],
+            // comment None True nil NULL inf -Inf nan
+            'None': 'None',
+            True: 'True',
+            nil: 'nil',
+            inf: 'inf',
+            NULL: 'NULL',
+            text: "None nil NULL nullptr True False TRUE FALSE inf -Inf nan",
+            words: ["info", "banana", "None_1", "mynil", "TRUE_FLAG"]
+        }`;
+        const formatted = format(input, decode);
+        assert.deepEqual(JSON.parse(formatted), {
+            pyNone: null,
+            pyTrue: true,
+            pyFalse: false,
+            goNil: null,
+            cNull: null,
+            cppNull: null,
+            cTrue: true,
+            cFalse: false,
+            floats: [null, null, null, null, null, null, null, null, null, null, null],
+            None: 'None',
+            True: 'True',
+            nil: 'nil',
+            inf: 'inf',
+            NULL: 'NULL',
+            text: 'None nil NULL nullptr True False TRUE FALSE inf -Inf nan',
+            words: ['info', 'banana', 'None_1', 'mynil', 'TRUE_FLAG'],
+        });
+        const formatter = createFormatter(decode);
+        const parsed = formatter.parseJson5(input);
+        assert.deepEqual(JSON.parse(formatter.compress(parsed.data, parsed.escapeMap)), JSON.parse(formatted));
+    }
+
+    const scalars = [
+        ['None', 'null'], ['nil', 'null'], ['NULL', 'null'], ['nullptr', 'null'], ['undefined', 'null'],
+        ['True', 'true'], ['False', 'false'], ['TRUE', 'true'], ['FALSE', 'false'],
+        ['inf', 'null'], ['+inf', 'null'], ['-inf', 'null'], ['Inf', 'null'], ['+Inf', 'null'], ['-Inf', 'null'],
+        ['nan', 'null'], ['+nan', 'null'], ['-nan', 'null'],
+    ];
+    for (const [raw, expected] of scalars) {
+        assert.equal(format(raw), expected, raw);
+    }
+
+    for (const invalidInput of ['{"a": -None}', '{"a": +True}', '{"a": -nil}', '{"a": +NULL}', '{"a": -nullptr}', '{"a": +undefined}', '{"a": -FALSE}']) {
+        assert.throws(() => format(invalidInput), /JSON5 解析失败/, invalidInput);
     }
 });

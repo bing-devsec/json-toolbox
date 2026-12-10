@@ -25,9 +25,14 @@ const syncDiffBlockToTarget = (params: {
         editSourceId,
     } = params;
 
+    const sourceLineCount = Math.max(1, sourceModel.getLineCount());
+    const targetLineCount = Math.max(1, targetModel.getLineCount());
+    const hasSource = sourceEnd >= sourceStart;
+    if (hasSource && (sourceStart < 1 || sourceEnd > sourceLineCount)) return;
+    if (targetEnd >= targetStart && (targetStart < 1 || targetEnd > targetLineCount)) return;
+
     targetModel.pushStackElement();
 
-    const hasSource = sourceEnd >= sourceStart;
     const sourceContent = hasSource
         ? sourceModel.getValueInRange(new monacoApi.Range(sourceStart, 1, sourceEnd, sourceModel.getLineMaxColumn(sourceEnd)))
         : '';
@@ -35,7 +40,7 @@ const syncDiffBlockToTarget = (params: {
     if (targetEnd < targetStart) {
         if (hasSource) {
             const insertLine = Math.max(1, targetStart);
-            const totalLines = targetModel.getLineCount();
+            const totalLines = targetLineCount;
             const range =
                 insertLine > totalLines
                     ? new monacoApi.Range(totalLines, targetModel.getLineMaxColumn(totalLines), totalLines, targetModel.getLineMaxColumn(totalLines))
@@ -51,7 +56,7 @@ const syncDiffBlockToTarget = (params: {
             },
         ]);
     } else {
-        const totalLines = targetModel.getLineCount();
+        const totalLines = targetLineCount;
         const delEnd = targetEnd + 1;
         const delRange =
             delEnd <= totalLines

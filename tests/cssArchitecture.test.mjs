@@ -439,3 +439,29 @@ test('lazy dialog SFCs stay scoped in @layer dialogs and qualify every :global(.
         }
     }
 });
+
+test('BatchAffixDialog uses full card layout, tri-state option pills, and disabled input contract', () => {
+    const affixDialog = readFileSync('src/components/dialogs/BatchAffixDialog.vue', 'utf8');
+    const optionGroup = readFileSync('src/components/styles/option-group.css', 'utf8');
+    const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
+    const ideControls = readFileSync('src/themes/ide/controls.css', 'utf8');
+    const brutalControls = readFileSync('src/themes/brutal/controls.css', 'utf8');
+
+    assert.equal(affixDialog.includes('ElButtonGroup'), false, 'BatchAffixDialog should not use joined el-button-group');
+    assert.equal(affixDialog.includes('switch-card-radio-group'), true);
+    assert.equal(affixDialog.includes('../styles/option-group.css'), true);
+    assert.equal(affixDialog.includes('value="none"'), true);
+    assert.equal(affixDialog.includes(':disabled="!canApply"'), true);
+    assert.match(affixDialog, /\.affix-section\s*\{[\s\S]*?padding:\s*12px 14px;/);
+    assert.match(affixDialog, /\.affix-row-head\s*\{[\s\S]*?justify-content:\s*space-between;/);
+
+    for (const [name, css] of [
+        ['option-group.css', optionGroup],
+        ['controlContract.css', controlContract],
+        ['ide/controls.css', ideControls],
+        ['brutal/controls.css', brutalControls],
+    ]) {
+        assert.equal(css.includes('.affix-dialog'), true, `${name} must extend switch-card-radio-group styles to .affix-dialog`);
+    }
+    assert.equal(controlContract.includes('.el-input.is-disabled .el-input__wrapper'), true);
+});

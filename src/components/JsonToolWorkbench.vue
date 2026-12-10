@@ -13,11 +13,6 @@
 
             <JsonToolWelcome v-if="shouldShowFirstUseGuide" :visible="shouldShowFirstUseGuide" :locale="props.locale" @start="walkthrough.start" @skip="dismissFirstUseGuide" />
 
-            <div v-if="editorRuntimeError" class="editor-runtime-error" role="alert">
-                <span>{{ settingsTxt.editorLoadFailed }}</span>
-                <el-button size="small" @click="reloadEditorPage">{{ settingsTxt.editorReloadRetry }}</el-button>
-            </div>
-
             <!-- Diff 模式编辑区域：拆分到 JsonToolDiffPane 子组件 -->
             <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" :comparison-kind="comparisonKind" :word-wrap="wordWrap" :enable-diagnostics="enableDiagnostics" />
 
@@ -111,7 +106,6 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue';
 
@@ -245,7 +239,6 @@ const isOutputMaximized = ref(false);
 const editorsInitialized = ref(false);
 const editorRuntimeReady = ref(false);
 const editorRuntimeError = ref(false);
-const reloadEditorPage = () => { if (typeof window !== 'undefined') window.location.reload(); };
 
 const {
     indentSize, recursiveUnescape, wordWrap, fontSize, arrayNewLine, repairOnFormat,
@@ -661,7 +654,10 @@ onMounted(async () => {
     try {
         await editorRuntime;
     } catch {
-        if (!layoutApi.isTabPageClosing.value) editorRuntimeError.value = true;
+        if (!layoutApi.isTabPageClosing.value) {
+            editorRuntimeError.value = true;
+            showMessageError(settingsTxt.value.editorLoadFailed);
+        }
         return;
     }
     if (layoutApi.isTabPageClosing.value) return;

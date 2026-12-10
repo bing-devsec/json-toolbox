@@ -91,25 +91,49 @@ export const scanOutsideStringsAndComments = (input: string, scanner: Replacemen
     return result.toString();
 };
 
-export const replaceUndefinedValuesWithNull = (input: string): string => {
-    const keyword = 'undefined';
+const EXTENDED_VALUE_KEYWORD_MAP: Readonly<Record<string, 'null' | 'true' | 'false'>> = {
+    undefined: 'null',
+    None: 'null',
+    nil: 'null',
+    NULL: 'null',
+    nullptr: 'null',
+    True: 'true',
+    False: 'false',
+    TRUE: 'true',
+    FALSE: 'false',
+};
+
+const SPECIAL_JSON_VALUE_CANDIDATE_RE = /\b(?:undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE|[Ii]nf|nan)\b/;
+const EXTENDED_VALUE_KEYWORD_TOKEN_RE = /(?:[+-]?(?:Inf|inf|nan)|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE)/y;
+
+export const replaceExtendedJsonValueKeywords = (input: string): string => {
     return scanOutsideStringsAndComments(input, (source, index, previousSignificantChar) => {
-        if (!source.startsWith(keyword, index)) return null;
-        if (isIdentifierChar(source[index - 1] || '') || isIdentifierChar(source[index + keyword.length] || '')) return null;
-        // The outer scanner already knows the preceding syntax character.
-        // Rescanning from the line start for each token is quadratic on minified arrays.
-        const next = getNextSignificantChar(source, index + keyword.length);
-        if (next === ':') return null;
         if (previousSignificantChar !== '' && !':[,'.includes(previousSignificantChar)) return null;
+        const first = source[index];
+        if (!/[+\-uNnTFtiI]/.test(first)) return null;
+        if (isIdentifierChar(source[index - 1] || '')) return null;
+
+        EXTENDED_VALUE_KEYWORD_TOKEN_RE.lastIndex = index;
+        const token = EXTENDED_VALUE_KEYWORD_TOKEN_RE.exec(source)?.[0];
+        if (!token) return null;
+
+        const end = index + token.length;
+        if (isIdentifierChar(source[end] || '')) return null;
+
+        // 仅允许在完整值位置替换，保护无引号 key（如 { None: 1 }）及非法前置符号（如 -None / +True）。
+        if (source[index - 1] === '+' || source[index - 1] === '-') return null;
+        const next = getNextSignificantChar(source, end);
+        if (next === ':') return null;
         if (next !== '' && !',]}'.includes(next)) return null;
-        return { replacement: 'null', nextIndex: index + keyword.length };
+
+        const replacement = EXTENDED_VALUE_KEYWORD_MAP[token] ?? 'null';
+        return { replacement, nextIndex: end };
     });
 };
 
+export const replaceUndefinedValuesWithNull = replaceExtendedJsonValueKeywords;
+
 export const preprocessSpecialJsonValues = (input: string): string => {
-    let result = input;
-    if (result.includes('undefined')) {
-        result = replaceUndefinedValuesWithNull(result);
-    }
-    return result;
+    if (!SPECIAL_JSON_VALUE_CANDIDATE_RE.test(input)) return input;
+    return replaceExtendedJsonValueKeywords(input);
 };

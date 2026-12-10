@@ -1,22 +1,12 @@
+import { canonicalPunctuation, getClosingQuote, STRICT_PRIMITIVE_PATTERN } from './repairLexicon';
 import { selectRepairRootCandidates, type RepairRootCandidate } from './repairRootPriority';
 
 // A raw date-time in brackets is a log marker, not a repairable JSON array.
 // Only probe a short root-level slice; quoted strings and nested containers are skipped first.
 const logTimestamp = /^\[[ \t]*\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?[ \t]*\]/;
 
-const primitiveValue = /^(?:true|false|null|undefined|[+-]?(?:NaN|Infinity|0[xX][\da-fA-F]+|(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))$/;
-
-const OPEN_TO_CLOSE_QUOTE: Record<string, string> = {
-    '"': '"',
-    "'": "'",
-    '“': '”',
-    '‘': '’',
-};
-
-const quoteEnd = (char: string): string | undefined => OPEN_TO_CLOSE_QUOTE[char];
-
 const skipString = (input: string, start: number): number => {
-    const endQuote = quoteEnd(input[start]);
+    const endQuote = getClosingQuote(input[start]);
     let index = start + 1;
     while (index < input.length) {
         if (input[index] === '\\') {
@@ -65,7 +55,7 @@ const containerEnd = (input: string, start: number): number => {
     let depth = 0, index = start;
     while (index < input.length) {
         const char = input[index];
-        if (quoteEnd(char)) {
+        if (getClosingQuote(char)) {
             index = skipString(input, index);
             continue;
         }
@@ -79,8 +69,9 @@ const containerEnd = (input: string, start: number): number => {
             index = regexEnd;
             continue;
         }
-        if (char === '{' || char === '[') depth++;
-        else if (char === '}' || char === ']') {
+        const normalized = canonicalPunctuation(char);
+        if (normalized === '{' || normalized === '[') depth++;
+        else if (normalized === '}' || normalized === ']') {
             if (--depth === 0) return index + 1;
         }
         index++;
@@ -117,7 +108,7 @@ export function selectRepairRoots(
             index = commentEnd;
             continue;
         }
-        if (quoteEnd(char)) {
+        if (getClosingQuote(char)) {
             const end = skipString(input, index);
             // Root selection must not turn a following orphaned field into prose.
             if (hasContainer || ignoredLogTimestamp) {
@@ -157,13 +148,13 @@ export function selectRepairRoots(
             if (skipComment(input, index) !== index) break;
             if (skipRegex(input, index) !== index) break;
             // An apostrophe inside a word (don't / it's) is part of the surrounding prose.
-            if (quoteEnd(char) && (char !== "'" || !/[\p{L}\p{N}_]/u.test(input[index - 1]))) break;
+            if (getClosingQuote(char) && (char !== "'" || !/[\p{L}\p{N}_]/u.test(input[index - 1]))) break;
             index++;
         }
         const text = input.slice(start, index);
-        // A stray closer may be caused by an unescaped quote inside the container.
+        // A stray closer after a container may be caused by an unescaped quote inside the container.
         // Let the repair parser handle the entire input instead of silently cutting off fields.
-        if (/[}\]]/.test(text)) return input;
+        if (hasContainer && /[}\]]/.test(text)) return input;
         // Unquoted keys and incomplete values outside a root also stay reviewable.
         if (hasContainer || ignoredLogTimestamp) {
             const identifier = /^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*/u.exec(text.trim())?.[0];
@@ -183,7 +174,7 @@ export function selectRepairRoots(
             }
         }
         const tokens = [...text.matchAll(/\S+/g)];
-        if (tokens.every(token => primitiveValue.test(token[0]))) {
+        if (tokens.every(token => STRICT_PRIMITIVE_PATTERN.test(token[0]))) {
             for (const token of tokens) values.push({ text: token[0], start: start + token.index, end: start + token.index + token[0].length });
         }
     }

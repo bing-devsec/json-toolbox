@@ -152,6 +152,11 @@ export interface UseDiffEditorsReturn {
     layoutDiffEditors: () => void;
 }
 
+/**
+ * 创建 Diff 左右 Monaco 编辑器及其运行时状态。
+ * 统一负责模型/编辑器生命周期、差异重算、view zone、滚动同步、草稿恢复和同步按钮；
+ * 调用方只通过返回句柄操作，不直接持有 Monaco 实例。
+ */
 export const createDiffEditorRuntime = (
     opts: UseDiffEditorsOptions,
     state: DiffEditorState,
@@ -209,7 +214,16 @@ export const createDiffEditorRuntime = (
     let normalBusyTimer: ReturnType<typeof setTimeout> | null = null;
     let diffRecomputeRequestId = 0;
     let diffRevision = 0;
+    let diffComputedLeftVersion = -1;
+    let diffComputedRightVersion = -1;
     let lastViewportDecorationKey = '';
+    const isDiffDataStale = (): boolean => {
+        if (!diffLeftEditor || !diffRightEditor) return true;
+        const leftModel = diffLeftEditor.getModel();
+        const rightModel = diffRightEditor.getModel();
+        if (!leftModel || !rightModel) return true;
+        return leftModel.getVersionId() !== diffComputedLeftVersion || rightModel.getVersionId() !== diffComputedRightVersion;
+    };
     const inlineDiffCache = createInlineDiffCache();
 
     const { comparisonBusy, diffCount, activeDiffIndex, diffSyncButtons, diffDraftLeftText, diffDraftRightText } = state;
@@ -339,7 +353,7 @@ export const createDiffEditorRuntime = (
     };
 
     const renderVisibleDiffDecorations = (force = false) => {
-        if (!diffLeftEditor || !diffRightEditor) return;
+        if (!diffLeftEditor || !diffRightEditor || isDiffDataStale()) return;
         const result = applyVisibleDiffDecorations({
             leftEditor: diffLeftEditor,
             rightEditor: diffRightEditor,
@@ -440,12 +454,18 @@ export const createDiffEditorRuntime = (
         void recomputeDiffAsync(requestId).catch((error) => { if (requestId === diffRecomputeRequestId && error.message !== 'Cancelled') onError(error.message); });
     }
 
+    /**
+     * 重新计算行级/字符级差异并刷新编辑器装饰。
+     * 异步期间模型或编辑器变化则丢弃本次结果；view zone 重建期间暂停滚动同步。
+     */
     const recomputeDiffAsync = async (requestId: number) => {
         clearNormalBusyTimer();
         hideDiffNavigationMarkers();
         if (!diffLeftEditor || !diffRightEditor) {
             diffLineChanges = [];
             diffNavigationChanges = [];
+            diffComputedLeftVersion = -1;
+            diffComputedRightVersion = -1;
             diffCount.value = 0;
             diffSyncButtons.value = [];
             inlineDiffCache.clear();
@@ -535,6 +555,8 @@ export const createDiffEditorRuntime = (
         diffLineChanges = workerChanges.changes;
         diffNavigationChanges = workerChanges.navigationChanges;
         diffCount.value = diffNavigationChanges.length;
+        diffComputedLeftVersion = leftVersion;
+        diffComputedRightVersion = rightVersion;
         diffRevision++;
         inlineDiffCache.clear();
         lastViewportDecorationKey = '';
@@ -568,6 +590,11 @@ export const createDiffEditorRuntime = (
 
     /** 只渲染当前视口附近的同步按钮，并按行块视觉中心计算垂直位置。 */
     function updateDiffSyncButtons() {
+        if (isDiffDataStale()) {
+            hideDiffNavigationMarkers();
+            diffSyncButtons.value = [];
+            return;
+        }
         updateDiffNavigationMarkers();
         if (!diffLeftEditor || !diffRightEditor || diffLineChanges.length === 0) {
             diffSyncButtons.value = [];
@@ -582,17 +609,20 @@ export const createDiffEditorRuntime = (
             return;
         }
 
-        const visibleRanges = diffRightEditor.getVisibleRanges();
-        if (!visibleRanges.length) {
+        const largeDiff = isLargeDiffMode();
+        const rightVisibleRanges = diffRightEditor.getVisibleRanges();
+        const leftVisibleRanges = largeDiff ? [] : diffLeftEditor.getVisibleRanges();
+        if (!rightVisibleRanges.length && !leftVisibleRanges.length) {
             diffSyncButtons.value = [];
             return;
         }
-        const visibleStart = visibleRanges[0].startLineNumber;
-        const visibleEnd = visibleRanges[visibleRanges.length - 1].endLineNumber;
-        const candidateIndices = collectVisibleSyncButtonIndices(diffLineChanges, visibleStart, visibleEnd);
+        const rightStart = rightVisibleRanges.length ? rightVisibleRanges[0].startLineNumber : 1;
+        const rightEnd = rightVisibleRanges.length ? rightVisibleRanges[rightVisibleRanges.length - 1].endLineNumber : 0;
+        const leftStart = leftVisibleRanges.length ? leftVisibleRanges[0].startLineNumber : undefined;
+        const leftEnd = leftVisibleRanges.length ? leftVisibleRanges[leftVisibleRanges.length - 1].endLineNumber : undefined;
+        const candidateIndices = collectVisibleSyncButtonIndices(diffLineChanges, rightStart, rightEnd, leftStart, leftEnd);
         const scrollTop = diffRightEditor.getScrollTop();
         const viewportHeight = diffRightEditor.getLayoutInfo().height;
-        const largeDiff = isLargeDiffMode();
         const buttons: DiffSyncButton[] = [];
 
         for (const index of candidateIndices) {
@@ -610,26 +640,38 @@ export const createDiffEditorRuntime = (
     /** 把指定差异块从一侧同步到另一侧，并将整次操作包成独立 undo step。 */
     const handleDiffSync = (changeIndex: number, direction: 'left' | 'right') => {
         if (opts.exactComparison?.value) return;
+        if (isDiffDataStale()) {
+            diffSyncButtons.value = [];
+            return;
+        }
         if (!diffLeftEditor || !diffRightEditor) return;
         if (changeIndex < 0 || changeIndex >= diffLineChanges.length) return;
         activeDiffIndex.value = changeIndex;
         applyDiffChangeSync(diffLeftEditor, diffRightEditor, diffLineChanges[changeIndex], direction);
     };
 
+    /** 跳转到指定差异并同步两侧视口；大文件修复对比使用轻量导航边界。 */
     const revealDiffChange = (index: number) => {
-        if (!diffLeftEditor || !diffRightEditor) return;
+        if (!diffLeftEditor || !diffRightEditor || isDiffDataStale()) return;
         if (index < 0 || index >= diffNavigationChanges.length) return;
         const change = diffNavigationChanges[index];
         activeDiffIndex.value = index;
         if (opts.exactComparison?.value) pendingRepairRevealIndex = index;
         const bounds = getNavigationBounds(change);
+        const centerTallBlock = !opts.exactComparison?.value;
         if (isLargeDiffMode()) {
             diffSyncingScroll = true;
             try {
                 for (const [editor, target] of [[diffLeftEditor, bounds.left], [diffRightEditor, bounds.right]] as const) {
                     if (!target) continue;
                     const layout = editor.getLayoutInfo();
-                    const scrollTop = getDiffNavigationScrollTop(target, editor.getScrollTop(), layout.height - layout.horizontalScrollbarHeight, editor.getOption(monacoApi.editor.EditorOption.lineHeight));
+                    const scrollTop = getDiffNavigationScrollTop(
+                        target,
+                        editor.getScrollTop(),
+                        layout.height - layout.horizontalScrollbarHeight,
+                        editor.getOption(monacoApi.editor.EditorOption.lineHeight),
+                        { centerTallBlock },
+                    );
                     if (scrollTop !== null) editor.setScrollTop(scrollTop);
                 }
             } finally {
@@ -644,7 +686,7 @@ export const createDiffEditorRuntime = (
         const layout = diffRightEditor.getLayoutInfo();
         const viewportHeight = layout.height - layout.horizontalScrollbarHeight;
         const rightLineHeight = diffRightEditor.getOption(monacoApi.editor.EditorOption.lineHeight);
-        const targetScrollTop = getDiffNavigationScrollTop(bounds.right, diffRightEditor.getScrollTop(), viewportHeight, rightLineHeight);
+        const targetScrollTop = getDiffNavigationScrollTop(bounds.right, diffRightEditor.getScrollTop(), viewportHeight, rightLineHeight, { centerTallBlock });
 
         diffSyncingScroll = true;
         try {
@@ -819,11 +861,15 @@ export const createDiffEditorRuntime = (
             ...setupSelectionListener(diffLeftEditor, leftStatusRef),
             ...setupSelectionListener(diffRightEditor, rightStatusRef),
             leftModel.onDidChangeContent((change) => {
+                diffSyncButtons.value = [];
+                hideDiffNavigationMarkers();
                 if (diffLeftEditor) updateDiffEditorTabSize(diffLeftEditor, leftModel, change);
                 if (diffLeftEditor) updateLineNumberWidth(diffLeftEditor);
                 scheduleDiffRecompute();
             }),
             rightModel.onDidChangeContent((change) => {
+                diffSyncButtons.value = [];
+                hideDiffNavigationMarkers();
                 if (diffRightEditor) updateDiffEditorTabSize(diffRightEditor, rightModel, change);
                 if (diffRightEditor) updateLineNumberWidth(diffRightEditor);
                 scheduleDiffRecompute();
@@ -880,6 +926,8 @@ export const createDiffEditorRuntime = (
         inlineDiffCache.clear();
         lastViewportDecorationKey = '';
         diffRevision++;
+        diffComputedLeftVersion = -1;
+        diffComputedRightVersion = -1;
         hideDiffNavigationMarkers();
         inlineLeftDecorations = []; inlineRightDecorations = [];
         diffRecomputeRequestId++;

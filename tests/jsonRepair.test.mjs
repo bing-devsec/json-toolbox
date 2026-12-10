@@ -24,7 +24,12 @@ for (const sample of fixtures.filter(x => x.expected != null)) {
     });
 }
 test('normal compatible formatting takes priority and never triggers repair', async () => {
-    for (const input of ['{"ok":1}', "{a:'text', b:undefined, c:NaN, d:0xFF, e:+99,}", String.raw`{"raw":"\uXX"}`]) {
+    for (const input of [
+        '{"ok":1}',
+        "{a:'text', b:undefined, c:NaN, d:0xFF, e:+99,}",
+        "{'enabled':True,'missing':None,'other':False, go:nil, c:NULL, cpp:nullptr, sql:TRUE, f:FALSE, pos:+Inf, neg:-inf, bad:nan}",
+        String.raw`{"raw":"\uXX"}`,
+    ]) {
         const stages = [];
         const result = await formatWithOptionalRepair(input, opts, true, x => stages.push(x));
         assert.equal(result.repaired, undefined);
@@ -283,6 +288,11 @@ test('root extraction retains escapes and precision under both decoding and prec
 });
 test('repair normalizes only values, preserves keys and strings', () => {
     assert.equal(normalizeRepairValues('{NaN:"Infinity 0xFF undefined", Infinity:NaN, n:-0xFF}'), '{NaN:"Infinity 0xFF undefined", Infinity:null, n:-255}');
+    assert.equal(
+        normalizeRepairValues('{None:True, nil:"nil NULL nullptr", a:None, b:True, c:False, d:nil, e:NULL, f:nullptr, g:TRUE, h:FALSE, i:+Inf, j:-inf, k:nan, l:Infinity, m:info}'),
+        '{None:true, nil:"nil NULL nullptr", a:null, b:true, c:false, d:null, e:null, f:null, g:true, h:false, i:null, j:null, k:null, l:null, m:info}',
+    );
+    assert.equal(normalizeRepairValues('{a:-None, b:+True, c:-nil}'), '{a:-None, b:+True, c:-nil}');
 });
 test('leading plus normalization preserves quoted strings, comments, exponent signs and precision', () => {
     const input = String.raw`{"a":+900719925474099312345, "b":+1.2300e+20, "c":+0xFF, "raw":"+99 +1e+2", '+99':'+.5', "n":-99, /* +99 */ "d":+.50, // +1e+2

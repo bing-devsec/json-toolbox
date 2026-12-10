@@ -24,7 +24,7 @@ test('leading comment groups, CRLF and fake syntax in comments do not select ano
         '// <div> { } [ ] " : = https://example.com\n',
         '/* {"fake":true} [table] name = "fake" */\n',
     ];
-    const bodies = [body, '{"example":".x { color: red; }"}', '{"ok":true}', '{key: \'value\', list: [1,2,],}', '[1,2]', '[{"id":1}]', "['a', {b: true},]", '[\n[1], [2]\n]', '[true]', '[null]', '[NaN]', '[Infinity]', '[undefined]', '{"unfinished":'];
+    const bodies = [body, '{"example":".x { color: red; }"}', '{"ok":true}', '{key: \'value\', list: [1,2,],}', '[1,2]', '[{"id":1}]', "['a', {b: true},]", '[\n[1], [2]\n]', '[true]', '[null]', '[NaN]', '[Infinity]', '[undefined]', '[None]', '[True]', '[nil]', '{"unfinished":'];
     for (const prefix of prefixes) for (const value of bodies) {
         assert.equal(detectInputLanguage(prefix + value), 'json', prefix + value);
     }

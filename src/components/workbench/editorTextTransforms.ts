@@ -2,13 +2,20 @@ import { findNodeAtOffset, getLocation, getNodePath, parseTree, type Node as Jso
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../utils/jsonEngine';
-import { findJsonStringRangeByPrefix } from '../utils/monaco/jsonStringHitTest';
+import { findJsonStringRangeByPrefix, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT } from '../utils/monaco/jsonStringHitTest';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
 export const findStringRangeByAst = (model: monaco.editor.ITextModel, position: monaco.Position): monaco.Range | null => {
     const languageId = model.getLanguageId();
     if (languageId !== 'json') {
         return null;
+    }
+
+    if (model.getValueLength() > LARGE_JSON_STRING_HIT_LIMIT) {
+        const lineMatch = findJsonStringRangeOnModelLine(model, position);
+        return lineMatch
+            ? new monacoApi.Range(lineMatch.startLineNumber, lineMatch.startColumn, lineMatch.endLineNumber, lineMatch.endColumn)
+            : null;
     }
 
     const content = model.getValue();
@@ -75,6 +82,7 @@ export const findStringRangeByAst = (model: monaco.editor.ITextModel, position: 
 // 兜底：按当前行扫描，查找字符串的完整范围（包括引号）
 export const findStringRangeByScan = (model: monaco.editor.ITextModel, position: monaco.Position): monaco.Range | null => {
     const lineNumber = position.lineNumber;
+    if (lineNumber < 1 || lineNumber > model.getLineCount()) return null;
     const column = position.column;
     const lineContent = model.getLineContent(lineNumber);
 
@@ -160,6 +168,9 @@ export const findStringRangeByScan = (model: monaco.editor.ITextModel, position:
 
 // 查找字符串的完整范围（包括引号）
 export const findStringRange = (model: monaco.editor.ITextModel, position: monaco.Position): monaco.Range | null => {
+    if (model.getLanguageId() === 'json' && model.getValueLength() > LARGE_JSON_STRING_HIT_LIMIT) {
+        return findStringRangeByAst(model, position);
+    }
     return findStringRangeByAst(model, position) ?? findStringRangeByScan(model, position);
 };
 

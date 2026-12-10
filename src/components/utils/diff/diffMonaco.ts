@@ -250,12 +250,10 @@ export const getDiffChangeTop = (
     const { hasLeft, hasRight, leftLineCount, rightLineCount } = getDiffLineRangeInfo(change);
 
     /** 计算某一侧"差异块顶部"的 Y 坐标（包含 view zone 之前的高度） */
-    const getSideTop = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, lineCount: number) => {
-        if (lineCount <= 0) {
-            // 纯插入点：行号 startLineNumber 表示"在该行之前插入"
-            return editor.getTopForLineNumber(startLineNumber);
-        }
-        return editor.getTopForLineNumber(startLineNumber);
+    const getSideTop = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, _lineCount: number) => {
+        const lineCount = Math.max(1, editor.getModel()?.getLineCount() ?? 1);
+        const safeLine = Math.max(1, Math.min(startLineNumber, lineCount));
+        return editor.getTopForLineNumber(safeLine);
     };
 
     /** 计算某一侧实际文字内容的像素高度（不含 view zone 占位） */

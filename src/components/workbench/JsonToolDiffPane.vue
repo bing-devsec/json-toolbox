@@ -312,14 +312,14 @@ const scanDiffLongLine = (side: DiffSide) => {
         setDiffLongLineUnsafe(side, false);
         return;
     }
-    const lineCount = model.getLineCount();
     let lineNumber = 1;
     const scan = () => {
         scanTimers[side] = undefined;
         if (scanTokens[side] !== token || editor.getModel() !== model || model.isDisposed()) return;
+        const currentLineCount = model.getLineCount();
         const startedAt = performance.now();
         let inspected = 0;
-        while (lineNumber <= lineCount && inspected < 20000) {
+        while (lineNumber <= currentLineCount && inspected < 20000) {
             if (model.getLineLength(lineNumber) > JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) {
                 setDiffLongLineUnsafe(side, true);
                 return;
@@ -328,7 +328,7 @@ const scanDiffLongLine = (side: DiffSide) => {
             inspected++;
             if (inspected % 1024 === 0 && performance.now() - startedAt >= 8) break;
         }
-        if (lineNumber > lineCount) {
+        if (lineNumber > currentLineCount) {
             setDiffLongLineUnsafe(side, false);
             return;
         }
@@ -366,7 +366,9 @@ const handleDiffLongLineMouseDown = (event: MouseEvent, side: DiffSide) => {
     if (!editor || !model || model.isDisposed()) return;
     const mouseTarget = editor.getTargetAtClientPoint(event.clientX, event.clientY);
     const lineNumber = mouseTarget?.position?.lineNumber;
-    const lineLength = lineNumber ? model.getLineLength(lineNumber) : model.getValueLength();
+    const lineLength = lineNumber && lineNumber >= 1 && lineNumber <= model.getLineCount()
+        ? model.getLineLength(lineNumber)
+        : model.getValueLength();
     const hasUnsafeLine = side === 'left' ? leftLongLineUnsafe.value : rightLongLineUnsafe.value;
     // Monaco expands all lines in the editor on any Show more click. Intercept
     // when this side has any unsafe line, even if the clicked line is short.

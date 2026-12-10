@@ -1,6 +1,6 @@
 import parseJSON5 from 'json5/lib/parse.js';
 
-import { decodeUTF8Bytes, getUtf8SequenceLength, smartDecode } from '../convert/decode';
+import { decodeUTF8Bytes, getUtf8SequenceLength } from '../convert/decode';
 
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from './numberLiteral';
 import { preprocessSpecialJsonValues, scanOutsideStringsAndComments } from './preprocess';
@@ -13,6 +13,11 @@ interface PendingHexByte {
     escape: string;
 }
 
+export const ESCAPE_PLACEHOLDER_START = '\uE000';
+export const ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 11;
+export const ESCAPE_PLACEHOLDER_ID_LENGTH = 3;
+export const ESCAPE_PLACEHOLDER_LENGTH = ESCAPE_PLACEHOLDER_PREFIX_LENGTH + ESCAPE_PLACEHOLDER_ID_LENGTH;
+
 export class JsonPlusFormatter {
     private encodingMode: boolean;
     private indentSize: number;
@@ -23,9 +28,6 @@ export class JsonPlusFormatter {
     private indentCache: string[];
     private static readonly SIMPLE_STRING_ESCAPE_RE = /["\\\u0000-\u001f\u007f-\u009f\uD800-\uDFFF\uE000]/;
     private static readonly NUMBER_LITERAL_PROTECTION_CANDIDATE_RE = /(?:\d\.|\.\d|\d[eE][+-]?\d|\d{16,}|0[xX][\da-fA-F]{14})/;
-    private static readonly ESCAPE_PLACEHOLDER_START = '\uE000';
-    private static readonly ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 12;
-    private static readonly ESCAPE_PLACEHOLDER_ID_LENGTH = 2;
 
     constructor(encodingMode: boolean, indentSize: number, arrayNewLine: boolean, preserveNumberLiterals: boolean = false) {
         this.encodingMode = encodingMode;
@@ -117,17 +119,17 @@ export class JsonPlusFormatter {
     }
 
     private static createRandomEscapePlaceholderPrefix(): string {
-        let prefix = JsonPlusFormatter.ESCAPE_PLACEHOLDER_START;
-        for (let i = 1; i < JsonPlusFormatter.ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
+        let prefix = ESCAPE_PLACEHOLDER_START;
+        for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
             prefix += String.fromCharCode(0xe001 + JsonPlusFormatter.getRandomInt(0xf8ff - 0xe001 + 1));
         }
         return prefix;
     }
 
     private static createIndexedEscapePlaceholderPrefix(index: number): string {
-        let prefix = JsonPlusFormatter.ESCAPE_PLACEHOLDER_START;
+        let prefix = ESCAPE_PLACEHOLDER_START;
         let value = index;
-        for (let i = 1; i < JsonPlusFormatter.ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
+        for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
             prefix += String.fromCharCode(0xe001 + (value & 0x7ff));
             value = value >>> 11;
         }
@@ -208,12 +210,14 @@ export class JsonPlusFormatter {
                 pendingBytes.push({ value: byte, escape: hexSeq });
                 return { consumed: 4, append: '' };
             } else {
-                // 不解码模式：占位以保持原始 \xHH
+                // 不解码模式：占位，输出时按标准 JSON 规范转为 \u00HH
                 const placeholder = this.createEscapePlaceholder();
                 escapeMap.set(placeholder, hexSeq);
                 return { consumed: 4, append: placeholder };
             }
         } else {
+            // 遇到非法 \x 前先落盘已收集的合法字节，避免非法占位符与解码字节顺序颠倒
+            const flushed = this.flushPendingHexBytes(pendingBytes, escapeMap, quote);
             // 非法 \x 转义，收集连续十六进制字符（最多2个）
             let invalidXSeq = '\\x';
             let idx = i + 2;
@@ -223,7 +227,7 @@ export class JsonPlusFormatter {
             }
             const placeholder = this.createEscapePlaceholder();
             escapeMap.set(placeholder, invalidXSeq);
-            return { consumed: idx - i, append: placeholder };
+            return { consumed: idx - i, append: flushed + placeholder };
         }
     }
 
@@ -237,7 +241,7 @@ export class JsonPlusFormatter {
             try {
                 const data = JSON.parse(input);
                 return {
-                    data: this.encodingMode ? this.decodeParsedData(data) : data,
+                    data,
                     escapeMap,
                 };
             } catch (error) {
@@ -262,42 +266,11 @@ export class JsonPlusFormatter {
                 data = parseJSON5(processedInput);
             }
             processedInput = null;
-            if (this.encodingMode) {
-                data = this.decodeParsedData(data);
-            }
             return { data, escapeMap };
         } catch (error) {
             if (!(error instanceof SyntaxError)) throw error;
             throw new JsonInputParseError('JSON5 解析失败: ' + error.message);
         }
-    }
-
-    private decodeParsedData(value: unknown): unknown {
-        if (typeof value === 'string') return smartDecode(value);
-        if (value === null || typeof value !== 'object') return value;
-
-        // These are fresh parser-owned containers. Update existing own properties so keys
-        // such as __proto__ stay data properties and nesting does not consume the call stack.
-        const pending: unknown[] = [value];
-        while (pending.length) {
-            const container = pending.pop();
-            if (container === null || typeof container !== 'object') continue;
-            if (Array.isArray(container)) {
-                for (let i = 0; i < container.length; i++) {
-                    const child = container[i];
-                    if (typeof child === 'string') container[i] = smartDecode(child);
-                    else if (child !== null && typeof child === 'object') pending.push(child);
-                }
-            } else {
-                const record = container as Record<string, unknown>;
-                for (const key of Object.keys(record)) {
-                    const child = record[key];
-                    if (typeof child === 'string') record[key] = smartDecode(child);
-                    else if (child !== null && typeof child === 'object') pending.push(child);
-                }
-            }
-        }
-        return value;
     }
 
     private mayContainNumberLiteralNeedingProtection(input: string): boolean {
@@ -313,7 +286,7 @@ export class JsonPlusFormatter {
     }
 
     private preprocessHighPrecisionNumbers(input: string): string {
-        const numberToken = /[+-]?(?:(0[xX][\da-fA-F]+)|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
+        const numberToken = /[+-]?(?:(0[xX][\da-fA-F]+)|(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/y;
         return scanOutsideStringsAndComments(input, (source, index, previous) => {
             if (previous && !':[,'.includes(previous)) return null;
             const char = source[index];
@@ -342,9 +315,10 @@ export class JsonPlusFormatter {
     // 生成转义占位符
     private createEscapePlaceholder(): string {
         const id = this.escapePlaceholderCounter++;
-        const hi = 0xe001 + ((id >>> 10) & 0x7ff);
-        const lo = 0xe001 + (id & 0x3ff);
-        return this.escapePlaceholderPrefix + String.fromCharCode(hi) + String.fromCharCode(lo);
+        const c0 = 0xe001 + ((id >>> 20) & 0x3ff);
+        const c1 = 0xe001 + ((id >>> 10) & 0x3ff);
+        const c2 = 0xe001 + (id & 0x3ff);
+        return this.escapePlaceholderPrefix + String.fromCharCode(c0, c1, c2);
     }
 
     // 预处理字符串，处理非法转义和注释
@@ -388,7 +362,12 @@ export class JsonPlusFormatter {
                     }
                     continue;
                 }
-                if (forRepair) result.append(input.slice(start, i));
+                if (forRepair) {
+                    result.append(input.slice(start, i));
+                } else {
+                    // 块注释在词法上属于分隔符，剥离时补一个空格防止相邻 token 粘连（如 [1/*c*/2] 误变为 [12]）。
+                    result.append(' ');
+                }
                 continue;
             } else if (char === '#') {
                 // # 单行注释（扩展支持）
@@ -578,7 +557,7 @@ export class JsonPlusFormatter {
     }
 
     private formatEscapePlaceholder(escape: string): string {
-        if (this.encodingMode && /^\\x[0-9a-fA-F]{2}$/.test(escape)) {
+        if (/^\\x[0-9a-fA-F]{2}$/.test(escape)) {
             return this.formatHexEscapeAsUnicodeEscape(escape);
         }
         if (this.isValidJsonEscape(escape)) {
@@ -588,16 +567,15 @@ export class JsonPlusFormatter {
     }
 
     private formatEscapePlaceholderAt(value: string, index: number, escapeMap: Map<string, string>): { text: string; length: number } | null {
-        if (value[index] !== JsonPlusFormatter.ESCAPE_PLACEHOLDER_START) {
+        if (value[index] !== ESCAPE_PLACEHOLDER_START) {
             return null;
         }
 
-        const placeholderLength = JsonPlusFormatter.ESCAPE_PLACEHOLDER_PREFIX_LENGTH + JsonPlusFormatter.ESCAPE_PLACEHOLDER_ID_LENGTH;
-        if (index + placeholderLength > value.length) {
+        if (index + ESCAPE_PLACEHOLDER_LENGTH > value.length) {
             return null;
         }
 
-        const placeholder = value.slice(index, index + placeholderLength);
+        const placeholder = value.slice(index, index + ESCAPE_PLACEHOLDER_LENGTH);
         const originalEscape = escapeMap.get(placeholder);
         if (!originalEscape) {
             return null;
@@ -605,7 +583,7 @@ export class JsonPlusFormatter {
 
         return {
             text: this.formatEscapePlaceholder(originalEscape),
-            length: placeholderLength,
+            length: ESCAPE_PLACEHOLDER_LENGTH,
         };
     }
 

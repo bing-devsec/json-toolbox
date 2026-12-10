@@ -190,7 +190,7 @@ body[data-interface-style="brutal"] .appearance-style-card[aria-pressed="true"] 
 body[data-interface-style="brutal"] :is(.el-switch__core, .el-checkbox__inner, .el-radio__inner) {
     box-shadow: var(--brutal-ring-sm);
 }
-body[data-interface-style="brutal"] .el-dialog.settings-dialog-wrapper .switch-card-radio-group .el-radio.is-bordered {
+body[data-interface-style="brutal"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered {
     box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
 }
 body[data-interface-style="brutal"] .appearance-mode button {

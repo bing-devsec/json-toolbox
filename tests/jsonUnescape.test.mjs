@@ -79,8 +79,8 @@ for (const recursive of [false, true]) {
         const source = String.raw`{"\u0061":"\u0041","b":"\u0042","hex":"\x41","__proto__":{"keep":true}}`;
         const input = '{"outer":"\\u0043","payload":' + JSON.stringify(source) + '}';
         const result = run(input, recursive);
-        assert.deepEqual(result.value, { outer: 'C', payload: JSON.parse('{"a":"A","b":"B","hex":"\\\\x41","__proto__":{"keep":true}}') });
-        for (const spelling of [String.raw`\u0061`, String.raw`\u0041`, String.raw`\u0042`, String.raw`\u0043`]) assert(result.text.includes(spelling));
+        assert.deepEqual(result.value, { outer: 'C', payload: JSON.parse('{"a":"A","b":"B","hex":"A","__proto__":{"keep":true}}') });
+        for (const spelling of [String.raw`\u0061`, String.raw`\u0041`, String.raw`\u0042`, String.raw`\u0043`, String.raw`"hex": "\u0041"`]) assert(result.text.includes(spelling));
         assert(!/[\uE000-\uE7FF]/u.test(result.text));
     });
 }

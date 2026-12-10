@@ -10,6 +10,7 @@ export interface RepairEdit {
 export interface RepairLimits {
     maxDepth: number;
     maxEdits: number;
+    maxInferredEdits: number;
     maxWork: number;
     maxDurationMs: number;
     maxLookahead: number;

@@ -97,7 +97,7 @@ export const detectInputLanguage = (value: string): EditorContentLanguage => {
         const tableHeader = /^\[\[?([^\]\r\n]+)\]?\][ \t]*(?:#[^\r\n]*)?(?:\r?\n|$)/.exec(body);
         const tableName = tableHeader?.[1]?.trim() ?? '';
         const bareTableName = /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(tableName)
-            && !/^(true|false|null|NaN|Infinity|undefined)$/.test(tableName);
+            && !/^(true|false|null|NaN|nan|Infinity|Inf|inf|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE)$/.test(tableName);
         const tomlTable = tableHeader && (bareTableName
             || body.split('\n').slice(1, 80).some((line) => /^\s*(?:[A-Za-z0-9_-]+|"(?:[^"\\]|\\.)*"|'[^']*')(?:\s*\.\s*(?:[A-Za-z0-9_-]+|"(?:[^"\\]|\\.)*"|'[^']*'))*\s*=/.test(line)));
         const quotedKey = /^"(?:[^"\\]|\\.)*"\s*[:=]/.test(body);

@@ -133,11 +133,11 @@ body[data-interface-style="ide"] .el-radio-button:not(.is-disabled):not(.is-acti
 body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:hover { background: var(--ide-primary-hover); color: var(--ide-on-primary); }
 body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:active { background: var(--ide-primary-pressed); }
 
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered:not(.is-checked):not(.is-disabled):active { background: var(--ide-pressed); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-disabled { background: var(--ide-disabled-background); border-color: var(--ide-disabled-border); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-disabled .el-radio__label { color: var(--ide-disabled); }
+body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); }
+body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
+body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered:not(.is-checked):not(.is-disabled):active { background: var(--ide-pressed); }
+body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled { background: var(--ide-disabled-background); border-color: var(--ide-disabled-border); }
+body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled .el-radio__label { color: var(--ide-disabled); }
 body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::after { border-color: var(--ide-disabled); }
 body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::before { background: var(--ide-disabled); }
 body[data-interface-style="ide"] :is(.el-input.is-disabled .el-input__wrapper, .el-select:not(.level-select) .el-select__wrapper.is-disabled) {

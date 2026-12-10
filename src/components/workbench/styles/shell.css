@@ -131,22 +131,6 @@
     vertical-align: top;
 }
 
-.editor-runtime-error {
-    position: absolute;
-    z-index: 20;
-    top: 64px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border: 1px solid var(--el-color-danger);
-    border-radius: 4px;
-    color: var(--el-text-color-primary);
-    background: var(--el-bg-color);
-}
-
 /* 确保Monaco编辑器内部元素也有正确的背景色 */
 :deep(.monaco-editor .monaco-editor-background) {
     background-color: var(--json-tool-editor-bg);

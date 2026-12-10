@@ -139,16 +139,26 @@ export const collectVisibleSyncButtonIndices = (
     changes: readonly DiffLineChange[],
     rightVisibleStart: number,
     rightVisibleEnd: number,
+    leftVisibleStart?: number,
+    leftVisibleEnd?: number,
 ): number[] => {
     if (!changes.length) return [];
-    const searchStart = Math.max(1, rightVisibleStart - 2);
-    // Include one preceding change in case an earlier large deletion ViewZone spans into view.
-    const low = Math.max(0, findFirstIntersectingChangeIndex(changes, 'right', searchStart) - 1);
-    const indices: number[] = [];
-    for (let i = low; i < changes.length && changes[i].modifiedStartLineNumber <= rightVisibleEnd + 2; i++) {
-        indices.push(i);
+    const indexSet = new Set<number>();
+    const collectSide = (side: 'left' | 'right', visibleStart: number, visibleEnd: number) => {
+        if (visibleEnd < visibleStart) return;
+        const startKey = side === 'left' ? 'originalStartLineNumber' : 'modifiedStartLineNumber';
+        const searchStart = Math.max(1, visibleStart - 2);
+        // Include one preceding change in case an earlier large ViewZone spans into view.
+        const low = Math.max(0, findFirstIntersectingChangeIndex(changes, side, searchStart) - 1);
+        for (let i = low; i < changes.length && changes[i][startKey] <= visibleEnd + 2; i++) {
+            indexSet.add(i);
+        }
+    };
+    collectSide('right', rightVisibleStart, rightVisibleEnd);
+    if (leftVisibleStart !== undefined && leftVisibleEnd !== undefined) {
+        collectSide('left', leftVisibleStart, leftVisibleEnd);
     }
-    return indices;
+    return Array.from(indexSet).sort((a, b) => a - b);
 };
 
 export interface InlineDiffCache {

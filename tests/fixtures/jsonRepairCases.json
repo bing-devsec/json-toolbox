@@ -66,7 +66,7 @@
   },
   {
     "name": "Python 常量",
-    "input": "{'enabled':True,'missing':None,'other':False}",
+    "input": "{'enabled':True 'missing':None 'other':False}",
     "expected": "{\"enabled\":true,\"missing\":null,\"other\":false}"
   },
   {
@@ -378,5 +378,10 @@
     "name": "说明文字内正则括号不作为根对象",
     "input": "note /a{2}/\n{\"b\":1}\nend",
     "expected": "{\"b\":1}"
+  },
+  {
+    "name": "跨语言关键字缺逗号修复",
+    "input": "{\"a\":nil \"b\":NULL \"c\":nullptr \"d\":TRUE \"e\":FALSE \"f\":+Inf \"g\":-inf \"h\":nan}",
+    "expected": "{\"a\":null,\"b\":null,\"c\":null,\"d\":true,\"e\":false,\"f\":null,\"g\":null,\"h\":null}"
   }
 ]

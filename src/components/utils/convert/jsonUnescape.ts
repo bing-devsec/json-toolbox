@@ -1,11 +1,9 @@
-import { getNextSignificantChar, parseJsonInput, stringifyJsonValue, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject, type JsonFormatterOptions } from '../jsonEngine/index';
+import { ESCAPE_PLACEHOLDER_LENGTH, ESCAPE_PLACEHOLDER_START, getNextSignificantChar, parseJsonInput, stringifyJsonValue, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject, type JsonFormatterOptions } from '../jsonEngine/index';
 import { ChunkedStringBuilder } from '../jsonEngine/stringBuilder';
 import { detectIllegalEscapes, detectInconsistentEscapeLevels } from '../sort/jsonStructure';
 
 const DEFAULT_MAX_PARSE_ITERATIONS = 30;
 const DEFAULT_MAX_DEPTH = 100;
-const ESCAPE_PLACEHOLDER_START = '\uE000';
-const ESCAPE_PLACEHOLDER_LENGTH = 14;
 
 export type JsonUnescapeMessageKind = 'success' | 'shallow-success' | 'double-success' | 'not-detected';
 

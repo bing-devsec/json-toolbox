@@ -168,6 +168,30 @@ const decodeJsonEscapesOnce = (str: string, unicode = true, hex = true): string 
                         i += 6;
                         continue;
                     }
+                    if (code >= 0xd800 && code <= 0xdbff) {
+                        if (
+                            i + 11 < str.length
+                            && str[i + 6] === '\\'
+                            && str[i + 7] === 'u'
+                            && /^[0-9a-fA-F]{4}$/.test(str.substring(i + 8, i + 12))
+                        ) {
+                            const lowCode = parseInt(str.substring(i + 8, i + 12), 16);
+                            if (lowCode >= 0xdc00 && lowCode <= 0xdfff) {
+                                result += String.fromCharCode(code, lowCode);
+                                i += 12;
+                                hasMatch = true;
+                                continue;
+                            }
+                        }
+                        result += str.substring(i, i + 6);
+                        i += 6;
+                        continue;
+                    }
+                    if (code >= 0xdc00 && code <= 0xdfff) {
+                        result += str.substring(i, i + 6);
+                        i += 6;
+                        continue;
+                    }
                     result += String.fromCharCode(code);
                     i += 6;
                     hasMatch = true;

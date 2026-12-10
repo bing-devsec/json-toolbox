@@ -19,9 +19,16 @@ export const getDiffNavigationScrollTop = (
     scrollTop: number,
     viewportHeight: number,
     lineHeight: number,
+    options?: { centerTallBlock?: boolean },
 ): number | null => {
     if (viewportHeight <= 0) return null;
     const height = bounds.bottom - bounds.top;
+    if (height > viewportHeight && options?.centerTallBlock) {
+        const center = (bounds.top + bounds.bottom) / 2;
+        const half = lineHeight / 2;
+        if (center - half >= scrollTop && center + half <= scrollTop + viewportHeight) return null;
+        return Math.max(0, center - viewportHeight / 2);
+    }
     const targetBottom = height > viewportHeight ? bounds.top + lineHeight : bounds.bottom;
     if (bounds.top >= scrollTop && targetBottom <= scrollTop + viewportHeight) return null;
     const center = height > viewportHeight ? bounds.top + lineHeight / 2 : (bounds.top + bounds.bottom) / 2;

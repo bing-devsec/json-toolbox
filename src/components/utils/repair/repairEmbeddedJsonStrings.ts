@@ -1,3 +1,5 @@
+import { IDENTIFIER_CONTINUE, IDENTIFIER_START, VALUE_KEYWORD_PREFIX_PATTERN } from './repairLexicon';
+
 type Frame = {
     end: '}' | ']';
     state: 'key' | 'colon' | 'value' | 'separator';
@@ -7,8 +9,6 @@ type Frame = {
 const whitespace = (char: string): boolean => char === ' ' || char === '\t' || char === '\r' || char === '\n';
 const numberToken = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const simpleEscapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
-const identifierStart = /[$_\p{ID_Start}]/u;
-const identifierContinue = /[$_\u200C\u200D\p{ID_Continue}]/u;
 
 function skipWhitespace(input: string, index: number): number {
     while (whitespace(input[index])) index++;
@@ -55,9 +55,9 @@ function identifierCharacter(input: string, index: number): { char: string; end:
 
 function looksLikeCompatibleToken(input: string, start: number): boolean {
     let character = identifierCharacter(input, start);
-    if (!character || !identifierStart.test(character.char)) return false;
+    if (!character || !IDENTIFIER_START.test(character.char)) return false;
     let index = character.end;
-    while ((character = identifierCharacter(input, index)) && identifierContinue.test(character.char)) index = character.end;
+    while ((character = identifierCharacter(input, index)) && IDENTIFIER_CONTINUE.test(character.char)) index = character.end;
     const next = skipCompatibleTrivia(input, index);
     // A bare key, bare value, or wrapper call after an ordinary close belongs to
     // the outer repair grammar. Never fold such tokens into an inner string.
@@ -77,7 +77,7 @@ function looksLikeOuterEnd(input: string, end: number): boolean {
     return next === input.length || char === ',' || char === '}' || char === ']'
         || char === ':' || char === ';' || char === '/' || char === '"' || char === "'" || char === '“' || char === '‘' || char === '{' || char === '['
         || /[\d+\-]/.test(char || '') || (char === '.' && /\d/.test(input[next + 1] || ''))
-        || /^(?:true|false|null|undefined|NaN|Infinity)\b/.test(input.slice(next, next + 10))
+        || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(next, next + 12))
         || looksLikeCompatibleToken(input, next);
 }
 

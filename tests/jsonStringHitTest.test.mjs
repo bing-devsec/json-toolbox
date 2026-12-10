@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { parseTree, visit } from 'jsonc-parser';
 
-import { findJsonStringRangeByPrefix } from '../src/components/utils/monaco/jsonStringHitTest.ts';
+import { findJsonStringRangeByPrefix, findJsonStringRangeOnLine, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT } from '../src/components/utils/monaco/jsonStringHitTest.ts';
 
 import { importTsModule } from './helpers/importTsModule.mjs';
 import { api, createModel } from './helpers/selectionTextModel.mjs';
@@ -12,7 +12,7 @@ import { vueDeclarations } from './helpers/vueDeclarations.mjs';
 const workbench = 'src/components/workbench/useWorkbenchEditors.ts';
 const textTransformsModule = 'src/components/workbench/editorTextTransforms.ts';
 const names = ['findStringRangeByAst', 'findStringRangeByScan', 'findStringRange'];
-const globals = { parseTree, monacoApi: { Range: api.Range }, findJsonStringRangeByPrefix };
+const globals = { parseTree, monacoApi: { Range: api.Range }, findJsonStringRangeByPrefix, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT };
 const actual = await vueDeclarations(textTransformsModule, names, globals);
 // The unchanged AST fallback in the real workbench is the differential oracle.
 const baseline = await vueDeclarations(textTransformsModule, names, { ...globals, findJsonStringRangeByPrefix: () => null });
@@ -221,13 +221,12 @@ test('seeded deletion/insertion/truncation differential covers partial and malfo
     t.diagnostic(`${comparisons} real Monaco positions, checking both AST-only and line-scan fallback results`);
 });
 
-test('existing double-click selects/copies exact UTF-16 source text on its original deferred turn', async () => {
-    const pending = [], copied = [], selections = [], messages = [];
+test('existing double-click selects/copies exact UTF-16 source text synchronously on mousedown', async () => {
+    const copied = [], selections = [], messages = [];
     const Position = class { constructor(lineNumber, column) { this.lineNumber = lineNumber; this.column = column; } };
     const runtime = await vueDeclarations(workbench, ['setupDoubleClickSelectString'], {
         ...globals, monacoApi: { Range: api.Range, Position }, findStringRange: actual.findStringRange,
         settingsTxt: { value: { msgStringCopied: 'copied' } },
-        setTimeout: (callback, delay) => pending.push({ callback, delay }),
         copyToClipboard: value => copied.push(value), showMessageSuccess: value => messages.push(value),
     });
     const model = createModel('{\r\n "key": "😀\\u0041\\\"中"\r\n}');
@@ -239,21 +238,80 @@ test('existing double-click selects/copies exact UTF-16 source text on its origi
     const position = model.getPositionAt(model.getValue().indexOf('😀') + 1);
     try {
         runtime.setupDoubleClickSelectString(editor);
-        mouseDown({ target: { position }, event: { detail: 1 } });
-        mouseDown({ target: { position: null }, event: { detail: 2 } });
-        assert.equal(pending.length, 0);
-        mouseDown({ target: { position }, event: { detail: 2 } });
-        assert.equal(pending.length, 1);
-        assert.equal(pending[0].delay, 10);
+        mouseDown({ target: { position }, event: { detail: 1, leftButton: true } });
+        mouseDown({ target: { position: null }, event: { detail: 2, leftButton: true } });
+        mouseDown({ target: { position }, event: { detail: 2, leftButton: false } });
         assert.equal(selections.length, 0);
-        pending.shift().callback();
+        mouseDown({ target: { position }, event: { detail: 2, leftButton: true } });
+        assert.equal(selections.length, 1);
         assert.equal(model.getValueInRange(selections[0]), '😀\\u0041\\\"中');
         assert.deepEqual(copied, ['😀\\u0041\\\"中']);
         assert.equal(messages.length, 1);
         runtime.setupDoubleClickSelectString(editor, false);
         mouseDown({ target: { position }, event: { detail: 2 } });
-        pending.shift().callback();
         assert.equal(selections.length, 2);
         assert.equal(copied.length, 1, 'copy-disabled editor still selects without writing clipboard');
     } finally { model.dispose(); }
+});
+
+test('large JSON models (> 512 KiB) resolve string bounds per-line without getValue or parseTree', async () => {
+    const lineLookup = await vueDeclarations(textTransformsModule, names, {
+        ...globals,
+        parseTree: () => assert.fail('large JSON models must not invoke parseTree'),
+    });
+    const tailLine = '  {"id": 123, "escaped": "😀\\"a\\\\\\"b", "empty": "", /* "ignored" */ "ok": "tail"} // "comment"';
+    const fillerLines = ['{', ...Array.from({ length: 16000 }, (_, i) => `  "pad_${i}": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",`)];
+    const largeLines = [...fillerLines, tailLine, '}'];
+    const totalLength = largeLines.reduce((sum, line) => sum + line.length + 1, 0);
+    assert.ok(totalLength > LARGE_JSON_STRING_HIT_LIMIT);
+    const tailLineNum = largeLines.length - 1;
+    const stubModel = {
+        getLanguageId: () => 'json',
+        getValueLength: () => totalLength,
+        getLineCount: () => largeLines.length,
+        getLineLength: ln => largeLines[ln - 1].length,
+        getLineContent: ln => largeLines[ln - 1],
+        getValue: () => assert.fail('large JSON models must not copy whole document with getValue'),
+    };
+    const escapedCol = tailLine.indexOf('\\"a') + 2;
+    const escapedRange = lineLookup.findStringRange(stubModel, { lineNumber: tailLineNum, column: escapedCol });
+    assert.deepEqual(escapedRange && {
+        startLineNumber: escapedRange.startLineNumber,
+        startColumn: escapedRange.startColumn,
+        endLineNumber: escapedRange.endLineNumber,
+        endColumn: escapedRange.endColumn,
+    }, {
+        startLineNumber: tailLineNum,
+        startColumn: tailLine.indexOf('"😀') + 1,
+        endLineNumber: tailLineNum,
+        endColumn: tailLine.indexOf('"empty"') - 1,
+    });
+    const emptyCol = tailLine.indexOf('""') + 1;
+    assert.deepEqual(
+        findJsonStringRangeOnLine(tailLine, emptyCol - 1),
+        { offset: tailLine.indexOf('""'), length: 2 },
+    );
+    assert.equal(lineLookup.findStringRange(stubModel, { lineNumber: tailLineNum, column: tailLine.indexOf('123') + 1 }), null);
+    assert.equal(lineLookup.findStringRange(stubModel, { lineNumber: tailLineNum, column: tailLine.indexOf('comment') + 1 }), null);
+    assert.equal(lineLookup.findStringRange(stubModel, { lineNumber: tailLineNum, column: tailLine.indexOf('ignored') + 1 }), null);
+
+    // Oversized minified single line (> 512 KiB) uses a bounded range read rather than getLineContent.
+    const prefixPad = '{"a":1,'.repeat(90000);
+    const segment = '"key":"huge_value_here",';
+    const bigMinifiedLine = prefixPad + segment + '123}';
+    const valueOffset = prefixPad.length + segment.indexOf('huge_value_here');
+    const minifiedModel = {
+        getLanguageId: () => 'json',
+        getValueLength: () => bigMinifiedLine.length,
+        getLineCount: () => 1,
+        getLineLength: () => bigMinifiedLine.length,
+        getLineContent: () => assert.fail('oversized single line must not copy whole line'),
+        getValue: () => assert.fail('oversized single line must not call getValue'),
+        getValueInRange: range => bigMinifiedLine.slice(range.startColumn - 1, range.endColumn - 1),
+    };
+    const minifiedMatch = lineLookup.findStringRange(minifiedModel, { lineNumber: 1, column: valueOffset + 3 });
+    assert.equal(
+        bigMinifiedLine.slice(minifiedMatch.startColumn - 1, minifiedMatch.endColumn - 1),
+        '"huge_value_here"',
+    );
 });

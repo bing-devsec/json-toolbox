@@ -1,5 +1,7 @@
 import parseJSON5 from 'json5/lib/parse.js';
 
+import { BOOLEAN_VALUE_PATTERN, canonicalPunctuation, COMPLETE_PRIMITIVE_PATTERN, getClosingQuote, NULLISH_VALUE_PATTERN } from './repairLexicon';
+
 /** Source slices remain authoritative; profiles describe relationships and never regenerate values. */
 export interface RepairRootCandidate {
     text: string;
@@ -19,10 +21,6 @@ export interface RepairRootSelection {
     roots: readonly RepairRootCandidate[];
     reason: 'single-root' | 'primary-document' | 'peer-records' | 'no-document' | 'unknown-syntax';
 }
-const punctuation: Record<string, string> = { '｛': '{', '｝': '}', '［': '[', '］': ']', '：': ':', '，': ',' };
-const canonical = (char: string): string => punctuation[char] ?? char;
-const quoteEnd = (char: string): string | undefined => char === '"' || char === "'" ? char : char === '“' ? '”' : char === '‘' ? '’' : undefined;
-const primitive = /^(?:true|false|null|undefined|[+-]?(?:NaN|Infinity|0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))$/;
 function triviaEnd(input: string, start: number): number {
     let index = start;
     while (index < input.length) {
@@ -40,14 +38,14 @@ function triviaEnd(input: string, start: number): number {
 function profile(input: string): Profile | undefined {
     let index = triviaEnd(input, 0), hasArrayChild = false, hasValue = false;
     let pendingKey: string | undefined;
-    const first = canonical(input[index]);
+    const first = canonicalPunctuation(input[index]);
     const kind = first === '{' ? 'object' : first === '[' ? 'array' : 'primitive';
     const stack: string[] = [], keys = new Set<string>();
     const fields = new Map<string, 'text' | 'container' | 'atom'>();
     while (index < input.length) {
         index = triviaEnd(input, index);
         if (index === input.length) break;
-        const char = canonical(input[index]);
+        const char = canonicalPunctuation(input[index]);
         if (char === '{' || char === '[') {
             if (stack.length === 1) {
                 if (kind === 'array') hasArrayChild = true;
@@ -61,7 +59,7 @@ function profile(input: string): Profile | undefined {
             index++; continue;
         }
         if (char === ',' || char === ':') { index++; continue; }
-        const start = index, quote = quoteEnd(input[index]);
+        const start = index, quote = getClosingQuote(input[index]);
         let key: string | undefined;
         if (quote) {
             let closed = false;
@@ -72,7 +70,7 @@ function profile(input: string): Profile | undefined {
             }
             if (!closed) return undefined;
             if (stack.length === 1 && kind === 'object') {
-                if (canonical(input[triviaEnd(input, index)]) === ':') {
+                if (canonicalPunctuation(input[triviaEnd(input, index)]) === ':') {
                     // Decode key identity only. Numeric values and encoded payload strings stay opaque.
                     try {
                         const decoded: unknown = parseJSON5(input.slice(start, index));
@@ -85,11 +83,11 @@ function profile(input: string): Profile | undefined {
             while (index < input.length && !/[\s{}\[\]:,｛｝［］：，]/.test(input[index]) && input[index] !== '#' && !input.startsWith('//', index) && !input.startsWith('/*', index)) index++;
             if (index === start) return undefined;
             const token = input.slice(start, index);
-            if (canonical(input[triviaEnd(input, index)]) === ':') {
+            if (canonicalPunctuation(input[triviaEnd(input, index)]) === ':') {
                 if (!/^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*$/u.test(token)) return undefined;
                 if (stack.length === 1 && kind === 'object') key = token;
             } else {
-                if (!primitive.test(token)) return undefined;
+                if (!COMPLETE_PRIMITIVE_PATTERN.test(token)) return undefined;
                 if (stack.length === 1 && kind === 'object' && pendingKey !== undefined) {
                     fields.set(pendingKey, 'atom'); pendingKey = undefined;
                 }
@@ -104,7 +102,8 @@ function profile(input: string): Profile | undefined {
     const role: Role = kind === 'object'
         ? hasContextValue || keys.size > 1 ? 'record' : keys.size ? 'atomic-wrapper' : 'empty-object'
         : kind === 'array' ? hasArrayChild ? 'collection' : 'value-list' : 'value';
-    return { kind, role, keys, primitiveKind: kind === 'primitive' ? /^(?:true|false)$/.test(input.trim()) ? 'boolean' : /^(?:null|undefined)$/.test(input.trim()) ? 'null' : 'number' : undefined };
+    const trimmed = input.trim();
+    return { kind, role, keys, primitiveKind: kind === 'primitive' ? BOOLEAN_VALUE_PATTERN.test(trimmed) ? 'boolean' : NULLISH_VALUE_PATTERN.test(trimmed) ? 'null' : 'number' : undefined };
 }
 function hasLogFrame(input: string, root: RepairRootCandidate, previousEnd: number): boolean {
     let start = root.start;

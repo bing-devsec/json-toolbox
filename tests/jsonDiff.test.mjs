@@ -50,6 +50,14 @@ test('navigation uses the start of a block taller than the viewport', () => {
     assert.equal(getDiffNavigationScrollTop({ top: 1000, bottom: 10000 }, 0, 400, 16), 808);
 });
 
+test('navigation centers tall blocks on their sync-arrow midpoint when centerTallBlock is enabled', () => {
+    const millionLineBounds = { top: 0, bottom: 20_000_000 };
+    assert.equal(getDiffNavigationScrollTop(millionLineBounds, 0, 800, 20, { centerTallBlock: true }), 9_999_600);
+    assert.equal(getDiffNavigationScrollTop(millionLineBounds, 9_999_600, 800, 20, { centerTallBlock: true }), null);
+    assert.equal(getDiffNavigationScrollTop(millionLineBounds, 19_000_000, 800, 20, { centerTallBlock: true }), 9_999_600);
+    assert.equal(getDiffNavigationScrollTop({ top: 64, bottom: 112 }, 0, 400, 16, { centerTallBlock: true }), null);
+});
+
 test('navigation markers are clipped to the visible editor instead of allocating a huge overlay', () => {
     assert.deepEqual(getVisibleDiffNavigationMarker({ top: 16, bottom: 1000000 }, 32, 400), { top: 0, height: 400 });
     assert.deepEqual(getVisibleDiffNavigationMarker({ top: 64, bottom: 80 }, 0, 400), { top: 64, height: 16 });

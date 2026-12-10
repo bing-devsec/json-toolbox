@@ -1,13 +1,13 @@
-/* Settings and field sorting share the same compact, keyboard-accessible options. */
+/* Settings, field sorting, and batch affix share the same compact, keyboard-accessible options. */
 @layer dialogs {
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group {
     display: flex;
     flex-wrap: nowrap;
     gap: 5px;
     flex-shrink: 0;
 }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered {
     padding: 4px 10px;
     height: 28px;
     margin-right: 0;
@@ -18,7 +18,7 @@
 }
 
 /* 只在视觉上隐藏圆点，保留原生 radio 的 Tab、方向键和空格键行为。 */
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio__input {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__input {
     display: inline-flex;
     position: absolute;
     width: 1px;
@@ -28,24 +28,24 @@
     white-space: nowrap;
 }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio:has(input:focus-visible) {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio:has(input:focus-visible) {
     outline: 2px solid var(--theme-accent, var(--el-color-primary));
     outline-offset: 2px;
 }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio__label {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__label {
     font-size: 12px;
     padding-left: 0;
     color: var(--json-tool-text);
 }
 
 /* 选中态：整颗胶囊高亮，强化"已选中"的视觉权重 */
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked {
     background: var(--json-tool-accent-soft-bg);
     border-color: var(--json-tool-accent-soft-border);
 }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
+:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
     color: var(--json-tool-accent-soft-fg);
 }
 }

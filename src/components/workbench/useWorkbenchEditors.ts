@@ -812,43 +812,35 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     });
 
     // 设置双击选中整个字符串并复制功能
+    // 注意：Monaco 原生双击扩选只到 word 边界，发生在 onMouseDown 触发前；此处同步扩选即可在首帧绘制前完成，
+    // 避免 setTimeout 导致的「先选一部分再跳转全选」闪烁。
     const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEditor, enableCopy: boolean = true) => {
         return editor.onMouseDown((e: monaco.editor.IEditorMouseEvent) => {
             const currentPosition = e.target.position;
-
-            if (!currentPosition) {
+            if (!currentPosition || e.event.detail !== 2 || e.event.leftButton === false) {
                 return;
             }
 
-            if (e.event.detail === 2) {
-                const model = editor.getModel();
-                if (!model || model.isDisposed()) return;
+            const model = editor.getModel();
+            if (!model || model.isDisposed()) return;
 
-                const clickPosition = new monacoApi.Position(currentPosition.lineNumber, currentPosition.column);
+            const clickPosition = new monacoApi.Position(currentPosition.lineNumber, currentPosition.column);
+            const stringRange = findStringRange(model, clickPosition);
+            if (!stringRange) return;
 
-                const timer = setTimeout(() => {
-                    if (typeof trackedEditorTimers !== 'undefined') trackedEditorTimers.delete(timer);
-                    if (model.isDisposed() || editor.getModel() !== model) return;
-                    const stringRange = findStringRange(model, clickPosition);
+            const stringValueRange = new monacoApi.Range(
+                stringRange.startLineNumber,
+                stringRange.startColumn + 1, // 跳过开始引号
+                stringRange.endLineNumber,
+                stringRange.endColumn - 1, // 跳过结束引号
+            );
 
-                    if (stringRange) {
-                        const stringValueRange = new monacoApi.Range(
-                            stringRange.startLineNumber,
-                            stringRange.startColumn + 1, // 跳过开始引号
-                            stringRange.endLineNumber,
-                            stringRange.endColumn - 1, // 跳过结束引号
-                        );
+            editor.setSelection(stringValueRange);
 
-                        editor.setSelection(stringValueRange);
-
-                        if (enableCopy) {
-                            const stringValueText = model.getValueInRange(stringValueRange);
-                            copyToClipboard(stringValueText);
-                            showMessageSuccess(settingsTxt.value.msgStringCopied);
-                        }
-                    }
-                }, 10);
-                if (typeof trackedEditorTimers !== 'undefined') trackedEditorTimers.add(timer);
+            if (enableCopy) {
+                const stringValueText = model.getValueInRange(stringValueRange);
+                copyToClipboard(stringValueText);
+                showMessageSuccess(settingsTxt.value.msgStringCopied);
             }
         });
     };

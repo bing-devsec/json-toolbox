@@ -1,5 +1,4 @@
-const quoteEnd = (char: string): string | undefined =>
-    char === '"' || char === "'" ? char : char === '“' ? '”' : char === '‘' ? '’' : undefined;
+import { COMPLETE_PRIMITIVE_PATTERN, getClosingQuote, VALUE_KEYWORD_PREFIX_PATTERN } from './repairLexicon';
 
 const isWhitespace = (char: string): boolean => char !== '' && /\s/.test(char);
 
@@ -55,7 +54,7 @@ function skipRegex(input: string, start: number): number {
 }
 
 function isObjectKey(input: string, start: number): boolean {
-    const endQuote = quoteEnd(input[start]);
+    const endQuote = getClosingQuote(input[start]);
     let index = start;
     if (endQuote) {
         index++;
@@ -89,7 +88,7 @@ function closingBoundary(input: string, newline: number, stack: string[]): { end
     if (index === input.length) return { end: index, matches: depth === 0 };
     const matches = depth > 0 && (stack[depth - 1] === '{'
         ? isObjectKey(input, index)
-        : /[\[\{"'“‘\d+\-]/.test(input[index]) || /^(?:true|false|null)\b/.test(input.slice(index, index + 6)));
+        : /[\[\{"'“‘\d+\-]/.test(input[index]) || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(index, index + 12)));
     return { end: index, matches };
 }
 
@@ -98,8 +97,8 @@ function looksLikeExistingEndQuote(input: string, quote: number): boolean {
     const char = input[next];
     // A real close must survive even if a comma is missing before the next value/key.
     return next === input.length || char === ',' || char === '}' || char === ']'
-        || char === ':' || quoteEnd(char) !== undefined || /[\d+\-\[{]/.test(char || '')
-        || /^(?:true|false|null)\b/.test(input.slice(next, next + 6)) || isObjectKey(input, next);
+        || char === ':' || getClosingQuote(char) !== undefined || /[\d+\-\[{]/.test(char || '')
+        || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(next, next + 12)) || isObjectKey(input, next);
 }
 
 /**
@@ -117,7 +116,7 @@ export function findStringBoundaryRepair(input: string): string | undefined {
         if (commentEnd !== index) { index = commentEnd; continue; }
         const regexEnd = skipRegex(input, index);
         if (regexEnd !== index) { index = regexEnd; previous = '/'; continue; }
-        const endQuote = quoteEnd(char);
+        const endQuote = getClosingQuote(char);
         if (endQuote) {
             const isValue = previous === ':' || (stack[stack.length - 1] === '[' && (previous === '[' || previous === ','));
             let boundary = -1;
@@ -157,10 +156,9 @@ export function findStringBoundaryRepair(input: string): string | undefined {
 }
 
 type Container = { char: '{' | '['; state: 'key' | 'colon' | 'value' | 'separator'; valueEnd: number };
-const completePrimitive = /^(?:true|false|null|undefined|[+-]?(?:NaN|Infinity|0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))$/;
 
 function closedStringEnd(input: string, start: number): number | undefined {
-    const endQuote = quoteEnd(input[start]);
+    const endQuote = getClosingQuote(input[start]);
     let index = start + 1;
     while (index < input.length) {
         if (input[index] === '\\') { index = skipEscape(input, index); continue; }
@@ -221,7 +219,7 @@ export function insertMissingObjectCommas(input: string): string {
         }
         if (frame.state === 'key') {
             if (!isObjectKey(input, index)) return input;
-            if (quoteEnd(char)) {
+            if (getClosingQuote(char)) {
                 const end = closedStringEnd(input, index);
                 if (end === undefined) return input;
                 index = end;
@@ -232,7 +230,7 @@ export function insertMissingObjectCommas(input: string): string {
             continue;
         }
         if (frame.state !== 'value') return input;
-        if (quoteEnd(char)) {
+        if (getClosingQuote(char)) {
             const end = closedStringEnd(input, index);
             if (end === undefined) return input;
             index = end;
@@ -240,7 +238,7 @@ export function insertMissingObjectCommas(input: string): string {
             const tokenStart = index;
             // Unknown values (including expressions/regex/URLs) are deliberately not split.
             while (index < input.length && !isWhitespace(input[index]) && !/[{}\[\],:"'“‘/#]/.test(input[index])) index++;
-            if (!completePrimitive.test(input.slice(tokenStart, index))) return input;
+            if (!COMPLETE_PRIMITIVE_PATTERN.test(input.slice(tokenStart, index))) return input;
         }
         frame.state = 'separator';
         frame.valueEnd = index;
