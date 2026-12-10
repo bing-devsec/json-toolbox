@@ -87,11 +87,7 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
 
     // 大文件按时间片扫描，避免为了判断是否存在一条超长行而阻塞百万行文件的主线程。
     // 单行转义结果走同步快路径，因此会在 Monaco 首次渲染前立即开启保护。
-    const scheduleUnsafeLongLineDetection = (
-        side: LongLineEditorSide,
-        editor: monaco.editor.IStandaloneCodeEditor | null,
-        event?: monaco.editor.IModelContentChangedEvent,
-    ) => {
+    const scheduleUnsafeLongLineDetection = (side: LongLineEditorSide, editor: monaco.editor.IStandaloneCodeEditor | null, event?: monaco.editor.IModelContentChangedEvent) => {
         const revision = ++longLineDetectionRevision[side];
         const model = editor?.getModel();
         if (!model || model.isDisposed()) {

@@ -5,11 +5,7 @@ export interface FormatWorkerResult { formatted: string; comparisonId?: string }
 export interface FormatTask { promise: Promise<FormatWorkerResult>; cancel: () => void }
 export const FORMAT_WORKER_TRANSFERABLE_MIN_CHARS = 8 * 1024 * 1024;
 // Factory injection also allows testing real cancellation/stale delivery without a browser.
-export function startFormatTask(
-    input: string, options: JsonFormatterOptions, repairEnabled: boolean,
-    onStage: (stage: FormatStage) => void,
-    createWorker: () => Worker = () => new Worker(new URL('../workers/jsonFormat.worker.ts', import.meta.url), { type: 'module' }),
-): FormatTask {
+export function startFormatTask(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void, createWorker: () => Worker = () => new Worker(new URL('../workers/jsonFormat.worker.ts', import.meta.url), { type: 'module' })): FormatTask {
     let worker: Worker | undefined;
     let settled = false;
     let rejectTask: (error: Error) => void;

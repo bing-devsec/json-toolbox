@@ -2,10 +2,7 @@ import { nextTick, ref, type Ref } from 'vue';
 
 import { reorderFieldPaths, type MaskingRule } from '../utils/masking/maskingEngine';
 
-export function useMaskingRuleDrag(
-    currentRule: Ref<MaskingRule>,
-    clearFieldPathInputCaches: () => void,
-) {
+export function useMaskingRuleDrag(currentRule: Ref<MaskingRule>, clearFieldPathInputCaches: () => void) {
     const dragReadyIndex = ref<number | null>(null);
     const draggingIndex = ref<number | null>(null);
     const dropIndicatorIndex = ref<number | null>(null);

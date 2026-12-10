@@ -96,10 +96,7 @@ export const isValidFieldPath = (path: string): boolean => {
     return true;
 };
 
-export const validateMaskingRule = (
-    rule: MaskingRule,
-    options: { requireName: boolean },
-): RuleValidationResult => {
+export const validateMaskingRule = (rule: MaskingRule, options: { requireName: boolean }): RuleValidationResult => {
     if (options.requireName) {
         if (!rule.name || !rule.name.trim()) {
             return { valid: false, error: { code: 'ruleNameEmpty' } };
@@ -204,11 +201,7 @@ export const compareRuleContent = (rule1: MaskingRule, rule2: MaskingRule): bool
 /**
  * 按拖拽插入位置重新排列字段路径配置，返回新数组且不修改原数组。
  */
-export const reorderFieldPaths = <T>(
-    list: readonly T[],
-    fromIndex: number,
-    targetInsertIndex: number,
-): T[] => {
+export const reorderFieldPaths = <T>(list: readonly T[], fromIndex: number, targetInsertIndex: number): T[] => {
     if (fromIndex < 0 || fromIndex >= list.length) {
         return [...list];
     }
@@ -356,13 +349,7 @@ export const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[
     return compiled;
 };
 
-const matchObjectBranch = (
-    branch: CompiledBranchMatcher,
-    fullPath: string,
-    parentPath: string,
-    fieldName: string,
-    isRootLevel: boolean,
-): { matched: boolean; isTrailingArrayWildcard: boolean } => {
+const matchObjectBranch = (branch: CompiledBranchMatcher, fullPath: string, parentPath: string, fieldName: string, isRootLevel: boolean): { matched: boolean; isTrailingArrayWildcard: boolean } => {
     switch (branch.kind) {
         case 'exact':
             if (branch.rootOnly) {
@@ -419,11 +406,7 @@ const maskTextPartially = (text: string, prefixLen: number, suffixLen: number, m
     return prefix + mask + suffix;
 };
 
-export const applyMaskingStrategy = (
-    value: unknown,
-    fieldPathConfig: FieldPathConfig,
-    defaultMaskedValue: string,
-): unknown => {
+export const applyMaskingStrategy = (value: unknown, fieldPathConfig: FieldPathConfig, defaultMaskedValue: string): unknown => {
     if (value === undefined) {
         return value;
     }
@@ -505,12 +488,7 @@ const isPrimitiveJsonValue = (value: unknown): boolean => {
     return t === 'string' || t === 'number' || t === 'boolean';
 };
 
-const maskNode = (
-    node: unknown,
-    compiledEntries: CompiledMaskingEntry[],
-    parentPath: string,
-    defaultMaskedValue: string,
-): { result: unknown; count: number } => {
+const maskNode = (node: unknown, compiledEntries: CompiledMaskingEntry[], parentPath: string, defaultMaskedValue: string): { result: unknown; count: number } => {
     if (node === null || node === undefined || typeof node !== 'object') {
         return { result: node, count: 0 };
     }
@@ -638,11 +616,7 @@ const maskNode = (
     return { result: maskedObj, count: maskedCount };
 };
 
-export const maskObject = (
-    obj: unknown,
-    rulesOrCompiled: MaskingRule[] | CompiledMaskingEntry[],
-    defaultMaskedValue: string = '[MASKED]',
-): { result: unknown; count: number } => {
+export const maskObject = (obj: unknown, rulesOrCompiled: MaskingRule[] | CompiledMaskingEntry[], defaultMaskedValue: string = '[MASKED]'): { result: unknown; count: number } => {
     const compiled =
         Array.isArray(rulesOrCompiled) && rulesOrCompiled.length > 0 && 'branches' in rulesOrCompiled[0]
             ? (rulesOrCompiled as CompiledMaskingEntry[])
@@ -651,11 +625,7 @@ export const maskObject = (
     return maskNode(obj, compiled, '', defaultMaskedValue);
 };
 
-export const executeJsonMasking = (
-    input: string,
-    rules: MaskingRule[],
-    options: { defaultMaskedValue: string; indentSize?: number },
-): MaskingExecutionResult => {
+export const executeJsonMasking = (input: string, rules: MaskingRule[], options: { defaultMaskedValue: string; indentSize?: number }): MaskingExecutionResult => {
     const indentSize = options.indentSize ?? detectIndentSize(input);
     let codec: ReturnType<typeof parseMaskingInput>;
     try {

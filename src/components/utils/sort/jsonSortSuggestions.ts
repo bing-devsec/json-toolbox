@@ -10,12 +10,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value);
 const isPathKey = (key: string): boolean => key.length > 0 && !/[.\[\]]/.test(key);
 
-const collectSuggestions = (
-    values: Iterable<unknown>,
-    query: string,
-    fields: boolean,
-    valueFallback = false,
-): PathSuggestion[] => {
+const collectSuggestions = (values: Iterable<unknown>, query: string, fields: boolean, valueFallback = false): PathSuggestion[] => {
     const input = (query || '').trim();
     const openBracket = input.lastIndexOf('[');
     const hasOpenBracket = openBracket > input.lastIndexOf(']');

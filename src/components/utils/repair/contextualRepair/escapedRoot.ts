@@ -121,10 +121,21 @@ export function repairEscapedRoot(input: string, overrides: Partial<RepairLimits
             decoded = JSON.parse('"' + source + '"') as string;
         } catch (error) {
             if (!(error instanceof SyntaxError)) throw error;
-            const mixed = repairMixedEscapedRoot(source, remaining());
-            work += mixed.work ?? 0;
-            recognized ||= mixed.recognized;
-            return { ...mixed, recognized, work };
+            let multilineDecoded: string | undefined;
+            if (/[\r\n\t]/.test(source)) {
+                try {
+                    multilineDecoded = JSON.parse('"' + source.replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"') as string;
+                } catch (multilineError) {
+                    if (!(multilineError instanceof SyntaxError)) throw multilineError;
+                }
+            }
+            if (multilineDecoded === undefined) {
+                const mixed = repairMixedEscapedRoot(source, remaining());
+                work += mixed.work ?? 0;
+                recognized ||= mixed.recognized;
+                return { ...mixed, recognized, work };
+            }
+            decoded = multilineDecoded;
         }
         recognized = true;
         if (!isContainer(decoded.trim())) return refuse('unsafe', 'Decoded root is not a complete object or array');

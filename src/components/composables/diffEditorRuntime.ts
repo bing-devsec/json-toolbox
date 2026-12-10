@@ -157,11 +157,7 @@ export interface UseDiffEditorsReturn {
  * 统一负责模型/编辑器生命周期、差异重算、view zone、滚动同步、草稿恢复和同步按钮；
  * 调用方只通过返回句柄操作，不直接持有 Monaco 实例。
  */
-export const createDiffEditorRuntime = (
-    opts: UseDiffEditorsOptions,
-    state: DiffEditorState,
-    drafts: ReturnType<typeof createDiffDrafts>,
-): UseDiffEditorsReturn => {
+export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: DiffEditorState, drafts: ReturnType<typeof createDiffDrafts>): UseDiffEditorsReturn => {
     let pendingLocaleState = opts.localeState;
     let skipInitialDraftRestore = Boolean(pendingLocaleState);
     opts.localeState = undefined;
@@ -434,11 +430,7 @@ export const createDiffEditorRuntime = (
         }, delayMs);
     };
 
-    const updateDiffEditorTabSize = (
-        editor: monaco.editor.IStandaloneCodeEditor,
-        changedModel?: monaco.editor.ITextModel,
-        change?: monaco.editor.IModelContentChangedEvent,
-    ) => {
+    const updateDiffEditorTabSize = (editor: monaco.editor.IStandaloneCodeEditor, changedModel?: monaco.editor.ITextModel, change?: monaco.editor.IModelContentChangedEvent) => {
         const model = editor.getModel();
         const detected = getBuiltinIndentFallback
             ? getModelDisplayIndentSize(model, 'json', getBuiltinIndentFallback(), model === changedModel ? change : undefined)

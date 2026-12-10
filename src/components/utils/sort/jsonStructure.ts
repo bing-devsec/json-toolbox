@@ -3,11 +3,7 @@
 export const JSON_MAX_NESTING_LEVEL = 99;
 
 // 计算 JSON 对象的最大深度或最大层级
-export const calculateJsonStructure = (
-    obj: unknown,
-    mode: 'depth' | 'level' = 'depth',
-    currentValue: number = mode === 'depth' ? 0 : 1,
-): number => {
+export const calculateJsonStructure = (obj: unknown, mode: 'depth' | 'level' = 'depth', currentValue: number = mode === 'depth' ? 0 : 1): number => {
     if (typeof obj !== 'object' || obj === null) {
         return mode === 'depth' ? currentValue : currentValue - 1;
     }

@@ -149,8 +149,7 @@ const getRestoredRanges = (snapshot: TransferFoldingSnapshot, folding: FoldingMo
  * The caller proves that the transfer is current and its transform preserves line numbers.
  * Native provider computation is deliberately left running.
  */
-export const restoreTransferFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null,
-    viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): boolean => {
+export const restoreTransferFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): boolean => {
     if (!isCurrent()) return false;
     const folding = getTargetFolding(editor, snapshot);
     if (!folding || !folding.regions || !snapshot || typeof folding.updatePost !== 'function') return false;
@@ -171,8 +170,7 @@ export const restoreTransferFolding = (editor: Editor, snapshot: TransferFolding
 /** Small models may recreate their folding controller on nextTick. An unknown adapter
  * stays on native restoration, but no old completion may affect a newer editor/model.
  */
-export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: TransferFoldingSnapshot | null,
-    viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): Promise<void> => {
+export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): Promise<void> => {
     if (!isCurrent()) return;
     const controller = getController(editor);
     const folding = await controller?.getFoldingModel?.();

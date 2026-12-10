@@ -63,11 +63,7 @@ export const convertJsonToCpp = (input: unknown): string => {
     const headers = new Set<string>();
     const forwardDeclared = new Set<ObjectSchema>();
 
-    const renderType = (
-        type: SchemaType,
-        currentStructIndex: number,
-        isFieldOptional: boolean,
-    ): { cppType: string; isScalarPrimitive: boolean; hasExactNumericComment: boolean } => {
+    const renderType = (type: SchemaType, currentStructIndex: number, isFieldOptional: boolean): { cppType: string; isScalarPrimitive: boolean; hasExactNumericComment: boolean } => {
         const layers: Array<'array' | 'map' | 'nullable'> = [];
         let current = type;
         while (current.kind === 'array' || current.kind === 'map' || current.kind === 'nullable') {

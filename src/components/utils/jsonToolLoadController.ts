@@ -20,12 +20,14 @@ export const createRetryableModuleLoader = <T>(load: () => Promise<T>): (() => P
     };
 };
 
-/** A slow download is still in progress; only rejection exposes a retry action. */
-export const createJsonToolLoadController = <T>(options: {
+export interface JsonToolLoadControllerOptions<T> {
     load: () => Promise<T>;
     onChange: (state: JsonToolLoadState<T>) => void;
     slowAfterMs?: number;
-}) => {
+}
+
+/** A slow download is still in progress; only rejection exposes a retry action. */
+export const createJsonToolLoadController = <T>(options: JsonToolLoadControllerOptions<T>) => {
     let disposed = false;
     let currentAttempt: Promise<void> | null = null;
     let slowTimer: ReturnType<typeof setTimeout> | null = null;

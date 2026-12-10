@@ -12,13 +12,7 @@ export interface MaskingTaskOptions {
     indentSize?: number;
 }
 
-export function startMaskingTask(
-    input: string,
-    rules: MaskingRule[],
-    options: MaskingTaskOptions,
-    createWorker: () => Worker = () =>
-        new Worker(new URL('../../workers/jsonMasking.worker.ts', import.meta.url), { type: 'module' }),
-): MaskingTask {
+export function startMaskingTask(input: string, rules: MaskingRule[], options: MaskingTaskOptions, createWorker: () => Worker = () => new Worker(new URL('../../workers/jsonMasking.worker.ts', import.meta.url), { type: 'module' })): MaskingTask {
     const plainRules: MaskingRule[] = rules.map((rule) => ({
         name: rule.name,
         isSaved: rule.isSaved,

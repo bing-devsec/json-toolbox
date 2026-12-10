@@ -32,12 +32,7 @@ export const useJsonEngine = (ctx: UseJsonEngineCtx) => {
 
     const compressInput = (input: string, options?: JsonEngineRuntimeOptions): JsonFormatResult => compressJsonInput(input, resolveOptions(options));
 
-    const stringify = (
-        data: unknown,
-        escapeMap: Map<string, string> = new Map<string, string>(),
-        options?: JsonEngineRuntimeOptions,
-        compressed: boolean = false,
-    ): string => stringifyJsonValue(data, escapeMap, resolveOptions(options), compressed);
+    const stringify = (data: unknown, escapeMap: Map<string, string> = new Map<string, string>(), options?: JsonEngineRuntimeOptions, compressed: boolean = false): string => stringifyJsonValue(data, escapeMap, resolveOptions(options), compressed);
 
     return {
         resolveOptions,

@@ -3297,14 +3297,14 @@
     "sha256": "a50cc7731d99faf7f001a24c0db2a68fb9735d745f944bbce094e386e20b03ed"
   },
   "applicationFiles": {
-    "src/components/JsonToolWorkbench.vue": "a6e8dfc60f7b9c0cb5e2d70b996ce18e2a7440680a40a874539f695a82c12b8e",
-    "src/components/composables/useEditorContextMenu.ts": "86132f2ad0872edff5f133482f7ac472e3d960d91d95b2e9966f5f70f49963be",
-    "src/components/utils/i18n/workbench.ts": "0a9ec0f6b26d70769e72ce3c7434f9c5ec7fc97137b63ddcdff2bc19a45c9e24",
+    "src/components/JsonToolWorkbench.vue": "978310cc87182ed5b53d63d9c4f6858d17df37bd7e80dd6f4abd2ea1c9e81cce",
+    "src/components/composables/useEditorContextMenu.ts": "063152b2ca0d8465fd2e5148a009fa5b465b2886cdda85ff0ab71c351382ff59",
+    "src/components/utils/i18n/workbench.ts": "7ad74b1ded7ef471df5dc27c37eaaa2f16086b3150ba85014bb2238eff31e39c",
     "src/components/composables/useMonacoLanguageRegistry.ts": "8be98884bc81f9220e768d6ed45ff487bdca28c93fea18bddcaa1ce7347dc555",
-    "src/components/utils/monaco/jsonLanguageActivation.ts": "7e62d8c42e9aec40b7ed6aeb99da8a73697124cd29aa06f42d52382abf0c1f2c",
+    "src/components/utils/monaco/jsonLanguageActivation.ts": "5e0082daa036e89de52f98e48612fb508f74e2948d98cc5d9c97a174c67d0bbf",
     "src/components/utils/monaco/monacoRuntime.ts": "375e6114eb2498de4f5c3ede047aeb0e9156c93591f244efcba0969c194f1a2b",
-    "src/components/composables/diffEditorRuntime.ts": "4fe73d4699880468b7d9435c462d2531652fe3ccba9f770969796b20b5990fcf",
-    "src/components/composables/useDiffEditors.ts": "5304f29960eef307393ebb3acff20f1aaef528d59072a1d71127ca6e59675255"
+    "src/components/composables/diffEditorRuntime.ts": "88047a71c7c424dc3a288176004e712b1b1c89b2329af686f8eafc7cc172ec69",
+    "src/components/composables/useDiffEditors.ts": "950492320bb8645aa1c2946ab2358c33265a7e5948e8292bf738f4489ee03538"
   },
   "boundary": "Reviewed extension workbench only. Captured JSON and user text are not interpreted as icon labels. New contributions, action/decorative icons, dynamic labels, or Monaco APIs need review. Runtime custom fonts remain supported. Baseline debug-gripper has no registered glyph."
 }

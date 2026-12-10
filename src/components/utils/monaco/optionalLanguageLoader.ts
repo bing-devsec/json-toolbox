@@ -1,8 +1,5 @@
 /** Keep optional tokenizers out of the editor bootstrap and retry failed imports. */
-export function createOptionalLanguageLoader<T>(
-    runtime: () => T,
-    loaders: Record<string, () => Promise<{ register: (api: T) => void }>>,
-) {
+export function createOptionalLanguageLoader<T>(runtime: () => T, loaders: Record<string, () => Promise<{ register: (api: T) => void }>>) {
     const ready = new Set<string>();
     const pending = new Map<string, Promise<void>>();
     let disposed = false;
@@ -28,11 +25,7 @@ interface LanguageModel {
 }
 
 /** New language requests, including synchronous JSON resets, supersede pending loads. */
-export function createModelLanguageSetter<T extends LanguageModel>(
-    isReady: (language: string) => boolean,
-    load: (language: string) => Promise<void>,
-    setLanguage: (model: T, language: string) => void,
-) {
+export function createModelLanguageSetter<T extends LanguageModel>(isReady: (language: string) => boolean, load: (language: string) => Promise<void>, setLanguage: (model: T, language: string) => void) {
     const requests = new WeakMap<T, object>();
     let disposed = false;
     const set = (model: T, language: string): Promise<void> => {

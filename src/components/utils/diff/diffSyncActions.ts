@@ -4,7 +4,7 @@ import { monacoApi } from '../monaco/monacoRuntime';
 
 import type { DiffLineChange } from './diffEngine';
 
-const syncDiffBlockToTarget = (params: {
+interface SyncDiffBlockParams {
     targetEditor: monaco.editor.IStandaloneCodeEditor;
     sourceModel: monaco.editor.ITextModel;
     targetModel: monaco.editor.ITextModel;
@@ -13,7 +13,9 @@ const syncDiffBlockToTarget = (params: {
     targetStart: number;
     targetEnd: number;
     editSourceId: string;
-}): void => {
+}
+
+const syncDiffBlockToTarget = (params: SyncDiffBlockParams): void => {
     const {
         targetEditor,
         sourceModel,
@@ -73,12 +75,7 @@ const syncDiffBlockToTarget = (params: {
     targetModel.pushStackElement();
 };
 
-export const applyDiffChangeSync = (
-    leftEditor: monaco.editor.IStandaloneCodeEditor,
-    rightEditor: monaco.editor.IStandaloneCodeEditor,
-    change: DiffLineChange,
-    direction: 'left' | 'right',
-): void => {
+export const applyDiffChangeSync = (leftEditor: monaco.editor.IStandaloneCodeEditor, rightEditor: monaco.editor.IStandaloneCodeEditor, change: DiffLineChange, direction: 'left' | 'right'): void => {
     const origModel = leftEditor.getModel();
     const modModel = rightEditor.getModel();
     if (!origModel || !modModel) return;
@@ -109,11 +106,7 @@ export const applyDiffChangeSync = (
     });
 };
 
-export const getUnalignedSyncButtonTop = (
-    rightEditor: monaco.editor.IStandaloneCodeEditor | null,
-    change: DiffLineChange,
-    scrollTop: number,
-): number => {
+export const getUnalignedSyncButtonTop = (rightEditor: monaco.editor.IStandaloneCodeEditor | null, change: DiffLineChange, scrollTop: number): number => {
     if (!rightEditor) return -999;
     const model = rightEditor.getModel();
     const lineCount = Math.max(1, model?.getLineCount() ?? 1);

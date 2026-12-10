@@ -18,6 +18,84 @@ export const ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 11;
 export const ESCAPE_PLACEHOLDER_ID_LENGTH = 3;
 export const ESCAPE_PLACEHOLDER_LENGTH = ESCAPE_PLACEHOLDER_PREFIX_LENGTH + ESCAPE_PLACEHOLDER_ID_LENGTH;
 
+const isHighSurrogateCode = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogateCode = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
+const isSurrogateCode = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
+const isJsonControlCodePoint = (code: number): boolean => code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f);
+const formatUnicodeEscapeCode = (code: number): string => '\\u' + code.toString(16).padStart(4, '0').toUpperCase();
+const VALID_SHORT_JSON_ESCAPES = new Set(['\\"', '\\\\', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t']);
+
+const escapeJsonContent = (text: string, escapeMap?: ReadonlyMap<string, string>): string => {
+    let result = '';
+    for (let i = 0; i < text.length; i++) {
+        if (escapeMap && text[i] === ESCAPE_PLACEHOLDER_START && i + ESCAPE_PLACEHOLDER_LENGTH <= text.length) {
+            const originalEscape = escapeMap.get(text.slice(i, i + ESCAPE_PLACEHOLDER_LENGTH));
+            if (originalEscape !== undefined) {
+                result += formatDisplayEscapeSequence(originalEscape);
+                i += ESCAPE_PLACEHOLDER_LENGTH - 1;
+                continue;
+            }
+        }
+        const char = text[i];
+        const code = text.charCodeAt(i);
+        if (isHighSurrogateCode(code) && i + 1 < text.length && isLowSurrogateCode(text.charCodeAt(i + 1))) {
+            result += char + text[i + 1];
+            i++;
+        } else if (isSurrogateCode(code)) {
+            result += formatUnicodeEscapeCode(code);
+        } else if (char === '\n') {
+            result += '\\n';
+        } else if (char === '\t') {
+            result += '\\t';
+        } else if (char === '\r') {
+            result += '\\r';
+        } else if (char === '\b') {
+            result += '\\b';
+        } else if (char === '\f') {
+            result += '\\f';
+        } else if (char === '"') {
+            result += '\\"';
+        } else if (char === '\\') {
+            result += '\\\\';
+        } else if (isJsonControlCodePoint(code)) {
+            result += formatUnicodeEscapeCode(code);
+        } else {
+            result += char;
+        }
+    }
+    return result;
+};
+
+const formatDisplayEscapeSequence = (escape: string): string => {
+    if (/^\\x[0-9a-fA-F]{2}$/.test(escape)) {
+        return '\\u00' + escape.slice(2).toUpperCase();
+    }
+    if (VALID_SHORT_JSON_ESCAPES.has(escape) || /^\\u[0-9a-fA-F]{4}$/.test(escape)) {
+        return escape;
+    }
+    return '\\\\' + escapeJsonContent(escape.slice(1));
+};
+
+/** Resolve internal escape placeholders back to visible JSON escape text (for comparison/sorting only). */
+export const restoreDisplayEscapeText = (text: string, escapeMap?: ReadonlyMap<string, string>): string => {
+    if (!escapeMap?.size || !text.includes(ESCAPE_PLACEHOLDER_START)) return text;
+    let output = '';
+    let unchangedStart = 0;
+    let index = text.indexOf(ESCAPE_PLACEHOLDER_START);
+    while (index !== -1 && index + ESCAPE_PLACEHOLDER_LENGTH <= text.length) {
+        const originalEscape = escapeMap.get(text.slice(index, index + ESCAPE_PLACEHOLDER_LENGTH));
+        if (originalEscape !== undefined) {
+            output += text.slice(unchangedStart, index) + formatDisplayEscapeSequence(originalEscape);
+            unchangedStart = index + ESCAPE_PLACEHOLDER_LENGTH;
+            index = text.indexOf(ESCAPE_PLACEHOLDER_START, unchangedStart);
+        } else {
+            index = text.indexOf(ESCAPE_PLACEHOLDER_START, index + 1);
+        }
+    }
+    if (unchangedStart === 0) return text;
+    return output + text.slice(unchangedStart);
+};
+
 export class JsonPlusFormatter {
     private encodingMode: boolean;
     private indentSize: number;
@@ -82,30 +160,6 @@ export class JsonPlusFormatter {
 
         pendingBytes.length = 0;
         return result;
-    }
-
-    private isHighSurrogate(code: number): boolean {
-        return code >= 0xd800 && code <= 0xdbff;
-    }
-
-    private isLowSurrogate(code: number): boolean {
-        return code >= 0xdc00 && code <= 0xdfff;
-    }
-
-    private isSurrogate(code: number): boolean {
-        return code >= 0xd800 && code <= 0xdfff;
-    }
-
-    private isJsonControlCode(code: number): boolean {
-        return code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f);
-    }
-
-    private formatUnicodeEscape(code: number): string {
-        return '\\u' + code.toString(16).padStart(4, '0').toUpperCase();
-    }
-
-    private formatHexEscapeAsUnicodeEscape(escape: string): string {
-        return '\\u00' + escape.slice(2).toUpperCase();
     }
 
     private static getRandomInt(maxExclusive: number): number {
@@ -194,13 +248,7 @@ export class JsonPlusFormatter {
     }
 
     // 处理 \xHH 转义，支持收集字节用于后续 UTF-8 解码
-    private handleHexEscape(
-        input: string,
-        startIndex: number,
-        quote: string,
-        escapeMap: Map<string, string>,
-        pendingBytes: PendingHexByte[],
-    ): { consumed: number; append: string } {
+    private handleHexEscape(input: string, startIndex: number, quote: string, escapeMap: Map<string, string>, pendingBytes: PendingHexByte[]): { consumed: number; append: string } {
         const i = startIndex;
         if (i + 3 < input.length && /^[0-9a-fA-F]{2}$/.test(input.substr(i + 2, 2))) {
             const hexSeq = input.substr(i, 4); // \xHH
@@ -338,7 +386,14 @@ export class JsonPlusFormatter {
                 while (i < input.length && !isLineTerminator(input[i])) {
                     i++;
                 }
-                if (forRepair) result.append(input.slice(start, i));
+                if (forRepair) {
+                    result.append(input.slice(start, i));
+                    if (i < input.length && input[i] !== '\n') {
+                        result.append('\n');
+                        if (input[i] === '\r' && input[i + 1] === '\n') i += 2;
+                        else i++;
+                    }
+                }
                 continue;
             } else if (char === '/' && nextChar === '*') {
                 // 多行注释 /* */
@@ -376,7 +431,14 @@ export class JsonPlusFormatter {
                 while (i < input.length && !isLineTerminator(input[i])) {
                     i++;
                 }
-                if (forRepair) result.append('//' + input.slice(start + 1, i));
+                if (forRepair) {
+                    result.append('//' + input.slice(start + 1, i));
+                    if (i < input.length && input[i] !== '\n') {
+                        result.append('\n');
+                        if (input[i] === '\r' && input[i + 1] === '\n') i += 2;
+                        else i++;
+                    }
+                }
                 continue;
             }
 
@@ -446,12 +508,16 @@ export class JsonPlusFormatter {
                                 } else {
                                     result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
 
-                                    // 其他非法转义
-                                    const escapeSeq = '\\' + nextChar;
+                                    // 其他非法转义：完整保留代理对字符，避免劈裂非 BMP 字符
+                                    const hasSurrogatePair = isHighSurrogateCode(nextChar.charCodeAt(0))
+                                        && i + 2 < input.length
+                                        && isLowSurrogateCode(input.charCodeAt(i + 2));
+                                    const escapedChar = hasSurrogatePair ? input.slice(i + 1, i + 3) : nextChar;
+                                    const escapeSeq = '\\' + escapedChar;
                                     const placeholder = this.createEscapePlaceholder();
                                     escapeMap.set(placeholder, escapeSeq);
                                     result.append(placeholder);
-                                    i += 2; // 跳过转义序列
+                                    i += 1 + escapedChar.length; // 跳过转义序列
                                 }
                             } else {
                                 result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
@@ -505,7 +571,9 @@ export class JsonPlusFormatter {
     prepareRepairInput(input: string): { text: string; escapeMap: Map<string, string> } {
         this.prepareEscapePlaceholders(input);
         const escapeMap = new Map<string, string>();
-        if (!/[\\#]/.test(input)) return { text: input, escapeMap };
+        if (!/[\\#]/.test(input) && !(input.includes('//') && /[\r\u2028\u2029]/.test(input))) {
+            return { text: input, escapeMap };
+        }
         return { text: this.preprocessString(input, escapeMap, true), escapeMap };
     }
 
@@ -549,23 +617,6 @@ export class JsonPlusFormatter {
         return this.indentCache[level];
     }
 
-    private isValidJsonEscape(escape: string): boolean {
-        if (escape.length === 2) {
-            return ['\\"', '\\\\', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t'].includes(escape);
-        }
-        return /^\\u[0-9a-fA-F]{4}$/.test(escape);
-    }
-
-    private formatEscapePlaceholder(escape: string): string {
-        if (/^\\x[0-9a-fA-F]{2}$/.test(escape)) {
-            return this.formatHexEscapeAsUnicodeEscape(escape);
-        }
-        if (this.isValidJsonEscape(escape)) {
-            return escape;
-        }
-        return '\\\\' + escape.slice(1);
-    }
-
     private formatEscapePlaceholderAt(value: string, index: number, escapeMap: Map<string, string>): { text: string; length: number } | null {
         if (value[index] !== ESCAPE_PLACEHOLDER_START) {
             return null;
@@ -582,7 +633,7 @@ export class JsonPlusFormatter {
         }
 
         return {
-            text: this.formatEscapePlaceholder(originalEscape),
+            text: formatDisplayEscapeSequence(originalEscape),
             length: ESCAPE_PLACEHOLDER_LENGTH,
         };
     }
@@ -740,48 +791,6 @@ export class JsonPlusFormatter {
         if (!JsonPlusFormatter.SIMPLE_STRING_ESCAPE_RE.test(key)) {
             return '"' + key + '"';
         }
-
-        let result = '"';
-
-        for (let i = 0; i < key.length; i++) {
-            const char = key[i];
-            const formattedPlaceholder = escapeMap ? this.formatEscapePlaceholderAt(key, i, escapeMap) : null;
-            if (formattedPlaceholder) {
-                result += formattedPlaceholder.text;
-                i += formattedPlaceholder.length - 1;
-                continue;
-            }
-            const code = key.charCodeAt(i);
-
-            // 控制字符必须保持转义
-            if (this.isHighSurrogate(code) && i + 1 < key.length && this.isLowSurrogate(key.charCodeAt(i + 1))) {
-                result += char + key[i + 1];
-                i++;
-            } else if (this.isSurrogate(code)) {
-                result += this.formatUnicodeEscape(code);
-            } else if (char === '\n') {
-                result += '\\n';
-            } else if (char === '\t') {
-                result += '\\t';
-            } else if (char === '\r') {
-                result += '\\r';
-            } else if (char === '\b') {
-                result += '\\b';
-            } else if (char === '\f') {
-                result += '\\f';
-            } else if (char === '"') {
-                result += '\\"';
-            } else if (char === '\\') {
-                result += '\\\\';
-            } else if (this.isJsonControlCode(code)) {
-                // 其他控制字符
-                result += this.formatUnicodeEscape(code);
-            } else {
-                result += char;
-            }
-        }
-
-        result += '"';
-        return result;
+        return '"' + escapeJsonContent(key, escapeMap) + '"';
     }
 }

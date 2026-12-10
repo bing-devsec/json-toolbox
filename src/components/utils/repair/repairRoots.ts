@@ -1,3 +1,5 @@
+import { isLineTerminator } from '../jsonEngine/scanner';
+
 import { canonicalPunctuation, getClosingQuote, STRICT_PRIMITIVE_PATTERN } from './repairLexicon';
 import { selectRepairRootCandidates, type RepairRootCandidate } from './repairRootPriority';
 
@@ -20,8 +22,9 @@ const skipString = (input: string, start: number): number => {
 
 const skipComment = (input: string, index: number): number => {
     if (input[index] === '#' || (input[index] === '/' && input[index + 1] === '/' && input[index - 1] !== ':')) {
-        const end = input.indexOf('\n', index + 1);
-        return end < 0 ? input.length : end;
+        let end = index + 1;
+        while (end < input.length && !isLineTerminator(input[end])) end++;
+        return end;
     }
     if (input[index] === '/' && input[index + 1] === '*') {
         const end = input.indexOf('*/', index + 2);
@@ -89,10 +92,7 @@ export function hasLeadingLogTimestamp(input: string): boolean {
 export interface RepairRootBoundary { end: number; profileText?: string }
 
 /** Preserve peer records in order; a clear main document may exclude shallow auxiliary roots. */
-export function selectRepairRoots(
-    input: string,
-    readContainerEnd?: (input: string, start: number) => number | RepairRootBoundary | undefined,
-): string {
+export function selectRepairRoots(input: string, readContainerEnd?: (input: string, start: number) => number | RepairRootBoundary | undefined): string {
     const values: RepairRootCandidate[] = [];
     let hasContainer = false;
     let ignoredLogTimestamp = false;

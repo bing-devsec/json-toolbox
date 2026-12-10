@@ -60,10 +60,7 @@ export const updateLineNumberWidth = (editor: monaco.editor.IStandaloneCodeEdito
     editor.layout();
 };
 
-export const layoutEditorToContainer = (
-    editor: monaco.editor.IStandaloneCodeEditor | null,
-    isUsableLayoutSize: (value: number | undefined) => value is number,
-) => {
+export const layoutEditorToContainer = (editor: monaco.editor.IStandaloneCodeEditor | null, isUsableLayoutSize: (value: number | undefined) => value is number) => {
     if (!editor) return;
 
     const editorInstance = editor.getContainerDomNode();
@@ -93,12 +90,7 @@ export const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaxi
           }
         : {};
 
-export const isLargeEditorContent = (
-    lineCount: number,
-    contentLength: number,
-    lineThreshold: number,
-    charThreshold: number,
-) => lineCount >= lineThreshold || contentLength >= charThreshold;
+export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number) => lineCount >= lineThreshold || contentLength >= charThreshold;
 
 export const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean): monaco.editor.IGuidesOptions => ({
     indentation: true,
@@ -218,14 +210,16 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
     };
 };
 
-export const syncEditorLargeFileOptions = (params: {
+export interface SyncEditorLargeFileOptionsParams {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     enableLargeFileFolding: boolean;
     singleLineDisplay: boolean;
     showMinimap: boolean;
     stickyScroll: boolean;
     thresholds: EditorLargeContentThresholds;
-}) => {
+}
+
+export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsParams) => {
     const { editor, enableLargeFileFolding, singleLineDisplay, showMinimap, stickyScroll, thresholds } = params;
     if (!editor) return;
     const lineCount = editor.getModel()?.getLineCount() || 1;
@@ -255,7 +249,7 @@ export const syncEditorLargeFileOptions = (params: {
     });
 };
 
-export const initializeWorkbenchEditorLayout = (params: {
+export interface InitializeWorkbenchEditorLayoutParams {
     inputEditor: monaco.editor.IStandaloneCodeEditor | null;
     outputEditor: monaco.editor.IStandaloneCodeEditor | null;
     isUsableLayoutSize: (value: number | undefined) => value is number;
@@ -263,7 +257,9 @@ export const initializeWorkbenchEditorLayout = (params: {
     editorsInitialized: { value: boolean };
     scheduleStartupGc: () => void;
     perf?: Pick<Performance, 'getEntriesByName' | 'mark'>;
-}) => {
+}
+
+export const initializeWorkbenchEditorLayout = (params: InitializeWorkbenchEditorLayoutParams) => {
     const {
         inputEditor,
         outputEditor,

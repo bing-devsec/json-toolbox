@@ -12,6 +12,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "vue-tsc --noEmit",
     "check:imports": "node scripts/check-imports.mjs",
+    "check:signatures": "node scripts/check-signatures.mjs",
     "test": "node --import ./scripts/register-typescript-tests.mjs --test --test-concurrency=2 tests/*.test.mjs",
     "test:settings-scrollbar": "node tests/browser/settings-scrollbar.mjs",
     "score:go": "node --import ./scripts/register-typescript-tests.mjs --test tests/jsonGo.test.mjs",

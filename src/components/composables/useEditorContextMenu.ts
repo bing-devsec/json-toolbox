@@ -309,10 +309,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             },
         });
 
-        const parseJsonActionSource = (
-            editor: monaco.editor.IStandaloneCodeEditor,
-            shouldUseSelectedData: (data: unknown) => boolean,
-        ): PreprocessJsonResult => {
+        const parseJsonActionSource = (editor: monaco.editor.IStandaloneCodeEditor, shouldUseSelectedData: (data: unknown) => boolean): PreprocessJsonResult => {
             const source = getEditorSelectedOrFullSource(editor);
             if (!source) {
                 throw new Error(settingsTxt.value.msgNoAvailableEditor);

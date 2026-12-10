@@ -41,12 +41,13 @@ export function useEditorFindWidget(deps: UseEditorFindWidgetDeps) {
         editor.focus();
         scheduleTrackedEditorTimer(() => {
             if (!editor.getModel() || editor.getModel()?.isDisposed()) return;
+            interface FindControllerStartOptions {
+                forceRevealReplace: boolean;
+                seedSearchStringFromSelection: string;
+                shouldFocus: number;
+            }
             interface FindControllerLike extends monaco.editor.IEditorContribution {
-                start: (options: {
-                    forceRevealReplace: boolean;
-                    seedSearchStringFromSelection: string;
-                    shouldFocus: number;
-                }) => void;
+                start: (options: FindControllerStartOptions) => void;
             }
             const findController = editor.getContribution('editor.contrib.findController') as FindControllerLike | null;
             if (findController) {

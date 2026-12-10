@@ -27,10 +27,7 @@ export interface DiffWorkerInlineMessage {
     requestId: number;
 }
 
-export const createDiffWorkerController = (
-    createWorker: () => Worker = () => new Worker(new URL('../../workers/jsonRepairDiff.worker.ts', import.meta.url), { type: 'module' }),
-    onRuntimeError?: (message: string) => void,
-) => {
+export const createDiffWorkerController = (createWorker: () => Worker = () => new Worker(new URL('../../workers/jsonRepairDiff.worker.ts', import.meta.url), { type: 'module' }), onRuntimeError?: (message: string) => void) => {
     let worker: Worker | null = null;
     let busy = false;
     let activeRequestId = 0;
@@ -78,11 +75,7 @@ export const createDiffWorkerController = (
         return true;
     };
 
-    const compare = (
-        leftText: string,
-        rightText: string,
-        options: DiffWorkerCompareOptions,
-    ): Promise<DiffWorkerCompareResult> => {
+    const compare = (leftText: string, rightText: string, options: DiffWorkerCompareOptions): Promise<DiffWorkerCompareResult> => {
         const keepText = options.keepText ?? options.exact;
         const totalChars = leftText.length + rightText.length;
         const isLarge = totalChars >= DIFF_WORKER_TERMINATE_MIN_CHARS;

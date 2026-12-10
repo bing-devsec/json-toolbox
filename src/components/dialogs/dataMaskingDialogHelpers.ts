@@ -41,11 +41,7 @@ export const extractPromptInputValue = (promptResult: unknown): string => {
     return '';
 };
 
-export const composeSelectedFieldPath = (
-    currentBeforeValue: string,
-    lastDotValue: string | undefined,
-    selectedValue: string,
-): string | null => {
+export const composeSelectedFieldPath = (currentBeforeValue: string, lastDotValue: string | undefined, selectedValue: string): string | null => {
     let beforeSelectValue = currentBeforeValue;
     if (selectedValue.startsWith('[') && beforeSelectValue === selectedValue) {
         if (lastDotValue && lastDotValue.endsWith('.') && lastDotValue.slice(0, -1) === selectedValue) {

@@ -10,8 +10,8 @@ export const IDB_STORE_DIFF_DRAFTS = 'diffDraftByTab';
 export const IDB_STORE_TAB_HEARTBEATS = 'tabHeartbeats';
 
 // 大小/数量限制（被归档与 diff 草稿模块复用）
-export const MAX_SINGLE_ARCHIVE_SIZE = 30 * 1024 * 1024; // 30MB（硬限制）
-export const MAX_DIFF_SIDE_SIZE = 30 * 1024 * 1024; // 30MB（硬限制）
+export const MAX_SINGLE_ARCHIVE_SIZE = 50 * 1024 * 1024; // 50MB（硬限制）
+export const MAX_DIFF_SIDE_SIZE = 50 * 1024 * 1024; // 50MB（硬限制）
 export const MAX_DIFF_TAB_COUNT = 30; // Diff 草稿最多保留 30 个标签页（tabId）
 
 export interface TabHeartbeatRecord {

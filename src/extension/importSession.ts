@@ -15,14 +15,16 @@ export const emptyCaptureImportState = (): CaptureImportState => ({
     phase: 'idle', request: null, sourceDisplayUrl: '', error: null, cleanupError: null, formatWarning: null,
 });
 
-/** Hand off a local ticket only once; acknowledge after the editor has accepted its prepared text. */
-export const createCaptureImportSession = (options: {
+export interface CaptureImportSessionOptions {
     id: string;
     read: (id: string, options: ReadImportOptions) => Promise<CapturedImport>;
     acknowledge: (id: string) => Promise<void>;
     onChange: (state: CaptureImportState) => void;
     onAcknowledged?: () => void;
-}) => {
+}
+
+/** Hand off a local ticket only once; acknowledge after the editor has accepted its prepared text. */
+export const createCaptureImportSession = (options: CaptureImportSessionOptions) => {
     let state = emptyCaptureImportState();
     let revision = 0;
     let disposed = false;

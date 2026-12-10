@@ -36,6 +36,7 @@
 npm ci --include=dev
 npm run dev
 npm run check:imports
+npm run check:signatures
 npm run typecheck
 npm test
 npm run build
@@ -63,6 +64,7 @@ src/
 scripts/
   vite/monaco-large-folding.mjs  大文件折叠补丁
   check-imports.mjs              单行分组 import 规范检查
+  check-signatures.mjs           单行函数签名规范检查
   check-local-only.mjs           离线边界与权限校验
   package.mjs                    发布打包脚本
 docs/                            解码规范、打包安装说明与历史验证记录
@@ -73,13 +75,13 @@ tests/                           核心功能、修复、折叠、性能与双�
 
 ## 版本更新记录
 
-### 2026-12-10：多语言转换、解码与修复精度升级、Diff 稳定性与架构重构（1.2.12）
+### 2026-12-11：多语言转换、解码与修复精度升级、Diff 稳定性与架构重构（1.2.12）
 
 - **新增 Java / Python / C++ 代码转换**：支持 JSON 一键转换为 Java 实体类、Python Dataclass 与 C++17 结构体，自动处理嵌套类型、循环引用与高精度数值，并按需懒加载对应 Monaco 语法高亮与导出扩展名（`.java` / `.py` / `.hpp`）。
-- **跨语言关键字与标准化解码规范**：普通格式化与修复模式全面兼容 Python / Go / C / C++ / Rust / Ruby 常见值字面量（`None`、`nil`、`NULL`、`nullptr`、`True`、`False`、`TRUE`、`FALSE`、`±inf`、`±Inf`、`±nan`）；落地[解码与转义规范](./docs/DECODE_AND_ESCAPE_SPEC.md)，统一单层 `\uXXXX` / `\xHH` 解码、UTF-8 多字节聚合、非法转义字面化、块注释分词隔离与 `00.5` 等非法前导零校验。
-- **上下文 JSON 修复精准度与配额升级**：抽离共享词法库 [repairLexicon.ts](./src/components/utils/repair/repairLexicon.ts)；支持精准移除多余内层闭合括号与对象冗余逗号（严格保留数组空洞与缺值拒修边界）、识别 `;` / `=` 非标准分隔符、在上下文引擎内直接转义原生 `\n` / `\r` / `\t` 并防止文本中的 `http://` / 说明文字触发误截断、清理内嵌 JSON 字符串尾随逗号、修正跨语言关键字多根分类，并将修复配额升级为「语法修复随文本长度扩容 + 启发式推断严格独立封顶」。
+- **跨语言关键字与标准化解码规范**：普通格式化与修复模式全面兼容 Python / Go / C / C++ / Rust / Ruby 常见值字面量（`None`、`nil`、`NULL`、`nullptr`、`True`、`False`、`TRUE`、`FALSE`、`±inf`、`±Inf`、`±nan`）；落地[解码与转义规范](./docs/DECODE_AND_ESCAPE_SPEC.md)，统一单层 `\uXXXX` / `\xHH` 解码、UTF-8 多字节聚合、非法与不完整十六进制字节 `\u00XX` 规范化、非法转义字面化（保留代理对完整与控制字符安全转义）、块注释分词隔离与 `00.5` 等非法前导零校验，并支持关闭解码模式下按可见文本准确排序。
+- **上下文 JSON 修复精准度与边界安全升级**：抽离共享词法库 [repairLexicon.ts](./src/components/utils/repair/repairLexicon.ts)；支持未加引号扩展键（`undefined:`、`-inf:`、`content-type:`、`0:`、`@type:` 等）、`;` / `=` 分隔符与重复 `::` 清理、上下文反引号模板字符串（区分 Markdown 代码围栏）、半角混合智能引号与多行转义根 JSON；规范真实 `\r` / `\u2028` / `\u2029` 作为单行注释结束边界，忽略注释同行残留文本并防止 HTML 属性 / 内联 CSS、`http://` 或说明文字触发误拆分与误截断；归一化非标准空白（NBSP / 全角空格 / BOM），精准移除多余内层闭合括号与对象冗余逗号（严格保留数组空洞与缺值拒修边界）、修复根后空白预读越界 `RangeError` 并补全大文本修复配额策略。
 - **百万行级 Diff 性能、视口定位与崩溃修复**：普通 Diff 对比切入后台 Worker（大文本走 UTF-8 Transferable 零拷贝）与视口懒渲染，修复单侧空白或滚动超 62,500 行后右侧行号栏变白的问题；优化高差异块跳转至左右同步箭头视觉中点及双侧视口同步按钮收集；引入模型版本校验与行号越界保护，彻底消除编辑过程中触发 `Illegal value for lineNumber` 异常。
-- **交互细节与代码工程化**：大文件（>512 KiB）双击字符串改用按行有界扫描并同步首帧扩选，消除百万行文本双击选中闪烁；重构批量前后缀弹窗为独立卡片与三态单选胶囊，统一五套主题禁用态输入框样式；编辑器运行时加载异常改为右上角轻提示，同步完善生命周期与内存泄漏清理、工作台领域上下文拆解及 `npm run check:imports` 单行分组校验。
+- **容量上限、无障碍与代码工程化**：将单个本地存档及 Diff 单侧草稿保存上限从 30 MB 提升至 50 MB；为隐藏上传 `<input>` 补充 `id`/`name` 属性以消除浏览器表单规范警告；大文件双击字符串改为按行有界扫描并同步首帧扩选，重构批量前后缀弹窗为独立卡片与三态单选胶囊、统一五套主题禁用态输入框、优化编辑器加载失败轻提示与生命周期清理，完成工作台领域上下文拆解，并落地 `npm run check:imports`（单行分组导入）与 `npm run check:signatures`（业务源码单行函数签名及接口抽离）AST 自动校验。
 
 ### 2026-12-08：大文件防崩溃优化、格式化修复与 Diff 100 MB 支持（1.2.11）
 

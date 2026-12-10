@@ -20,11 +20,7 @@ export interface DiffVisibleInlinePair {
     rightLine: number;
 }
 
-export const findFirstIntersectingChangeIndex = (
-    changes: readonly DiffLineChange[],
-    side: 'left' | 'right',
-    startLine: number,
-): number => {
+export const findFirstIntersectingChangeIndex = (changes: readonly DiffLineChange[], side: 'left' | 'right', startLine: number): number => {
     const startKey = side === 'left' ? 'originalStartLineNumber' : 'modifiedStartLineNumber';
     const endKey = side === 'left' ? 'originalEndLineNumber' : 'modifiedEndLineNumber';
     let low = 0;
@@ -41,23 +37,14 @@ export const findFirstIntersectingChangeIndex = (
     return low;
 };
 
-export const expandVisibleLineWindow = (
-    ranges: readonly { startLineNumber: number; endLineNumber: number }[],
-    lineCount: number,
-    overscan = DIFF_VIEWPORT_OVERSCAN_LINES,
-): DiffLineWindow | null => {
+export const expandVisibleLineWindow = (ranges: readonly { startLineNumber: number; endLineNumber: number }[], lineCount: number, overscan = DIFF_VIEWPORT_OVERSCAN_LINES): DiffLineWindow | null => {
     if (!ranges.length || lineCount <= 0) return null;
     const startLine = Math.max(1, ranges[0].startLineNumber - overscan);
     const endLine = Math.min(lineCount, ranges[ranges.length - 1].endLineNumber + overscan);
     return startLine <= endLine ? { startLine, endLine } : null;
 };
 
-export const collectVisibleLineDecorations = (
-    changes: readonly DiffLineChange[],
-    side: 'left' | 'right',
-    startLine: number,
-    endLine: number,
-): DiffVisibleLineDecoration[] => {
+export const collectVisibleLineDecorations = (changes: readonly DiffLineChange[], side: 'left' | 'right', startLine: number, endLine: number): DiffVisibleLineDecoration[] => {
     if (!changes.length || startLine > endLine) return [];
     const startKey = side === 'left' ? 'originalStartLineNumber' : 'modifiedStartLineNumber';
     const endKey = side === 'left' ? 'originalEndLineNumber' : 'modifiedEndLineNumber';
@@ -75,12 +62,7 @@ export const collectVisibleLineDecorations = (
     return result;
 };
 
-export const collectVisibleInlinePairs = (
-    changes: readonly DiffLineChange[],
-    leftWindow: DiffLineWindow | null,
-    rightWindow: DiffLineWindow | null,
-    maxLines = DIFF_VIEWPORT_MAX_INLINE_LINES,
-): DiffVisibleInlinePair[] => {
+export const collectVisibleInlinePairs = (changes: readonly DiffLineChange[], leftWindow: DiffLineWindow | null, rightWindow: DiffLineWindow | null, maxLines = DIFF_VIEWPORT_MAX_INLINE_LINES): DiffVisibleInlinePair[] => {
     if (!changes.length || (!leftWindow && !rightWindow) || maxLines <= 0) return [];
 
     const leftStartIndex = leftWindow
@@ -135,13 +117,7 @@ export const collectVisibleInlinePairs = (
     return pairs;
 };
 
-export const collectVisibleSyncButtonIndices = (
-    changes: readonly DiffLineChange[],
-    rightVisibleStart: number,
-    rightVisibleEnd: number,
-    leftVisibleStart?: number,
-    leftVisibleEnd?: number,
-): number[] => {
+export const collectVisibleSyncButtonIndices = (changes: readonly DiffLineChange[], rightVisibleStart: number, rightVisibleEnd: number, leftVisibleStart?: number, leftVisibleEnd?: number): number[] => {
     if (!changes.length) return [];
     const indexSet = new Set<number>();
     const collectSide = (side: 'left' | 'right', visibleStart: number, visibleEnd: number) => {

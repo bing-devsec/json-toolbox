@@ -25,6 +25,20 @@ export const canonicalPunctuation = (char: string): string =>
 
 export const IDENTIFIER_START = /[$_\p{ID_Start}]/u;
 export const IDENTIFIER_CONTINUE = /[$_\u200c\u200d\p{ID_Continue}]/u;
+export const EXTENDED_KEY_PUNCTUATION = /^[-+.@]$/;
+
+export const isSemicolonChar = (char: string | undefined): boolean =>
+    char === ';' || char === '；';
+
+export const isSeparatorChar = (char: string | undefined): boolean =>
+    char !== undefined && (canonicalPunctuation(char) === ',' || isSemicolonChar(char));
+
+export const isKeyValueSeparatorAt = (input: string, index: number): boolean => {
+    const char = input[index];
+    if (char === undefined) return false;
+    if (canonicalPunctuation(char) === ':') return true;
+    return (char === '=' || char === '＝') && input[index + 1] !== '=' && input[index + 1] !== '>';
+};
 
 export const EXTENDED_VALUE_LITERALS = [
     'true', 'false', 'null', 'undefined',

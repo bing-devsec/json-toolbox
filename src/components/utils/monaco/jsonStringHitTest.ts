@@ -110,10 +110,7 @@ const findLocalUnescapedStringInWindow = (windowText: string, localIndex: number
  * Avoids `model.getValue()` and whole-document `parseTree()`, bounding very long
  * minified lines with a local range read around the cursor.
  */
-export const findJsonStringRangeOnModelLine = (
-    model: monaco.editor.ITextModel,
-    position: monaco.Position,
-): JsonLineStringRange | null => {
+export const findJsonStringRangeOnModelLine = (model: monaco.editor.ITextModel, position: monaco.Position): JsonLineStringRange | null => {
     const lineNumber = position.lineNumber;
     if (lineNumber < 1 || lineNumber > model.getLineCount()) return null;
 

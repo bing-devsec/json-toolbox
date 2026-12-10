@@ -4,11 +4,7 @@ export const register = (monacoApi: typeof monaco) => {
     monacoApi.languages.register({ id: 'yaml' });
     // 使用行状态记录块标量的动态缩进，避免正文被按普通 YAML 结构分词。
     class YamlState implements monaco.languages.IState {
-        constructor(
-            readonly blockIndent: number | null = null,
-            readonly contentIndent: number | null = null,
-            readonly pendingIndent: number | null = null,
-        ) {}
+        constructor(readonly blockIndent: number | null = null, readonly contentIndent: number | null = null, readonly pendingIndent: number | null = null) {}
         clone(): YamlState {
             return new YamlState(this.blockIndent, this.contentIndent, this.pendingIndent);
         }

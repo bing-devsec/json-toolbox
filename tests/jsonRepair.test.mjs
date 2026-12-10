@@ -293,6 +293,29 @@ test('repair normalizes only values, preserves keys and strings', () => {
         '{None:true, nil:"nil NULL nullptr", a:null, b:true, c:false, d:null, e:null, f:null, g:true, h:false, i:null, j:null, k:null, l:null, m:info}',
     );
     assert.equal(normalizeRepairValues('{a:-None, b:+True, c:-nil}'), '{a:-None, b:+True, c:-nil}');
+    assert.equal(normalizeRepairValues('{undefined: undefined, None /* c */ : True}'), '{"undefined": null, None /* c */ : true}');
+    assert.equal(normalizeRepairValues('callback({undefined = "test", True = "a", None = "b"})'), 'callback({"undefined" = "test", True = "a", None = "b"})');
+    assert.equal(normalizeRepairValues('{a: True}'), '{a: true}');
+});
+test('unquoted undefined and keyword keys keep their key names during structural repair', async () => {
+    const userSample = '{\n    "test":1\n    undefined: "test"\n}';
+    const userRes = await formatWithOptionalRepair(userSample, opts, true);
+    assert.doesNotThrow(() => JSON.parse(userRes.repaired));
+    assert.deepEqual(JSON.parse(userRes.formatted), { test: 1, undefined: 'test' });
+
+    const valueToo = await formatWithOptionalRepair('{ "test": 1\n undefined: undefined }', opts, true);
+    assert.deepEqual(JSON.parse(valueToo.formatted), { test: 1, undefined: null });
+
+    for (const [keyInput, keyName] of [
+        ['{\n  "test": 1\n  undefined /* note */ : "test"\n}', 'undefined'],
+        ['{\n  "test": 1\n  None /* note */ : "test"\n}', 'None'],
+        ['{\n  "test": 1\n  True /* note */ : "test"\n}', 'True'],
+        ['{\n  "test": 1\n  NaN // note\n : "test"\n}', 'NaN'],
+        ['{\n  "test": 1\n  Infinity /* note */ : "test"\n}', 'Infinity'],
+    ]) {
+        const res = await formatWithOptionalRepair(keyInput, opts, true);
+        assert.deepEqual(JSON.parse(res.formatted), { test: 1, [keyName]: 'test' }, keyName);
+    }
 });
 test('leading plus normalization preserves quoted strings, comments, exponent signs and precision', () => {
     const input = String.raw`{"a":+900719925474099312345, "b":+1.2300e+20, "c":+0xFF, "raw":"+99 +1e+2", '+99':'+.5', "n":-99, /* +99 */ "d":+.50, // +1e+2

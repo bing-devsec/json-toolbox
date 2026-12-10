@@ -142,7 +142,7 @@ export const applyVisibleDiffDecorations = (state: VisibleDiffDecorationState): 
     return { lastViewportDecorationKey, leftDecorations, rightDecorations, inlineLeftDecorations, inlineRightDecorations };
 };
 
-export const applyWorkerInlineRows = (params: {
+export interface ApplyWorkerInlineRowsParams {
     leftEditor: monaco.editor.IStandaloneCodeEditor;
     rightEditor: monaco.editor.IStandaloneCodeEditor;
     inline: DiffWorkerInlineRow[];
@@ -150,7 +150,9 @@ export const applyWorkerInlineRows = (params: {
     inlineRightDecorations: string[];
     pendingRevealIndex: number | null;
     navigationChanges: DiffLineChange[];
-}): { inlineLeftDecorations: string[]; inlineRightDecorations: string[] } => {
+}
+
+export const applyWorkerInlineRows = (params: ApplyWorkerInlineRowsParams): { inlineLeftDecorations: string[]; inlineRightDecorations: string[] } => {
     const {
         leftEditor,
         rightEditor,

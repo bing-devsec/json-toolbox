@@ -41,11 +41,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         && options.getInputEditor()?.getModel() === request.model && request.model.getVersionId() === request.version;
 
     /** 只读取模型开头少量行/字符，用于快速判断语言类型，避免复制整份大文件。 */
-    const getModelSampleValue = (
-        model: monaco.editor.ITextModel,
-        maxLines: number = 80,
-        maxChars: number = 20000,
-    ): string => {
+    const getModelSampleValue = (model: monaco.editor.ITextModel, maxLines: number = 80, maxChars: number = 20000): string => {
         const lineCount = Math.min(model.getLineCount(), maxLines);
         let sample = '';
         for (let line = 1; line <= lineCount && sample.length < maxChars; line++) {

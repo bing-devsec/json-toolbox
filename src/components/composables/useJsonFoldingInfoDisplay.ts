@@ -29,10 +29,7 @@ const hasInlineFoldedElement = (node: Node) => node instanceof Element && (node.
  * 在折叠行末尾叠加“n keys / n items”信息，并随滚动、折叠 DOM 变化增量更新。
  * 返回启停更新、清理元素和释放监听的方法；不修改 Monaco 模型内容。
  */
-export const setupJsonFoldingInfoDisplay = (
-    editor: monaco.editor.IStandaloneCodeEditor,
-    options: JsonFoldingInfoDisplayOptions,
-): JsonFoldingInfoController | undefined => {
+export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCodeEditor, options: JsonFoldingInfoDisplayOptions): JsonFoldingInfoController | undefined => {
     if (!editor) return undefined;
 
     let disposed = false;

@@ -143,12 +143,7 @@ export const convertJsonToJava = (input: unknown): string => {
         return inner;
     };
 
-    const renderClass = (
-        schema: ObjectSchema,
-        indentLevel: number,
-        isStatic: boolean,
-        nestedBodies: string[],
-    ): string => {
+    const renderClass = (schema: ObjectSchema, indentLevel: number, isStatic: boolean, nestedBodies: string[]): string => {
         const indent = '    '.repeat(indentLevel);
         const memberIndent = '    '.repeat(indentLevel + 1);
         const className = classNames.get(schema)!;

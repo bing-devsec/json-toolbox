@@ -196,11 +196,7 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
  * 让左右某一侧"长出来"的差异块在另一侧补上等高的占位空白，
  * 从而在视觉上让两侧 diff 块对齐。
  */
-export const buildDiffViewZoneSpecs = (
-    leftEditor: monaco.editor.IStandaloneCodeEditor,
-    rightEditor: monaco.editor.IStandaloneCodeEditor,
-    changes: DiffLineChange[],
-): { leftSpecs: DiffViewZoneSpec[]; rightSpecs: DiffViewZoneSpec[] } => {
+export const buildDiffViewZoneSpecs = (leftEditor: monaco.editor.IStandaloneCodeEditor, rightEditor: monaco.editor.IStandaloneCodeEditor, changes: DiffLineChange[]): { leftSpecs: DiffViewZoneSpec[]; rightSpecs: DiffViewZoneSpec[] } => {
     const leftSpecs: DiffViewZoneSpec[] = [];
     const rightSpecs: DiffViewZoneSpec[] = [];
 
@@ -240,11 +236,7 @@ export const buildDiffViewZoneSpecs = (
  *   旧逻辑：(左 1 行中心 + 右 5 行中心) / 2 ≈ 第 3 行 ❌（明显偏上）
  *   新逻辑：以 10 行的视觉块为准，按钮位于第 5~6 行中央 ✓
  */
-export const getDiffChangeTop = (
-    leftEditor: monaco.editor.IStandaloneCodeEditor,
-    rightEditor: monaco.editor.IStandaloneCodeEditor,
-    change: DiffLineChange,
-): number => {
+export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor, rightEditor: monaco.editor.IStandaloneCodeEditor, change: DiffLineChange): number => {
     const leftLineHeight = leftEditor.getOption(monacoApi.editor.EditorOption.lineHeight);
     const rightLineHeight = rightEditor.getOption(monacoApi.editor.EditorOption.lineHeight);
     const { hasLeft, hasRight, leftLineCount, rightLineCount } = getDiffLineRangeInfo(change);
@@ -257,13 +249,7 @@ export const getDiffChangeTop = (
     };
 
     /** 计算某一侧实际文字内容的像素高度（不含 view zone 占位） */
-    const getSideContentHeight = (
-        editor: monaco.editor.IStandaloneCodeEditor,
-        startLineNumber: number,
-        endLineNumber: number,
-        lineCount: number,
-        lineHeight: number,
-    ) => {
+    const getSideContentHeight = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, endLineNumber: number, lineCount: number, lineHeight: number) => {
         if (lineCount <= 0) return 0;
         if (lineCount === 1) return lineHeight;
         return getEditorBlockHeight(editor, startLineNumber, endLineNumber);

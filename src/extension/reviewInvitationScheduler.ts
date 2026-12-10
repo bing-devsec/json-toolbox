@@ -4,15 +4,17 @@ export const REVIEW_AFTER_USE_DELAY_MS = 1_000;
 export const REVIEW_IDLE_DELAY_MS = 1_000;
 export interface ReviewEnvironment { visible: boolean; focused: boolean; blocked: boolean }
 
-/** One local UI session, with an independent backend lease for cross-tab exclusion. */
-export function createReviewInvitationScheduler(options: {
+export interface ReviewInvitationSchedulerOptions {
     client: ReviewClient;
     environment: () => ReviewEnvironment;
     onVisible: (token: string | null) => void;
     now?: () => number;
     setTimer?: (callback: () => void, delay: number) => unknown;
     clearTimer?: (timer: unknown) => void;
-}) {
+}
+
+/** One local UI session, with an independent backend lease for cross-tab exclusion. */
+export function createReviewInvitationScheduler(options: ReviewInvitationSchedulerOptions) {
     const now = options.now ?? Date.now;
     const setTimer = options.setTimer ?? ((callback, delay) => setTimeout(callback, delay));
     const clearTimer = options.clearTimer ?? (timer => clearTimeout(timer as ReturnType<typeof setTimeout>));

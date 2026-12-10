@@ -6,12 +6,7 @@ import { detectIndentSize } from './indentUtils';
 // its current fallback without rescanning an unchanged document.
 const indents = new WeakMap<monaco.editor.ITextModel, { version: number; detected: number }>();
 
-export const getModelDisplayIndentSize = (
-    model: monaco.editor.ITextModel | null,
-    language: string,
-    fallback: number = 4,
-    change?: monaco.editor.IModelContentChangedEvent,
-): number => {
+export const getModelDisplayIndentSize = (model: monaco.editor.ITextModel | null, language: string, fallback: number = 4, change?: monaco.editor.IModelContentChangedEvent): number => {
     if (language !== 'json' || !model) return fallback;
     const version = model.getVersionId();
     const cached = indents.get(model);

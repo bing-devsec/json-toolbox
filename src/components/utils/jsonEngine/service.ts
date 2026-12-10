@@ -13,12 +13,7 @@ export const parseJsonInput = (input: string, options: JsonFormatterOptions): Js
     };
 };
 
-export const stringifyJsonValue = (
-    data: unknown,
-    escapeMap: Map<string, string>,
-    options: JsonFormatterOptions,
-    compressed: boolean = false,
-): string => {
+export const stringifyJsonValue = (data: unknown, escapeMap: Map<string, string>, options: JsonFormatterOptions, compressed: boolean = false): string => {
     const formatter = createFormatter(options);
     return compressed ? formatter.compress(data, escapeMap) : formatter.format(data, escapeMap);
 };

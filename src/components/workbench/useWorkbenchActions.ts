@@ -321,11 +321,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
 
     // 兼容性函数
-    const stringifyJsonValueForCurrentSettings = (
-        data: unknown,
-        indentSize: number,
-        options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean },
-    ): string => {
+    const stringifyJsonValueForCurrentSettings = (data: unknown, indentSize: number, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }): string => {
         return jsonEngine.stringify(data, new Map<string, string>(), {
             indentSize,
             ...options,

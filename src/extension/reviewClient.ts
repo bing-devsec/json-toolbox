@@ -27,13 +27,15 @@ const detectRuntime = (): ReviewRuntime | undefined => {
     return value?.id && typeof value.sendMessage === 'function' ? value : undefined;
 };
 
-/** Local metadata only: operation kind and random ids, never editor content. */
-export function createReviewClient(options: {
+export interface CreateReviewClientOptions {
     runtime?: ReviewRuntime;
     sessionId?: string;
     newId?: () => string;
     timeoutMs?: number;
-} = {}): ReviewClient {
+}
+
+/** Local metadata only: operation kind and random ids, never editor content. */
+export function createReviewClient(options: CreateReviewClientOptions = {}): ReviewClient {
     const runtime = options.runtime ?? detectRuntime();
     const newId = options.newId ?? (() => crypto.randomUUID());
     let sessionId = '';

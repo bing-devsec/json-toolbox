@@ -48,12 +48,7 @@ const DEFAULT_COUNTERS: EditorStatusCounters = {
     formatFileSize,
 };
 
-export const updateEditorStatus = (
-    editor: monaco.editor.IStandaloneCodeEditor | null,
-    statusRef: { value: string },
-    settingsTxt: SettingsTxt,
-    counters: EditorStatusCounters = DEFAULT_COUNTERS,
-): void => {
+export const updateEditorStatus = (editor: monaco.editor.IStandaloneCodeEditor | null, statusRef: { value: string }, settingsTxt: SettingsTxt, counters: EditorStatusCounters = DEFAULT_COUNTERS): void => {
     if (!editor) {
         statusRef.value = '';
         return;
@@ -125,12 +120,14 @@ export const updateEditorStatus = (
 
 const LARGE_SELECTION_COALESCE_LIMIT = 512 * 1024;
 
-export const setupEditorSelectionListener = (options: {
+export interface SetupEditorSelectionListenerOptions {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     statusRef: { value: string };
     onSyncGuideFocus: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     onUpdateStatus: (editor: monaco.editor.IStandaloneCodeEditor, statusRef: { value: string }) => void;
-}): monaco.IDisposable[] => {
+}
+
+export const setupEditorSelectionListener = (options: SetupEditorSelectionListenerOptions): monaco.IDisposable[] => {
     const { editor, statusRef, onSyncGuideFocus, onUpdateStatus } = options;
     if (!editor) return [];
 

@@ -20,17 +20,19 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
+export interface WorkbenchArchivesState {
+    archives: Ref<JsonArchive[]>;
+    archiveSidebarWidth: Ref<number>;
+    loadArchives: (onlyWhenMissing?: boolean) => Promise<void>;
+    saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
+}
+
 export interface UseWorkbenchLayoutAndTabsDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'diffMode'>;
     settings: Pick<WorkbenchSettingsState, 'indentSize'>;
     document: Pick<WorkbenchDocumentState, 'outputType' | 'inputContentLanguage'>;
     layoutDom: WorkbenchLayoutDomState;
-    getArchives: () => {
-        archives: Ref<JsonArchive[]>;
-        archiveSidebarWidth: Ref<number>;
-        loadArchives: (onlyWhenMissing?: boolean) => Promise<void>;
-        saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
-    };
+    getArchives: () => WorkbenchArchivesState;
     callbacks: {
         isComparisonMode: () => boolean;
         getIsDemoMode: () => boolean;

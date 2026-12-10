@@ -9,10 +9,7 @@ interface ExtractionPromptHooks {
 let promptSequence = 0;
 
 /** Keep the real MessageBox prompt while cancellation owns only this instance. */
-export function runCancellableExtractionPrompt(
-    openPrompt: (hooks: ExtractionPromptHooks) => Promise<{ value: string }>,
-    signal: AbortSignal,
-): Promise<{ value: string }> {
+export function runCancellableExtractionPrompt(openPrompt: (hooks: ExtractionPromptHooks) => Promise<{ value: string }>, signal: AbortSignal): Promise<{ value: string }> {
     const instanceClass = 'json-tool-extract-values-prompt-' + ++promptSequence;
     const abortError = () => Object.assign(new Error('Extraction cancelled'), { name: 'AbortError' });
     return new Promise((resolve, reject) => {

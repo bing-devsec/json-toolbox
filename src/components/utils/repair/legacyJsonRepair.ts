@@ -13,10 +13,7 @@ export interface RepairFormatResult { formatted: string; repaired?: string }
 
 export { normalizeRepairValues } from './repairValueTokens';
 
-export async function formatWithOptionalRepair(
-    input: string, options: JsonFormatterOptions, repairEnabled: boolean,
-    onStage: (stage: FormatStage) => void = () => {},
-): Promise<RepairFormatResult> {
+export async function formatWithOptionalRepair(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void = () => {}): Promise<RepairFormatResult> {
     onStage('parsing');
     let parsed;
     try {
@@ -51,16 +48,23 @@ export async function formatWithOptionalRepair(
         const { jsonrepair } = await import('jsonrepair');
         const protector = new JsonPlusFormatter(Boolean(options.encodingMode), options.indentSize, options.arrayNewLine, true);
         const protectedInput = protector.prepareRepairInput(normalizeRepairValues(selectRepairRoots(input)));
-        let repaired: string;
-        try { repaired = jsonrepair(protectedInput.text); }
+        let repairedRaw: string;
+        try { repairedRaw = jsonrepair(protectedInput.text); }
         catch (error) {
             // Offsets in protected text do not refer to the original editor. Do not expose them as original locations.
             const message = error instanceof Error ? error.message : String(error);
             throw new Error('JSON repair failed: ' + message.replace(/ at position \d+/, ''));
         }
-        repaired = protector.restoreRepairEscapes(repaired, protectedInput.escapeMap);
+        const repaired = protector.restoreRepairEscapes(repairedRaw, protectedInput.escapeMap);
         onStage('parsing');
-        parsed = parseJsonInput(repaired, options);
+        if (options.encodingMode && protectedInput.escapeMap.size > 0) {
+            parsed = parseJsonInput(repairedRaw, options);
+            for (const [placeholder, escape] of protectedInput.escapeMap) {
+                parsed.escapeMap.set(placeholder, escape);
+            }
+        } else {
+            parsed = parseJsonInput(repaired, options);
+        }
         onStage('formatting');
         return { repaired, formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options) };
     }

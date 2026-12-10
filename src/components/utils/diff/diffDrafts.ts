@@ -82,7 +82,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         };
         const leftSize = calculateByteSize(left), rightSize = calculateByteSize(right);
         if (leftSize > MAX_DIFF_SIDE_SIZE || rightSize > MAX_DIFF_SIDE_SIZE) {
-            opts.onError(`diff 草稿保存失败：左右任一侧内容大小不能超过 30MB（当前左 ${Math.round(leftSize / (1024 * 1024))}MB，右 ${Math.round(rightSize / (1024 * 1024))}MB）`);
+            opts.onError(`diff 草稿保存失败：左右任一侧内容大小不能超过 50MB（当前左 ${Math.round(leftSize / (1024 * 1024))}MB，右 ${Math.round(rightSize / (1024 * 1024))}MB）`);
             return;
         }
         try {

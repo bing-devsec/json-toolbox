@@ -30,21 +30,10 @@ export interface VisibleRenderingLinesLike {
     _toValidViewLineNumber?: (viewLineNumber: number) => number;
     getViewLinesData?: (start: number, end: number, needed: boolean[]) => unknown[];
     getViewLinesIndentGuides?: (start: number, end: number) => number[];
-    getDecorationsInRange?: (
-        range: LineProjectionRange,
-        ownerId: number,
-        filterOutValidation: boolean,
-        onlyMinimapDecorations: boolean,
-        onlyMarginDecorations: boolean,
-    ) => unknown[];
+    getDecorationsInRange?: (range: LineProjectionRange, ownerId: number, filterOutValidation: boolean, onlyMinimapDecorations: boolean, onlyMarginDecorations: boolean) => unknown[];
     convertViewPositionToModelPosition?: (lineNumber: number, column: number) => { lineNumber: number; column: number };
     model?: {
-        getDecorationsInRange?: (
-            range: Range,
-            ownerId: number,
-            filterOutValidation: boolean,
-            onlyMinimapDecorations: boolean,
-        ) => ModelDecorationLike[];
+        getDecorationsInRange?: (range: Range, ownerId: number, filterOutValidation: boolean, onlyMinimapDecorations: boolean) => ModelDecorationLike[];
         getLineMaxColumn?: (lineNumber: number) => number;
     };
 }

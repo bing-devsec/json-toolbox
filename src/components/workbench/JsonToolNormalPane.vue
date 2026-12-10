@@ -28,7 +28,7 @@
                                         </el-icon>
                                         <span>{{ settingsTxt.panelUpload }}</span>
                                     </el-button>
-                                    <input ref="inputFilePicker" type="file" accept=".json" hidden :disabled="repair.repairing.value" @change="handleFileUpload" />
+                                    <input id="json-file-upload-input" name="json-file-upload" ref="inputFilePicker" type="file" accept=".json" hidden :disabled="repair.repairing.value" @change="handleFileUpload" />
                                 </div>
                             </div>
                         </div>

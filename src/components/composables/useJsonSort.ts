@@ -216,7 +216,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
     };
 
     /** 在深拷贝上按根路径重排匹配字段；不修改输入对象。 */
-    const performFieldSort = (data: unknown, rootPath: string, fieldName: string) => {
+    const performFieldSort = (data: unknown, rootPath: string, fieldName: string, escapeMap?: ReadonlyMap<string, string>) => {
         const path = rootPath.trim();
         const field = fieldName.trim();
         if (!isValidJsonPath(path)) throw new Error(ctx.settingsTxt.value.msgFieldSortInvalidPath(path));
@@ -227,7 +227,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             throw new Error(ctx.settingsTxt.value.msgFieldSortPathNotSortable(path));
         }
         for (const target of targets) {
-            const sorted = sortJsonByField(target.value, field, ctx.sortOrder.value);
+            const sorted = sortJsonByField(target.value, field, ctx.sortOrder.value, escapeMap);
             if (target.parent === null) result = sorted;
             else defineOwnJsonProperty(target.parent, target.key!, sorted);
         }
@@ -416,7 +416,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
 
             let finalResult;
             try {
-                finalResult = performFieldSort(result.data, rootPathTrim, fieldTrim);
+                finalResult = performFieldSort(result.data, rootPathTrim, fieldTrim, result.escapeMap);
             } catch (error: unknown) {
                 ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
                 return;
@@ -452,7 +452,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
 
             ctx.setOutputTypeJson();
             const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true });
-            const sorted = sortJsonObject(result.data, ctx.sortMethod.value, ctx.sortOrder.value, '');
+            const sorted = sortJsonObject(result.data, ctx.sortMethod.value, ctx.sortOrder.value, '', result.escapeMap);
             const outputResult = ctx.formatJsonResult(sorted, result.escapeMap);
             ctx.writeOutputJson(outputResult);
 

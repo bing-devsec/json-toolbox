@@ -325,11 +325,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         return detectEditorIndentSize(content, fallback);
     };
 
-    const updateModelDisplayOptions = (
-        model: monaco.editor.ITextModel,
-        displayIndentSize: number,
-        insertSpaces: boolean = true,
-    ) => {
+    const updateModelDisplayOptions = (model: monaco.editor.ITextModel, displayIndentSize: number, insertSpaces: boolean = true) => {
         const options: monaco.editor.ITextModelUpdateOptions = {
             tabSize: displayIndentSize,
             indentSize: displayIndentSize,
@@ -355,12 +351,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         editor.updateOptions({ tabSize: displayIndentSize, indentSize: displayIndentSize } as monaco.editor.IEditorOptions);
     };
 
-    const syncEditorDisplayOptions = (
-        editor: monaco.editor.IStandaloneCodeEditor,
-        language?: string,
-        fallbackIndentSize: number = indentSize.value,
-        content?: string,
-    ): number => {
+    const syncEditorDisplayOptions = (editor: monaco.editor.IStandaloneCodeEditor, language?: string, fallbackIndentSize: number = indentSize.value, content?: string): number => {
         const model = editor.getModel();
         const resolvedLanguage = language ?? model?.getLanguageId() ?? 'json';
         const displayIndentSize = content == null
@@ -564,12 +555,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         return countLinesWithoutSplit(content) <= JSON_PREVIEW_TOKENIZATION_MAX_LINES;
     };
 
-    const setOutputEditorValue = (
-        content: string,
-        language: string = 'json',
-        enableLargeFileFolding: boolean = language === 'json',
-        customIndentSize?: number,
-    ): boolean => {
+    const setOutputEditorValue = (content: string, language: string = 'json', enableLargeFileFolding: boolean = language === 'json', customIndentSize?: number): boolean => {
         if (!runtime.outputEditor) return false;
         // A different output action supersedes an ordinary asynchronous format operation.
         if (!runtime.applyingFormatResult) { repair.cancel(); repair.comparisonId.value = ''; }
@@ -627,16 +613,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     const ensureCollapseFeatureAvailable = () => true;
 
     // 获取编辑器配置
-    const getEditorOptions = (
-        size: number,
-        isReadOnly: boolean = false,
-        language: string = 'json',
-        enableLargeFileFolding: boolean = false,
-        lineCount: number = 1,
-        contentLength: number = 0,
-        isFocused: boolean = false,
-        singleLineDisplay: boolean = wordWrap.value,
-    ) =>
+    const getEditorOptions = (size: number, isReadOnly: boolean = false, language: string = 'json', enableLargeFileFolding: boolean = false, lineCount: number = 1, contentLength: number = 0, isFocused: boolean = false, singleLineDisplay: boolean = wordWrap.value) =>
         buildWorkbenchEditorOptions({
             size,
             isReadOnly,
@@ -655,11 +632,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             thresholds: getLargeContentThresholds(),
         });
 
-    const syncEditorLargeFileOptions = (
-        editor: monaco.editor.IStandaloneCodeEditor | null,
-        enableLargeFileFolding: boolean = false,
-        singleLineDisplay: boolean = wordWrap.value,
-    ) =>
+    const syncEditorLargeFileOptions = (editor: monaco.editor.IStandaloneCodeEditor | null, enableLargeFileFolding: boolean = false, singleLineDisplay: boolean = wordWrap.value) =>
         applyLargeFileOptionsSync({
             editor,
             enableLargeFileFolding,
@@ -991,8 +964,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     let suppressContentLevelAnalysis = false;
 
-    const setInputEditorValue = (content: string, language: EditorContentLanguage = 'json',
-        beforeWrite?: (model: monaco.editor.ITextModel, version: number) => void): boolean => {
+    const setInputEditorValue = (content: string, language: EditorContentLanguage = 'json', beforeWrite?: (model: monaco.editor.ITextModel, version: number) => void): boolean => {
         if (!runtime.inputEditor) return false;
 
         if (language === 'json' && shouldUsePreparedJsonModel(content)) {

@@ -1,10 +1,19 @@
-import { canonicalPunctuation, getClosingQuote, IDENTIFIER_CONTINUE, IDENTIFIER_START, VALUE_KEYWORD_PREFIX_PATTERN } from '../repairLexicon';
+import { canonicalPunctuation, EXTENDED_KEY_PUNCTUATION, getClosingQuote, IDENTIFIER_CONTINUE, isKeyValueSeparatorAt, isSeparatorChar, VALUE_KEYWORD_PREFIX_PATTERN } from '../repairLexicon';
 
 import type { RepairEdit, RepairStringContext, RepairStringScan } from './types';
 
 const isWhitespaceChar = (char: string | undefined): boolean => char !== undefined && /\s/u.test(char);
 const NUMBER_LITERAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const JSON_ESCAPE_CHAR_MAP: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+
+const isBacktickStart = (input: string, index: number): boolean =>
+    input[index] === '`' && !input.startsWith('```', index);
+
+const getAlternateCloser = (open: string): string | undefined =>
+    open === '"' ? '”' : open === '“' ? '"' : open === "'" ? '’' : open === '‘' ? "'" : undefined;
+
+const getInnerOpenForSmartClose = (open: string): string | undefined =>
+    open === '"' ? '“' : open === "'" ? '‘' : undefined;
 
 const budgetExceeded = Symbol('JSON string repair budget exhausted');
 function charge(context: RepairStringContext, cost = 1): void {
@@ -53,39 +62,39 @@ function skipEscapedLineBreak(input: string, index: number, context: RepairStrin
 }
 
 /** Probe a bounded next key; this never interprets strings as a JavaScript value. */
-function isLikelyObjectKey(
-    input: string,
-    start: number,
-    limit: number,
-    context: RepairStringContext,
-    allowMissingColon = false,
-    requireValueForUnquoted = false,
-): boolean {
+function isLikelyObjectKey(input: string, start: number, limit: number, context: RepairStringContext, allowMissingColon = false, requireValueForUnquoted = false, allowUnquotedEquals = true): boolean {
     let index = start;
-    const quote = getClosingQuote(input[index]);
+    const open = input[index];
+    const quote = isBacktickStart(input, index) ? '`' : getClosingQuote(open);
     if (quote) {
+        const alt = getAlternateCloser(open);
         index++;
-        while (index < input.length && index < limit && input[index] !== quote) {
+        while (index < input.length && index < limit && input[index] !== quote && !(alt !== undefined && input[index] === alt)) {
             charge(context);
             if (input[index] === '\n' || input[index] === '\r') return false;
             index = input[index] === '\\' ? skipEscapedLineBreak(input, index, context) : index + 1;
         }
-        if (input[index] !== quote || index >= limit) return false;
+        if (index >= limit || (input[index] !== quote && !(alt !== undefined && input[index] === alt))) return false;
         index++;
     } else {
-        const first = input.codePointAt(index);
-        if (first === undefined || !IDENTIFIER_START.test(String.fromCodePoint(first))) return false;
-        index += first > 0xffff ? 2 : 1;
+        let hasIdentifierChar = false;
         while (index < input.length && index < limit) {
+            const point = input.codePointAt(index);
+            if (point === undefined) break;
+            const char = String.fromCodePoint(point);
+            const isIdent = IDENTIFIER_CONTINUE.test(char);
+            if (!isIdent && !EXTENDED_KEY_PUNCTUATION.test(char)) break;
+            if (isIdent) hasIdentifierChar = true;
             charge(context);
-            const point = input.codePointAt(index)!;
-            if (!IDENTIFIER_CONTINUE.test(String.fromCodePoint(point))) break;
-            index += point > 0xffff ? 2 : 1;
+            index += char.length;
         }
+        if (!hasIdentifierChar) return false;
         if (input.startsWith('://', index) && /\S/u.test(input[index + 3] || '')) return false;
     }
     const next = skipWhitespaceAndComments(input, index, limit, context);
-    if (canonicalPunctuation(input[next]) === ':') {
+    if (isKeyValueSeparatorAt(input, next)) {
+        const isEquals = canonicalPunctuation(input[next]) !== ':';
+        if (quote === undefined && isEquals && !allowUnquotedEquals) return false;
         if (quote === undefined && requireValueForUnquoted) {
             const afterColon = skipWhitespaceAndComments(input, next + 1, limit, context);
             return afterColon < limit && valueStart(input, afterColon, context);
@@ -97,7 +106,7 @@ function isLikelyObjectKey(
 
 function valueStart(input: string, index: number, context: RepairStringContext): boolean {
     charge(context);
-    return getClosingQuote(input[index]) !== undefined || /[\[\{\d+\-]/u.test(input[index] || '')
+    return getClosingQuote(input[index]) !== undefined || isBacktickStart(input, index) || /[\[\{\d+\-]/u.test(input[index] || '')
         || (input[index] === '.' && /\d/u.test(input[index + 1] || ''))
         || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(index, index + 12));
 }
@@ -107,15 +116,22 @@ function outerEnd(input: string, quote: number, context: RepairStringContext, ha
     const next = skipWhitespaceAndComments(input, quote + 1, limit, context);
     if (next >= input.length || next >= limit) return true;
     const char = canonicalPunctuation(input[next]);
-    if (context.role === 'key') return char === ':' || char === ',' || char === '}' || char === ']';
+    if (context.role === 'key') return isKeyValueSeparatorAt(input, next) || isSeparatorChar(input[next]) || char === '}' || char === ']';
     if (char === '}' || char === ']' || char === ')' || char === '+') return true;
-    if (char === ',') {
+    if (isSeparatorChar(input[next])) {
         if (!hadInnerQuote) return true;
         const after = skipWhitespaceAndComments(input, next + 1, limit, context);
         return after >= input.length || after >= limit || canonicalPunctuation(input[after]) === '}' || canonicalPunctuation(input[after]) === ']'
             || (context.container === 'object' ? isLikelyObjectKey(input, after, limit, context, true) : valueStart(input, after, context));
     }
-    if (context.container === 'object' && isLikelyObjectKey(input, next, limit, context, true)) return true;
+    if (context.container === 'object') {
+        const crossedNewline = /[\r\n\u2028\u2029]/u.test(input.slice(quote + 1, next));
+        const nextIsQuoted = getClosingQuote(input[next]) !== undefined || isBacktickStart(input, next);
+        if (!nextIsQuoted && !crossedNewline && next === quote + 1) return false;
+        const requireValue = !crossedNewline;
+        const allowUnquotedEq = crossedNewline || !hadInnerQuote;
+        if (isLikelyObjectKey(input, next, limit, context, true, requireValue, allowUnquotedEq)) return true;
+    }
     if (context.container !== 'object' && valueStart(input, next, context)) return true;
     return false;
 }
@@ -143,7 +159,7 @@ function newlineBoundary(input: string, start: number, context: RepairStringCont
             seen = true;
             depth--;
             index++;
-        } else if (seen && char === ',') index++;
+        } else if (seen && isSeparatorChar(input[index])) index++;
         else {
             const next = skipWhitespaceAndComments(input, index, limit, context);
             if (next === index) break;
@@ -400,9 +416,15 @@ function embeddedBeforeBoundary(input: string, start: number, boundary: number, 
 
 /** Scan exactly one string and return only source-local edits with UTF-16 offsets. */
 function scanRepairStringInternal(input: string, start: number, context: RepairStringContext): RepairStringScan | undefined {
-    const quote = getClosingQuote(input[start]);
+    const openChar = input[start];
+    const isBacktick = isBacktickStart(input, start);
+    const quote = isBacktick ? '`' : getClosingQuote(openChar);
     if (!quote) return undefined;
+    const alternateClose = isBacktick ? undefined : getAlternateCloser(openChar);
+    const innerSmartOpen = isBacktick ? undefined : getInnerOpenForSmartClose(openChar);
     let index = start + 1, boundary: number | undefined, nextBoundaryProbe = index;
+    let smartDepth = 0;
+    let matchedAlternate = false;
     // The ordinary scan is linear and unbounded: a long, already closed string is
     // not invalid merely because contextual repair has a small lookahead budget.
     while (index < input.length) {
@@ -412,6 +434,16 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
             continue;
         }
         if (input[index] === quote) break;
+        if (innerSmartOpen && input[index] === innerSmartOpen) {
+            smartDepth++;
+        } else if (alternateClose && input[index] === alternateClose) {
+            if (smartDepth > 0) {
+                smartDepth--;
+            } else if (input[index + 1] !== quote && outerEnd(input, index, context, true)) {
+                matchedAlternate = true;
+                break;
+            }
+        }
         if (context.role === 'value' && boundary === undefined && index >= nextBoundaryProbe && (input[index] === '\n' || input[index] === '\r')) {
             const found = newlineBoundary(input, index, context);
             boundary = found.boundary;
@@ -446,22 +478,39 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
 
     if (index < input.length && (context.role === 'key' || !quotedBracket && !embeddedContinuation && outerEnd(input, index, context))) {
         const edits: RepairEdit[] = [];
-        const isSmart = input[start] === '“' || input[start] === '‘';
-        const regular = input[start] === '“' ? '"' : "'";
-        if (isSmart) {
+        const isSmartOpen = openChar === '“' || openChar === '‘';
+        const closeChar = input[index];
+        const isSmartClose = closeChar === '”' || closeChar === '’';
+        const regular = (openChar === "'" || openChar === '‘') ? "'" : '"';
+        const normalizeOpen = isSmartOpen || isBacktick;
+        const normalizeClose = isSmartClose || isBacktick;
+        const escapeInnerRegular = normalizeOpen || (matchedAlternate && closeChar !== regular);
+        if (normalizeOpen) {
             if (context.maxEdits < 2) return uncertain(index);
-            edits.push({ start, end: start + 1, text: regular, reason: 'Normalize an opening smart quote', risk: 'syntax' });
+            edits.push({
+                start,
+                end: start + 1,
+                text: regular,
+                reason: isBacktick ? 'Normalize an opening template quote' : 'Normalize an opening smart quote',
+                risk: 'syntax',
+            });
         }
-        const closeReserve = isSmart ? 1 : 0;
+        const closeReserve = normalizeClose ? 1 : 0;
         for (let inner = start + 1; inner < index; inner++) {
             charge(context);
             if (input[inner] === '\\') {
+                if (isBacktick && input[inner + 1] === '`') {
+                    if (edits.length + closeReserve >= context.maxEdits) return uncertain(inner);
+                    edits.push({ start: inner, end: inner + 2, text: '`', reason: 'Unescape a backtick inside a template string', risk: 'syntax' });
+                    inner++;
+                    continue;
+                }
                 inner = skipEscapedLineBreak(input, inner, context) - 1;
                 continue;
             }
-            if (isSmart && input[inner] === regular) {
+            if (escapeInnerRegular && input[inner] === regular) {
                 if (edits.length + closeReserve >= context.maxEdits) return uncertain(inner);
-                edits.push(insertion(inner, '\\', 'Keep a business quote inside smart quote delimiters'));
+                edits.push(insertion(inner, '\\', 'Keep a business quote inside normalized string delimiters'));
             } else if (input[inner] === '\n' || input[inner] === '\r' || input[inner] === '\t') {
                 if (edits.length + closeReserve >= context.maxEdits) return uncertain(inner);
                 edits.push({
@@ -473,9 +522,15 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
                 });
             }
         }
-        if (isSmart) {
+        if (normalizeClose) {
             if (edits.length >= context.maxEdits) return uncertain(index);
-            edits.push({ start: index, end: index + 1, text: regular, reason: 'Normalize a closing smart quote', risk: 'syntax' });
+            edits.push({
+                start: index,
+                end: index + 1,
+                text: regular,
+                reason: isBacktick ? 'Normalize a closing template quote' : 'Normalize a closing smart quote',
+                risk: 'syntax',
+            });
         }
         return edits.length <= context.maxEdits ? { end: index + 1, edits, closed: true } : uncertain(index);
     }

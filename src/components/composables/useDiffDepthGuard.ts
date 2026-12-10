@@ -20,15 +20,14 @@ export interface DiffDepthModelLike {
     getFullModelRange: () => DiffDepthRangeLike;
 }
 
+export interface DiffDepthEditLike {
+    range: DiffDepthRangeLike;
+    text: string;
+}
+
 export interface DiffDepthEditorLike {
     getModel: () => DiffDepthModelLike | null;
-    executeEdits: (
-        source: string,
-        edits: Array<{
-            range: DiffDepthRangeLike;
-            text: string;
-        }>,
-    ) => unknown;
+    executeEdits: (source: string, edits: DiffDepthEditLike[]) => unknown;
 }
 
 export interface UseDiffDepthGuardOptions {
@@ -121,12 +120,7 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
         }, 100);
     };
 
-    const runWorkerAnalysis = (
-        side: DiffDepthSide,
-        request: DepthRequest,
-        input: string,
-        mode: 'compatible' | 'structural',
-    ) => {
+    const runWorkerAnalysis = (side: DiffDepthSide, request: DepthRequest, input: string, mode: 'compatible' | 'structural') => {
         const state = states[side];
         stopWorker(side);
         let ownWorker: Worker;

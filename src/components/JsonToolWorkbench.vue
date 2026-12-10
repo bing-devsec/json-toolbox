@@ -342,7 +342,7 @@ const diffMode = useDiffMode({
             loadJsonDiffSortModule(),
             Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true })),
         ]);
-        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order }), result.escapeMap);
+        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order, escapeMap: result.escapeMap }), result.escapeMap);
     },
 });
 provide(DIFF_MODE_INJECTION_KEY, diffMode);

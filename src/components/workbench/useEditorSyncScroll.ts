@@ -53,10 +53,7 @@ export function useEditorSyncScroll(deps: UseEditorSyncScrollDeps) {
         let isSyncing = false;
         let scrollThrottleTimer: ReturnType<typeof setTimeout> | null = null;
 
-        const attachSideSync = (
-            getSource: () => monaco.editor.IStandaloneCodeEditor | null,
-            getTarget: () => monaco.editor.IStandaloneCodeEditor | null,
-        ) => {
+        const attachSideSync = (getSource: () => monaco.editor.IStandaloneCodeEditor | null, getTarget: () => monaco.editor.IStandaloneCodeEditor | null) => {
             const source = getSource();
             if (!source) return;
             pushDisposables(syncScrollDisposables, source.onDidScrollChange(() => {

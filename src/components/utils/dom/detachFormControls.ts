@@ -58,10 +58,7 @@ const clearSingleControl = (element: Element) => {
  * unmounted form controls so Chromium's Blink HistoryItem -> DocumentState cache
  * cannot retain old editor subtrees or Vue component closures.
  */
-export const detachFormControlsForUnmount = (
-    root: ParentNode | null | undefined,
-    options: { clearRoot?: boolean } = {},
-): void => {
+export const detachFormControlsForUnmount = (root: ParentNode | null | undefined, options: { clearRoot?: boolean } = {}): void => {
     if (!root || typeof (root as Element).querySelectorAll !== 'function') return;
 
     const controls = Array.from(root.querySelectorAll(FORM_CONTROL_SELECTOR));

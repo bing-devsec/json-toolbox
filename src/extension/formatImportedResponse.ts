@@ -43,11 +43,7 @@ export function fitsResponseFormatBudget(input: string, indentSize: number, maxC
 }
 
 /** Independent from manual Format/Repair: imported responses never trigger repair. */
-export function startImportedResponseFormat(
-    input: string,
-    settings: JsonFormatterOptions,
-    dependencies: { start?: typeof startFormatTask; maxChars?: number; timeoutMs?: number } = {},
-): ResponseFormatTask {
+export function startImportedResponseFormat(input: string, settings: JsonFormatterOptions, dependencies: { start?: typeof startFormatTask; maxChars?: number; timeoutMs?: number } = {}): ResponseFormatTask {
     let cancelled = false;
     let timedOut = false;
     let workerTask: FormatTask | undefined;
@@ -79,15 +75,18 @@ export function startImportedResponseFormat(
 }
 
 interface EditorSnapshot { model: object | null; version: number; ready: boolean; hasContent: boolean }
-/** Keeps asynchronous formatting outside Monaco and commits only to the untouched model. */
-export function createFormattedImportController(options: {
+
+export interface FormattedImportControllerOptions {
     readEditor: () => EditorSnapshot;
     settings: () => JsonFormatterOptions;
     write: (request: ExternalJsonImport) => ImportApplyResult;
     imported: (id: string, warning?: ImportFormatWarning) => void;
     failed: (id: string, reason: string) => void;
     format?: (text: string, options: JsonFormatterOptions) => ResponseFormatTask;
-}) {
+}
+
+/** Keeps asynchronous formatting outside Monaco and commits only to the untouched model. */
+export function createFormattedImportController(options: FormattedImportControllerOptions) {
     let disposed = false;
     let active: { id: string; task: ResponseFormatTask } | undefined;
     const completed = new Map<string, ImportFormatWarning | undefined>();

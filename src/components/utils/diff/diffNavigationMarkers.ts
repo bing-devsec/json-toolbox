@@ -13,10 +13,7 @@ export interface DiffNavigationMarker {
     animation: Animation | null;
 }
 
-export const createDiffNavigationMarker = (
-    editor: monaco.editor.IStandaloneCodeEditor,
-    side: 'left' | 'right',
-): DiffNavigationMarker => {
+export const createDiffNavigationMarker = (editor: monaco.editor.IStandaloneCodeEditor, side: 'left' | 'right'): DiffNavigationMarker => {
     const node = document.createElement('div');
     node.className = 'diff-navigation-marker';
     node.dataset.side = side;
@@ -44,11 +41,7 @@ export const hideDiffNavigationMarkers = (markers: Array<DiffNavigationMarker | 
     }
 };
 
-export const getSideNavigationBounds = (
-    editor: monaco.editor.IStandaloneCodeEditor,
-    start: number,
-    end: number,
-): DiffNavigationBounds | null => {
+export const getSideNavigationBounds = (editor: monaco.editor.IStandaloneCodeEditor, start: number, end: number): DiffNavigationBounds | null => {
     if (end < start) return null;
     const lineCount = editor.getModel()?.getLineCount() ?? 1;
     const safeStart = Math.max(1, Math.min(start, lineCount));
@@ -56,12 +49,7 @@ export const getSideNavigationBounds = (
     return { top: editor.getTopForLineNumber(safeStart), bottom: editor.getBottomForLineNumber(safeEnd) };
 };
 
-export const getNavigationBounds = (
-    leftEditor: monaco.editor.IStandaloneCodeEditor | null,
-    rightEditor: monaco.editor.IStandaloneCodeEditor | null,
-    change: DiffLineChange,
-    largeRepairDiff: boolean,
-): { left: DiffNavigationBounds | null; right: DiffNavigationBounds | null } => {
+export const getNavigationBounds = (leftEditor: monaco.editor.IStandaloneCodeEditor | null, rightEditor: monaco.editor.IStandaloneCodeEditor | null, change: DiffLineChange, largeRepairDiff: boolean): { left: DiffNavigationBounds | null; right: DiffNavigationBounds | null } => {
     if (!leftEditor || !rightEditor) return { left: null, right: null };
     const left = getSideNavigationBounds(leftEditor, change.originalStartLineNumber, change.originalEndLineNumber);
     const right = getSideNavigationBounds(rightEditor, change.modifiedStartLineNumber, change.modifiedEndLineNumber);
@@ -80,7 +68,7 @@ export const getNavigationBounds = (
     };
 };
 
-export const updateNavigationMarkerPair = (options: {
+export interface UpdateNavigationMarkerPairOptions {
     leftEditor: monaco.editor.IStandaloneCodeEditor | null;
     rightEditor: monaco.editor.IStandaloneCodeEditor | null;
     leftMarker: DiffNavigationMarker | null;
@@ -90,7 +78,9 @@ export const updateNavigationMarkerPair = (options: {
     comparisonBusy: boolean;
     largeRepairDiff: boolean;
     animate: boolean;
-}): void => {
+}
+
+export const updateNavigationMarkerPair = (options: UpdateNavigationMarkerPairOptions): void => {
     const {
         leftEditor,
         rightEditor,
@@ -108,11 +98,7 @@ export const updateNavigationMarkerPair = (options: {
     }
 
     const bounds = getNavigationBounds(leftEditor, rightEditor, change, largeRepairDiff);
-    const update = (
-        editor: monaco.editor.IStandaloneCodeEditor,
-        marker: DiffNavigationMarker | null,
-        target: DiffNavigationBounds | null,
-    ) => {
+    const update = (editor: monaco.editor.IStandaloneCodeEditor, marker: DiffNavigationMarker | null, target: DiffNavigationBounds | null) => {
         if (!marker) return;
         const layout = editor.getLayoutInfo();
         const visible = target && getVisibleDiffNavigationMarker(target, editor.getScrollTop(), layout.height);

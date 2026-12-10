@@ -43,10 +43,7 @@ export function hasNativeScrollbarPresentation(style: NativeScrollbarPresentatio
         && style.webkitDisplay !== 'none';
 }
 
-export function shouldKeepNativeScrollbar(
-    overlaid: { x: boolean; y: boolean },
-    style: NativeScrollbarPresentation,
-) {
+export function shouldKeepNativeScrollbar(overlaid: { x: boolean; y: boolean }, style: NativeScrollbarPresentation) {
     return overlaid.x && overlaid.y && hasNativeScrollbarPresentation(style);
 }
 

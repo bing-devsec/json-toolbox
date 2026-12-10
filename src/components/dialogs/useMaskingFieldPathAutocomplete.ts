@@ -13,10 +13,7 @@ export interface AutocompleteInstanceLike {
     highlightedIndex?: number;
 }
 
-export function useMaskingFieldPathAutocomplete(
-    jsonData: () => string,
-    currentRule: Ref<MaskingRule>,
-) {
+export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentRule: Ref<MaskingRule>) {
     const fieldPathAutocompleteRef = ref<AutocompleteInstanceLike | AutocompleteInstanceLike[] | null>(null);
     const fieldPathBeforeSelect = ref<Map<number, string>>(new Map());
     const fieldPathLastDotValue = ref<Map<number, string>>(new Map());
@@ -63,11 +60,7 @@ export function useMaskingFieldPathAutocomplete(
         }
     };
 
-    const applySuggestionsToInstance = (
-        instance: AutocompleteInstanceLike | undefined,
-        expectedValue: string,
-        suggestions: PathSuggestion[],
-    ) => {
+    const applySuggestionsToInstance = (instance: AutocompleteInstanceLike | undefined, expectedValue: string, suggestions: PathSuggestion[]) => {
         if (!instance) return;
         const inputEl: HTMLInputElement | null = instance.$el?.querySelector
             ? instance.$el.querySelector('input')

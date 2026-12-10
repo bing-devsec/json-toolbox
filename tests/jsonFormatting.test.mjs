@@ -327,3 +327,41 @@ test('extended cross-language value keywords format directly without repair and 
         assert.throws(() => format(invalidInput), /JSON5 解析失败/, invalidInput);
     }
 });
+
+test('non-standard backslash escapes keep surrogate pairs whole, escape raw control chars, and sort by visible text', async () => {
+    const emojiAndSpaces = '{\n  "a": "\\   hello",\n  "b": "   hello",\n  "c": "\\😀"\n}';
+    for (const decode of [false, true]) {
+        const formatted = format(emojiAndSpaces, decode);
+        assert.deepEqual(JSON.parse(formatted), { a: '\\   hello', b: '   hello', c: '\\😀' }, `decode=${decode}`);
+        assert(formatted.includes('"c": "\\\\😀"'), formatted);
+    }
+
+    for (const [raw, expectedValue] of [
+        ['{"a": "\\\t", "b": "\\\x00", "c": "\\\uD83D"}', { a: '\\\t', b: '\\\x00', c: '\\\ud83d' }],
+    ]) {
+        for (const decode of [false, true]) {
+            const formatted = format(raw, decode);
+            assert.deepEqual(JSON.parse(formatted), expectedValue, `control escape decode=${decode}`);
+            assert(formatted.includes('\\\\\\t'), formatted);
+            assert(formatted.includes('\\\\\\u0000'), formatted);
+            assert(formatted.includes('\\\\\\uD83D'), formatted);
+        }
+    }
+
+    const { api: { sortJsonObject } } = await bundle('src/components/utils/sort/jsonSort.ts');
+    const formatter = createFormatter(false);
+    const lenParsed = formatter.parseJson5(String.raw`{"\u0041": 1, "abcdefghij": 2}`);
+    const lenSorted = formatter.format(sortJsonObject(lenParsed.data, 'length', 'asc', '', lenParsed.escapeMap), lenParsed.escapeMap);
+    assert(lenSorted.indexOf(String.raw`"\u0041"`) < lenSorted.indexOf('"abcdefghij"'), lenSorted);
+
+    const dictParsed = formatter.parseJson5(String.raw`{"\u0041": 1, "B": 2, "a": 3, "\u0043": 4}`);
+    const dictSorted = formatter.format(sortJsonObject(dictParsed.data, 'dictionary', 'asc', '', dictParsed.escapeMap), dictParsed.escapeMap);
+    assert(dictSorted.indexOf(String.raw`"\u0041"`) < dictSorted.indexOf('"a"'), dictSorted);
+    assert(dictSorted.indexOf(String.raw`"\u0043"`) < dictSorted.indexOf('"a"'), dictSorted);
+
+    const { api: { sortJsonForDiff } } = await bundle('src/components/utils/sort/jsonDiffSort.ts');
+    const diffParsed = formatter.parseJson5(String.raw`{"\u0041": 1, "B": 2, "a": 3}`);
+    const diffSorted = sortJsonForDiff(diffParsed.data, { sortArrays: true, sortOrder: 'asc', escapeMap: diffParsed.escapeMap });
+    const diffFormatted = formatter.format(diffSorted, diffParsed.escapeMap);
+    assert(diffFormatted.indexOf('"B"') < diffFormatted.indexOf(String.raw`"\u0041"`) && diffFormatted.indexOf(String.raw`"\u0041"`) < diffFormatted.indexOf('"a"'), diffFormatted);
+});

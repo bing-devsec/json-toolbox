@@ -12,11 +12,7 @@ type ModelEvents = Pick<typeof Monaco.editor, 'getModels' | 'onDidCreateModel' |
  * Activation is one-way: clearing content must not restart providers or Workers.
  * Only getValueLength() is read; no text copies, parsing or ongoing edit scans.
  */
-export function createJsonLanguageActivation(
-    editor: ModelEvents,
-    configure: (configuration: Monaco.languages.json.ModeConfiguration) => void,
-    initialDiagnostics: boolean,
-) {
+export function createJsonLanguageActivation(editor: ModelEvents, configure: (configuration: Monaco.languages.json.ModeConfiguration) => void, initialDiagnostics: boolean) {
     let active = false;
     let disposed = false;
     let diagnostics = initialDiagnostics;

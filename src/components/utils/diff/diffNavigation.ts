@@ -5,22 +5,13 @@ export interface DiffNavigationBounds {
 
 // Include alignment spacers: a repair block may start with an inserted bracket
 // before the first actual line on the original side.
-export const getAlignedDiffNavigationBounds = (
-    left: DiffNavigationBounds | null,
-    right: DiffNavigationBounds | null,
-): DiffNavigationBounds | null => {
+export const getAlignedDiffNavigationBounds = (left: DiffNavigationBounds | null, right: DiffNavigationBounds | null): DiffNavigationBounds | null => {
     if (!left) return right;
     if (!right) return left;
     return { top: Math.min(left.top, right.top), bottom: Math.max(left.bottom, right.bottom) };
 };
 
-export const getDiffNavigationScrollTop = (
-    bounds: DiffNavigationBounds,
-    scrollTop: number,
-    viewportHeight: number,
-    lineHeight: number,
-    options?: { centerTallBlock?: boolean },
-): number | null => {
+export const getDiffNavigationScrollTop = (bounds: DiffNavigationBounds, scrollTop: number, viewportHeight: number, lineHeight: number, options?: { centerTallBlock?: boolean }): number | null => {
     if (viewportHeight <= 0) return null;
     const height = bounds.bottom - bounds.top;
     if (height > viewportHeight && options?.centerTallBlock) {

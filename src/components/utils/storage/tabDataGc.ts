@@ -6,12 +6,7 @@ import { isTabDataRetained } from './tabRetention';
  * Recheck the candidate and delete its three buckets in one transaction so a
  * resumed page's new heartbeat cannot be interleaved with stale GC deletes.
  */
-export const purgeTabDataIfUnchanged = async (
-    tabId: string,
-    expectedHeartbeat: TabHeartbeatRecord | null,
-    expireMs: number,
-    isCurrent: () => boolean,
-): Promise<boolean> => {
+export const purgeTabDataIfUnchanged = async (tabId: string, expectedHeartbeat: TabHeartbeatRecord | null, expireMs: number, isCurrent: () => boolean): Promise<boolean> => {
     const db = await openJsonToolDb();
     if (!isCurrent()) return false;
 
