@@ -4,7 +4,7 @@
     "description": "Extension name shown in the Chrome Web Store and browser UI."
   },
   "extDescription": {
-    "message": "100% offline JSON workbench: format, repair, 64-bit precision, diff, mask PII & convert YAML/TOML/TS/Go/Java/Python/C++.",
+    "message": "100% offline JSON workbench: format, repair, 64-bit precision, diff, mask PII, code & config conversion, and page capture.",
     "description": "Extension summary shown in the Chrome Web Store and extensions page."
   },
   "actionTitle": {

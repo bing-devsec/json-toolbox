@@ -4,7 +4,7 @@
     "description": "在 Chrome 应用商店与浏览器中显示的扩展名称。"
   },
   "extDescription": {
-    "message": "100%本地离线处理JSON：格式化、大整数不丢精度、损坏修复、语义Diff对比、手机号脱敏、YAML/XML/TOML/TS/Go/Java/Python/C++转换与网页接口自动捕获。",
+    "message": "100%本地离线处理JSON：格式化、大整数不丢精度、损坏修复、语义Diff对比、敏感数据脱敏、多语言代码与配置转换及网页接口捕获。",
     "description": "在 Chrome 应用商店与扩展管理页中显示的简介摘要。"
   },
   "actionTitle": {
