@@ -341,7 +341,6 @@ test('all @layer blocks use only canonical layer names', () => {
 test('unlayered CSS rules are restricted to an explicit allowlist and never target shared Element Plus primitives', () => {
     const unlayeredAllowlist = new Set([
         'src/App.vue',
-        'src/components/JsonToolEditorSkeleton.vue',
         'src/components/SmallScreenNotice.vue',
         'src/components/utils/monaco/monacoQuickInput.css',
         'src/style.css',

@@ -7,3 +7,7 @@
         </svg>
     </button>
 </template>
+
+<script setup lang="ts">
+import '../styles/dialogs.css';
+</script>

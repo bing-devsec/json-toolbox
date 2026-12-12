@@ -69,14 +69,18 @@
                     :class="{ 'is-active': btn.changeIndex === diffMode.activeDiffIndex.value }"
                     :style="{ top: btn.top + 'px' }">
                     <button
+                        type="button"
                         class="diff-sync-btn diff-sync-btn-left"
                         :title="settingsTxt.diffSyncTitleLeft"
+                        :aria-label="settingsTxt.diffSyncTitleLeft"
                         @click="diffMode.handleDiffSync(btn.changeIndex, 'left')">
                         ←
                     </button>
                     <button
+                        type="button"
                         class="diff-sync-btn diff-sync-btn-right"
                         :title="settingsTxt.diffSyncTitleRight"
+                        :aria-label="settingsTxt.diffSyncTitleRight"
                         @click="diffMode.handleDiffSync(btn.changeIndex, 'right')">
                         →
                     </button>

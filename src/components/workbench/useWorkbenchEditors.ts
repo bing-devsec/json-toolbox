@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
-import { useEditorContextMenu } from '../composables/useEditorContextMenu';
+import { HIDDEN_CONTEXT_MENU_COMMAND_IDS, useEditorContextMenu } from '../composables/useEditorContextMenu';
 import { setupJsonFoldingInfoDisplay } from '../composables/useJsonFoldingInfoDisplay';
 import { useJsonFoldingLevels } from '../composables/useJsonFoldingLevels';
 import { useJsonFoldingSummaryPrecompute } from '../composables/useJsonFoldingSummaryPrecompute';
@@ -11,6 +11,7 @@ import { useJsonLevelAnalysis } from '../composables/useJsonLevelAnalysis';
 import { debounce, detectInputLanguage, getErrorMessage, type EditorContentLanguage } from '../utils/common';
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 import { isWholeDocumentContentReplacement } from '../utils/monaco/editorEdits';
+import { attachEditorHttpLinks, pickEditorHttpLinkLabels } from '../utils/monaco/editorHttpLinkController';
 import { detectIndentSize as detectIndentSizeRaw } from '../utils/monaco/indentUtils';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
 import { monacoApi, optimizeLargeEditorLineMapping } from '../utils/monaco/monacoRuntime';
@@ -57,14 +58,13 @@ export interface UseWorkbenchEditorsDeps {
         | 'currentInputLineCount'
         | 'countLinesWithoutSplit'
     >;
-    layoutDom: Pick<WorkbenchLayoutDomState, 'editorContainerWidth' | 'inputEditorContainer' | 'outputEditorContainer'>;
+    layoutDom: Pick<WorkbenchLayoutDomState, 'inputEditorContainer' | 'outputEditorContainer'>;
     dialogs: Pick<
         WorkbenchDialogsState,
         'affixDialogVisible' | 'affixPrefixMode' | 'affixSuffixMode' | 'affixPrefixValue' | 'affixSuffixValue'
     >;
     engine: Omit<WorkbenchEngineServices, 'loadMonacoLanguageContribution' | 'MAX_FILE_SIZE'>;
     callbacks: {
-        getMainEditorContainer: () => HTMLElement | null;
         isUsableLayoutSize: (value: number | undefined) => value is number;
         scheduleStartupGc: () => void;
         isWalkthroughActive: () => boolean;
@@ -110,7 +110,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         currentInputLineCount,
         countLinesWithoutSplit,
     } = deps.document;
-    const { editorContainerWidth, inputEditorContainer, outputEditorContainer } = deps.layoutDom;
+    const { inputEditorContainer, outputEditorContainer } = deps.layoutDom;
     const {
         affixDialogVisible,
         affixPrefixMode,
@@ -132,7 +132,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         LARGE_EDITOR_CHAR_THRESHOLD,
     } = deps.engine;
     const {
-        getMainEditorContainer,
         isUsableLayoutSize,
         scheduleStartupGc,
         isWalkthroughActive,
@@ -827,13 +826,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         });
     };
 
-    const HIDDEN_CONTEXT_MENU_COMMAND_IDS = [
-        'editor.action.changeAll',
-        'editor.action.clipboardCutAction',
-        'editor.action.clipboardCopyAction',
-        'editor.action.clipboardPasteAction',
-    ];
-
     const getEditorSelectedOrFullSource = (editor: monaco.editor.IStandaloneCodeEditor) => {
         const model = editor.getModel();
         if (!model) return null;
@@ -916,7 +908,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         buildArrayFromTextLines: (raw) => buildArrayFromTextLines(raw, indentSize.value, settingsTxt.value.msgContextNoContent),
         preprocessJSON: (input, options) => preprocessJSON(input, options),
         formatJsonValueForContextAction: (data, escapeMap, compressed) => formatJsonValueForContextAction(data, escapeMap, compressed),
-        dedupeSimpleArray: (arr) => dedupeSimpleArray(arr),
+        dedupeSimpleArray: (arr, escapeMap) => dedupeSimpleArray(arr, escapeMap),
         extractValuesByKey: (data, key) => extractValuesByKey(data, key),
         sendInputContentToDiff: (side) => { if (!walkthrough.active.value) diffMode.sendInputContentToDiff(side); },
         sendContentToDiff: (side, content, emptyMessage) => { if (!walkthrough.active.value) diffMode.sendContentToDiff(side, content, emptyMessage); },
@@ -929,10 +921,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     // 添加窗口大小变化的处理函数
     const handleResize = () => {
-        const container = getMainEditorContainer();
-        if (container) {
-            editorContainerWidth.value = container.getBoundingClientRect().width;
-        }
         updateEditorLayout();
         diffMode.scheduleDiffEditorLayout();
     };
@@ -1110,11 +1098,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
         // 设置双击选中整个字符串（不复制到剪贴板）
         pushDisposables(inputEditorDisposables, setupDoubleClickSelectString(runtime.inputEditor, false));
+        pushDisposables(inputEditorDisposables, attachEditorHttpLinks(runtime.inputEditor, { getLabels: () => pickEditorHttpLinkLabels(settingsTxt.value) }));
 
         pushDisposables(inputEditorDisposables, trackEditorFocus(runtime.inputEditor));
 
-        // 注册 Base64 / URL 编解码右键菜单（与 Diff 模式共用同一份注册逻辑）
-        pushDisposables(inputEditorDisposables, registerEncodingActions(runtime.inputEditor));
+        // 注册 Base64 / URL / 解析 JWT 右键菜单
+        pushDisposables(inputEditorDisposables, registerEncodingActions(runtime.inputEditor, { includeJwtDecode: true }));
         pushDisposables(inputEditorDisposables, registerInputDiffTransferActions(runtime.inputEditor));
         pushDisposables(inputEditorDisposables, registerClipboardActions(runtime.inputEditor));
         pushDisposables(inputEditorDisposables, registerProcessingActions(runtime.inputEditor));
@@ -1200,6 +1189,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         syncEditorDisplayOptions(runtime.outputEditor, 'json');
         // 设置双击选中整个字符串并复制功能
         pushDisposables(outputEditorDisposables, setupDoubleClickSelectString(runtime.outputEditor));
+        pushDisposables(outputEditorDisposables, attachEditorHttpLinks(runtime.outputEditor, { getLabels: () => pickEditorHttpLinkLabels(settingsTxt.value) }));
         // 设置选择变化监听
         pushDisposables(outputEditorDisposables, setupSelectionListener(runtime.outputEditor, outputEditorStatus));
         // 设置折叠信息显示

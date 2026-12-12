@@ -124,7 +124,12 @@ test('Monaco core keeps optional language mode chunks lazy', () => {
     assert.equal(getJsonToolManualChunk('/repo/src/components/utils/jsonEngine/numberLiteral.ts'), 'workbench-shared');
     assert.equal(getJsonToolManualChunk('/repo/src/components/utils/jsonToolLoadController.ts'), undefined);
     assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/hooks/use-namespace/index.mjs'), 'ep-shared');
+    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/components/dialog/src/dialog.mjs'), 'ep-shared');
+    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/components/select/src/select.mjs'), undefined);
     assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/components/focus-trap/style/css.mjs'), undefined);
-    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/components/button/src/button.mjs'), undefined);
+    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/theme-chalk/el-dialog.css'), 'ep-shared');
+    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/theme-chalk/el-select.css'), undefined);
+    assert.equal(getJsonToolManualChunk('/src/components/styles/dialogs.css'), 'ep-shared');
+    assert.equal(getJsonToolManualChunk('/node_modules/element-plus/es/components/button/src/button.mjs'), 'ep-shared');
     assert.equal(getJsonToolManualChunk('/src/components/JsonToolWorkbench.vue'),undefined);
 });

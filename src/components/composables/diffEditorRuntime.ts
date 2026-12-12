@@ -36,8 +36,11 @@ import { collectVisibleSyncButtonIndices, createInlineDiffCache, LARGE_DIFF_VIEW
 import { applyVisibleDiffDecorations, applyWorkerInlineRows } from '../utils/diff/diffViewportRendering';
 import { createDiffWorkerController } from '../utils/diff/diffWorkerClient';
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import { getLoadedWorkbenchTxt } from '../utils/i18n';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
+import { attachEditorHttpLinks, pickEditorHttpLinkLabels } from '../utils/monaco/editorHttpLinkController';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
+import { HIDDEN_CONTEXT_MENU_COMMAND_IDS } from '../utils/monaco/editorSnapshot';
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
@@ -96,7 +99,7 @@ export interface UseDiffEditorsOptions {
     setupDoubleClickSelectString: (editor: monaco.editor.IStandaloneCodeEditor, copy: boolean) => monaco.IDisposable | void;
     registerClipboardActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
     registerEncodingActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
-    filterBuiltinContextMenuActions: (editor: monaco.editor.IStandaloneCodeEditor, hiddenIds: string[]) => void;
+    filterBuiltinContextMenuActions: (editor: monaco.editor.IStandaloneCodeEditor, hiddenIds: readonly string[]) => void;
     setupSelectionListener: (editor: monaco.editor.IStandaloneCodeEditor, statusRef: Ref<string>) => monaco.IDisposable[];
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     /** 内容变化时计算缩进，返回 tab 大小 */
@@ -760,6 +763,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
                 nonBasicASCII: false,
             },
             stickyScroll: { enabled: false },
+            links: false,
             automaticLayout: false,
             renderLineHighlight: 'all',
             renderLineHighlightOnlyWhenFocus: true,
@@ -827,6 +831,13 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         pushDisposables(setupDoubleClickSelectString(diffLeftEditor, false));
         pushDisposables(setupDoubleClickSelectString(diffRightEditor, false));
 
+        const getDiffHttpLinkLabels = () => {
+            const locale = typeof document !== 'undefined' && document.documentElement?.lang?.startsWith('en') ? 'en' : 'zh';
+            return pickEditorHttpLinkLabels(getLoadedWorkbenchTxt(locale));
+        };
+        pushDisposables(attachEditorHttpLinks(diffLeftEditor, { getLabels: getDiffHttpLinkLabels }));
+        pushDisposables(attachEditorHttpLinks(diffRightEditor, { getLabels: getDiffHttpLinkLabels }));
+
         // 右键菜单：Base64 / URL 编解码（与普通模式 input 一致，使用同一份 i18n 文案）
         pushDisposables(registerClipboardActions(diffLeftEditor));
         pushDisposables(registerClipboardActions(diffRightEditor));
@@ -834,18 +845,8 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             pushDisposables(registerEncodingActions(diffLeftEditor));
             pushDisposables(registerEncodingActions(diffRightEditor));
         }
-        filterBuiltinContextMenuActions(diffLeftEditor, [
-            'editor.action.changeAll',
-            'editor.action.clipboardCutAction',
-            'editor.action.clipboardCopyAction',
-            'editor.action.clipboardPasteAction',
-        ]);
-        filterBuiltinContextMenuActions(diffRightEditor, [
-            'editor.action.changeAll',
-            'editor.action.clipboardCutAction',
-            'editor.action.clipboardCopyAction',
-            'editor.action.clipboardPasteAction',
-        ]);
+        filterBuiltinContextMenuActions(diffLeftEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
+        filterBuiltinContextMenuActions(diffRightEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
 
         diffContentDisposables.push(
             ...setupSelectionListener(diffLeftEditor, leftStatusRef),

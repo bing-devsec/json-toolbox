@@ -262,12 +262,12 @@
                             <!-- 排序方式 -->
                             <div class="switch-card switch-card--wide">
                                 <div class="switch-card-head">
-                                    <span class="switch-card-title">{{ settingsTxt.sortMethodLabel }}</span>
-                                    <el-select v-model="sortMethodModel" class="switch-card-select sort-method-select" popper-class="sort-method-select-popper">
-                                        <el-option value="dictionary" :label="settingsTxt.sortMethodDictionary" />
-                                        <el-option value="length" :label="settingsTxt.sortMethodLength" />
-                                        <el-option value="field" :label="settingsTxt.sortMethodField" />
-                                    </el-select>
+                                    <span :id="`${settingsLabelId}-sort-method`" class="switch-card-title">{{ settingsTxt.sortMethodLabel }}</span>
+                                    <el-radio-group v-model="sortMethodModel" class="switch-card-radio-group" :aria-labelledby="`${settingsLabelId}-sort-method`">
+                                        <el-radio value="dictionary" border>{{ settingsTxt.sortMethodDictionary }}</el-radio>
+                                        <el-radio value="length" border>{{ settingsTxt.sortMethodLength }}</el-radio>
+                                        <el-radio value="field" border>{{ settingsTxt.sortMethodField }}</el-radio>
+                                    </el-radio-group>
                                 </div>
                                 <span class="switch-card-desc">{{ sortMethodDynamicDesc }}</span>
                             </div>
@@ -301,7 +301,7 @@
 
 <script setup lang="ts">
 import { Brush, Compass, Document, Edit, Operation, Refresh, Sort } from '@element-plus/icons-vue';
-import { ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElDialog, ElIcon, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSwitch } from 'element-plus';
+import { ElButton, ElCheckbox, ElCollapse, ElCollapseItem, ElDialog, ElIcon, ElRadio, ElRadioGroup, ElSwitch } from 'element-plus';
 import { computed, useId } from 'vue';
 
 import 'element-plus/es/components/button/style/css';
@@ -310,10 +310,8 @@ import 'element-plus/es/components/collapse/style/css';
 import 'element-plus/es/components/collapse-item/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/icon/style/css';
-import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
-import 'element-plus/es/components/select/style/css';
 import 'element-plus/es/components/switch/style/css';
 
 import type { AppearanceMode, InterfaceStyle } from '../../themes/ids';
@@ -608,18 +606,6 @@ const sortMethodDynamicDesc = computed(() => {
     white-space: normal;
     overflow-wrap: anywhere;
     min-height: calc(12px * 1.55 * 2);
-}
-
-/* 排序方式下拉框固定宽度，为标题预留空间；选项使用简短文案。 */
-.switch-card-select {
-    width: 180px;
-    flex-shrink: 0;
-}
-
-/* 强制下拉面板宽度跟随触发器，避免英文下 popper 自适应撑宽 */
-:global(.sort-method-select-popper.el-popper) {
-    min-width: 180px !important;
-    width: 180px !important;
 }
 
 /* 排序卡片的 radio 文案较长（如"按字段值"、"正序（升序）"），

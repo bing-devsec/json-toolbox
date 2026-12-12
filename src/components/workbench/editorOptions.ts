@@ -188,7 +188,8 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         folding: true,
         foldingStrategy: getFoldingStrategyForLanguage(language),
         ...getLargeFileOptions(enableLargeFileFolding, thresholds.foldingMaximumRegions),
-        links: !isLargeEditor,
+        // Viewport HTTP/HTTPS links are handled by editorHttpLinkController without spawning editor.worker.
+        links: false,
         tabSize: size,
         indentSize: size,
         ...getJsonToolLongLineViewOptions(singleLineDisplay),
@@ -237,7 +238,8 @@ export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsPar
         minimap: { enabled: !isLargeEditor && showMinimap },
         smoothScrolling: !isLargeEditor,
         stickyScroll: { enabled: !isLargeEditor && stickyScroll },
-        links: !isLargeEditor,
+        // Viewport HTTP/HTTPS links are handled by editorHttpLinkController without spawning editor.worker.
+        links: false,
         ...getJsonToolLongLineViewOptions(singleLineDisplay),
         maxTokenizationLineLength: isLargeEditor ? 200000 : 20000000,
         selectionHighlight: !isLargeEditor,

@@ -69,7 +69,7 @@ export interface UseDiffModeCtx {
     setupDoubleClickSelectString: (editor: monaco.editor.IStandaloneCodeEditor, copy: boolean) => monaco.IDisposable | void;
     registerClipboardActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
     registerEncodingActions: (editor: monaco.editor.IStandaloneCodeEditor) => monaco.IDisposable[] | void;
-    filterBuiltinContextMenuActions: (editor: monaco.editor.IStandaloneCodeEditor, hiddenIds: string[]) => void;
+    filterBuiltinContextMenuActions: (editor: monaco.editor.IStandaloneCodeEditor, hiddenIds: readonly string[]) => void;
     setupSelectionListener: (editor: monaco.editor.IStandaloneCodeEditor, statusRef: Ref<string>) => monaco.IDisposable[];
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     detectIndentSize: (content: string) => number;
@@ -292,7 +292,11 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
 
     const sendInputContentToDiff = async (side: 'left' | 'right') => {
         const inputEditor = ctx.getInputEditor();
-        const content = inputEditor?.getValue() ?? '';
+        const model = inputEditor?.getModel();
+        const selection = inputEditor?.getSelection();
+        const content = selection && !selection.isEmpty() && model
+            ? model.getValueInRange(selection)
+            : (inputEditor?.getValue() ?? '');
         await sendContentToDiff(side, content, ctx.settingsTxt.value.msgInputContentRequired);
     };
 

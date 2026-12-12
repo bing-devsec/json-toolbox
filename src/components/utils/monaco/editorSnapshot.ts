@@ -1,3 +1,12 @@
+export const LARGE_JSON_PATH_LIMIT = 2 * 1024 * 1024;
+
+export const HIDDEN_CONTEXT_MENU_COMMAND_IDS = [
+    'editor.action.changeAll',
+    'editor.action.clipboardCutAction',
+    'editor.action.clipboardCopyAction',
+    'editor.action.clipboardPasteAction',
+] as const;
+
 interface SnapshotModel {
     getVersionId(): number;
     isDisposed(): boolean;

@@ -1,0 +1,294 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
+
+const readText = (relPath) => readFileSync(new URL(`../${relPath}`, import.meta.url), 'utf8');
+
+const harnessBundle = await build({
+    stdin: {
+        contents: `
+            export { useWorkbenchLayoutAndTabs } from './src/components/workbench/useWorkbenchLayoutAndTabs';
+        `,
+        resolveDir: process.cwd(),
+        loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    plugins: [{
+        name: 'layout-audit-stubs',
+        setup(b) {
+            b.onResolve({ filter: /^@\/utils\/jsonToolMessage$/ }, () => ({ path: 'msg', namespace: 'stub' }));
+            b.onResolve({ filter: /^vue$/ }, () => ({ path: 'vue', namespace: 'stub' }));
+            b.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({
+                contents: path === 'vue'
+                    ? 'export const ref = v => ({ value: v }); export const computed = fn => ({ get value() { return fn(); } }); export const nextTick = fn => Promise.resolve().then(fn); export const onMounted = () => {}; export const onBeforeUnmount = () => {};'
+                    : 'export const showMessageError = () => {}; export const showMessageSuccess = () => {}; export const showMessageWarning = () => {};',
+            }));
+        },
+    }],
+});
+
+const layoutModule = { exports: {} };
+const layoutVmContext = {
+    module: layoutModule,
+    exports: layoutModule.exports,
+    console,
+    setTimeout,
+    clearTimeout,
+    window: undefined,
+    document: undefined,
+    requestAnimationFrame: undefined,
+    cancelAnimationFrame: undefined,
+    PointerEvent: undefined,
+    HTMLElement: class {},
+};
+runInNewContext(harnessBundle.outputFiles[0].text, layoutVmContext);
+const { useWorkbenchLayoutAndTabs } = layoutModule.exports;
+
+test('loading skeleton uses extension theme tokens, matches real 420px/43px/35px/22px geometry, and stays in @layer base', () => {
+    const skeleton = readText('src/components/JsonToolEditorSkeleton.vue');
+    assert.match(skeleton, /@layer base\s*\{/);
+    assert.equal(skeleton.includes('var(--json-tool-surface'), true);
+    assert.equal(skeleton.includes('var(--json-tool-border'), true);
+    assert.equal(skeleton.includes('var(--theme-radius'), true);
+    assert.equal(skeleton.includes('.json-tool-theme-scope'), false);
+    assert.match(skeleton, /body\[data-interface-style="default"\]\.json-tool-theme-dark \.editor-skeleton/);
+    assert.match(skeleton, /min-height:\s*420px;/);
+    assert.match(skeleton, /\.sk-toolbar\s*\{[\s\S]*height:\s*43px;/);
+    assert.match(skeleton, /\.sk-pane-header\s*\{[\s\S]*height:\s*35px;/);
+    assert.match(skeleton, /\.sk-divider\s*\{[\s\S]*width:\s*22px;/);
+    assert.match(skeleton, /\.sk-status-bar\s*\{[\s\S]*height:\s*22px;/);
+});
+
+test('toolbar avoids overlay scrollbars interference and keeps diff-nav font sizing & narrow spacing effective', () => {
+    const scrollbarsSource = readText('src/utils/initOverlayScrollbars.ts');
+    assert.equal(scrollbarsSource.includes("'.tool-bar'"), false);
+
+    const toolbarCss = readText('src/components/workbench/styles/toolbar.css');
+    assert.match(toolbarCss, /@media screen and \(max-width:\s*1200px\)\s*\{[\s\S]*\.tool-bar > \.toolbar-actions/);
+    const diffActionBlock = toolbarCss.match(/\.diff-nav-action\s*\{[^}]*\}/)?.[0] ?? '';
+    assert.match(diffActionBlock, /font-size:\s*12px;/);
+    assert.equal(/\bfont:\s*inherit;/.test(diffActionBlock), false);
+});
+
+test('normal pane keeps fixed 22px status bar symmetry, container-query actions, and dark-safe drag overlay', () => {
+    const statusBarCss = readText('src/components/workbench/styles/statusBar.css');
+    assert.match(statusBarCss, /\.json-tool-root \.editor-status-bar\s*\{[\s\S]*height:\s*22px;/);
+
+    const normalPaneVue = readText('src/components/workbench/JsonToolNormalPane.vue');
+    assert.equal(normalPaneVue.includes('showInputActions'), false);
+    assert.equal(normalPaneVue.includes('showOutputActions'), false);
+    assert.match(normalPaneVue, /role="separator"[\s\S]*aria-orientation="vertical"[\s\S]*@dblclick\.self="resetSplitRatio"/);
+    assert.match(normalPaneVue, /:title="settingsTxt\.transferToInput"/);
+    assert.match(normalPaneVue, /:inert="!editorsInitialized \|\| isOutputMaximized"/);
+    assert.match(normalPaneVue, /:inert="!editorsInitialized \|\| isInputMaximized"/);
+    assert.match(normalPaneVue, /panelHeaderDoubleClickExpand/);
+    assert.match(normalPaneVue, /panelHeaderDoubleClickRestore/);
+    assert.match(normalPaneVue, /panel-header--locked/);
+    assert.match(normalPaneVue, /:title="settingsTxt\.panelClear"[\s\S]*:aria-label="settingsTxt\.panelClear"/);
+    assert.match(normalPaneVue, /:title="settingsTxt\.panelUpload"[\s\S]*:aria-label="settingsTxt\.panelUpload"/);
+    assert.match(normalPaneVue, /:title="settingsTxt\.panelCopy"[\s\S]*:aria-label="settingsTxt\.panelCopy"/);
+    assert.match(normalPaneVue, /:title="settingsTxt\.panelDownload"[\s\S]*:aria-label="settingsTxt\.panelDownload"/);
+    assert.match(normalPaneVue, /@click="handlePanelHeaderClick\('input', \$event\)"/);
+    assert.match(normalPaneVue, /@click="handlePanelHeaderClick\('output', \$event\)"/);
+    assert.match(normalPaneVue, /event\.detail % 2 !== 0/);
+    assert.match(normalPaneVue, /\.closest\('\.panel-actions'\)/);
+    assert.equal((normalPaneVue.match(/<div class="editor-status-bar/g) ?? []).length, 2);
+
+    const normalPaneCss = readText('src/components/workbench/styles/normalPane.css');
+    assert.equal(normalPaneCss.includes('width 0.1s ease'), false);
+    assert.match(normalPaneCss, /\.panel-header\s*\{[\s\S]*user-select:\s*none;/);
+    assert.match(normalPaneCss, /\.panel-header\.panel-header--locked\s*\{[\s\S]*cursor:\s*not-allowed;/);
+    assert.match(normalPaneCss, /\.resizer\s*\{[\s\S]*box-sizing:\s*border-box;[\s\S]*flex-shrink:\s*0;[\s\S]*width:\s*22px;/);
+    assert.match(normalPaneCss, /@container \(max-width:\s*260px\)\s*\{[\s\S]*\.panel-actions :deep\(\.el-button > span\)\s*\{[\s\S]*display:\s*none;/);
+    assert.match(normalPaneCss, /@container \(max-width:\s*260px\)\s*\{[\s\S]*\.panel-actions :deep\(\.el-button\)\s*\{[\s\S]*width:\s*26px;/);
+    assert.match(normalPaneCss, /@container \(max-width:\s*168px\)\s*\{[\s\S]*visibility:\s*hidden;/);
+    assert.equal(normalPaneCss.includes('rgba(255, 255, 255, 0.72)'), false);
+
+    assert.match(readText('src/components/utils/i18n/workbenchZh.ts'), /panelHeaderDoubleClickExpand:/);
+    assert.match(readText('src/components/utils/i18n/workbenchEn.ts'), /panelHeaderDoubleClickRestore:/);
+
+    const diffPaneVue = readText('src/components/workbench/JsonToolDiffPane.vue');
+    assert.match(diffPaneVue, /class="diff-sync-btn diff-sync-btn-left"[\s\S]*?:aria-label="settingsTxt\.diffSyncTitleLeft"/);
+    assert.match(diffPaneVue, /class="diff-sync-btn diff-sync-btn-right"[\s\S]*?:aria-label="settingsTxt\.diffSyncTitleRight"/);
+});
+
+test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll via API, and toggles 50% <-> 100% cleanly', async () => {
+    const ref = (value) => ({ value });
+    const leftPanelWidth = ref(50);
+    const isResizing = ref(false);
+    const layoutCalls = [];
+    const scrollPositions = [];
+    const focusCalls = [];
+    let updateLayoutCount = 0;
+    const rafQueue = [];
+    const outputEditor = {
+        getScrollLeft: () => 48,
+        getScrollTop: () => 320,
+        setScrollPosition: (pos) => scrollPositions.push(pos),
+        focus: () => focusCalls.push('output'),
+        getModel: () => null,
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout: (dims) => layoutCalls.push({ side: 'output', ...dims }),
+    };
+    const inputEditor = {
+        focus: () => focusCalls.push('input'),
+        getModel: () => null,
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout: (dims) => layoutCalls.push({ side: 'input', ...dims }),
+    };
+
+    const windowListeners = new Map();
+    const prevWindow = layoutVmContext.window;
+    const prevDocument = layoutVmContext.document;
+    const prevRaf = layoutVmContext.requestAnimationFrame;
+    const prevCancelRaf = layoutVmContext.cancelAnimationFrame;
+
+    layoutVmContext.window = {
+        addEventListener: (type, fn) => windowListeners.set(type, fn),
+        removeEventListener: (type) => windowListeners.delete(type),
+        matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    };
+    layoutVmContext.document = { body: { style: {} } };
+    layoutVmContext.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+    layoutVmContext.cancelAnimationFrame = () => {};
+    const flushRaf = async () => {
+        await new Promise((r) => setTimeout(r, 0));
+        while (rafQueue.length > 0) rafQueue.shift()(0);
+        await new Promise((r) => setTimeout(r, 0));
+    };
+
+    try {
+        const resizerEl = {
+            offsetWidth: 22,
+            setPointerCapture() {},
+            releasePointerCapture() {},
+            closest(selector) { return selector === '.editor-container' ? containerEl : null; },
+        };
+        const sidebarEl = { offsetWidth: 175 };
+        const archiveResizerEl = { offsetWidth: 3 };
+        const containerEl = {
+            isConnected: true,
+            // 1000px total - 178px archive - 22px resizer = 800px available for the two panes
+            getBoundingClientRect: () => ({ left: 0, right: 1000, width: 1000 }),
+            querySelector(selector) {
+                if (selector === '.resizer') return resizerEl;
+                if (selector === '.archive-sidebar') return sidebarEl;
+                if (selector === '.archive-resizer') return archiveResizerEl;
+                return null;
+            },
+            querySelectorAll: () => [],
+        };
+
+        const layout = useWorkbenchLayoutAndTabs({
+            core: {
+                runtime: { inputEditor, outputEditor, normalEditorsDisposed: false, applyingFormatResult: false, isFoldOperationLocked: false, restoringLocaleDiff: false, restoringLocaleNormal: false },
+                settingsTxt: ref({}),
+                diffMode: { isDiffMode: ref(false), captureDiffDraftFromEditors() {}, saveDiffDraft: async () => {}, loadDiffDraftSnapshot: async () => {} },
+            },
+            settings: { indentSize: ref(2) },
+            document: { outputType: ref('json'), inputContentLanguage: ref('json') },
+            layoutDom: {
+                leftPanelWidth,
+                isResizing,
+                mainEditorContainer: ref(containerEl),
+                inputEditorContainer: ref(null),
+                outputEditorContainer: ref(null),
+                toolBarRef: ref(null),
+                canScrollLeft: ref(false),
+                canScrollRight: ref(false),
+            },
+            getArchives: () => ({
+                archives: ref([{ id: 'a1' }]),
+                archiveSidebarWidth: ref(175),
+                loadArchives: async () => {},
+                saveArchives: async () => true,
+            }),
+            callbacks: {
+                isComparisonMode: () => false,
+                getIsDemoMode: () => false,
+                isWalkthroughActive: () => false,
+                onExitComparisonMode: async () => {},
+                onHandleResize() {},
+                onUpdateEditorLayout() { updateLayoutCount++; },
+                onSetInputEditorValue: () => true,
+                onSetOutputEditorValue() {},
+                onRefreshEditorStatus() {},
+                inputEditorStatus: ref(''),
+                onClearOutputFoldingInfo() {},
+            },
+        });
+
+        // Start drag at X=589, move +200px out of 800px available => 50% + 25% = 75%
+        layout.startResize({
+            clientX: 589,
+            pointerId: 1,
+            currentTarget: resizerEl,
+            preventDefault() {},
+            stopPropagation() {},
+        });
+        assert.equal(isResizing.value, true);
+
+        const moveListener = windowListeners.get('pointermove');
+        moveListener({ clientX: 789, pointerId: 1, cancelable: true, preventDefault() {} });
+        assert.equal(Math.round(leftPanelWidth.value), 75);
+        assert.deepEqual(layoutCalls.slice(-2).map((c) => ({ ...c })), [
+            { side: 'input', width: 600, height: 500 },
+            { side: 'output', width: 200, height: 500 },
+        ]);
+
+        windowListeners.get('pointerup')();
+        assert.equal(isResizing.value, false);
+        await flushRaf();
+        assert.deepEqual(scrollPositions.map((p) => ({ ...p })), [{ scrollLeft: 48, scrollTop: 320 }]);
+
+        // Derived maximize state reflects edge drag thresholds as single source of truth
+        leftPanelWidth.value = 99.95;
+        assert.equal(layout.isInputMaximized.value, true);
+        assert.equal(layout.isOutputMaximized.value, false);
+        leftPanelWidth.value = 0.05;
+        assert.equal(layout.isOutputMaximized.value, true);
+        assert.equal(layout.isInputMaximized.value, false);
+
+        // Toggle always restores strictly to 50% and focuses newly expanded editor
+        updateLayoutCount = 0;
+        leftPanelWidth.value = 75;
+        layout.togglePanelMaximize('input');
+        assert.equal(leftPanelWidth.value, 100);
+        assert.equal(layout.isInputMaximized.value, true);
+        await flushRaf();
+        assert.equal(focusCalls.at(-1), 'input');
+        assert.equal(updateLayoutCount, 1);
+
+        // Rapid double-toggle in one frame coalesces into a single Monaco layout
+        layout.togglePanelMaximize('input');
+        assert.equal(leftPanelWidth.value, 50);
+        layout.togglePanelMaximize('output');
+        assert.equal(leftPanelWidth.value, 0);
+        assert.equal(layout.isOutputMaximized.value, true);
+        await flushRaf();
+        assert.equal(focusCalls.at(-1), 'output');
+        assert.equal(updateLayoutCount, 2);
+
+        layout.togglePanelMaximize('output');
+        assert.equal(leftPanelWidth.value, 50);
+        await flushRaf();
+        assert.equal(updateLayoutCount, 3);
+
+        leftPanelWidth.value = 70;
+        layout.resetSplitRatio();
+        assert.equal(leftPanelWidth.value, 50);
+        await flushRaf();
+        assert.equal(updateLayoutCount, 4);
+    } finally {
+        layoutVmContext.window = prevWindow;
+        layoutVmContext.document = prevDocument;
+        layoutVmContext.requestAnimationFrame = prevRaf;
+        layoutVmContext.cancelAnimationFrame = prevCancelRaf;
+    }
+});

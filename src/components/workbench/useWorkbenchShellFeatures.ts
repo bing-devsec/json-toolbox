@@ -52,10 +52,7 @@ export interface UseWorkbenchShellFeaturesDeps {
         | 'editorRuntimeError'
         | 'inputContentLanguage'
     >;
-    layoutDom: Pick<
-        WorkbenchLayoutDomState,
-        'leftPanelWidth' | 'stableLeftPanelWidth' | 'isInputMaximized' | 'isOutputMaximized'
-    >;
+    layoutDom: Pick<WorkbenchLayoutDomState, 'leftPanelWidth'>;
     dialogs: Pick<WorkbenchDialogsState, 'affixDialogVisible'>;
     engine: Pick<WorkbenchEngineServices, 'repair' | 'jsonEngine' | 'preprocessJSON'>;
     editors: Pick<
@@ -113,7 +110,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         editorRuntimeError,
         inputContentLanguage,
     } = deps.document;
-    const { leftPanelWidth, stableLeftPanelWidth, isInputMaximized, isOutputMaximized } = deps.layoutDom;
+    const { leftPanelWidth } = deps.layoutDom;
     const { affixDialogVisible } = deps.dialogs;
     const { repair, jsonEngine, preprocessJSON } = deps.engine;
     const {
@@ -377,7 +374,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     onBeforeUnmount(() => window.removeEventListener('resize', updateWalkthroughViewport));
     const walkthroughRuntime = shallowRef<WalkthroughRuntime | null>(null);
     let walkthroughSession: ReturnType<WalkthroughRuntime['createEditorDemoSession']> | null = null;
-    let walkthroughSnapshot: { output: typeof outputType.value; language: EditorContentLanguage; level: number; max: number; foldable: number | null; section: string | number; layout: [number, number, boolean, boolean] } | null = null;
+    let walkthroughSnapshot: { output: typeof outputType.value; language: EditorContentLanguage; level: number; max: number; foldable: number | null; section: string | number; layout: number } | null = null;
     const walkthroughTopics = computed(() => walkthroughRuntime.value?.getWalkthroughTopics(props.locale === 'en' ? 'en' : 'zh', true) ?? []);
     const loadWalkthroughSource = () => {
         cancelPendingLevelAnalysis();
@@ -444,9 +441,9 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             });
             walkthroughPlayback ??= mod.createWalkthroughPlayback(pointer => { walkthroughPointer.value = pointer; });
             walkthroughSnapshot = { output: outputType.value, language: inputContentLanguage.value, level: selectedLevel.value,
-                max: maxLevel.value, foldable: maxFoldableLevel.value, section: settingsCollapseActiveNames.value, layout: [leftPanelWidth.value, stableLeftPanelWidth.value, isInputMaximized.value, isOutputMaximized.value] };
+                max: maxLevel.value, foldable: maxFoldableLevel.value, section: settingsCollapseActiveNames.value, layout: leftPanelWidth.value };
             if (!walkthroughSession.begin()) return false;
-            leftPanelWidth.value = 50; stableLeftPanelWidth.value = 50; isInputMaximized.value = false; isOutputMaximized.value = false;
+            leftPanelWidth.value = 50;
             void nextTick(() => updateEditorLayout());
             return true;
         },
@@ -468,7 +465,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             if (saved) {
                 selectedLevel.value = saved.level; maxLevel.value = saved.max; maxFoldableLevel.value = saved.foldable;
                 settingsCollapseActiveNames.value = saved.section;
-                [leftPanelWidth.value, stableLeftPanelWidth.value, isInputMaximized.value, isOutputMaximized.value] = saved.layout;
+                leftPanelWidth.value = saved.layout;
                 void nextTick(() => updateEditorLayout());
             }
             inputHasContent.value = Boolean(runtime.inputEditor?.getValue());

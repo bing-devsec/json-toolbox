@@ -17,9 +17,9 @@
                                     :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleRenameActiveArchive"
                                     @dblclick.stop>
-                                    <el-icon>
-                                        <Edit />
-                                    </el-icon>
+                                    <i class="el-icon" aria-hidden="true">
+                                        <WorkbenchIcon name="edit" />
+                                    </i>
                                 </button>
                             </span>
                             <span class="archive-header-action-wrap" :title="settingsTxt.archiveRefreshTip">
@@ -30,9 +30,9 @@
                                     :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleRefreshActiveArchive"
                                     @dblclick.stop>
-                                    <el-icon>
-                                        <Refresh />
-                                    </el-icon>
+                                    <i class="el-icon" aria-hidden="true">
+                                        <WorkbenchIcon name="refresh" />
+                                    </i>
                                 </button>
                             </span>
                             <span class="archive-header-action-wrap" :title="settingsTxt.confirmDeleteArchiveTitle">
@@ -43,9 +43,9 @@
                                     :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleDeleteActiveArchive"
                                     @dblclick.stop>
-                                    <el-icon>
-                                        <Delete />
-                                    </el-icon>
+                                    <i class="el-icon" aria-hidden="true">
+                                        <WorkbenchIcon name="delete" />
+                                    </i>
                                 </button>
                             </span>
                         </div>
@@ -80,9 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { Delete, Edit, Refresh } from '@element-plus/icons-vue';
-import { ElIcon } from 'element-plus';
-
+import WorkbenchIcon from './WorkbenchIcon.vue';
 import { useWorkbenchContext } from './context';
 
 const {

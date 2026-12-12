@@ -8,6 +8,43 @@ const EP_SHARED_PREFIXES = [
     '/node_modules/element-plus/es/components/teleport/',
     '/node_modules/element-plus/es/components/roving-focus-group/',
     '/node_modules/element-plus/es/components/collection/',
+    '/node_modules/@element-plus/icons-vue/',
+    '/node_modules/lodash-es/',
+];
+
+const EP_DIALOG_CORE_COMPONENTS = [
+    'base',
+    'dialog',
+    'overlay',
+    'button',
+    'checkbox',
+    'radio',
+    'radio-group',
+    'switch',
+    'collapse',
+    'collapse-item',
+    'icon',
+];
+
+const EP_DIALOG_CORE_CSS_FILES = [
+    'base.css',
+    'el-dialog.css',
+    'el-overlay.css',
+    'el-button.css',
+    'el-checkbox.css',
+    'el-radio.css',
+    'el-radio-group.css',
+    'el-switch.css',
+    'el-collapse.css',
+    'el-collapse-item.css',
+    'el-icon.css',
+    'el-popup.css',
+];
+
+const DIALOG_SHARED_SUFFIXES = [
+    '/src/components/dialogs/DialogCloseButton.vue',
+    '/src/components/styles/dialogs.css',
+    '/src/components/styles/option-group.css',
 ];
 
 const WORKBENCH_SHARED_SUFFIXES = [
@@ -42,7 +79,12 @@ export const getJsonToolManualChunk = (id) => {
     if (WORKBENCH_SHARED_SUFFIXES.some(suffix => cleanId.endsWith(suffix))) {
         return 'workbench-shared';
     }
-    if (!cleanId.endsWith('.css') && !cleanId.includes('/style/') && EP_SHARED_PREFIXES.some(prefix => cleanId.includes(prefix))) {
+    if (
+        (!cleanId.endsWith('.css') && !cleanId.includes('/style/') && EP_SHARED_PREFIXES.some(prefix => cleanId.includes(prefix)))
+        || EP_DIALOG_CORE_COMPONENTS.some(name => cleanId.includes(`/node_modules/element-plus/es/components/${name}/`))
+        || (cleanId.includes('/node_modules/element-plus/theme-chalk/') && EP_DIALOG_CORE_CSS_FILES.some(file => cleanId.endsWith(`/${file}`)))
+        || DIALOG_SHARED_SUFFIXES.some(suffix => cleanId.endsWith(suffix))
+    ) {
         return 'ep-shared';
     }
     if (!normalized.includes('/monaco-editor/')) return undefined;

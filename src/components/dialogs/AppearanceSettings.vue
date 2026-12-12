@@ -9,7 +9,7 @@
         <div class="appearance-style-section">
             <strong :id="styleLabelId">{{ txt.themeStyle }}</strong>
             <div class="appearance-style-list" role="group" :aria-labelledby="styleLabelId">
-                <button v-for="style in interfaceStyles" :key="style.id" type="button" class="appearance-style-card" :data-style="style.id" :aria-pressed="interfaceStyle === style.id" @click="$emit('update:interfaceStyle', style.id)">
+                <button v-for="style in interfaceStyles" :key="style.id" type="button" class="appearance-style-card" :data-style="style.id" :aria-pressed="interfaceStyle === style.id" @pointerenter="prewarmTheme(style.id)" @focus="prewarmTheme(style.id)" @click="$emit('update:interfaceStyle', style.id)">
                     <span class="appearance-swatch" :class="`swatch-${style.id}`" :data-mode="themeMode" aria-hidden="true">
                         <span class="swatch-bar"><i></i><i></i><i></i></span>
                         <span class="swatch-panes">
@@ -25,11 +25,11 @@
     </section>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, useId } from 'vue';
+import { computed, useId } from 'vue';
 
 import type { AppearanceMode, InterfaceStyle } from '../../themes/ids';
-import { preloadThemeDefinitions } from '../../themes/lazyRegistry';
 import { interfaceStyles } from '../../themes/metadata';
+import { loadThemeStyles } from '../../themes/styles';
 import { getSettingsSectionTxt } from '../utils/i18n/settings';
 
 import '../../themes/default/swatch.css';
@@ -48,8 +48,10 @@ const modes = computed(() => [
     { id: 'light', label: txt.value.modeLight },
     { id: 'dark', label: txt.value.modeDark },
 ] as const);
+const prewarmTheme = (style: InterfaceStyle) => {
+    if (style !== 'default') void loadThemeStyles(style);
+};
 defineEmits<{ 'update:interfaceStyle': [value: InterfaceStyle]; 'update:themeMode': [value: AppearanceMode] }>();
-onMounted(() => { void preloadThemeDefinitions(); });
 </script>
 <style scoped>
 @layer dialogs {

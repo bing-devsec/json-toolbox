@@ -27,6 +27,7 @@
         <ArchiveNameDialog
             v-if="archiveNameDialogVisible"
             v-model="archiveNameDialogVisible"
+            :settings-txt="settingsTxt"
             :title="archiveNameDialogTitle"
             :input-value="archiveNameDialogInputValue"
             :placeholder="archiveNameDialogPlaceholder"
@@ -103,17 +104,7 @@
 
 <script setup lang="ts">
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue';
-
-import 'element-plus/es/components/button/style/css';
-import 'element-plus/es/components/button-group/style/css';
-import 'element-plus/es/components/dropdown/style/css';
-import 'element-plus/es/components/dropdown-item/style/css';
-import 'element-plus/es/components/dropdown-menu/style/css';
-import 'element-plus/es/components/icon/style/css';
-import 'element-plus/es/components/message/style/css';
-import 'element-plus/es/components/option/style/css';
-import 'element-plus/es/components/select/style/css';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, provide, ref, shallowReactive, shallowRef, watch } from 'vue';
 
 import { bindJsonToolMessageToolbar, showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
@@ -122,8 +113,8 @@ import { createFormattedImportController } from '../extension/formatImportedResp
 import type { ImportFormatWarning } from '../extension/importSession';
 import type { ReviewUsageKind } from '../extension/reviewClient';
 import { clearEarlyTheme } from '../themes/early';
-import { loadThemeDefinition, preloadThemeDefinitions } from '../themes/lazyRegistry';
-import { loadThemeStyles, preloadThemeStyles } from '../themes/styles';
+import { loadThemeDefinition } from '../themes/lazyRegistry';
+import { loadThemeStyles } from '../themes/styles';
 import { useInterfaceTheme } from '../themes/useInterfaceTheme';
 
 import { DIFF_MODE_INJECTION_KEY, useDiffMode } from './composables/useDiffMode';
@@ -135,7 +126,7 @@ import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegist
 import { useToolSettings } from './composables/useToolSettings';
 import type { EditorContentLanguage } from './utils/common';
 import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
-import { getSettingsTxt, type SettingsTxt } from './utils/i18n';
+import { getLoadedWorkbenchTxt, loadWorkbenchTxt, type SettingsTxt } from './utils/i18n';
 import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
 import type { JsonToolOutputType } from './utils/jsonToolLocaleTransition';
 import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
@@ -147,25 +138,18 @@ import { useWorkbenchEditors } from './workbench/useWorkbenchEditors';
 import { useWorkbenchLayoutAndTabs } from './workbench/useWorkbenchLayoutAndTabs';
 import { useWorkbenchShellFeatures } from './workbench/useWorkbenchShellFeatures';
 
+import './workbench/styles/primitives.css';
 import '../themes/actions.css';
 import '../themes/nonDefaultBase.css';
 import '../themes/default/workbench.css';
 import './workbench/styles/statusBar.css';
-import './styles/dialogs.css';
 
 const BatchAffixDialog = defineAsyncComponent(() => import('./dialogs/BatchAffixDialog.vue'));
 const ArchiveNameDialog = defineAsyncComponent(() => import('./dialogs/ArchiveNameDialog.vue'));
 const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/DataMaskingDialog.vue'));
 const JsonToolDiffPane = defineAsyncComponent(() => import('./workbench/JsonToolDiffPane.vue'));
 const JsonSortFeature = defineAsyncComponent(() => import('./dialogs/JsonSortFeature.vue'));
-const SettingsDialog = defineAsyncComponent(async () => {
-    const [component] = await Promise.all([
-        import('./dialogs/SettingsDialog.vue'),
-        preloadThemeStyles(),
-        preloadThemeDefinitions(),
-    ]);
-    return component.default;
-});
+const SettingsDialog = defineAsyncComponent(() => import('./dialogs/SettingsDialog.vue'));
 const JsonToolWelcome = defineAsyncComponent(() => import('./dialogs/JsonToolWelcome.vue'));
 const JsonToolWalkthrough = defineAsyncComponent(() => import('./dialogs/JsonToolWalkthrough.vue'));
 
@@ -197,7 +181,21 @@ const externalEditorReady = ref(false);
 const reviewConversionBusy = ref(0);
 const externalImportGate = createExternalImportGate();
 
-const settingsTxt = computed<SettingsTxt>(() => getSettingsTxt(props.locale));
+const resolvedTxt = shallowRef<SettingsTxt>(getLoadedWorkbenchTxt(props.locale) as SettingsTxt);
+if (!resolvedTxt.value) {
+    void loadWorkbenchTxt(props.locale).then((txt) => {
+        resolvedTxt.value = txt;
+    }).catch(() => {});
+}
+watch(() => props.locale, async (nextLocale) => {
+    const cached = getLoadedWorkbenchTxt(nextLocale);
+    if (cached) {
+        resolvedTxt.value = cached;
+        return;
+    }
+    resolvedTxt.value = await loadWorkbenchTxt(nextLocale);
+});
+const settingsTxt = computed<SettingsTxt>(() => getLoadedWorkbenchTxt(props.locale) ?? resolvedTxt.value);
 const appendErrorDetail = (base: string, detail?: string): string => (detail ? `${base}: ${detail}` : base);
 
 // ==================== 常量与共享状态 ====================
@@ -215,7 +213,6 @@ const maxFoldableLevel = ref<number | null>(null);
 const selectedLevel = ref<number>(0);
 const isResizing = ref(false);
 const leftPanelWidth = ref(50);
-const stableLeftPanelWidth = ref(50);
 const dataMaskingDialogVisible = ref(false);
 const archiveNameDialogVisible = ref(false);
 const affixDialogVisible = ref(false);
@@ -230,8 +227,6 @@ const archiveNameDialogExcludeId = ref<string | undefined>(undefined);
 const archiveNameDialogCallback = ref<((name: string) => Promise<void> | void) | null>(null);
 const isInputDragActive = ref(false);
 const inputDragEnterDepth = ref(0);
-const isInputMaximized = ref(false);
-const isOutputMaximized = ref(false);
 const editorsInitialized = ref(false);
 const editorRuntimeReady = ref(false);
 const editorRuntimeError = ref(false);
@@ -288,7 +283,6 @@ const workbenchRootRef = ref<HTMLElement | null>(null);
 const inputEditorContainer = ref<HTMLElement | null>(null);
 const outputEditorContainer = ref<HTMLElement | null>(null);
 const mainEditorContainer = ref<HTMLElement | null>(null);
-const editorContainerWidth = ref(0);
 const toolBarRef = ref<HTMLElement | null>(null);
 const messageToolbarRef = ref<HTMLElement | null>(null);
 let disposeMessageToolbar = () => {};
@@ -388,14 +382,10 @@ const workbenchDocument = {
 
 const workbenchLayoutDom = {
     leftPanelWidth,
-    stableLeftPanelWidth,
-    isInputMaximized,
-    isOutputMaximized,
     isResizing,
     mainEditorContainer,
     inputEditorContainer,
     outputEditorContainer,
-    editorContainerWidth,
     toolBarRef,
     canScrollLeft,
     canScrollRight,
@@ -476,7 +466,6 @@ editorsApi = useWorkbenchEditors({
     dialogs: workbenchDialogs,
     engine: workbenchEngine,
     callbacks: {
-        getMainEditorContainer: layoutApi.getMainEditorContainer,
         isUsableLayoutSize: layoutApi.isUsableLayoutSize,
         scheduleStartupGc: layoutApi.scheduleStartupGc,
         isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
@@ -588,10 +577,11 @@ watch(reviewUiBlocked, blocked => emit('review-blocked', blocked), { immediate: 
 
 provide(WORKBENCH_CONTEXT_KEY, {
     settingsTxt, repair, diffMode, buttonVisibility, editorsInitialized,
-    editorRuntimeReady, maxLevel, selectedLevel, leftPanelWidth, isInputDragActive, inputEditorErrors,
+    editorRuntimeReady, maxLevel, selectedLevel, leftPanelWidth,
+    isInputMaximized: layoutApi.isInputMaximized, isOutputMaximized: layoutApi.isOutputMaximized,
+    isInputDragActive, inputEditorErrors,
     inputEditorStatus: editorsApi.inputEditorStatus, outputEditorStatus: editorsApi.outputEditorStatus,
     inputLongLineWrapRequested: editorsApi.inputLongLineWrapRequested, outputLongLineWrapRequested: editorsApi.outputLongLineWrapRequested,
-    showInputActions: layoutApi.showInputActions, showOutputActions: layoutApi.showOutputActions,
     inputEditorContainer, outputEditorContainer, mainEditorContainer, toolBarRef, messageToolbarRef,
     inputFilePicker: actionsApi.inputFilePicker, canScrollLeft, canScrollRight,
     archives: archivesApi.archives, activeArchiveId: archivesApi.activeArchiveId,
@@ -617,14 +607,14 @@ provide(WORKBENCH_CONTEXT_KEY, {
     handleArchiveCommand: actionsApi.handleArchiveCommand, onArchivePressStart: archivesApi.onArchivePressStart,
     onArchiveDragStart: archivesApi.onArchiveDragStart, onArchiveDragEnter: archivesApi.onArchiveDragEnter,
     onArchiveDragEnd: archivesApi.onArchiveDragEnd, onArchiveListDragOver: archivesApi.onArchiveListDragOver,
-    onArchiveListDrop: archivesApi.onArchiveListDrop, toggleInputMaximize: layoutApi.toggleInputMaximize,
-    toggleOutputMaximize: layoutApi.toggleOutputMaximize, clearInput: actionsApi.clearInput,
+    onArchiveListDrop: archivesApi.onArchiveListDrop, togglePanelMaximize: layoutApi.togglePanelMaximize,
+    clearInput: actionsApi.clearInput,
     openInputFilePicker: actionsApi.openInputFilePicker, handleFileUpload: actionsApi.handleFileUpload,
     handleInputDragEnter: actionsApi.handleInputDragEnter, handleInputDragOver: actionsApi.handleInputDragOver,
     handleInputDragLeave: actionsApi.handleInputDragLeave, handleInputFileDrop: actionsApi.handleInputFileDrop,
     handleUnsafeLongLineMouseDown: editorsApi.handleUnsafeLongLineMouseDown, restoreLongLinePreview: editorsApi.restoreLongLinePreview,
     goToPrevError: editorsApi.goToPrevError, goToNextError: editorsApi.goToNextError,
-    startResize: layoutApi.startResize, transferToInput: layoutApi.transferToInput,
+    startResize: layoutApi.startResize, resetSplitRatio: layoutApi.resetSplitRatio, transferToInput: layoutApi.transferToInput,
     copyOutput: actionsApi.copyOutput, downloadOutput: actionsApi.downloadOutput,
 });
 
@@ -674,7 +664,6 @@ onMounted(async () => {
     });
 
     layoutApi.setupWindowResizeListener();
-    layoutApi.initializeContainerWidth();
     layoutApi.initToolbarScrollObserver();
     markSettingsInitialized();
 });

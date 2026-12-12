@@ -76,14 +76,10 @@ export interface WorkbenchDocumentState {
 
 export interface WorkbenchLayoutDomState {
     leftPanelWidth: Ref<number>;
-    stableLeftPanelWidth: Ref<number>;
-    isInputMaximized: Ref<boolean>;
-    isOutputMaximized: Ref<boolean>;
     isResizing: Ref<boolean>;
     mainEditorContainer: Ref<HTMLElement | null>;
     inputEditorContainer: Ref<HTMLElement | null>;
     outputEditorContainer: Ref<HTMLElement | null>;
-    editorContainerWidth: Ref<number>;
     toolBarRef: Ref<HTMLElement | null>;
     canScrollLeft: Ref<boolean>;
     canScrollRight: Ref<boolean>;
@@ -142,14 +138,14 @@ export interface WorkbenchContext {
     maxLevel: Ref<number>;
     selectedLevel: Ref<number>;
     leftPanelWidth: Ref<number>;
+    isInputMaximized: ComputedRef<boolean>;
+    isOutputMaximized: ComputedRef<boolean>;
     isInputDragActive: Ref<boolean>;
     inputEditorErrors: Ref<monaco.editor.IMarker[]>;
     inputEditorStatus: Ref<string>;
     outputEditorStatus: Ref<string>;
     inputLongLineWrapRequested: Ref<boolean>;
     outputLongLineWrapRequested: Ref<boolean>;
-    showInputActions: ComputedRef<boolean>;
-    showOutputActions: ComputedRef<boolean>;
     inputEditorContainer: Ref<HTMLElement | null>;
     outputEditorContainer: Ref<HTMLElement | null>;
     mainEditorContainer: Ref<HTMLElement | null>;
@@ -201,8 +197,7 @@ export interface WorkbenchContext {
     onArchiveDragEnd: () => void;
     onArchiveListDragOver: (event: DragEvent) => void;
     onArchiveListDrop: (event: DragEvent) => void;
-    toggleInputMaximize: () => void;
-    toggleOutputMaximize: () => void;
+    togglePanelMaximize: (side: 'input' | 'output') => void;
     clearInput: (confirm?: boolean) => void;
     openInputFilePicker: () => void;
     handleFileUpload: (event: Event) => Promise<void>;
@@ -215,6 +210,7 @@ export interface WorkbenchContext {
     goToPrevError: () => void;
     goToNextError: () => void;
     startResize: (event: PointerEvent) => void;
+    resetSplitRatio: () => void;
     transferToInput: ReturnType<typeof useWorkbenchLayoutAndTabs>['transferToInput'];
     copyOutput: () => Promise<void>;
     downloadOutput: () => void;

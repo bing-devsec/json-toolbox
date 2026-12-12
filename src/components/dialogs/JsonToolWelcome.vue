@@ -24,6 +24,8 @@ import 'element-plus/es/components/dialog/style/css';
 
 import { getGuideTxt } from '../utils/i18n/guide';
 
+import '../styles/dialogs.css';
+
 const props = defineProps<{ visible: boolean; locale?: 'zh' | 'en' }>();
 const emit = defineEmits<{ start: []; skip: [] }>();
 const guideTxt = computed(() => getGuideTxt(props.locale));

@@ -308,14 +308,16 @@ test('Java compilation succeeds when a JDK runtime is available', { timeout: 120
 });
 
 test('Workbench UI, i18n, locale types, download metadata, and lazy Monaco contributions wire Java, Python, and C++', async () => {
-    const [toolbar, actions, editors, registry, transition, i18n] = await Promise.all([
+    const [toolbar, actions, editors, registry, transition, i18nZh, i18nEn] = await Promise.all([
         readFile(new URL('../src/components/workbench/JsonToolToolbar.vue', import.meta.url), 'utf8'),
         readFile(new URL('../src/components/workbench/useWorkbenchActions.ts', import.meta.url), 'utf8'),
         readFile(new URL('../src/components/workbench/useWorkbenchEditors.ts', import.meta.url), 'utf8'),
         readFile(new URL('../src/components/composables/useMonacoLanguageRegistry.ts', import.meta.url), 'utf8'),
         readFile(new URL('../src/components/utils/jsonToolLocaleTransition.ts', import.meta.url), 'utf8'),
-        readFile(new URL('../src/components/utils/i18n/workbench.ts', import.meta.url), 'utf8'),
+        readFile(new URL('../src/components/utils/i18n/workbenchZh.ts', import.meta.url), 'utf8'),
+        readFile(new URL('../src/components/utils/i18n/workbenchEn.ts', import.meta.url), 'utf8'),
     ]);
+    const i18n = `${i18nZh}\n${i18nEn}`;
 
     for (const lang of ['java', 'python', 'cpp']) {
         assert.ok(toolbar.includes(`command="${lang}"`), `Missing dropdown command ${lang}`);

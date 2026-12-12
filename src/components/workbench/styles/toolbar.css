@@ -101,19 +101,13 @@
 }
 
 /* 按钮组之间紧挨着，但单个按钮和按钮组之间要有间距 */
-.tool-bar > .el-button,
-.tool-bar > .el-button-group,
-.tool-bar > .el-dropdown,
-.tool-bar > .collapse-control {
+.tool-bar > .el-button {
     margin-left: 10px;
     flex-shrink: 0;
     white-space: nowrap;
 }
 
-.tool-bar > .el-button:first-child,
-.tool-bar > .el-button-group:first-child,
-.tool-bar > .el-dropdown:first-child,
-.tool-bar > .collapse-control:first-child {
+.tool-bar > .el-button:first-child {
     margin-left: 0;
 }
 
@@ -202,10 +196,17 @@
 /* 响应式：小屏幕时调整布局 */
 @media screen and (max-width: 1200px) {
     .tool-bar > .el-button,
-    .tool-bar > .el-button-group,
-    .tool-bar > .el-dropdown,
-    .tool-bar > .collapse-control {
+    .tool-bar > .toolbar-actions,
+    .tool-bar > .toolbar-actions > .el-button,
+    .tool-bar > .toolbar-actions > .el-button-group,
+    .tool-bar > .toolbar-actions > .el-dropdown,
+    .tool-bar > .toolbar-actions > .collapse-control {
         margin-left: 8px;
+    }
+
+    .tool-bar > .el-button:first-child,
+    .tool-bar > .toolbar-actions > :first-child {
+        margin-left: 0;
     }
 }
 
@@ -336,7 +337,8 @@
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
-    font: inherit;
+    font-family: inherit;
+    font-weight: inherit;
     transition: var(--json-tool-theme-transition);
 }
 

@@ -57,12 +57,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     const { outputType, inputContentLanguage } = deps.document;
     const {
         leftPanelWidth,
-        stableLeftPanelWidth,
-        isInputMaximized,
-        isOutputMaximized,
         isResizing,
         mainEditorContainer,
-        editorContainerWidth,
         toolBarRef,
         canScrollLeft,
         canScrollRight,
@@ -127,47 +123,52 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         onRefreshEditorStatus(editor, statusRef);
     const clearOutputFoldingInfo = () => onClearOutputFoldingInfo();
 
-    const toggleInputMaximize = () => {
-        // 演示模式下禁用面板最大化（双击面板头），避免 Popover 锚点突变导致引导错位
-        if (isDemoMode.value || walkthrough.active.value) return;
-        if (isInputMaximized.value) {
-            // 从最大化恢复均分
-            isInputMaximized.value = false;
-            isOutputMaximized.value = false;
-            leftPanelWidth.value = 50;
-            stableLeftPanelWidth.value = 50;
-        } else {
-            // 最大化编辑区域
-            isInputMaximized.value = true;
-            isOutputMaximized.value = false;
-            leftPanelWidth.value = 100;
-            stableLeftPanelWidth.value = 100;
+    const PANEL_COLLAPSE_EPSILON = 0.1;
+    const isInputMaximized = computed(() => leftPanelWidth.value >= 100 - PANEL_COLLAPSE_EPSILON);
+    const isOutputMaximized = computed(() => leftPanelWidth.value <= PANEL_COLLAPSE_EPSILON);
+
+    let panelLayoutRaf: number | null = null;
+    let pendingPanelFocus: 'input' | 'output' | null = null;
+
+    const flushPanelLayout = () => {
+        if (pageLifecycleDisposed) {
+            pendingPanelFocus = null;
+            return;
         }
-        nextTick(() => {
-            updateEditorLayout();
-        });
+        const focusSide = pendingPanelFocus;
+        pendingPanelFocus = null;
+        updateEditorLayout();
+        if (focusSide) {
+            (focusSide === 'input' ? runtime.inputEditor : runtime.outputEditor)?.focus?.();
+        }
     };
 
-    // 切换预览区域最大化状态
-    const toggleOutputMaximize = () => {
-        // 演示模式下禁用面板最大化（双击面板头），避免 Popover 锚点突变导致引导错位
-        if (isDemoMode.value || walkthrough.active.value) return;
-        if (isOutputMaximized.value) {
-            // 从最大化恢复均分
-            isInputMaximized.value = false;
-            isOutputMaximized.value = false;
-            leftPanelWidth.value = 50;
-            stableLeftPanelWidth.value = 50;
-        } else {
-            // 最大化预览区域
-            isInputMaximized.value = false;
-            isOutputMaximized.value = true;
-            leftPanelWidth.value = 0;
-            stableLeftPanelWidth.value = 0;
+    const schedulePanelLayout = (focusSide: 'input' | 'output' | null = null) => {
+        pendingPanelFocus = focusSide;
+        if (typeof requestAnimationFrame === 'function') {
+            if (panelLayoutRaf !== null) return;
+            panelLayoutRaf = requestAnimationFrame(() => {
+                panelLayoutRaf = null;
+                void nextTick(flushPanelLayout);
+            });
+            return;
         }
-        nextTick(() => {
-            updateEditorLayout();
-        });
+        void nextTick(flushPanelLayout);
+    };
+
+    const togglePanelMaximize = (side: 'input' | 'output') => {
+        // 演示模式下禁用面板最大化（双击/偶次连击面板头），避免 Popover 锚点突变导致引导错位
+        if (isDemoMode.value || walkthrough.active.value) return;
+        const alreadyMaximized = side === 'input' ? isInputMaximized.value : isOutputMaximized.value;
+        leftPanelWidth.value = alreadyMaximized ? 50 : side === 'input' ? 100 : 0;
+        schedulePanelLayout(alreadyMaximized ? null : side);
+    };
+
+    // 双击中间分割线复位均分比例
+    const resetSplitRatio = () => {
+        if (isDemoMode.value || walkthrough.active.value) return;
+        leftPanelWidth.value = 50;
+        schedulePanelLayout(null);
     };
 
     // 监听 ESC 键退出 Diff 模式
@@ -317,13 +318,12 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     });
 
     // End page lifecycle
-    let stableWidthUpdateTimer: ReturnType<typeof setTimeout> | null = null; // 稳定宽度更新定时器
     // 拖动相关状态（提升到外层作用域，避免每次拖动创建新变量）
     let resizeState: {
         initialX: number;
         initialPercentage: number;
         container: HTMLElement;
-        rect: DOMRect;
+        availableWidth: number;
         minWidthPercent: number;
         maxWidthPercent: number;
         minWidthPx: number;
@@ -357,51 +357,22 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
     const isUsableLayoutSize = (value: number | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 
-    // 防抖更新稳定宽度值，避免极快拖动时按钮状态频繁切换
-    const updateStableWidth = () => {
-        // 清除之前的定时器
-        if (stableWidthUpdateTimer) {
-            clearTimeout(stableWidthUpdateTimer);
+    const measurePaneAvailableWidth = (container: HTMLElement, resizerEl?: HTMLElement | null) => {
+        const rect = container.getBoundingClientRect();
+        const resizerWidth = resizerEl?.offsetWidth || (container.querySelector('.resizer') as HTMLElement | null)?.offsetWidth || 22;
+        let archiveOffset = 0;
+        if (archives.value.length > 0) {
+            const sidebarEl = container.querySelector('.archive-sidebar') as HTMLElement | null;
+            const archiveResizerEl = container.querySelector('.archive-resizer') as HTMLElement | null;
+            archiveOffset = sidebarEl
+                ? sidebarEl.offsetWidth + (archiveResizerEl?.offsetWidth ?? 3)
+                : archiveSidebarWidth.value + 3;
         }
-        // 延迟更新稳定宽度值（100ms后），确保拖动稳定后才更新按钮显示状态
-        stableWidthUpdateTimer = setTimeout(() => {
-            stableLeftPanelWidth.value = leftPanelWidth.value;
-        }, 100);
+        return {
+            rect,
+            availableWidth: Math.max(0, rect.width - archiveOffset - resizerWidth),
+        };
     };
-
-    // 按钮显示临界宽度（像素）：标题 + 两个按钮 + gap + padding 的总宽度
-    // 计算："编辑区域"(约60px) + "清空"按钮(约70px) + "上传"按钮(约70px) + gap(12px) + padding(30px) ≈ 242px
-    // 设置为 260px 以确保有足够余量，避免换行
-    const BUTTON_MIN_WIDTH = 260;
-
-    // 计算属性：判断编辑区域是否显示按钮
-    // 非拖动时使用稳定宽度值，避免频繁计算
-    const showInputActions = computed(() => {
-        if (editorContainerWidth.value === 0) return true; // 初始化时显示
-
-        // 拖动时使用实时宽度，确保按钮立即响应（解决标题换行问题）
-        // 非拖动时使用稳定宽度，避免不必要的计算
-        const widthToUse = isResizing.value ? leftPanelWidth.value : stableLeftPanelWidth.value;
-        const leftPanelWidthPx = (widthToUse / 100) * editorContainerWidth.value;
-
-        // 宽度小于临界值时立即隐藏按钮，确保标题不换行
-        return leftPanelWidthPx >= BUTTON_MIN_WIDTH;
-    });
-
-    // 计算属性：判断预览区域是否显示按钮
-    // 非拖动时使用稳定宽度值，避免频繁计算
-    const showOutputActions = computed(() => {
-        if (editorContainerWidth.value === 0) return true; // 初始化时显示
-
-        // 拖动时使用实时宽度，确保按钮立即响应（解决标题换行问题）
-        // 非拖动时使用稳定宽度，避免不必要的计算
-        const widthToUse = isResizing.value ? leftPanelWidth.value : stableLeftPanelWidth.value;
-        const rightPanelWidthPx = ((100 - widthToUse) / 100) * editorContainerWidth.value;
-
-        // 宽度小于临界值时立即隐藏按钮，确保标题不换行
-        return rightPanelWidthPx >= BUTTON_MIN_WIDTH;
-    });
-
 
     const setupWindowResizeListener = () => {
         if (typeof window === 'undefined') return;
@@ -409,19 +380,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         window.addEventListener('resize', handleResize);
     };
 
-    // 初始化容器宽度
-    let initContainerWidthTimer: ReturnType<typeof setTimeout> | null = null;
     let stopResizeRestoreRaf: number | null = null;
-    const initializeContainerWidth = () => {
-        if (initContainerWidthTimer) clearTimeout(initContainerWidthTimer);
-        initContainerWidthTimer = setTimeout(() => {
-            initContainerWidthTimer = null;
-            const container = getMainEditorContainer();
-            if (container) {
-                editorContainerWidth.value = container.getBoundingClientRect().width;
-            }
-        }, 300);
-    };
 
     // 检查工具栏滚动状态（使用nextTick确保DOM更新后再检查）
     const checkToolBarScroll = () => {
@@ -458,7 +417,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     };
 
     let toolbarResizeObserver: ResizeObserver | null = null;
-    let toolbarScrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let toolbarScrollRaf: number | null = null;
 
     const relayoutVisibleEditors = (updateOutputEditor: boolean = true, forceWidth?: { inputWidth?: number; outputWidth?: number }) => {
         // 如果没有传入强制宽度，使用面板的实际宽度，避免受到存档侧边栏宽度的影响
@@ -525,20 +484,17 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             return;
         }
 
-        const currentRect = resizeState.container.getBoundingClientRect();
-        if (!isUsableLayoutSize(currentRect.width)) {
+        const { availableWidth } = measurePaneAvailableWidth(resizeState.container, resizeState.pointerCaptureElement);
+        if (!isUsableLayoutSize(availableWidth)) {
             return;
         }
-        resizeState.rect = currentRect;
-        resizeState.minWidthPercent = (resizeState.minWidthPx / currentRect.width) * 100;
+        resizeState.availableWidth = availableWidth;
+        resizeState.minWidthPercent = (resizeState.minWidthPx / availableWidth) * 100;
         resizeState.maxWidthPercent = 100 - resizeState.minWidthPercent;
 
-        // 立即计算新宽度（不使用 rAF 节流，确保极快拖动时也能实时响应）
-        const clampedX = Math.max(resizeState.rect.left + resizeState.minWidthPx, Math.min(clientX, resizeState.rect.right - resizeState.minWidthPx));
-
-        // 计算新的百分比宽度
-        const deltaX = clampedX - resizeState.initialX;
-        const deltaPercentage = (deltaX / resizeState.rect.width) * 100;
+        // 按双栏可用宽度直接换算百分比偏移，保证有存档栏或拖到极限边缘时仍精确跟手
+        const deltaX = clientX - resizeState.initialX;
+        const deltaPercentage = (deltaX / availableWidth) * 100;
         const newWidth = Math.min(Math.max(resizeState.initialPercentage + deltaPercentage, resizeState.minWidthPercent), resizeState.maxWidthPercent);
         if (!Number.isFinite(newWidth)) {
             return;
@@ -547,20 +503,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         // 立即更新宽度值（不检查阈值，确保每次移动都响应）
         leftPanelWidth.value = newWidth;
 
-        // 触发防抖更新稳定宽度值
-        updateStableWidth();
-
-        // 这样可以确保 Monaco Editor 接收到准确的宽度，从而正确计算滚动条位置
-        const containerWidth = resizeState.rect.width;
-        const archiveWidth = archives.value.length ? archiveSidebarWidth.value : 0;
-        const archiveResizerWidth = archives.value.length ? 3 : 0;
-        const resizerWidth = 24; // 中间分割线宽度（固定值）
-        const availableWidth = containerWidth - archiveWidth - archiveResizerWidth - resizerWidth;
-        if (!isUsableLayoutSize(availableWidth)) {
-            return;
-        }
-
-        // 计算面板的实际宽度（考虑存档侧边栏和分割线）
+        // 计算面板的实际宽度（基于真实可用宽度，确保滚动条实时紧贴边界）
         const inputWidth = Math.round((newWidth / 100) * availableWidth);
         const outputWidth = Math.round(((100 - newWidth) / 100) * availableWidth);
 
@@ -575,21 +518,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         isResizing.value = false;
         document.body.style.userSelect = '';
         document.body.style.cursor = '';
-
-        // 恢复 CSS transition（拖动结束后恢复平滑动画）
-        if (resizeState && resizeState.container) {
-            const panels = resizeState.container.querySelectorAll('.editor-panel');
-            panels.forEach((panel: Element) => {
-                (panel as HTMLElement).style.transition = '';
-            });
-        }
-
-        // 清除防抖定时器，立即同步稳定宽度值
-        if (stableWidthUpdateTimer) {
-            clearTimeout(stableWidthUpdateTimer);
-            stableWidthUpdateTimer = null;
-        }
-        stableLeftPanelWidth.value = leftPanelWidth.value;
 
         // 释放指针捕获
         if (resizeState?.pointerCaptureElement && resizeState.pointerId !== null) {
@@ -610,26 +538,18 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         const savedScrollLeft = resizeState?.outputScrollLeft || 0;
         const savedScrollTop = resizeState?.outputScrollTop || 0;
 
-        // 立即执行一次布局更新，确保最终状态正确（不再执行1000次！）
-        // 拖动结束后，同时更新两个编辑器的布局，确保最终状态正确
         nextTick(() => {
             relayoutVisibleEditors(true);
 
-            // 布局更新后，恢复之前保存的滚动位置（确保预览区域的滚动条位置不变）
+            // 布局更新后使用 Monaco 官方 API 恢复滚动位置
             if (runtime.outputEditor) {
                 if (stopResizeRestoreRaf !== null) cancelAnimationFrame(stopResizeRestoreRaf);
-                // 使用 requestAnimationFrame 确保在布局完全更新后再恢复滚动位置
                 stopResizeRestoreRaf = requestAnimationFrame(() => {
                     stopResizeRestoreRaf = null;
-                    if (runtime.outputEditor) {
-                        // 通过 Monaco Editor 的滚动容器 DOM 元素恢复滚动位置
-                        const scrollableElement = runtime.outputEditor.getContainerDomNode().querySelector('.monaco-scrollable-element') as HTMLElement;
-                        if (scrollableElement) {
-                            // 总是恢复滚动位置，即使为 0 也可能是有效的顶部位置
-                            scrollableElement.scrollLeft = savedScrollLeft;
-                            scrollableElement.scrollTop = savedScrollTop;
-                        }
-                    }
+                    runtime.outputEditor?.setScrollPosition({
+                        scrollLeft: savedScrollLeft,
+                        scrollTop: savedScrollTop,
+                    });
                 });
             }
         });
@@ -653,15 +573,16 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         const editorContainer = getResizeContainerFromEvent(e);
         if (!editorContainer) return;
 
-        // 获取容器尺寸。旧 DOM、diff/普通模式切换后的脱离 DOM、或隐藏状态都不能进入拖拽流程。
-        const rect = editorContainer.getBoundingClientRect();
-        if (!isUsableLayoutSize(rect.width)) return;
+        const pointerCaptureElement = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+
+        // 获取容器与双栏可用宽度。旧 DOM、diff/普通模式切换后的脱离 DOM、或隐藏状态都不能进入拖拽流程。
+        const { rect, availableWidth } = measurePaneAvailableWidth(editorContainer, pointerCaptureElement);
+        if (!isUsableLayoutSize(rect.width) || !isUsableLayoutSize(availableWidth)) return;
 
         e.preventDefault();
         e.stopPropagation();
 
         // 捕获指针，避免拖过 Monaco 编辑器时被编辑器内部 selection/drag 逻辑抢走事件。
-        const pointerCaptureElement = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
         if (pointerCaptureElement) {
             try {
                 pointerCaptureElement.setPointerCapture(e.pointerId);
@@ -672,55 +593,30 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
         isResizing.value = true;
 
-        // 清除之前的防抖定时器，立即同步稳定宽度值
-        if (stableWidthUpdateTimer) {
-            clearTimeout(stableWidthUpdateTimer);
-            stableWidthUpdateTimer = null;
-        }
-        stableLeftPanelWidth.value = leftPanelWidth.value;
-
         // 禁用选择和默认事件
         document.body.style.userSelect = 'none';
         document.body.style.cursor = 'col-resize';
 
-        // 禁用 CSS transition，避免拖动时的动画延迟（确保实时响应）
-        const panels = editorContainer.querySelectorAll('.editor-panel');
-        panels.forEach((panel: Element) => {
-            (panel as HTMLElement).style.transition = 'none';
-        });
-
-        editorContainerWidth.value = rect.width;
-
         // 计算最小/最大宽度限制（允许折叠到0）
         const minWidthPx = 0;
-        const minWidthPercent = (minWidthPx / rect.width) * 100;
+        const minWidthPercent = (minWidthPx / availableWidth) * 100;
         const maxWidthPercent = 100 - minWidthPercent;
 
-        // 获取预览区域容器并保存初始状态（用于恢复滚动内容位置）
-        const outputPanel = editorContainer.querySelector('.editor-panel-output') as HTMLElement;
-        let outputScrollLeft = 0;
-        let outputScrollTop = 0;
-
-        if (outputPanel && runtime.outputEditor) {
-            const scrollableElement = runtime.outputEditor.getContainerDomNode().querySelector('.monaco-scrollable-element') as HTMLElement;
-            if (scrollableElement) {
-                outputScrollLeft = scrollableElement.scrollLeft;
-                outputScrollTop = scrollableElement.scrollTop;
-            }
-        }
+        // 通过 Monaco API 读取初始滚动位置，拖动完成后无痕恢复
+        const outputScrollLeft = runtime.outputEditor?.getScrollLeft() ?? 0;
+        const outputScrollTop = runtime.outputEditor?.getScrollTop() ?? 0;
 
         // 保存拖动状态
         resizeState = {
             initialX,
             initialPercentage: leftPanelWidth.value,
             container: editorContainer,
-            rect: rect,
+            availableWidth,
             minWidthPercent,
             maxWidthPercent,
             minWidthPx,
             pointerId: e.pointerId,
             pointerCaptureElement,
-            // 预览区域滚动位置（用于在拖动过程中保持滚动内容位置不变）
             outputScrollLeft,
             outputScrollTop,
         };
@@ -896,31 +792,39 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     };
 
     const initToolbarScrollObserver = () => {
-        toolbarScrollTimer = setTimeout(() => {
+        nextTick(() => {
             checkToolBarScroll();
-            if (typeof ResizeObserver !== 'undefined' && toolBarRef.value) {
+            if (typeof ResizeObserver !== 'undefined' && toolBarRef.value && !toolbarResizeObserver) {
                 toolbarResizeObserver = new ResizeObserver(checkToolBarScroll);
                 toolbarResizeObserver.observe(toolBarRef.value);
                 window.addEventListener('resize', checkToolBarScroll);
             }
-        }, 300);
+            if (typeof requestAnimationFrame === 'function') {
+                if (toolbarScrollRaf !== null) cancelAnimationFrame(toolbarScrollRaf);
+                toolbarScrollRaf = requestAnimationFrame(() => {
+                    toolbarScrollRaf = null;
+                    checkToolBarScroll();
+                });
+            }
+        });
     };
 
     onBeforeUnmount(() => {
         stopResize();
-        if (initContainerWidthTimer) {
-            clearTimeout(initContainerWidthTimer);
-            initContainerWidthTimer = null;
+        if (panelLayoutRaf !== null) {
+            cancelAnimationFrame(panelLayoutRaf);
+            panelLayoutRaf = null;
         }
+        pendingPanelFocus = null;
         if (stopResizeRestoreRaf !== null) {
             cancelAnimationFrame(stopResizeRestoreRaf);
             stopResizeRestoreRaf = null;
         }
         toolbarResizeObserver?.disconnect();
         toolbarResizeObserver = null;
-        if (toolbarScrollTimer) {
-            clearTimeout(toolbarScrollTimer);
-            toolbarScrollTimer = null;
+        if (toolbarScrollRaf !== null) {
+            cancelAnimationFrame(toolbarScrollRaf);
+            toolbarScrollRaf = null;
         }
         window.removeEventListener('resize', handleResize);
         window.removeEventListener('resize', checkToolBarScroll);
@@ -932,16 +836,14 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         runtimeInstanceId,
         isTabPageClosing,
         scheduleStartupGc,
-        toggleInputMaximize,
-        toggleOutputMaximize,
+        isInputMaximized,
+        isOutputMaximized,
+        togglePanelMaximize,
+        resetSplitRatio,
         handleEscapeKey,
         getMainEditorContainer,
         isUsableLayoutSize,
-        updateStableWidth,
-        showInputActions,
-        showOutputActions,
         setupWindowResizeListener,
-        initializeContainerWidth,
         checkToolBarScroll,
         handleToolBarScroll,
         scrollToolBar,

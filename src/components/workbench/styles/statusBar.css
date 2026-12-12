@@ -1,6 +1,8 @@
 /* Shared editor status bar, long-line preview restore action, and inline error navigation. */
 @layer workbench {
 .json-tool-root .editor-status-bar {
+    height: 22px;
+    min-height: 22px;
     background: var(--json-tool-surface-status, linear-gradient(to bottom, #fafbfc, #f5f7fa));
     border-top: 1px solid var(--json-tool-border, #e4e7ed);
     box-sizing: border-box;
@@ -157,5 +159,65 @@
 .json-tool-root .error-nav-arrow svg polyline,
 .json-tool-root .error-nav-arrow svg line {
     stroke-width: 2.6;
+}
+
+.monaco-editor .json-tool-http-link {
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.monaco-editor .json-tool-http-link--active {
+    text-decoration-style: solid;
+    text-decoration-color: var(--theme-accent, #409eff);
+    cursor: pointer;
+}
+
+.json-tool-link-tooltip {
+    position: fixed;
+    z-index: 2600;
+    pointer-events: auto;
+}
+
+.json-tool-link-tooltip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--json-tool-border-strong, var(--json-tool-border, #dcdfe6));
+    border-radius: 6px;
+    background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
+    color: var(--json-tool-text, #303133);
+    box-shadow: var(--json-tool-shadow, 0 4px 12px rgba(0, 0, 0, 0.14));
+    font-family: var(--json-tool-font-ui, sans-serif);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.json-tool-link-tooltip-btn:hover {
+    background: var(--json-tool-hover-bg, rgba(64, 158, 255, 0.1));
+    border-color: var(--theme-accent, #409eff);
+    color: var(--theme-accent, #409eff);
+}
+
+.json-tool-link-tooltip-btn:focus-visible {
+    outline: 2px solid var(--theme-accent, #409eff);
+    outline-offset: 1px;
+}
+
+.json-tool-link-tooltip-hint {
+    color: var(--json-tool-text-muted, #909399);
+    font-size: 11px;
+    font-weight: 400;
 }
 }

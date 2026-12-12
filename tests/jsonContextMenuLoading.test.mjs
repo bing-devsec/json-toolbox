@@ -104,6 +104,7 @@ test('new extract request supersedes older prompt and stale import rejection is 
     const f = setup(); f.menu.registerProcessingActions(f.editor);
     const wait = deferred(); f.fixture.loadMessageBox = () => wait.promise;
     const old = f.actions.get('json-tool-extract-values-by-key').run();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
     f.fixture.loadMessageBox = async () => ({ prompt: async () => ({ value: 'key' }) });
     await f.actions.get('json-tool-extract-values-by-key').run();
     wait.reject(Error('stale network')); await old;

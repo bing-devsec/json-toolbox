@@ -95,7 +95,7 @@ test('real workbench template compiles with a native single-file input and the e
     const buttons = [];
     const visit = node => {
         if (node.type === 1 && node.tag === 'input') inputs.push(node);
-        if (node.type === 1 && node.tag === 'el-button') buttons.push(node);
+        if (node.type === 1 && (node.tag === 'el-button' || node.tag === 'button')) buttons.push(node);
         for (const child of node.children || []) visit(child);
     };
     visit(descriptor.template.ast);

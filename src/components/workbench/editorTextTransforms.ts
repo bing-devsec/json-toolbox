@@ -1,9 +1,12 @@
 import { findNodeAtOffset, getLocation, getNodePath, parseTree, type Node as JsonAstNode } from 'jsonc-parser';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../utils/jsonEngine';
+import { normalizeJsonNumberLiteral, restoreDisplayEscapeText, tryParseHighPrecisionWrapper } from '../utils/jsonEngine';
+import { LARGE_JSON_PATH_LIMIT } from '../utils/monaco/editorSnapshot';
 import { findJsonStringRangeByPrefix, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT } from '../utils/monaco/jsonStringHitTest';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
+
+export { LARGE_JSON_PATH_LIMIT };
 
 export const findStringRangeByAst = (model: monaco.editor.ITextModel, position: monaco.Position): monaco.Range | null => {
     const languageId = model.getLanguageId();
@@ -190,31 +193,51 @@ export const formatJsonPath = (segments: Array<string | number>): string => {
     return result;
 };
 
+const findLocationJsonPath = (content: string, candidateOffsets: number[]): string | null => {
+    for (const candidateOffset of candidateOffsets) {
+        const location = getLocation(content, candidateOffset);
+        if (location.isAtPropertyKey || location.previousNode?.type === 'property') {
+            const propertyPath = formatJsonPath(location.path.filter((segment) => segment !== ''));
+            if (propertyPath) return propertyPath;
+        }
+    }
+    return null;
+};
+
 export const getJsonPathAtPosition = (model: monaco.editor.ITextModel, position: monaco.Position): string | null => {
     if (model.getLanguageId() !== 'json') {
         return null;
     }
 
+    const totalLength = typeof model.getValueLength === 'function' ? model.getValueLength() : model.getValue().length;
+    const rawOffset = model.getOffsetAt(position);
+
+    if (totalLength > LARGE_JSON_PATH_LIMIT) {
+        if (rawOffset > LARGE_JSON_PATH_LIMIT) return null;
+        const prefixEnd = Math.min(totalLength, rawOffset + 1024);
+        const prefixEndPos = model.getPositionAt(prefixEnd);
+        const prefix = model.getValueInRange({
+            startLineNumber: 1,
+            startColumn: 1,
+            endLineNumber: prefixEndPos.lineNumber,
+            endColumn: prefixEndPos.column,
+        });
+        const maxPrefixOffset = prefix.length;
+        const candidateOffsets = Array.from(new Set([Math.min(rawOffset, maxPrefixOffset), Math.min(Math.max(rawOffset - 1, 0), maxPrefixOffset)]));
+        const keyPath = findLocationJsonPath(prefix, candidateOffsets);
+        if (keyPath) return keyPath;
+        for (const candidateOffset of candidateOffsets) {
+            const valuePath = formatJsonPath(getLocation(prefix, candidateOffset).path.filter((segment) => segment !== ''));
+            if (valuePath) return valuePath;
+        }
+        return null;
+    }
+
     const content = model.getValue();
     const maxOffset = content.length;
-    const rawOffset = model.getOffsetAt(position);
     const candidateOffsets = Array.from(new Set([Math.min(rawOffset, maxOffset), Math.min(Math.max(rawOffset - 1, 0), maxOffset)]));
-
-    for (const candidateOffset of candidateOffsets) {
-        const location = getLocation(content, candidateOffset);
-        if (location.isAtPropertyKey) {
-            const propertyPath = formatJsonPath(location.path.filter((segment) => segment !== ''));
-            if (propertyPath) {
-                return propertyPath;
-            }
-        }
-        if (location.previousNode?.type === 'property') {
-            const previousPropertyPath = formatJsonPath(location.path.filter((segment) => segment !== ''));
-            if (previousPropertyPath) {
-                return previousPropertyPath;
-            }
-        }
-    }
+    const locationPath = findLocationJsonPath(content, candidateOffsets);
+    if (locationPath) return locationPath;
 
     const root = parseTree(content, [], {
         allowTrailingComma: true,
@@ -256,6 +279,9 @@ export const buildArrayFromTextLines = (raw: string, indentSpacesCount: number, 
     }
 
     const isValidJsonArrayElement = (line: string): boolean => {
+        const ch = line[0];
+        const maybeJson = ch === '{' || ch === '[' || ch === '"' || ch === '-' || (ch >= '0' && ch <= '9') || line === 'true' || line === 'false' || line === 'null';
+        if (!maybeJson) return false;
         try {
             JSON.parse(line);
             return true;
@@ -280,30 +306,76 @@ export const transformLines = (raw: string, transform: (line: string) => string,
     return lines.map((line, idx) => (trailingEmpty && idx === lines.length - 1 ? line : transform(line))).join('\n');
 };
 
-export const dedupeSimpleArray = (arr: unknown[]): unknown[] => {
+const serializeCanonicalValue = (root: unknown, escapeMap: ReadonlyMap<string, string> | undefined, fallbackId: number): string => {
+    type Frame =
+        | { kind: 'visit'; value: unknown }
+        | { kind: 'exit-array'; count: number; obj: object }
+        | { kind: 'exit-object'; keys: string[]; obj: object };
+
+    const stack: Frame[] = [{ kind: 'visit', value: root }];
+    const outStack: string[] = [];
+    const ancestors = new WeakSet<object>();
+
+    while (stack.length > 0) {
+        const frame = stack.pop()!;
+        if (frame.kind === 'exit-array') {
+            ancestors.delete(frame.obj);
+            const parts: string[] = new Array(frame.count);
+            for (let i = frame.count - 1; i >= 0; i--) parts[i] = outStack.pop()!;
+            outStack.push(`[${parts.join(',')}]`);
+            continue;
+        }
+        if (frame.kind === 'exit-object') {
+            ancestors.delete(frame.obj);
+            const parts: string[] = new Array(frame.keys.length);
+            for (let i = frame.keys.length - 1; i >= 0; i--) {
+                const rawKey = frame.keys[i]!;
+                const normalizedKey = restoreDisplayEscapeText(rawKey, escapeMap);
+                parts[i] = `${JSON.stringify(normalizedKey)}:${outStack.pop()!}`;
+            }
+            outStack.push(`{${parts.join(',')}}`);
+            continue;
+        }
+
+        const val = frame.value;
+        if (val === null || val === undefined) {
+            outStack.push('null');
+        } else if (typeof val === 'boolean') {
+            outStack.push(`b:${String(val)}`);
+        } else if (typeof val === 'number') {
+            outStack.push(`n:${String(val)}`);
+        } else if (typeof val === 'string') {
+            const hp = tryParseHighPrecisionLiteral(val);
+            outStack.push(hp !== null ? `n:${hp}` : `s:${JSON.stringify(restoreDisplayEscapeText(val, escapeMap))}`);
+        } else if (typeof val === 'object') {
+            if (ancestors.has(val)) {
+                outStack.push(`ref:${fallbackId}`);
+                continue;
+            }
+            ancestors.add(val);
+            if (Array.isArray(val)) {
+                stack.push({ kind: 'exit-array', count: val.length, obj: val });
+                for (let i = val.length - 1; i >= 0; i--) stack.push({ kind: 'visit', value: val[i] });
+            } else {
+                const record = val as Record<string, unknown>;
+                const keys = Object.keys(record).sort();
+                stack.push({ kind: 'exit-object', keys, obj: val });
+                for (let i = keys.length - 1; i >= 0; i--) stack.push({ kind: 'visit', value: record[keys[i]!] });
+            }
+        } else {
+            outStack.push(`ref:${fallbackId}`);
+        }
+    }
+
+    return outStack[0] ?? `ref:${fallbackId}`;
+};
+
+export const dedupeSimpleArray = (arr: unknown[], escapeMap?: ReadonlyMap<string, string>): unknown[] => {
     const seen = new Set<string>();
     const result: unknown[] = [];
 
     for (const item of arr) {
-        let dedupeKey: string;
-        if (item === null || item === undefined) {
-            dedupeKey = 'null';
-        } else if (typeof item === 'boolean') {
-            dedupeKey = `boolean:${item}`;
-        } else if (typeof item === 'number') {
-            dedupeKey = `number:${String(item)}`;
-        } else if (typeof item === 'string') {
-            const highPrecisionLiteral = tryParseHighPrecisionLiteral(item);
-            dedupeKey = highPrecisionLiteral !== null ? `number:${highPrecisionLiteral}` : `string:${item}`;
-        } else {
-            // 对象 / 数组：用紧凑 JSON 作为指纹，元素相同即视为重复。
-            try {
-                dedupeKey = `json:${JSON.stringify(item)}`;
-            } catch {
-                dedupeKey = `ref:${result.length}`; // 无法序列化时不去重，保留元素。
-            }
-        }
-
+        const dedupeKey = serializeCanonicalValue(item, escapeMap, result.length);
         if (seen.has(dedupeKey)) continue;
         seen.add(dedupeKey);
         result.push(item);
@@ -313,40 +385,43 @@ export const dedupeSimpleArray = (arr: unknown[]): unknown[] => {
 };
 
 /**
- * 在任意层级的 JSON 树中提取指定 key 的 value：
- * - 数组节点继续递归每一项；
- * - 对象节点：先递归每个 value 寻找更深层的同名 key；
- * - 命中目标 key 时：值是简单类型（string/number/boolean/null）→ 收集；
- *                    值是复杂类型（对象/数组）→ 跳过并 +1，认为存在递归结构。
+ * 在任意层级的 JSON 树中按源码顺序迭代提取指定 key 的 value（显式栈防爆栈）：
+ * - 数组节点继续遍历每一项；
+ * - 对象节点遇到目标 key 时，简单值直接收集，复杂值计入 skippedComplex；
+ * - 即使命中复杂值，仍继续深入子树寻找嵌套同名 key。
  */
 export const extractValuesByKey = (data: unknown, targetKey: string): { values: unknown[]; skippedComplex: number } => {
     const values: unknown[] = [];
     let skippedComplex = 0;
 
     const isComplex = (v: unknown) => v !== null && typeof v === 'object';
+    type ExtractFrame = { kind: 'node'; value: unknown } | { kind: 'prop'; key: string; value: unknown };
+    const stack: ExtractFrame[] = [{ kind: 'node', value: data }];
 
-    const walk = (node: unknown) => {
+    while (stack.length > 0) {
+        const frame = stack.pop()!;
+        if (frame.kind === 'prop') {
+            if (frame.key === targetKey) {
+                if (isComplex(frame.value)) skippedComplex += 1;
+                else values.push(frame.value);
+            }
+            if (isComplex(frame.value)) {
+                stack.push({ kind: 'node', value: frame.value });
+            }
+            continue;
+        }
+
+        const node = frame.value;
         if (Array.isArray(node)) {
-            node.forEach(walk);
-            return;
-        }
-        if (!node || typeof node !== 'object') return;
-
-        for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-            if (key === targetKey) {
-                if (isComplex(value)) {
-                    skippedComplex += 1;
-                } else {
-                    values.push(value);
-                }
-            }
-            // 即便命中目标 key，也继续往下走，以便处理嵌套同名 key 的情况。
-            if (isComplex(value)) {
-                walk(value);
+            for (let i = node.length - 1; i >= 0; i--) stack.push({ kind: 'node', value: node[i] });
+        } else if (node && typeof node === 'object') {
+            const entries = Object.entries(node as Record<string, unknown>);
+            for (let i = entries.length - 1; i >= 0; i--) {
+                const [key, value] = entries[i]!;
+                stack.push({ kind: 'prop', key, value });
             }
         }
-    };
+    }
 
-    walk(data);
     return { values, skippedComplex };
 };
