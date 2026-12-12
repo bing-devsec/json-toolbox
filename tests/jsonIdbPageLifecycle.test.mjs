@@ -23,7 +23,7 @@ function fixture() {
     const createDb = () => ({
         closed: 0,
         createdStores: [],
-        objectStoreNames: { contains: name => ['archivesByTab', 'diffDraftByTab', 'tabHeartbeats'].includes(name) },
+        objectStoreNames: { contains: name => ['archivesByTab', 'archiveContents', 'diffDraftByTab', 'tabHeartbeats'].includes(name) },
         close() { this.closed++; },
         createObjectStore(name) { this.createdStores.push(name); },
         transaction(name, mode) {
@@ -45,7 +45,7 @@ function fixture() {
     const indexedDB = {
         open(name, version) {
             assert.equal(name, 'json-tool-db');
-            assert.equal(version, 2, 'page lifecycle must not upgrade the schema');
+            assert.equal(version, 3, 'page lifecycle must not upgrade the schema');
             const request = { result: createDb() };
             requests.push(request);
             return request;

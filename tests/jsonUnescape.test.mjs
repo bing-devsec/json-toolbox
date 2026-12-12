@@ -4,6 +4,7 @@ import test from 'node:test';
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 const { unescapeJsonText } = await bundleModule('src/components/utils/convert/jsonUnescape.ts');
+const { detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
 const options = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true };
 const positions = {
     root: { wrap: value => JSON.stringify(value), read: value => value },
@@ -313,4 +314,55 @@ test('comment-aware checking preserves compatible line continuations', () => {
         const input='{text:'+quote+'first\\'+newline+'second'+quote+',payload:"{\\"id\\":1}"}';
         assert.deepEqual(run(input).value,{text:'firstsecond',payload:{id:1}});
     }
+});
+
+test('clean JSON succeeds without modification and multi-layer nested fields report double-success', () => {
+    const clean = run('{"a": 1, "b": "hello"}', true);
+    assert.equal(clean.messageKind, 'success');
+    assert.deepEqual(clean.value, { a: 1, b: 'hello' });
+
+    const cleanShallow = run('{"a": 1, "b": "hello"}', false);
+    assert.equal(cleanShallow.messageKind, 'shallow-success');
+
+    const nestedDouble = run(JSON.stringify({ nested: { deep: JSON.stringify(JSON.stringify({ ok: true })) } }), true);
+    assert.equal(nestedDouble.messageKind, 'double-success');
+    assert.deepEqual(nestedDouble.value, { nested: { deep: { ok: true } } });
+});
+
+test('deeply nested containers beyond depth 100 still unescape iteratively without stack overflow', () => {
+    const depth = 250;
+    const input = '{"a":'.repeat(depth) + JSON.stringify('{"k":1}') + '}'.repeat(depth);
+    const result = unescapeJsonText(input, { ...options, recursive: true });
+    assert.equal(result.ok, true);
+    let cursor = JSON.parse(result.text);
+    for (let i = 0; i < depth; i++) cursor = cursor.a;
+    assert.deepEqual(cursor, { k: 1 });
+});
+
+test('invalid outer JSON reports structured line and column error details', () => {
+    const bad = unescapeJsonText('{\n  "a": 01\n}', { ...options, recursive: true });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.code, 'invalid-json');
+    assert.equal(bad.error?.location?.lineNumber, 2);
+    assert.equal(bad.error?.location?.columnNumber, 8);
+    assert.equal(bad.error?.parseDetail?.code, 'LEADING_ZERO_NUMBER');
+});
+
+test('inconsistent escape detector ignores comment quotes and handles single-quoted JSON5 strings', () => {
+    const commented = '// unmatched " in comment\n/* another " */\n# hash " comment\n' + String.raw`{"payload":"{\"a\":\"\u0041\"}"}`;
+    assert.equal(detectInconsistentEscapeLevels(commented), true);
+    const singleQuoted = String.raw`{'payload':'{\"a\":\"\\u0041\"}'}`;
+    assert.equal(detectInconsistentEscapeLevels(singleQuoted), false);
+    const largePlain = '{"items":[' + '"plain text without escapes",'.repeat(5000) + '"end"]}';
+    assert.equal(detectInconsistentEscapeLevels(largePlain), false);
+});
+
+test('unescapeJsonText ignores runtime arrayNewLine=false and encodingMode=true overrides', () => {
+    const input = String.raw`{"payload":"{\"items\":[1,2,3],\"text\":\"\\u4e2d\"}"}`;
+    const result = unescapeJsonText(input, { ...options, recursive: true, arrayNewLine: false, encodingMode: true });
+    assert.equal(result.ok, true);
+    assert.equal(
+        result.text,
+        '{\n  "payload": {\n    "items": [\n      1,\n      2,\n      3\n    ],\n    "text": "\\u4e2d"\n  }\n}',
+    );
 });

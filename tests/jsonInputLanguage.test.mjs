@@ -95,6 +95,20 @@ test('ordinary JSON and other original language detection paths stay unchanged',
     }
 });
 
+test('TypeScript converted interfaces and type aliases detect as typescript without regressing CSS, YAML, or TOML', () => {
+    for (const value of [
+        'export interface Root {\n  name: string;\n}',
+        'export type Root = {\n  id: number;\n};',
+        'interface UserProfile<T> extends BaseEntity {\n  tags: T[];\n}',
+        'type Status = "ok" | "fail";',
+    ]) assert.equal(detectInputLanguage(value), 'typescript', value);
+    for (const [value, expected] of [
+        ['#app { color: red; }', 'css'],
+        ['type: service', 'yaml'],
+        ['type = "service"', 'toml'],
+    ]) assert.equal(detectInputLanguage(value), expected, value);
+});
+
 
 test('quoted TOML table detection bounds backtracking on long invalid dotted keys', () => {
     const moduleUrl = new URL('../src/components/utils/common.ts', import.meta.url).href;

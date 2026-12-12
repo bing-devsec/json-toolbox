@@ -47,7 +47,6 @@ export interface UseDiffModeCtx {
     isTabPageClosing: Ref<boolean>;
 
     // 设置项（直接复用 useToolSettings 的 ref）
-    showMinimap: Ref<boolean>;
     fontSize: Ref<number>;
     wordWrap: Ref<boolean>;
     themeMode: Ref<JsonToolThemeMode>;
@@ -169,7 +168,6 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         rightStatusRef: diffRightEditorStatus,
         tabId: ctx.tabId,
         onError: ctx.showMessageError,
-        showMinimap: ctx.showMinimap,
         fontSize: ctx.fontSize,
         wordWrap: ctx.wordWrap,
         themeMode: ctx.themeMode,

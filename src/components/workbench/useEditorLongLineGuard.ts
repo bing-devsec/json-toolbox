@@ -1,5 +1,5 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { computed, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 
 import { showMessageWarning } from '@/utils/jsonToolMessage';
 
@@ -178,7 +178,21 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
     const resetLongLineGuardSide = (side: LongLineEditorSide) => {
         longLineDetectionRevision[side]++;
         longLineScannedModels[side] = null;
+        if (side === 'input') {
+            inputHasUnsafeLongLine.value = false;
+            inputLongLineWrapRequested.value = false;
+        } else {
+            outputHasUnsafeLongLine.value = false;
+            outputLongLineWrapRequested.value = false;
+        }
+        isLongLineWrapLocked.value = inputLongLineWrapRequested.value || outputLongLineWrapRequested.value;
     };
+
+    watch(wordWrap, () => {
+        inputLongLineWrapRequested.value = false;
+        outputLongLineWrapRequested.value = false;
+        isLongLineWrapLocked.value = false;
+    });
 
     return {
         inputHasUnsafeLongLine,

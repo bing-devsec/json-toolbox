@@ -1,9 +1,25 @@
-import parseJSON5 from 'json5/lib/parse.js';
-
 import { defineOwnJsonProperty } from '../common';
 import { ESCAPE_PLACEHOLDER_LENGTH, ESCAPE_PLACEHOLDER_START } from '../jsonEngine/formatter';
 import { tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
+
+const decodeJson5EscapeSequence = (escape: string): string => {
+    if (escape.length < 2 || escape[0] !== '\\') return escape;
+    const tag = escape[1]!;
+    if (tag === 'u') return /^\\u[0-9a-fA-F]{4}$/.test(escape) ? String.fromCharCode(parseInt(escape.slice(2), 16)) : escape;
+    if (tag === 'x') return /^\\x[0-9a-fA-F]{2}$/.test(escape) ? String.fromCharCode(parseInt(escape.slice(2), 16)) : escape;
+    if (tag >= '1' && tag <= '9') return escape;
+    switch (tag) {
+        case '0': return '\0';
+        case 'v': return '\v';
+        case 'b': return '\b';
+        case 'f': return '\f';
+        case 'n': return '\n';
+        case 'r': return '\r';
+        case 't': return '\t';
+        default: return escape.slice(1);
+    }
+};
 
 /** Internal numeric values must have the engine's runtime seal, not a user-forgeable marker. */
 export const isMarkedNumberString = (value: unknown): value is string =>
@@ -24,9 +40,7 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
     for (const [token, escape] of parsed.escapeMap) {
         // JSON5 escape semantics differ from the formatter's optional UTF-8 decoder.
         // Decode only registered source escapes, not literal backslash text in data.
-        let decoded: string;
-        try { decoded = parseJSON5('"' + escape + '"'); }
-        catch { decoded = escape; }
+        const decoded = decodeJson5EscapeSequence(escape);
         decodedEscapes.set(token, decoded);
         if (/^\\u[0-9a-fA-F]{4}$/.test(escape)) {
             outputEscapes.set(token, escape);

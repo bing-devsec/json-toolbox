@@ -166,6 +166,24 @@ test('text, language, pending recompute, controller and region changes invalidat
     }
 });
 
+test('replacing folding regions clears the remembered stamp immediately on onDidChange without awaiting capture', () => {
+    const source = fixture();
+    try {
+        let activeListeners = 0;
+        const origOnDidChange = source.folding.onDidChange.bind(source.folding);
+        source.folding.onDidChange = (listener) => {
+            activeListeners++;
+            const sub = origOnDidChange(listener);
+            return { dispose() { activeListeners--; sub.dispose(); } };
+        };
+        api.rememberCurrentTransferFolding(source.editor, source.folding);
+        assert.equal(activeListeners, 1);
+        source.folding.updatePost(api.FoldingRegions.fromFoldRanges(fullRanges));
+        assert.equal(activeListeners, 0, 'replacing regions must immediately detach listener and drop stale stamp');
+        assert.equal(capture(source).snapshot.topology, null);
+    } finally { source.dispose(); }
+});
+
 test('line count, stale target and mismatched hidden/folding ownership fail before mutation', () => {
     for (const mutate of [f => f.model.setValue('short'), f => { f.controller.hiddenRangeModel = { _foldingModel: {} }; },
         f => { f.folding.regions.constructor = {}; }]) {
@@ -264,19 +282,26 @@ function handlerFixture() {
             saveViewState: () => ({ cursorState: [], viewState: {}, contributionsState: {} }), restoreViewState() { this.restored++; },
             getAction: () => assert.fail('must never call unfoldAll') };
     };
+    const setInputCalls = [], setOutputCalls = [];
+    let reformatCalls = 0;
     const ctx = { inputEditor: editor(), outputEditor: editor(text), inputContentLanguage: { value: 'json' }, outputType: { value: 'json' }, indentSize: { value: 2 },
         isTabPageClosing: { value: false }, normalEditorsDisposed: false, diffMode: { isDiffMode: { value: false } }, comparisonMode: { value: false },
-        captureEditorSnapshot, createLatestOperationGuard, reformatJsonIndentation, ...api, getErrorMessage, detectInputLanguage: () => 'yaml',
+        isDemoMode: { value: false }, isRepairBusy: () => false, viewRestoreGuardCalls: 0,
+        runWithoutSyncScroll(fn) { ctx.viewRestoreGuardCalls++; return fn(); },
+        getCachedModelIndentSize: () => null,
+        captureEditorSnapshot, createLatestOperationGuard,
+        reformatJsonIndentation(...args) { reformatCalls++; return reformatJsonIndentation(...args); },
+        ...api, getErrorMessage, detectInputLanguage: () => 'yaml',
         nextTick: fn => ticks.push(fn), onBeforeUnmount: fn => unmount.push(fn),
-        syncEditorDisplayOptions() {}, refreshEditorStatus() {}, inputEditorStatus: {}, clearOutputFoldingInfo() {},
+        refreshEditorStatus() {}, inputEditorStatus: {}, clearOutputFoldingInfo() {},
         settingsTxt: { value: { msgTransferOutputEmpty: 'empty', msgTransferSuccess: 'success', msgTransferFail: message => message } },
         showMessageWarning: message => messages.push(message), showMessageSuccess: message => messages.push(message), showMessageError: message => messages.push(message),
-        setInputEditorValue(value, language, beforeWrite) { const model = this.inputEditor.model; beforeWrite(model, model.version + 1); this.inputEditor.value = value; model.version++; this.inputContentLanguage.value = language; this.afterWrite?.(); return true; },
-        setOutputEditorValue(value) { this.outputEditor.value = value; this.outputEditor.model.version++; },
+        setInputEditorValue(value, language, beforeWrite, options) { setInputCalls.push({ value, language, options }); const model = this.inputEditor.model; beforeWrite(model, model.version + 1); this.inputEditor.value = value; model.version++; this.inputContentLanguage.value = language; this.afterWrite?.(); return true; },
+        setOutputEditorValue(value, language = 'json') { setOutputCalls.push({ value, language }); this.outputEditor.value = value; this.outputEditor.model.language = language; this.outputEditor.model.version++; },
     };
     const run = new Function('ctx', `with(ctx){${handlerCode};return transferToInput;}`)(ctx);
     ctx.runtime = ctx;
-    return { ctx, run: () => run({ stopPropagation() {} }), ticks, unmount, pending, messages };
+    return { ctx, run: () => run({ stopPropagation() {} }), ticks, unmount, pending, messages, setInputCalls, setOutputCalls, getReformatCalls: () => reformatCalls };
 }
 
 test('actual transfer handler permits its own preview clear and guards every delayed restore', async () => {
@@ -343,4 +368,87 @@ test('large transfer releases preview editor before writing input editor and res
     failFixture.run();
     assert.equal(failFixture.ctx.outputEditor.value, huge);
     assert.ok(failFixture.messages.includes('OOM simulated'));
+
+    const yamlRollback = handlerFixture();
+    yamlRollback.ctx.outputType.value = 'yaml';
+    yamlRollback.ctx.outputEditor.model.language = 'yaml';
+    yamlRollback.ctx.outputEditor.value = huge;
+    yamlRollback.ctx.setInputEditorValue = () => false;
+    yamlRollback.run();
+    assert.equal(yamlRollback.ctx.outputEditor.value, huge);
+    assert.equal(yamlRollback.ctx.outputType.value, 'yaml');
+    assert.equal(yamlRollback.ctx.outputEditor.model.language, 'yaml');
+
+    const reentrantLarge = handlerFixture();
+    reentrantLarge.ctx.outputType.value = 'yaml';
+    reentrantLarge.ctx.outputEditor.model.language = 'yaml';
+    reentrantLarge.ctx.outputEditor.value = huge;
+    reentrantLarge.ctx.afterWrite = () => { reentrantLarge.ctx.inputEditor.model.version++; };
+    reentrantLarge.run();
+    assert.equal(reentrantLarge.ctx.outputEditor.value, huge);
+    assert.equal(reentrantLarge.ctx.outputType.value, 'yaml');
+    assert.equal(reentrantLarge.ctx.outputEditor.model.language, 'yaml');
+    assert.equal(reentrantLarge.messages.includes('success'), false);
+});
+
+test('transferToInput preserves non-JSON languages, resets outputType, uses indent cache, wraps scroll guard, and respects guards', async () => {
+    for (const [type, expectedLang] of [
+        ['yaml', 'yaml'], ['toml', 'toml'], ['xml', 'xml'], ['typescript', 'typescript'],
+        ['go', 'plaintext'], ['java', 'plaintext'], ['python', 'plaintext'], ['cpp', 'plaintext'],
+    ]) {
+        const f = handlerFixture();
+        f.ctx.outputType.value = type;
+        f.ctx.outputEditor.model.language = type;
+        f.ctx.outputEditor.value = 'sample content';
+        f.run();
+        assert.equal(f.ctx.inputContentLanguage.value, expectedLang, type);
+        assert.equal(f.ctx.outputType.value, 'json', type);
+        assert.equal(f.ctx.outputEditor.value, '', type);
+        assert.equal(f.setInputCalls[0].options?.preserveFolding, true, type);
+        f.ticks.shift()();
+        f.pending.resolve();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(f.ctx.viewRestoreGuardCalls, 1, type);
+    }
+
+    const cachedSame = handlerFixture();
+    cachedSame.ctx.indentSize.value = 2;
+    cachedSame.ctx.getCachedModelIndentSize = () => 2;
+    cachedSame.run();
+    assert.equal(cachedSame.getReformatCalls(), 0);
+    assert.equal(cachedSame.ctx.inputEditor.value, text);
+
+    const hugeDiffIndent = '[' + '0,'.repeat(4_200_000) + '1]';
+    const order = [];
+    const deferredLarge = handlerFixture();
+    deferredLarge.ctx.indentSize.value = 4;
+    deferredLarge.ctx.outputEditor.value = hugeDiffIndent;
+    deferredLarge.ctx.getCachedModelIndentSize = () => 2;
+    const origSetOutput = deferredLarge.ctx.setOutputEditorValue.bind(deferredLarge.ctx);
+    const origReformat = deferredLarge.ctx.reformatJsonIndentation.bind(deferredLarge.ctx);
+    deferredLarge.ctx.setOutputEditorValue = (...args) => { order.push(['output', args[0].length]); return origSetOutput(...args); };
+    deferredLarge.ctx.reformatJsonIndentation = (...args) => { order.push(['reformat', deferredLarge.ctx.outputEditor.value.length]); return origReformat(...args); };
+    deferredLarge.run();
+    assert.deepEqual(order, [['output', 0], ['reformat', 0]]);
+
+    const emptyFast = handlerFixture();
+    emptyFast.ctx.outputEditor.model.getValueLength = () => 0;
+    emptyFast.ctx.outputEditor.getValue = () => assert.fail('must skip getValue when length is zero');
+    emptyFast.run();
+    assert.deepEqual(emptyFast.messages, ['empty']);
+
+    const whitespaceOnly = handlerFixture();
+    whitespaceOnly.ctx.outputEditor.value = '   \n\t\r  ';
+    whitespaceOnly.run();
+    assert.deepEqual(whitespaceOnly.messages, ['empty']);
+    assert.equal(whitespaceOnly.getReformatCalls(), 0);
+
+    for (const guardKey of ['isDemoMode', 'isRepairBusy']) {
+        const guarded = handlerFixture();
+        if (guardKey === 'isDemoMode') guarded.ctx.isDemoMode.value = true;
+        else guarded.ctx.isRepairBusy = () => true;
+        guarded.run();
+        assert.equal(guarded.ctx.outputEditor.value, text);
+        assert.equal(guarded.setInputCalls.length, 0);
+    }
 });

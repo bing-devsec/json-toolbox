@@ -45,7 +45,7 @@ npm run verify-package
 ```
 
 - `build` 依次执行类型检查、生产构建与本地离线依赖/权限检查；构建后需在扩展管理页点击「重新加载」生效。
-- `package` 生成 `release/json-tool-extension-1.2.12.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
+- `package` 生成 `release/json-tool-extension-1.2.13.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
 - 专项校验：运行 `npm run score:go` 查看 JSON 转 Go 推断质量评分，运行 `npm run test:settings-scrollbar` 核对设置面板滚动条宽度回归；历史验证明细见 [docs/VALIDATION.md](./docs/VALIDATION.md)。
 
 ## 目录结构
@@ -75,11 +75,21 @@ tests/                           核心功能、修复、折叠、性能与双�
 
 ## 版本更新记录
 
+### 2026-12-12：折叠、同步滚动、去除转义、存档、设置与内容转移全面优化（1.2.13）
+
+- **JSON 折叠与异步流水线优化**：精简折叠级别计算、摘要 DOM 观察、大文件文本零拷贝及死代码；折叠准备阶段避免重复平铺整份文本并统一通过后台 Worker 格式化、释放临时字符串引用。
+- **双栏同步滚动升级**：支持在两侧行数相等时按可视区首行锚点对齐，右侧折叠隐藏子行时稳定停留在折叠头行；在视图状态恢复期间隔离双向滚动事件，避免相互抢占。
+- **去除转义架构升级**：将去除转义迁入后台 Worker 异步执行并隔离 `arrayNewLine` / `encodingMode` 影响，保持合法清洁 JSON 直接呈现与统一成功提示；全选替换、上传与加载存档统一清空过期预览，同时支持单点错误定位标记。
+- **本地存档与存储架构重构**：将 IndexedDB 拆分为元数据桶（`archivesByTab`）与独立正文仓库（`archiveContents`），按标签页串行调度写队列并支持旧版 v1/v2 数据迁移、邻接恢复回滚及 50 MB 单个存档上限。
+- **大文件阈值与设置一致性修复**：将自动换行、缩略图、粘性滚动等编辑器 UI 降级阈值统一提升至 `> 300 万行` 或 `> 60 MB`；移除 `preferredStickyScroll` / `preferredEnableDiagnostics` 持久化竞态，修复 Diff 模式初始诊断与 `minimap` 状态、主题切换语言误判，并同步空编辑器默认缩进。
+- **内容转移全面加固**：保留 `YAML / TOML / XML / TypeScript` 语言识别（其他源码映射为 `plaintext`）并在清空预览时复位 `outputType`；大文件写入采用缩进缓存跳过全量扫描、先释放预览再重排缩进并补全竞态回滚保护；屏蔽转移恢复期间的同步滚动联动与并发操作误触。
+
 ### 2026-12-11：多语言转换、解码与修复精度升级、Diff 稳定性与架构重构（1.2.12）
 
 - **新增 Java / Python / C++ 代码转换**：支持 JSON 一键转换为 Java 实体类、Python Dataclass 与 C++17 结构体，自动处理嵌套类型、循环引用与高精度数值，并按需懒加载对应 Monaco 语法高亮与导出扩展名（`.java` / `.py` / `.hpp`）。
 - **跨语言关键字与标准化解码规范**：普通格式化与修复模式全面兼容 Python / Go / C / C++ / Rust / Ruby 常见值字面量（`None`、`nil`、`NULL`、`nullptr`、`True`、`False`、`TRUE`、`FALSE`、`±inf`、`±Inf`、`±nan`）；落地[解码与转义规范](./docs/DECODE_AND_ESCAPE_SPEC.md)，统一单层 `\uXXXX` / `\xHH` 解码、UTF-8 多字节聚合、非法与不完整十六进制字节 `\u00XX` 规范化、非法转义字面化（保留代理对完整与控制字符安全转义）、块注释分词隔离与 `00.5` 等非法前导零校验，并支持关闭解码模式下按可见文本准确排序。
 - **上下文 JSON 修复精准度与边界安全升级**：抽离共享词法库 [repairLexicon.ts](./src/components/utils/repair/repairLexicon.ts)；支持未加引号扩展键（`undefined:`、`-inf:`、`content-type:`、`0:`、`@type:` 等）、`;` / `=` 分隔符与重复 `::` 清理、上下文反引号模板字符串（区分 Markdown 代码围栏）、半角混合智能引号与多行转义根 JSON；规范真实 `\r` / `\u2028` / `\u2029` 作为单行注释结束边界，忽略注释同行残留文本并防止 HTML 属性 / 内联 CSS、`http://` 或说明文字触发误拆分与误截断；归一化非标准空白（NBSP / 全角空格 / BOM），精准移除多余内层闭合括号与对象冗余逗号（严格保留数组空洞与缺值拒修边界）、修复根后空白预读越界 `RangeError` 并补全大文本修复配额策略。
+- **单遍迭代解析引擎与零 AST 流式格式化升级**：用自研单遍迭代解析器 [parseCompatJson.ts](./src/components/utils/jsonEngine/parseCompatJson.ts) 与零 AST 流式格式化器 [streamFormatCompatJson.ts](./src/components/utils/jsonEngine/streamFormatCompatJson.ts) 完全替代生产环境 `json5` 运行时依赖（统一 `\0` / `\v` 字面化、双引号 `\'` 对称还原、跨行继续符 `\xHH` 解码及 4,000+ 层深嵌套不爆栈），优化流式字符串热路径零重扫与复用缓冲，新增轻量密封数字字面量包装、Worker 后台化压缩与转义（压缩与格式化统一保留高精度数字字面量）、中英双语结构化语法报错、精确行列号光标自动定位与 8 MB / 30 万行以上大文件单点错误红线标记（编辑或处理成功后自动清除），以及排序/压缩永不解码的明确职责边界。
 - **百万行级 Diff 性能、视口定位与崩溃修复**：普通 Diff 对比切入后台 Worker（大文本走 UTF-8 Transferable 零拷贝）与视口懒渲染，修复单侧空白或滚动超 62,500 行后右侧行号栏变白的问题；优化高差异块跳转至左右同步箭头视觉中点及双侧视口同步按钮收集；引入模型版本校验与行号越界保护，彻底消除编辑过程中触发 `Illegal value for lineNumber` 异常。
 - **容量上限、无障碍与代码工程化**：将单个本地存档及 Diff 单侧草稿保存上限从 30 MB 提升至 50 MB；为隐藏上传 `<input>` 补充 `id`/`name` 属性以消除浏览器表单规范警告；大文件双击字符串改为按行有界扫描并同步首帧扩选，重构批量前后缀弹窗为独立卡片与三态单选胶囊、统一五套主题禁用态输入框、优化编辑器加载失败轻提示与生命周期清理，完成工作台领域上下文拆解，并落地 `npm run check:imports`（单行分组导入）与 `npm run check:signatures`（业务源码单行函数签名及接口抽离）AST 自动校验。
 

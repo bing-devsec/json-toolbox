@@ -98,8 +98,8 @@ const fixture = ({ chars = 7620443, lines = 172057, value = '{"a":{"b":[1]}}' } 
     });
     current = makeModel();
     class TestLevelWorker {
-        constructor() { if (workerControl.throwCreate) throw new Error('worker unavailable'); this.messages = []; this.terminated = false; workers.push(this); }
-        postMessage(message) { if (workerControl.throwPost) throw new Error('clone failed'); this.messages.push(structuredClone(message)); }
+        constructor() { if (workerControl.throwCreate) throw new Error('worker unavailable'); this.messages = []; this.transfers = []; this.terminated = false; workers.push(this); }
+        postMessage(message, transfer) { if (workerControl.throwPost) throw new Error('clone failed'); this.messages.push(structuredClone(message)); this.transfers.push(transfer); }
         terminate() { this.terminated = true; }
         reply(level = 3, id = this.messages.at(-1).id, error) { this.onmessage?.({ data: { id, level, error } }); }
     }
@@ -170,11 +170,16 @@ test('adding leading comments keeps JSON language and folding analysis, includin
 
 test('new edits terminate stale worker and ignore its success, errors and late failure notifications', () => {
     const f = fixture(); f.change(); f.advance(800); const old = f.workers[0];
+    const oldOnMessage = old.onmessage, oldOnError = old.onerror;
     f.change(); assert.equal(old.terminated, true);
-    old.reply(100); old.reply(undefined, old.messages[0].id, 'bad JSON'); old.onerror?.();
+    assert.equal(old.onmessage, null); assert.equal(old.onerror, null); assert.equal(old.onmessageerror, null);
+    oldOnMessage({ data: { id: old.messages[0].id, level: 100 } });
+    oldOnMessage({ data: { id: old.messages[0].id, error: 'bad JSON' } });
+    oldOnError();
     assert.equal(f.maxLevel.value, 2); assert.equal(f.calls.warnings, 0);
     f.advance(800); const next = f.workers[1]; next.reply(12);
     assert.equal(f.maxLevel.value, 12);
+    assert.equal(next.onmessage, null); assert.equal(next.onerror, null); assert.equal(next.onmessageerror, null);
 });
 
 test('model identity and version reject stale timers or worker responses even without another schedule call', () => {
@@ -207,6 +212,7 @@ test('parse errors reset levels without clearing content; worker failures can re
         const worker = f.workers[0];
         if (failure === 'reply') worker.reply(undefined, worker.messages[0].id, 'parse error');
         if (failure === 'onerror' || failure === 'onmessageerror') worker[failure]?.();
+        if (worker) { assert.equal(worker.onmessage, null); assert.equal(worker.onerror, null); assert.equal(worker.onmessageerror, null); }
         assert.equal(f.maxLevel.value, 0, failure); assert.equal(f.calls.inline, 0);
         assert.equal(f.calls.inputClears, 0); assert.equal(f.calls.outputClears, 0);
         f.workerControl.throwCreate = false; f.workerControl.throwPost = false;
@@ -232,8 +238,10 @@ test('clear, non-JSON input, cancellation and disposal stop pending work', () =>
     const yaml = fixture({ value: 'items:\n  - value' }); yaml.change(); yaml.advance(800);
     assert.equal(yaml.language.value, 'yaml'); assert.equal(yaml.workers.length, 0); assert.equal(yaml.calls.reads, 0);
     const disposed = fixture(); disposed.change(); disposed.advance(800); const old = disposed.workers[0];
-    disposed.analysis.destroyLevelAnalysisWorker(); old.reply(100); disposed.change(); disposed.advance(800);
+    const oldOnMessage = old.onmessage;
+    disposed.analysis.destroyLevelAnalysisWorker(); oldOnMessage({ data: { id: old.messages[0].id, level: 100 } }); disposed.change(); disposed.advance(800);
     assert.equal(disposed.workers.length, 1); assert.equal(disposed.calls.warnings, 0); assert.equal(old.terminated, true);
+    assert.equal(old.onmessage, null); assert.equal(old.onerror, null); assert.equal(old.onmessageerror, null);
 });
 
 test('selectedLevel clamps when new JSON is shallower, resets at 0, and initializes when unset', () => {
@@ -273,6 +281,9 @@ test('level analysis worker terminates immediately after delivering a matching r
     firstWorker.reply(7);
     assert.equal(f.maxLevel.value, 7);
     assert.equal(firstWorker.terminated, true);
+    assert.equal(firstWorker.onmessage, null);
+    assert.equal(firstWorker.onerror, null);
+    assert.equal(firstWorker.onmessageerror, null);
 
     f.change();
     f.advance(800);
@@ -282,6 +293,9 @@ test('level analysis worker terminates immediately after delivering a matching r
     secondWorker.reply(9);
     assert.equal(f.maxLevel.value, 9);
     assert.equal(secondWorker.terminated, true);
+    assert.equal(secondWorker.onmessage, null);
+    assert.equal(secondWorker.onerror, null);
+    assert.equal(secondWorker.onmessageerror, null);
 });
 
 const workerBundle = await bundle(`import './src/components/workers/jsonLevelAnalysis.worker';`);
@@ -311,4 +325,44 @@ test('5000-level deep nesting is measured iteratively without stack overflow and
     f.advance(100);
     assert.equal(f.calls.inputClears, 1);
     assert.equal(f.calls.outputClears, 1);
+});
+
+test('analyzeJsonLevelBytes matches string scanner in both structural and compatible modes and accepts transferred worker buffers', () => {
+    const encoder = new TextEncoder();
+    const validSamples = [
+        '{"中文":"😀","escaped":"a\\\\\\"b}","list":[1,2,3]}',
+        '# {} comment\n{"a":[{text:"}["}], /* { [ */ "b": true}',
+        "['a\\'', {\"deep\":[[1]]}]",
+    ];
+    for (const sample of validSamples) {
+        for (const mode of ['structural', 'compatible']) {
+            assert.equal(api.analyzeJsonLevelBytes(encoder.encode(sample).buffer, mode, opts), api.analyzeJsonLevelInput(sample, mode, opts), `${mode}: ${sample}`);
+        }
+    }
+    for (const invalid of ['}', '{', '{"a":"unterminated}', '/* never ends']) {
+        assert.throws(() => api.analyzeJsonLevelBytes(encoder.encode(invalid).buffer, 'structural'));
+    }
+
+    const huge = '{"k":' + '"中文😀"'.repeat(1) + ',' + '"pad":"' + 'a'.repeat(api.LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS) + '"}';
+    const f = fixture({ chars: huge.length, lines: 1, value: huge });
+    f.change();
+    f.advance(800);
+    const w = f.workers[0];
+    assert.equal(w.messages[0].input, undefined);
+    assert.ok(w.messages[0].inputBuffer instanceof ArrayBuffer);
+    assert.equal(w.transfers[0].length, 1);
+    assert.equal(w.messages[0].mode, 'compatible');
+
+    const responses = [];
+    const self = { postMessage: (value) => responses.push(value) };
+    runInNewContext(workerBundle.outputFiles[0].text, { self, TextDecoder, TextEncoder, ArrayBuffer, Uint8Array });
+    const structuralPayload = { id: 9, inputBuffer: encoder.encode('{"a":[{"b":1}]}').buffer, mode: 'structural' };
+    self.onmessage({ data: structuralPayload });
+    assert.equal(structuralPayload.inputBuffer, undefined);
+    assert.deepEqual(structuredClone(responses.at(-1)), { id: 9, level: 3 });
+
+    const compatPayload = { id: 10, inputBuffer: encoder.encode('{"a":[{"b":1}]}').buffer, mode: 'compatible', options: opts };
+    self.onmessage({ data: compatPayload });
+    assert.equal(compatPayload.inputBuffer, undefined);
+    assert.deepEqual(structuredClone(responses.at(-1)), { id: 10, level: 3 });
 });

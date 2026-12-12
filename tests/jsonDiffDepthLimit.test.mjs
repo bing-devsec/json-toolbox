@@ -214,6 +214,9 @@ test('Diff depth guard handles large inputs via worker, terminates it after repl
     assert.equal(f.workers[0].terminated, false);
     f.workers[0].reply(100);
     assert.equal(f.workers[0].terminated, true);
+    assert.equal(f.workers[0].onmessage, null);
+    assert.equal(f.workers[0].onerror, null);
+    assert.equal(f.workers[0].onmessageerror, null);
     assert.equal(f.getWarnings(), 1);
     f.advance(100);
     assert.equal(f.sides.left.model.text, '');
@@ -239,8 +242,12 @@ test('Diff depth guard ignores stale edits and disposal cancels timers and worke
     f.setSideText('right', large);
     f.advance(800);
     assert.equal(f.workers.length, 1);
+    const activeWorker = f.workers[0];
     f.guard.dispose();
-    assert.equal(f.workers[0].terminated, true);
+    assert.equal(activeWorker.terminated, true);
+    assert.equal(activeWorker.onmessage, null);
+    assert.equal(activeWorker.onerror, null);
+    assert.equal(activeWorker.onmessageerror, null);
     assert.equal(f.timers.size, 0);
 });
 

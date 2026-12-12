@@ -12,6 +12,7 @@ import { scheduleIdleTask } from '../utils/idleTask';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { captureTransferFolding, restoreTransferFolding, restoreTransferFoldingWhenReady } from '../utils/monaco/editorTransferFolding';
 import { reformatJsonIndentation } from '../utils/monaco/indentUtils';
+import { getCachedModelIndentSize } from '../utils/monaco/modelIndentSize';
 import { IDB_STORE_TAB_HEARTBEATS, idbDelete, resumeJsonToolDb, suspendJsonToolDb } from '../utils/storage/idb';
 import { releaseRetainedTabData, retainTabData } from '../utils/storage/tabRetention';
 
@@ -37,12 +38,13 @@ export interface UseWorkbenchLayoutAndTabsDeps {
         isComparisonMode: () => boolean;
         getIsDemoMode: () => boolean;
         isWalkthroughActive: () => boolean;
+        isRepairBusy?: () => boolean;
         onExitComparisonMode: () => Promise<void>;
         onHandleResize: () => void;
         onUpdateEditorLayout: () => void;
         onSetInputEditorValue: EditorsApi['setInputEditorValue'];
         onSetOutputEditorValue: EditorsApi['setOutputEditorValue'];
-        onSyncEditorDisplayOptions: EditorsApi['syncEditorDisplayOptions'];
+        onRunWithoutSyncScroll?: <T>(callback: () => T) => T;
         onRefreshEditorStatus: EditorsApi['refreshEditorStatus'];
         inputEditorStatus: Ref<string>;
         onClearOutputFoldingInfo: () => void;
@@ -70,12 +72,13 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         isComparisonMode,
         getIsDemoMode,
         isWalkthroughActive,
+        isRepairBusy: onIsRepairBusy,
         onExitComparisonMode,
         onHandleResize,
         onUpdateEditorLayout,
         onSetInputEditorValue,
         onSetOutputEditorValue,
-        onSyncEditorDisplayOptions,
+        onRunWithoutSyncScroll,
         onRefreshEditorStatus,
         inputEditorStatus,
         onClearOutputFoldingInfo,
@@ -111,14 +114,15 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     const loadArchives = (onlyWhenMissing?: boolean) => getArchives().loadArchives(onlyWhenMissing);
     const saveArchives = (onlyWhenLoaded?: boolean) => getArchives().saveArchives(onlyWhenLoaded);
     const exitComparisonMode = () => onExitComparisonMode();
+    const isRepairBusy = () => onIsRepairBusy?.() ?? false;
     const handleResize = () => onHandleResize();
     const updateEditorLayout = () => onUpdateEditorLayout();
-    const setInputEditorValue: EditorsApi['setInputEditorValue'] = (value, language, beforeWrite) =>
-        onSetInputEditorValue(value, language, beforeWrite);
+    const setInputEditorValue: EditorsApi['setInputEditorValue'] = (value, language, beforeWrite, options) =>
+        onSetInputEditorValue(value, language, beforeWrite, options);
     const setOutputEditorValue: EditorsApi['setOutputEditorValue'] = (value, language, forcePlainText) =>
         onSetOutputEditorValue(value, language, forcePlainText);
-    const syncEditorDisplayOptions: EditorsApi['syncEditorDisplayOptions'] = (editor, language, fallbackIndent, content) =>
-        onSyncEditorDisplayOptions(editor, language, fallbackIndent, content);
+    const runWithoutSyncScroll = <T>(callback: () => T): T =>
+        (onRunWithoutSyncScroll ? onRunWithoutSyncScroll(callback) : callback());
     const refreshEditorStatus: EditorsApi['refreshEditorStatus'] = (editor, statusRef) =>
         onRefreshEditorStatus(editor, statusRef);
     const clearOutputFoldingInfo = () => onClearOutputFoldingInfo();
@@ -733,9 +737,23 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     // 添加将预览区域内容转移到编辑区域的方法
     const transferRequestGuard = createLatestOperationGuard();
     onBeforeUnmount(() => { transferRequestGuard.cancel(); });
+    const hasNonWhitespace = (text: string): boolean => {
+        for (let i = 0; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            if (code !== 32 && (code < 9 || code > 13) && (code <= 127 || /\S/.test(text[i]!))) return true;
+        }
+        return false;
+    };
+    const resolveTransferInputLanguage = (type: typeof outputType.value, content: string): EditorContentLanguage => {
+        if (type === 'json') return 'json';
+        if (type === 'yaml' || type === 'toml' || type === 'xml' || type === 'typescript') return type;
+        if (type === 'text') return detectInputLanguage(content);
+        return 'plaintext';
+    };
     const transferToInput = (e: MouseEvent) => {
         // 阻止事件冒泡，防止触发分割线的拖动
         e.stopPropagation();
+        if (isDemoMode?.value || isRepairBusy?.()) return;
         const isTransferSequenceCurrent = transferRequestGuard.begin(
             () => !isTabPageClosing.value && !runtime.normalEditorsDisposed && !diffMode.isDiffMode.value && !comparisonMode.value,
         );
@@ -744,56 +762,72 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         try {
             const sourceEditor = runtime.outputEditor, targetEditor = runtime.inputEditor;
             if (!sourceEditor || !targetEditor) return;
+            const sourceModel = sourceEditor.getModel();
+            if (!sourceModel || sourceModel.isDisposed?.() || sourceModel.getValueLength?.() === 0) {
+                showMessageWarning(settingsTxt.value.msgTransferOutputEmpty);
+                return;
+            }
             let outputContent = sourceEditor.getValue();
-            if (!outputContent.trim()) {
+            if (!hasNonWhitespace(outputContent)) {
                 showMessageWarning(settingsTxt.value.msgTransferOutputEmpty);
                 return;
             }
 
+            const previousOutputType = outputType.value;
             const releaseOutputBeforeWrite = outputContent.length > LARGE_TRANSFER_CHAR_THRESHOLD;
             const sourceIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
             const previousInputModel = targetEditor.getModel();
             const previousInputVersion = previousInputModel?.getVersionId();
-            const sourceLanguage = sourceEditor.getModel()?.getLanguageId();
+            const sourceLanguage = sourceModel.getLanguageId();
+            const restoreLanguage = previousOutputType === 'text' ? 'plaintext' : previousOutputType;
             const targetIndentSize = indentSize.value; // 使用用户设置的缩进大小
-            const shouldReformatOnTransfer = outputType.value === 'json';
+            const shouldReformatOnTransfer = previousOutputType === 'json';
+            const cachedSourceIndent = shouldReformatOnTransfer && typeof getCachedModelIndentSize === 'function'
+                ? getCachedModelIndentSize(sourceModel)
+                : null;
+            const needsReformat = shouldReformatOnTransfer && cachedSourceIndent !== targetIndentSize;
+            const deferLargeReformat = releaseOutputBeforeWrite && needsReformat && cachedSourceIndent !== null;
             let formattedContent = outputContent;
-            let targetInputLanguage: EditorContentLanguage = 'json';
+            const targetInputLanguage: EditorContentLanguage = resolveTransferInputLanguage(previousOutputType, outputContent);
 
-            if (shouldReformatOnTransfer) {
+            if (needsReformat && !deferLargeReformat) {
                 try {
-                    // 直接重新格式化缩进，保持原始字符串表示不变
+                    // 仅重排缩进空白，不解析或改写字符串内转义序列
                     formattedContent = reformatJsonIndentation(outputContent, targetIndentSize);
-                } catch (parseError) {
-                    // 如果解析失败，使用原始内容
+                } catch {
                     formattedContent = outputContent;
                 }
-            } else if (outputType.value === 'text') {
-                targetInputLanguage = detectInputLanguage(outputContent);
             }
 
+            let unchangedText = !deferLargeReformat && formattedContent === outputContent;
+            if (!deferLargeReformat && !unchangedText) outputContent = '';
             const viewState = sourceEditor.saveViewState();
-            const unchangedText = formattedContent === outputContent;
             const foldingSnapshot = captureTransferFolding(sourceEditor, viewState, unchangedText);
             if (!sourceIsCurrent() || sourceEditor.getModel()?.getLanguageId() !== sourceLanguage
                 || runtime.inputEditor !== targetEditor || targetEditor.getModel() !== previousInputModel
                 || previousInputModel?.getVersionId() !== previousInputVersion || isTabPageClosing.value) return;
 
-            if (releaseOutputBeforeWrite) {
-                outputContent = '';
-                clearOutputFoldingInfo();
-                setOutputEditorValue('', 'json', true);
-            }
-
-            const restoreLargeOutput = () => {
+            const restoreLargeOutput = (contentToRestore: string) => {
                 if (releaseOutputBeforeWrite && runtime.outputEditor === sourceEditor && !isTabPageClosing.value) {
-                    setOutputEditorValue(
-                        formattedContent,
-                        outputType.value === 'json' ? 'json' : 'text',
-                        outputType.value === 'json',
-                    );
+                    outputType.value = previousOutputType;
+                    setOutputEditorValue(contentToRestore, restoreLanguage, previousOutputType === 'json');
                 }
             };
+
+            if (releaseOutputBeforeWrite) {
+                clearOutputFoldingInfo();
+                outputType.value = 'json';
+                setOutputEditorValue('', 'json', true);
+                if (deferLargeReformat) {
+                    try {
+                        formattedContent = reformatJsonIndentation(outputContent, targetIndentSize);
+                    } catch {
+                        formattedContent = outputContent;
+                    }
+                    unchangedText = formattedContent === outputContent;
+                }
+                outputContent = '';
+            }
 
             let transferredModel: monaco.editor.ITextModel | null = null;
             let transferredVersion = -1;
@@ -802,13 +836,15 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
                 inputWritten = setInputEditorValue(formattedContent, targetInputLanguage, (model, version) => {
                     transferredModel = model;
                     transferredVersion = version;
-                });
+                }, { preserveFolding: true });
             } catch (writeError) {
-                restoreLargeOutput();
+                restoreLargeOutput(formattedContent);
+                formattedContent = '';
                 throw writeError;
             }
             if (!inputWritten) {
-                restoreLargeOutput();
+                restoreLargeOutput(formattedContent);
+                formattedContent = '';
                 return;
             }
             // Native setValue increments once; the prepared-small-model branch starts at version 1.
@@ -816,26 +852,34 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             const isCurrent = () => isTransferSequenceCurrent() && runtime.inputEditor === targetEditor
                 && targetEditor.getModel() === transferredModel && Boolean(transferredModel && !transferredModel.isDisposed()
                     && transferredModel.getVersionId() === transferredVersion) && inputContentLanguage.value === targetInputLanguage;
-            if (!isCurrent()) return;
-            syncEditorDisplayOptions(targetEditor, targetInputLanguage, targetIndentSize, formattedContent);
-            formattedContent = '';
-            if (!isCurrent()) return;
-            const restored = viewState && restoreTransferFolding(targetEditor, foldingSnapshot, viewState, unchangedText, isCurrent);
+            if (!isCurrent()) {
+                restoreLargeOutput(formattedContent);
+                formattedContent = '';
+                return;
+            }
+            const restoreView = runWithoutSyncScroll ?? (<T>(callback: () => T): T => callback());
+            const restored = viewState && restoreTransferFolding(targetEditor, foldingSnapshot, viewState, unchangedText, isCurrent, restoreView);
             if (viewState && !restored) {
                 nextTick(() => {
                     if (!isCurrent()) return;
-                    void restoreTransferFoldingWhenReady(targetEditor, foldingSnapshot, viewState, unchangedText, isCurrent).then(() => {
+                    void restoreTransferFoldingWhenReady(targetEditor, foldingSnapshot, viewState, unchangedText, isCurrent, restoreView).then(() => {
                         if (isCurrent()) refreshEditorStatus(targetEditor, inputEditorStatus);
                     }, (error: unknown) => {
                         if (isCurrent()) showMessageError(settingsTxt.value.msgTransferFail(error instanceof Error ? error.message : String(error)));
                     });
                 });
             }
-            if (!isCurrent() || (!releaseOutputBeforeWrite && !sourceIsCurrent())) return;
+            if (!isCurrent() || (!releaseOutputBeforeWrite && !sourceIsCurrent())) {
+                if (!isCurrent()) restoreLargeOutput(formattedContent);
+                formattedContent = '';
+                return;
+            }
+            formattedContent = '';
 
             // 清空预览区域
             if (!releaseOutputBeforeWrite && runtime.outputEditor === sourceEditor) {
                 clearOutputFoldingInfo();
+                outputType.value = 'json';
                 setOutputEditorValue('', 'json', true);
             }
 

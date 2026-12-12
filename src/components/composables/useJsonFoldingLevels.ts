@@ -5,7 +5,7 @@ import { sleep } from '../utils/common';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { rememberCurrentTransferFolding } from '../utils/monaco/editorTransferFolding';
 
-export interface JsonFoldingLevelFoldResult {
+interface JsonFoldingLevelFoldResult {
     firstTargetLevelLine: number | null;
     firstCollapsedLine: number | null;
     targetRegionCount: number;
@@ -17,6 +17,7 @@ interface UseJsonFoldingLevelsOptions {
     getOutputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
 }
 
+/** 根据最大层级选择默认折叠层级：0 层不折叠，1 层折叠 1，2 层及以上折叠 2。 */
 export const getDefaultFoldLevel = (level: number) => {
     if (level >= 2) return 2;
     if (level > 0) return 1;
@@ -54,7 +55,7 @@ interface FoldingContributionLike extends monaco.editor.IEditorContribution {
 }
 
 /** 读取 Monaco 私有 folding contribution 的当前模型；未就绪时返回 null。 */
-export const getFoldingModelAsync = async (editor: monaco.editor.IStandaloneCodeEditor): Promise<FoldingModelLike | null> => {
+const getFoldingModelAsync = async (editor: monaco.editor.IStandaloneCodeEditor): Promise<FoldingModelLike | null> => {
     const controller = editor.getContribution?.('editor.contrib.folding') as FoldingContributionLike | null | undefined;
     return controller?.getFoldingModel?.() ?? null;
 };
@@ -79,15 +80,10 @@ const forEachFoldingRegionLevel = (regions: FoldingRegionsLike, callback: (index
     }
 };
 
-const getMaxFoldingRegionLevel = (regions: any) => {
-    let maxComputedLevel = 0;
-    forEachFoldingRegionLevel(regions, (_index, level) => {
-        maxComputedLevel = Math.max(maxComputedLevel, level);
-    });
-
-    return maxComputedLevel;
-};
-
+/**
+ * 提供按折叠区域层级展开/折叠的能力。
+ * 层级来自 Monaco folding regions，本 composable 不生成括号范围本身。
+ */
 export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
     const isFoldLevelDisabled = (level: number): boolean => {
         return options.maxFoldableLevel.value !== null && options.maxFoldableLevel.value > 0 && level > options.maxFoldableLevel.value;
@@ -101,8 +97,9 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         if (!editor) return null;
         const model = editor.getModel();
         if (!model || model.getLanguageId() !== 'json') return null;
-        const modelWithLength = model as monaco.editor.ITextModel & { getValueLength?: () => number };
+        const modelWithLength = model as monaco.editor.ITextModel & { getValueLength?: () => number; getLineCount?: () => number };
         if (typeof modelWithLength.getValueLength === 'function' && modelWithLength.getValueLength() === 0) return 0;
+        if (typeof modelWithLength.getLineCount === 'function' && modelWithLength.getLineCount() <= 1) return 0;
         const isCurrent = captureEditorSnapshot(() => editor);
 
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -110,7 +107,11 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
             if (!isCurrent() || model.getLanguageId() !== 'json') return null;
             const regions = foldingModel?.regions;
             if (regions && regions.length > 0) {
-                return getMaxFoldingRegionLevel(regions);
+                let maxLevel = 0;
+                forEachFoldingRegionLevel(regions, (_index, level) => {
+                    maxLevel = Math.max(maxLevel, level);
+                });
+                return maxLevel;
             }
             await sleep(150 * (attempt + 1));
             if (!isCurrent() || model.getLanguageId() !== 'json') return null;
@@ -132,6 +133,10 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         options.maxFoldableLevel.value = resolvedLevel;
     };
 
+    /**
+     * 按当前 selectedLevel 批量调整折叠状态：低于目标层级的区域展开，
+     * 高于等于目标层级的区域折叠；返回首个目标行/首个折叠行和区域数量。
+     */
     const foldByIndentation = async (): Promise<JsonFoldingLevelFoldResult> => {
         const outputEditor = options.getOutputEditor();
         if (!outputEditor) return { firstTargetLevelLine: null, firstCollapsedLine: null, targetRegionCount: 0 };
@@ -147,14 +152,12 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
         const regions = foldingModel.regions;
         if (!regions || regions.length === 0) return { firstTargetLevelLine: null, firstCollapsedLine: null, targetRegionCount: 0 };
 
-        const toExpand: FoldingRegionItem[] = [];
-        const toCollapse: FoldingRegionItem[] = [];
+        const toToggle: FoldingRegionItem[] = [];
         let firstCollapsedLine: number | null = null;
         let firstTargetLevelLine: number | null = null;
         let targetRegionCount = 0;
 
         forEachFoldingRegionLevel(regions, (index, level) => {
-            const region = regions.toRegion(index);
             const isCollapsed = regions.isCollapsed(index);
             const startLine = regions.getStartLineNumber(index);
 
@@ -164,19 +167,16 @@ export const useJsonFoldingLevels = (options: UseJsonFoldingLevelsOptions) => {
             }
             if (level >= targetLevel) {
                 if (!isCollapsed) {
-                    toCollapse.push(region);
+                    toToggle.push(regions.toRegion(index));
                     firstCollapsedLine = firstCollapsedLine === null ? startLine : Math.min(firstCollapsedLine, startLine);
                 }
             } else if (isCollapsed) {
-                toExpand.push(region);
+                toToggle.push(regions.toRegion(index));
             }
         });
 
-        if (toExpand.length > 0) {
-            foldingModel.toggleCollapseState(toExpand);
-        }
-        if (toCollapse.length > 0) {
-            foldingModel.toggleCollapseState(toCollapse);
+        if (toToggle.length > 0) {
+            foldingModel.toggleCollapseState(toToggle);
         }
 
         if (isCurrent()) rememberCurrentTransferFolding(outputEditor, foldingModel);

@@ -144,13 +144,11 @@ export interface UseToolSettingsReturn {
     repairOnFormat: Ref<boolean>;
     showMinimap: Ref<boolean>;
     enableDiagnostics: Ref<boolean>;
-    preferredEnableDiagnostics: Ref<boolean>;
     encodingMode: Ref<boolean>;
     sortMethod: Ref<SortMethod>;
     sortOrder: Ref<SortOrder>;
     diffSortArrays: Ref<boolean>;
     stickyScroll: Ref<boolean>;
-    preferredStickyScroll: Ref<boolean>;
     themeMode: Ref<JsonToolThemeMode>;
     interfaceStyle: Ref<InterfaceStyle>;
     buttonVisibility: Ref<ButtonVisibility>;
@@ -177,17 +175,15 @@ export const useToolSettings = (): UseToolSettingsReturn => {
     const preserveNumberLiterals = { value: true } as const;
     const showMinimap = ref(savedSettings.showMinimap ?? false);
     const enableDiagnostics = ref(savedSettings.enableDiagnostics ?? true);
-    const preferredEnableDiagnostics = ref(enableDiagnostics.value);
     const encodingMode = ref(savedSettings.encodingMode ?? false);
     const sortMethod = ref<SortMethod>(savedSettings.sortMethod);
     const sortOrder = ref<SortOrder>(savedSettings.sortOrder);
     const diffSortArrays = ref(savedSettings.diffSortArrays ?? false);
-    const stickyScroll = ref(savedSettings.stickyScroll ?? true);
-    const preferredStickyScroll = ref(stickyScroll.value);
+    const stickyScroll = ref(savedSettings.stickyScroll ?? defaultSettings.stickyScroll);
     const themeMode = ref<JsonToolThemeMode>(savedSettings.themeMode === 'dark' ? 'dark' : 'light');
     const interfaceStyle = ref<InterfaceStyle>(normalizeInterfaceStyle(savedSettings.interfaceStyle));
     const buttonVisibility = ref<ButtonVisibility>(savedSettings.buttonVisibility);
-    const syncScrollEnabled = ref(savedSettings.syncScrollEnabled ?? false);
+    const syncScrollEnabled = ref(savedSettings.syncScrollEnabled ?? defaultSettings.syncScrollEnabled);
 
     const saveSettings = () => {
         if (typeof window === 'undefined' || isInitializing) return;
@@ -198,7 +194,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             fontSize: fontSize.value,
             syncScrollEnabled: syncScrollEnabled.value,
             showMinimap: showMinimap.value,
-            enableDiagnostics: preferredEnableDiagnostics.value,
+            enableDiagnostics: enableDiagnostics.value,
             indentSize: indentSize.value,
             encodingMode: encodingMode.value,
             arrayNewLine: arrayNewLine.value,
@@ -206,7 +202,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             sortMethod: sortMethod.value,
             sortOrder: sortOrder.value,
             diffSortArrays: diffSortArrays.value,
-            stickyScroll: preferredStickyScroll.value,
+            stickyScroll: stickyScroll.value,
             themeMode: themeMode.value,
             interfaceStyle: interfaceStyle.value,
         };
@@ -231,7 +227,6 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             encodingMode.value,
             arrayNewLine.value,
             repairOnFormat.value,
-            preserveNumberLiterals.value,
             sortMethod.value,
             sortOrder.value,
             diffSortArrays.value,
@@ -258,13 +253,11 @@ export const useToolSettings = (): UseToolSettingsReturn => {
         repairOnFormat,
         showMinimap,
         enableDiagnostics,
-        preferredEnableDiagnostics,
         encodingMode,
         sortMethod,
         sortOrder,
         diffSortArrays,
         stickyScroll,
-        preferredStickyScroll,
         themeMode,
         interfaceStyle,
         buttonVisibility,

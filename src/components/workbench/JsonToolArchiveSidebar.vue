@@ -4,6 +4,7 @@
                         :inert="!editorsInitialized || walkthrough.active.value"
                         :class="{
                             collapsed: archiveSidebarWidth <= calculateArchiveMinWidth(),
+                            resizing: isArchiveResizing,
                             'archive-dragging': !!draggingArchiveId,
                         }"
                         :style="{ width: archiveSidebarWidth + 'px' }">
@@ -13,7 +14,7 @@
                                     class="archive-header-action"
                                     type="button"
                                     :aria-label="settingsTxt.dialogRenameArchive"
-                                    :disabled="!activeArchiveId"
+                                    :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleRenameActiveArchive"
                                     @dblclick.stop>
                                     <el-icon>
@@ -26,7 +27,7 @@
                                     class="archive-header-action"
                                     type="button"
                                     :aria-label="settingsTxt.archiveRefreshTip"
-                                    :disabled="!activeArchiveId"
+                                    :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleRefreshActiveArchive"
                                     @dblclick.stop>
                                     <el-icon>
@@ -39,7 +40,7 @@
                                     class="archive-header-action danger"
                                     type="button"
                                     :aria-label="settingsTxt.confirmDeleteArchiveTitle"
-                                    :disabled="!activeArchiveId"
+                                    :disabled="!activeArchiveId || repair.repairing.value"
                                     @click.stop="handleDeleteActiveArchive"
                                     @dblclick.stop>
                                     <el-icon>
@@ -59,8 +60,6 @@
                                     @touchstart.passive="onArchivePressStart(item.id, $event)"
                                     @dragstart="onArchiveDragStart(item, $event)"
                                     @dragenter="onArchiveDragEnter(item.id)"
-                                    @dragover="onArchiveDragOver($event, item.id, idx)"
-                                    @drop="onArchiveDrop(item.id)"
                                     @dragend="onArchiveDragEnd"
                                     :class="{
                                         dragging: draggingArchiveId === item.id,
@@ -88,6 +87,7 @@ import { useWorkbenchContext } from './context';
 
 const {
     settingsTxt,
+    repair,
     editorsInitialized,
     archives,
     activeArchiveId,
@@ -97,6 +97,7 @@ const {
     dropIndicatorIndex,
     archiveListRef,
     archiveSidebarWidth,
+    isArchiveResizing,
     walkthrough,
     calculateArchiveMinWidth,
     getArchiveHeaderGap,
@@ -109,8 +110,6 @@ const {
     onArchivePressStart,
     onArchiveDragStart,
     onArchiveDragEnter,
-    onArchiveDragOver,
-    onArchiveDrop,
     onArchiveDragEnd,
     onArchiveListDragOver,
     onArchiveListDrop,

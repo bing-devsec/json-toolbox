@@ -143,10 +143,13 @@ test('disposing normal editors clears lastFocusedEditor, longLineScannedModels a
     const ctx = {
         module: { exports: {} },
         runtime,
-        inputHasUnsafeLongLine: { value: false },
-        outputHasUnsafeLongLine: { value: false },
-        inputLongLineWrapRequested: { value: false },
-        outputLongLineWrapRequested: { value: false },
+        watch() {},
+        wordWrap: { value: true },
+        isLongLineWrapLocked: { value: true },
+        inputHasUnsafeLongLine: { value: true },
+        outputHasUnsafeLongLine: { value: true },
+        inputLongLineWrapRequested: { value: true },
+        outputLongLineWrapRequested: { value: true },
         inputEditorDisposables: [],
         outputEditorDisposables: [],
         syncScrollDisposables: [],
@@ -163,10 +166,16 @@ test('disposing normal editors clears lastFocusedEditor, longLineScannedModels a
     assert.equal(foldingCleared, 1);
     assert.equal(ctx.cleanupApi.lastFocusedEditor(), null);
     assert.equal(ctx.cleanupApi.longLineScannedModels.output, null);
+    assert.equal(ctx.outputHasUnsafeLongLine.value, false);
+    assert.equal(ctx.outputLongLineWrapRequested.value, false);
+    assert.equal(ctx.isLongLineWrapLocked.value, true);
 
     ctx.cleanupApi.trackEditorFocus(inputEditor);
     inputEditor.focus();
     ctx.cleanupApi.disposeInputEditorWithModel();
     assert.equal(ctx.cleanupApi.lastFocusedEditor(), null);
     assert.equal(ctx.cleanupApi.longLineScannedModels.input, null);
+    assert.equal(ctx.inputHasUnsafeLongLine.value, false);
+    assert.equal(ctx.inputLongLineWrapRequested.value, false);
+    assert.equal(ctx.isLongLineWrapLocked.value, false);
 });

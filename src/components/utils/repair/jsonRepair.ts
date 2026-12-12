@@ -1,8 +1,9 @@
-import { JsonPlusFormatter } from '../jsonEngine/formatter';
-import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
+import { restoreDisplayEscapeText } from '../jsonEngine/formatter';
+import { formatJsonText, parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../jsonEngine/types';
 
 import type { RepairEdit } from './contextualRepair/types';
+import { prepareRepairInput } from './repairEscapeProtector';
 import { hasLeadingLogTimestamp, selectRepairRoots } from './repairRoots';
 import { normalizeRepairValues } from './repairValueTokens';
 
@@ -63,12 +64,15 @@ export class JsonRepairSafetyError extends Error {
 
 export async function formatWithOptionalRepair(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void = () => {}): Promise<RepairFormatResult> {
     onStage('parsing');
-    let parsed;
     try {
-        parsed = parseJsonInput(input, options);
+        const formatted = formatJsonText(input, options);
+        input = '';
+        onStage('formatting');
+        return { formatted };
     } catch (error) {
         // Keep the existing successful JSON/JSON5 path and never retry a resource/formatting failure.
         if (!repairEnabled || !(error instanceof JsonInputParseError)) throw error;
+        let parsed;
         onStage('repairing');
         const { repairJsonWithContext } = await import('./contextualRepair/parser');
         const { repairEscapedRoot } = await import('./contextualRepair/escapedRoot');
@@ -77,11 +81,11 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             // Transport decoding changes source offsets; preserve the full
             // repaired text for Diff without exposing decoded edit offsets.
             onStage('parsing');
-            parsed = parseJsonInput(root.text, options);
+            const formatted = formatJsonText(root.text, options);
             onStage('formatting');
             return {
                 repaired: root.text,
-                formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options),
+                formatted,
                 repairEngine: 'contextual',
             };
         }
@@ -121,11 +125,11 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             });
             if (strict) {
                 onStage('parsing');
-                parsed = parseJsonInput(candidate.text, options);
+                const formatted = formatJsonText(candidate.text, options);
                 onStage('formatting');
                 return {
                     repaired: candidate.text,
-                    formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options),
+                    formatted,
                     repairEngine: 'contextual',
                     repairEdits: source === input ? candidate.edits : undefined,
                 };
@@ -133,13 +137,12 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             // Context recovery resolves structure first. Reuse the existing lexical compatibility
             // conversion for JSON5 comments, quotes and literal escapes; never stringify numeric data.
             const { jsonrepair } = await import('jsonrepair');
-            const protector = new JsonPlusFormatter(Boolean(options.encodingMode), options.indentSize, options.arrayNewLine, true);
-            const protectedInput = protector.prepareRepairInput(normalizeRepairValues(candidate.text));
+            const protectedInput = prepareRepairInput(normalizeRepairValues(candidate.text), Boolean(options.encodingMode));
             let repairedRaw: string;
             let repaired: string;
             try {
                 repairedRaw = jsonrepair(protectedInput.text);
-                repaired = protector.restoreRepairEscapes(repairedRaw, protectedInput.escapeMap);
+                repaired = restoreDisplayEscapeText(repairedRaw, protectedInput.escapeMap);
             } catch (conversionError) {
                 const message = conversionError instanceof Error ? conversionError.message : String(conversionError);
                 // Converted-text offsets do not refer to the original editor source.
@@ -147,18 +150,21 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             }
             // Validate the complete output before any result or partial edit is exposed.
             onStage('parsing');
+            let formatted: string;
             if (options.encodingMode && protectedInput.escapeMap.size > 0) {
                 parsed = parseJsonInput(repairedRaw, options);
                 for (const [placeholder, escape] of protectedInput.escapeMap) {
                     parsed.escapeMap.set(placeholder, escape);
                 }
+                onStage('formatting');
+                formatted = stringifyJsonValue(parsed.data, parsed.escapeMap, options);
             } else {
-                parsed = parseJsonInput(repaired, options);
+                formatted = formatJsonText(repaired, options);
+                onStage('formatting');
             }
-            onStage('formatting');
             return {
                 repaired,
-                formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options),
+                formatted,
                 repairEngine: 'contextual',
                 repairEdits: source === input && repaired === candidate.text ? candidate.edits : undefined,
             };
@@ -180,9 +186,9 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
                 const embedded = findEmbeddedJsonStringRepair(source);
                 if (embedded !== undefined) {
                     onStage('parsing');
-                    parsed = parseJsonInput(embedded, options);
+                    const formatted = formatJsonText(embedded, options);
                     onStage('formatting');
-                    return { repaired: embedded, formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options), repairEngine: 'legacy' };
+                    return { repaired: embedded, formatted, repairEngine: 'legacy' };
                 }
             }
             throw new JsonRepairSafetyError('An unsupported extension has an uncertain structural boundary');
@@ -193,10 +199,4 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         const result = await legacy.formatWithOptionalRepair(input, options, true, onStage);
         return { ...result, repairEngine: 'legacy' };
     }
-    input = '';
-    onStage('formatting');
-    const formatted = stringifyJsonValue(parsed.data, parsed.escapeMap, options);
-    parsed.data = null;
-    parsed.escapeMap.clear();
-    return { formatted };
 }

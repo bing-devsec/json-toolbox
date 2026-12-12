@@ -59,7 +59,7 @@
                             <el-button v-if="buttonVisibility.escape" data-guide-tool="escape" type="primary" :disabled="repair.repairing.value" @click="compressAndEscapeJSON">
                                 {{ settingsTxt.toolEscape }}
                             </el-button>
-                            <el-button v-if="buttonVisibility.unescape" data-guide-tool="unescape" type="primary" :disabled="repair.repairing.value" @click="handleEscapeCommand('unescape')">
+                            <el-button v-if="buttonVisibility.unescape" data-guide-tool="unescape" type="primary" :disabled="repair.repairing.value" @click="unescapeJSON()">
                                 {{ settingsTxt.toolUnescape }}
                             </el-button>
                             <el-button v-if="buttonVisibility.masking" data-guide-tool="masking" type="primary" :disabled="repair.repairing.value" @click="openDataMaskingDialog">
@@ -106,7 +106,7 @@
                                 popper-class="level-select-dropdown"
                                 :disabled="repair.repairing.value || maxLevel === 0">
                                 <el-option v-if="maxLevel === 0" :label="settingsTxt.levelLabel(0)" :value="0" :disabled="true" />
-                                <el-option v-for="n in maxLevel" :key="n" :label="getFoldLevelOptionLabel(n)" :data-guide-fold-level="n" :value="n" :disabled="isFoldLevelDisabled(n)" />
+                                <el-option v-for="n in maxLevel" :key="n" :label="settingsTxt.levelLabel(n)" :data-guide-fold-level="n" :value="n" :disabled="isFoldLevelDisabled(n)" />
                             </el-select>
                             <el-button
                                 type="primary"
@@ -158,12 +158,11 @@ const {
     formatJSON,
     compressJSON,
     compressAndEscapeJSON,
-    handleEscapeCommand,
+    unescapeJSON,
     openDataMaskingDialog,
     handleAdvancedCommand,
     handleSaveArchive,
     handleConvert,
-    getFoldLevelOptionLabel,
     isFoldLevelDisabled,
     isSelectedFoldLevelDisabled,
     handleLevelAction,

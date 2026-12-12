@@ -236,3 +236,25 @@ test('DOM read-only follows repair comparison only and resets when returning to 
         runtime.destroyDiffEditor();
     }
 });
+
+test('Diff editors disable minimap and stickyScroll and align initial long-line wrapping options', () => {
+    for (const [wordWrap, expectedWrap, expectedStop] of [[true, 'off', 10000], [false, 'on', -1]]) {
+        const { runtime, fixture, opts } = setup();
+        opts.showMinimap.value = true;
+        opts.wordWrap.value = wordWrap;
+        runtime.createDiffEditor();
+        try {
+            for (const editor of fixture.editors.slice(-2)) {
+                assert.equal(editor.constructionOptions.minimap?.enabled, false);
+                assert.equal(editor.constructionOptions.stickyScroll?.enabled, false);
+                assert.equal(editor.constructionOptions.wordWrap, expectedWrap);
+                assert.equal(editor.constructionOptions.wordWrapOverride1, expectedWrap);
+                assert.equal(editor.constructionOptions.wordWrapOverride2, expectedWrap);
+                assert.equal(editor.constructionOptions.stopRenderingLineAfter, expectedStop);
+                assert.equal(editor.constructionOptions.wrappingStrategy, 'simple');
+            }
+        } finally {
+            runtime.destroyDiffEditor();
+        }
+    }
+});

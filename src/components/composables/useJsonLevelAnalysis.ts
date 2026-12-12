@@ -2,8 +2,9 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import type { Ref } from 'vue';
 
 import { detectInputLanguage, type EditorContentLanguage } from '../utils/common';
+import { hasLoneSurrogate } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
-import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
@@ -51,6 +52,13 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         return sample.slice(0, maxChars);
     };
 
+    const detachAndTerminateWorker = (target: Worker) => {
+        target.onmessage = null;
+        target.onerror = null;
+        target.onmessageerror = null;
+        target.terminate();
+    };
+
     /** 取消当前防抖任务和正在运行的 Worker；无输入参数，也不返回结果。 */
     const cancelPendingLevelAnalysis = () => {
         requestId++;
@@ -64,7 +72,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
         }
         activeRequest = null;
         if (worker) {
-            worker.terminate();
+            detachAndTerminateWorker(worker);
             worker = null;
         }
     };
@@ -119,7 +127,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 const request = activeRequest;
                 if (!request || id !== request.id) return;
                 activeRequest = null;
-                ownWorker.terminate();
+                detachAndTerminateWorker(ownWorker);
                 worker = null;
                 if (!isCurrent(request)) return;
                 if (error || typeof level !== 'number' || !Number.isInteger(level) || level < 0) {
@@ -131,7 +139,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
             const handleWorkerFailure = () => {
                 if (worker !== ownWorker) return;
                 const request = activeRequest;
-                ownWorker.terminate();
+                detachAndTerminateWorker(ownWorker);
                 worker = null;
                 activeRequest = null;
                 if (request && isCurrent(request)) resetLevelAnalysisState();
@@ -146,8 +154,10 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
     const destroyLevelAnalysisWorker = () => {
         disposed = true;
         cancelPendingLevelAnalysis();
-        worker?.terminate();
-        worker = null;
+        if (worker) {
+            detachAndTerminateWorker(worker);
+            worker = null;
+        }
     };
 
     /**
@@ -189,7 +199,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 return;
             }
 
-            const value = model.getValue();
+            let value = model.getValue();
             if (!value) {
                 resetLevelAnalysisState(true);
                 return;
@@ -198,13 +208,24 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
             try {
                 if (plan.useWorker) {
                     activeRequest = request;
-                    getWorker().postMessage({ id: request.id, input: value, mode: plan.mode, options: options.getParserOptions?.() });
+                    const targetWorker = getWorker();
+                    if (value.length >= LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS && typeof TextEncoder !== 'undefined' && (plan.mode === 'structural' || !hasLoneSurrogate(value))) {
+                        const bytes = new TextEncoder().encode(value);
+                        value = '';
+                        targetWorker.postMessage({ id: request.id, inputBuffer: bytes.buffer, mode: plan.mode, options: options.getParserOptions?.() }, [bytes.buffer]);
+                    } else {
+                        const payload = { id: request.id, input: value, mode: plan.mode, options: options.getParserOptions?.() };
+                        value = '';
+                        targetWorker.postMessage(payload);
+                    }
                     return;
                 }
-                applyLevelAnalysisResult(calculateMaxLevel(options.preprocessJson(cleanJsonLevelAnalysisInput(value))), request);
+                const parsed = options.preprocessJson(cleanJsonLevelAnalysisInput(value));
+                value = '';
+                applyLevelAnalysisResult(calculateMaxLevel(parsed), request);
             } catch {
                 if (activeRequest === request) {
-                    worker?.terminate();
+                    if (worker) detachAndTerminateWorker(worker);
                     worker = null;
                     activeRequest = null;
                 }

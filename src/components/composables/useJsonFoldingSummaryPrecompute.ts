@@ -33,19 +33,24 @@ interface FoldingInfoEditorTarget {
 
 interface UseJsonFoldingSummaryPrecomputeOptions {
     getOutputEditor: () => FoldingInfoEditorTarget | null | undefined;
-    onClearDisplay?: () => void;
     onRefreshDisplay?: () => void;
 }
 
-export const shouldPrecomputeJsonFoldingInfo = (charCount: number) => charCount <= FOLDING_PRECOMPUTE_MAX_CHARS;
+/** 超过 256MB 的文本不构建折叠统计，避免预计算本身拖垮页面。 */
+const shouldPrecomputeJsonFoldingInfo = (charCount: number) => charCount <= FOLDING_PRECOMPUTE_MAX_CHARS;
 
-export const getJsonFoldingInfoPrecomputeDelay = (charCount: number) => {
+/** 按文本大小返回折叠统计的防抖延迟，大文件延后到主线程空闲。 */
+const getJsonFoldingInfoPrecomputeDelay = (charCount: number) => {
     if (charCount >= 128 * 1024 * 1024) return 1200;
     if (charCount >= 64 * 1024 * 1024) return 800;
     if (charCount >= FOLDING_INFO_WORKER_MIN_CHARS) return 300;
     return 0;
 };
 
+/**
+ * 预计算折叠后可展示的 n keys/n items 摘要。
+ * 使用模型版本快照复用缓存；超过 10MB 在 Worker 中构建，旧请求会被取消。
+ */
 export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPrecomputeOptions) => {
     let disposed = false;
     let scheduledTimer: ReturnType<typeof setTimeout> | null = null;
@@ -70,9 +75,16 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         a !== null && b !== null && a.model === b.model && a.version === b.version;
     const getFoldingSummaryIndex = () => isSnapshotCurrent(precomputedSnapshot) ? precomputedFoldingInfoIndex : emptyIndex;
 
+    const detachAndTerminateWorker = (worker: Worker) => {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+        worker.terminate();
+    };
+
     const stopWorker = () => {
         if (foldingInfoWorker) {
-            foldingInfoWorker.terminate();
+            detachAndTerminateWorker(foldingInfoWorker);
             foldingInfoWorker = null;
         }
         if (resolveFoldingInfoWorker) {
@@ -103,13 +115,10 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
 
     const clearOutputFoldingInfo = () => {
         resetPrecomputedFoldingInfo();
-        if (options.onClearDisplay) {
-            options.onClearDisplay();
-        } else {
-            clearFoldingInfoDisplay(options.getOutputEditor());
-        }
+        clearFoldingInfoDisplay(options.getOutputEditor());
     };
 
+    /** 在独立 Worker 中构建摘要；超时/取消/旧请求统一 resolve null，不抛出。 */
     const buildFoldingInfoInWorker = (formattedText: string, requestId: number): Promise<JsonFoldingSummaryIndex | null> => {
         stopWorker();
 
@@ -127,7 +136,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
 
             const cleanup = () => {
                 if (foldingInfoWorker === worker) {
-                    worker.terminate();
+                    detachAndTerminateWorker(worker);
                     foldingInfoWorker = null;
                 }
                 if (resolveFoldingInfoWorker === resolve) {
@@ -154,8 +163,17 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
             const fail = () => { cleanup(); resolve(null); };
             worker.onerror = fail;
             worker.onmessageerror = fail;
-            try { worker.postMessage({ id: requestId, input: formattedText }); }
-            catch { fail(); }
+            try {
+                if (typeof TextEncoder !== 'undefined') {
+                    const bytes = new TextEncoder().encode(formattedText);
+                    formattedText = '';
+                    worker.postMessage({ id: requestId, inputBuffer: bytes.buffer }, [bytes.buffer]);
+                } else {
+                    const payload = { id: requestId, input: formattedText };
+                    formattedText = '';
+                    worker.postMessage(payload);
+                }
+            } catch { fail(); }
         });
     };
 
@@ -195,17 +213,23 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         }
         try {
             // Do not read or retain a full model string in timers, cache keys, or pending requests.
-            const text = formattedText ?? request.snapshot!.model.getValue();
+            let text = formattedText ?? request.snapshot!.model.getValue();
+            formattedText = undefined;
             if (text.length >= FOLDING_INFO_WORKER_MIN_CHARS) {
-                buildFoldingInfoInWorker(text, request.id).then(result => finishRequest(request, result), () => finishRequest(request, null));
+                const task = buildFoldingInfoInWorker(text, request.id);
+                text = '';
+                task.then(result => finishRequest(request, result), () => finishRequest(request, null));
             } else {
-                finishRequest(request, buildJsonFoldingSummaryIndex(text));
+                const index = buildJsonFoldingSummaryIndex(text);
+                text = '';
+                finishRequest(request, index);
             }
         } catch {
             finishRequest(request, null);
         }
     };
 
+    /** 发起预计算并复用同一模型版本的请求/结果；旧任务在排队前即取消。 */
     const requestPrecompute = (formattedText: string | undefined, delay: number | null): Promise<boolean> => {
         if (disposed) return Promise.resolve(false);
         const snapshot = captureSnapshot();
@@ -231,7 +255,9 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         } else {
             scheduledTimer = setTimeout(() => {
                 scheduledTimer = null;
-                runRequest(request, formattedText);
+                const text = formattedText;
+                formattedText = undefined;
+                runRequest(request, text);
             }, delay);
         }
         return promise;

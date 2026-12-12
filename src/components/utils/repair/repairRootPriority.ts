@@ -1,4 +1,4 @@
-import parseJSON5 from 'json5/lib/parse.js';
+import { parseCompatJson } from '../jsonEngine/parseCompatJson';
 
 import { BOOLEAN_VALUE_PATTERN, canonicalPunctuation, COMPLETE_PRIMITIVE_PATTERN, getClosingQuote, NULLISH_VALUE_PATTERN } from './repairLexicon';
 
@@ -73,7 +73,14 @@ function profile(input: string): Profile | undefined {
                 if (canonicalPunctuation(input[triviaEnd(input, index)]) === ':') {
                     // Decode key identity only. Numeric values and encoded payload strings stay opaque.
                     try {
-                        const decoded: unknown = parseJSON5(input.slice(start, index));
+                        const decoded: unknown = parseCompatJson(input.slice(start, index), {
+                            encodingMode: true,
+                            preserveNumberLiterals: false,
+                            allocateEscapePlaceholder: (seq) => {
+                                if (/^\\[ux]/.test(seq) || /^\\[1-9]$/.test(seq)) throw new SyntaxError('Invalid key escape: ' + seq);
+                                return seq === '\\0' ? '\0' : seq === '\\v' ? '\v' : seq.slice(1);
+                            },
+                        });
                         if (typeof decoded !== 'string') return undefined;
                         key = decoded;
                     } catch { return undefined; }

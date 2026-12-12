@@ -1,7 +1,7 @@
 import { findNodeAtOffset, getLocation, getNodePath, parseTree, type Node as JsonAstNode } from 'jsonc-parser';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../utils/jsonEngine';
+import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../utils/jsonEngine';
 import { findJsonStringRangeByPrefix, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT } from '../utils/monaco/jsonStringHitTest';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
@@ -241,7 +241,7 @@ export const getJsonPathAtPosition = (model: monaco.editor.ITextModel, position:
 };
 
 export const tryParseHighPrecisionLiteral = (value: unknown): string | null => {
-    const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : tryReadHighPrecisionWrapperObject(value);
+    const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : null;
     return literal === null ? null : normalizeJsonNumberLiteral(literal);
 };
 

@@ -4,10 +4,40 @@
 // 模块级 idbOpenPromise 单例保证整个应用只打开一次数据库连接。
 
 export const IDB_DB_NAME = 'json-tool-db';
-export const IDB_DB_VERSION = 2;
+export const IDB_DB_VERSION = 3;
 export const IDB_STORE_ARCHIVES = 'archivesByTab';
+export const IDB_STORE_ARCHIVE_CONTENTS = 'archiveContents';
 export const IDB_STORE_DIFF_DRAFTS = 'diffDraftByTab';
 export const IDB_STORE_TAB_HEARTBEATS = 'tabHeartbeats';
+
+export interface ArchiveContentTabKeyRange {
+    lower: string;
+    upper: string;
+    lowerOpen: boolean;
+    upperOpen: boolean;
+}
+
+export const makeArchiveContentKey = (tabId: string, archiveId: string): string => `${encodeURIComponent(tabId)}:${encodeURIComponent(archiveId)}`;
+
+export const parseArchiveContentTabId = (key: IDBValidKey): string | null => {
+    if (typeof key !== 'string') return null;
+    const sepIndex = key.indexOf(':');
+    if (sepIndex <= 0) return null;
+    try {
+        return decodeURIComponent(key.slice(0, sepIndex)) || null;
+    } catch {
+        return null;
+    }
+};
+
+export const makeArchiveContentTabRange = (tabId: string): IDBKeyRange | ArchiveContentTabKeyRange => {
+    const prefix = `${encodeURIComponent(tabId)}:`;
+    const upper = `${prefix}\uffff`;
+    if (typeof IDBKeyRange !== 'undefined' && typeof IDBKeyRange.bound === 'function') {
+        return IDBKeyRange.bound(prefix, upper);
+    }
+    return { lower: prefix, upper, lowerOpen: false, upperOpen: false };
+};
 
 // 大小/数量限制（被归档与 diff 草稿模块复用）
 export const MAX_SINGLE_ARCHIVE_SIZE = 50 * 1024 * 1024; // 50MB（硬限制）
@@ -72,7 +102,7 @@ export const suspendJsonToolDb = (): void => {
 /** Resume lazily: returning from bfcache alone must not reopen the database. */
 export const resumeJsonToolDb = (): void => { suspended = false; };
 
-const REQUIRED_STORES = [IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS] as const;
+const REQUIRED_STORES = [IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS] as const;
 
 const hasAllRequiredStores = (db: IDBDatabase): boolean => REQUIRED_STORES.every((name) => db.objectStoreNames.contains(name));
 
@@ -107,6 +137,9 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
             if (!db.objectStoreNames.contains(IDB_STORE_ARCHIVES)) {
                 db.createObjectStore(IDB_STORE_ARCHIVES, { keyPath: 'tabId' });
             }
+            if (!db.objectStoreNames.contains(IDB_STORE_ARCHIVE_CONTENTS)) {
+                db.createObjectStore(IDB_STORE_ARCHIVE_CONTENTS, { keyPath: 'key' });
+            }
             if (!db.objectStoreNames.contains(IDB_STORE_DIFF_DRAFTS)) {
                 db.createObjectStore(IDB_STORE_DIFF_DRAFTS, { keyPath: 'tabId' });
             }
@@ -120,12 +153,12 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
             // Blocked or suspended opens can succeed late, even after the page resumes.
             // Never let an older request replace the current page connection.
             if (abandoned || suspended || generation !== connectionGeneration) {
-                db.close();
+                try { db.close?.(); } catch { /* ignore */ }
                 fail(suspendedError());
                 return;
             }
             if (!hasAllRequiredStores(db)) {
-                db.close();
+                try { db.close?.(); } catch { /* ignore */ }
                 fail(new Error('IndexedDB stores are missing. Existing data was preserved; close other tabs and retry. If the problem persists, recovery is required.'));
                 return;
             }
@@ -182,6 +215,36 @@ const writeTransaction = async (storeName: string, operation: (store: IDBObjectS
         tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
         const req = operation(tx.objectStore(storeName));
         req.onerror = () => reject(req.error ?? new Error('IndexedDB write failed'));
+    });
+};
+
+export const idbRunReadwriteTransaction = async (storeNames: readonly string[], operation: (tx: IDBTransaction) => void): Promise<void> => {
+    const generation = connectionGeneration;
+    const db = await openJsonToolDb();
+    assertActiveGeneration(generation);
+    await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const finishResolve = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+        };
+        const finishReject = (err: Error) => {
+            if (settled) return;
+            settled = true;
+            reject(err);
+        };
+        const tx = db.transaction(storeNames as string[], 'readwrite');
+        tx.oncomplete = finishResolve;
+        tx.onerror = () => finishReject(tx.error ?? new Error('IndexedDB transaction failed'));
+        tx.onabort = () => finishReject(tx.error ?? new Error('IndexedDB transaction aborted'));
+        try {
+            operation(tx);
+        } catch (error) {
+            const err = error instanceof Error ? error : new Error(String(error));
+            try { tx.abort?.(); } catch { /* ignore abort errors */ }
+            finishReject(err);
+        }
     });
 };
 

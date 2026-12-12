@@ -4,7 +4,6 @@ import { findJsonFoldingSummaryIndexAtOrBefore, getJsonFoldingSummaryByIndex, ty
 import { registerFoldingInfoController, unregisterFoldingInfoController, type JsonFoldingInfoController } from '../utils/monaco/foldingInfoDisplayRegistry';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
-const FOLDING_INFO_LOOK_BEHIND_LINES = 20;
 const FOLDING_INFO_VISIBLE_LINE_BUFFER = 50;
 const FOLDING_INFO_SMALL_FILE_LINE_THRESHOLD = 1000;
 const FOLDING_INFO_SMALL_FILE_UPDATE_DELAY_MS = 50;
@@ -23,11 +22,18 @@ interface FoldingInfoElement {
     foldedElement: Element;
 }
 
+interface PendingFoldingInfoUpdate {
+    foldedElement: Element;
+    viewLine: HTMLElement;
+    lineNumber: number;
+    infoText: string;
+}
+
 const hasInlineFoldedElement = (node: Node) => node instanceof Element && (node.classList.contains('inline-folded') || node.querySelector('.inline-folded') !== null);
 
 /**
  * 在折叠行末尾叠加“n keys / n items”信息，并随滚动、折叠 DOM 变化增量更新。
- * 返回启停更新、清理元素和释放监听的方法；不修改 Monaco 模型内容。
+ * 返回刷新、清理元素和释放监听的方法；不修改 Monaco 模型内容。
  */
 export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCodeEditor, options: JsonFoldingInfoDisplayOptions): JsonFoldingInfoController | undefined => {
     if (!editor) return undefined;
@@ -37,7 +43,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
 
     const getFoldingInfo = (lineNumber: number): { lineNumber: number; summary: JsonFoldingSummary } | null => {
         const precomputedFoldingInfoIndex = options.getSummaryIndex();
-        const itemIndex = findJsonFoldingSummaryIndexAtOrBefore(precomputedFoldingInfoIndex, lineNumber, FOLDING_INFO_LOOK_BEHIND_LINES);
+        const itemIndex = findJsonFoldingSummaryIndexAtOrBefore(precomputedFoldingInfoIndex, lineNumber);
         const summary = getJsonFoldingSummaryByIndex(precomputedFoldingInfoIndex, itemIndex);
         if (!summary) return null;
         return {
@@ -47,8 +53,6 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
     };
 
     const infoElements = new Map<number, FoldingInfoElement>();
-    let isUpdateDisabled = false;
-    let disableUpdateTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const getUpdateDelay = () =>
         (getActiveModel()?.getLineCount() ?? 0) < FOLDING_INFO_SMALL_FILE_LINE_THRESHOLD
@@ -105,9 +109,10 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         }
     };
 
+    /** 同步当前可见折叠行的信息元素；读写分阶段执行，避免视口内逐行强制回流。 */
     const updateFoldingInfo = () => {
         const model = getActiveModel();
-        if (!model || model.isDisposed() || isUpdateDisabled) {
+        if (!model || model.isDisposed()) {
             return;
         }
         if (options.getOutputType() !== 'json') {
@@ -121,6 +126,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         const editorDom = editor.getDomNode();
         if (!editorDom) return;
 
+        // Phase 1: Batch all layout reads and line resolution without mutating the DOM.
         const editorRect = editorDom.getBoundingClientRect();
         const editorHeight = editorRect.height;
         const viewLinesContainer = editorDom.querySelector('.view-lines') as HTMLElement | null;
@@ -128,6 +134,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         const lineHeight = editor.getOption(monacoApi.editor.EditorOption.lineHeight);
         const foldedElements = editorDom.querySelectorAll('.inline-folded');
         const currentFoldedLines = new Set<number>();
+        const pendingUpdates: PendingFoldingInfoUpdate[] = [];
         let visibleModelRanges: monaco.Range[] | undefined;
 
         foldedElements.forEach((foldedElement) => {
@@ -187,16 +194,24 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             if (!foldingInfo) return;
             lineNumber = foldingInfo.lineNumber;
             currentFoldedLines.add(lineNumber);
+            pendingUpdates.push({
+                foldedElement,
+                viewLine,
+                lineNumber,
+                infoText: ` ${foldingInfo.summary.type === 'object' ? `${foldingInfo.summary.count} keys` : `${foldingInfo.summary.count} items`}`,
+            });
+        });
 
+        // Phase 2: Batch all DOM writes and clean up obsolete badges.
+        for (const { foldedElement, viewLine, lineNumber, infoText } of pendingUpdates) {
             const existingInfo = infoElements.get(lineNumber);
-            const infoText = ` ${foldingInfo.summary.type === 'object' ? `${foldingInfo.summary.count} keys` : `${foldingInfo.summary.count} items`}`;
             if (existingInfo) {
                 if (existingInfo.element.textContent !== infoText) {
                     existingInfo.element.textContent = infoText;
                 }
 
                 if (existingInfo.foldedElement === foldedElement && existingInfo.element.isConnected) {
-                    return;
+                    continue;
                 }
 
                 const nextParent = foldedElement.parentNode;
@@ -204,7 +219,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                     nextParent.insertBefore(existingInfo.element, foldedElement.nextSibling);
                     existingInfo.foldedElement = foldedElement;
                 }
-                return;
+                continue;
             }
 
             const infoElement = document.createElement('span');
@@ -218,7 +233,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                 viewLine.appendChild(infoElement);
             }
             infoElements.set(lineNumber, { element: infoElement, foldedElement });
-        });
+        }
 
         infoElements.forEach((info, lineNumber) => {
             const isOutsideVisibleRange = lineNumber < visibleRange.start || lineNumber > visibleRange.end;
@@ -233,13 +248,14 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
 
     const debouncedUpdate = () => {
         const model = getActiveModel();
-        if (!model || model.isDisposed() || isUpdateDisabled) {
+        if (!model || model.isDisposed()) {
             return;
         }
         if (updateTimer) clearTimeout(updateTimer);
         updateTimer = setTimeout(() => {
+            updateTimer = null;
             const currentModel = getActiveModel();
-            if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
+            if (currentModel && !currentModel.isDisposed()) {
                 updateFoldingInfo();
             }
         }, getUpdateDelay());
@@ -247,7 +263,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
 
     const updateVisibleFoldingInfoIfNeeded = () => {
         const model = getActiveModel();
-        if (!model || model.isDisposed() || isUpdateDisabled) {
+        if (!model || model.isDisposed()) {
             return;
         }
         pruneDisconnectedInfoElements();
@@ -258,7 +274,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
 
     const scheduleImmediateUpdate = () => {
         const model = getActiveModel();
-        if (!model || model.isDisposed() || isUpdateDisabled) {
+        if (!model || model.isDisposed()) {
             return;
         }
         if (updateTimer) {
@@ -288,41 +304,19 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         return timer;
     };
 
-    const disableUpdate = (duration: number = 5000) => {
-        isUpdateDisabled = true;
-        if (disableUpdateTimeout) clearTimeout(disableUpdateTimeout);
-        disableUpdateTimeout = setTimeout(() => {
-            const model = getActiveModel();
-            if (!model || model.isDisposed()) {
-                return;
-            }
-            isUpdateDisabled = false;
-            scheduleTransientTimer(() => {
-                const currentModel = getActiveModel();
-                if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
-                    updateFoldingInfo();
-                }
-            }, 300);
-        }, duration);
-    };
-
+    /** 延迟刷新一次可见折叠摘要，供折叠操作完成后调用。 */
     const enableUpdateAndRefresh = () => {
         const model = getActiveModel();
         if (!model || model.isDisposed()) {
             return;
         }
-        if (disableUpdateTimeout) {
-            clearTimeout(disableUpdateTimeout);
-            disableUpdateTimeout = null;
-        }
-        isUpdateDisabled = false;
         if (updateTimer) {
             clearTimeout(updateTimer);
             updateTimer = null;
         }
         scheduleTransientTimer(() => {
             const currentModel = getActiveModel();
-            if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
+            if (currentModel && !currentModel.isDisposed()) {
                 updateFoldingInfo();
             }
         }, getUpdateDelay());
@@ -332,6 +326,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
     let foldingDomObserver: MutationObserver | null = null;
     let observedViewLines: Element | null = null;
 
+    /** 仅观察当前 .view-lines 容器，模型/编辑器替换时重建 MutationObserver。 */
     const syncFoldingDomObserverState = () => {
         const model = getActiveModel();
         const viewLines = model && !model.isDisposed() ? editorDom?.querySelector('.view-lines') ?? null : null;
@@ -378,6 +373,53 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
     };
 
     const editorDisposables: Array<{ dispose?: () => void } | void> = [];
+    const onFoldingClick = (e: Event) => {
+        const model = getActiveModel();
+        if (!model || model.isDisposed()) {
+            return;
+        }
+        const target = e.target as Element;
+        const isFoldingClick = target.closest('.folding, .codicon-folding-expanded, .codicon-folding-collapsed, .inline-folded');
+        if (isFoldingClick) {
+            scheduleImmediateUpdate();
+        }
+    };
+
+    let scrollRafId: number | null = null;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastUpdateTime = 0;
+    const getScrollUpdateInterval = () =>
+        (getActiveModel()?.getLineCount() ?? 0) >= FOLDING_INFO_HUGE_LINE_THRESHOLD ? FOLDING_INFO_HUGE_SCROLL_INTERVAL_MS : FOLDING_INFO_SCROLL_INTERVAL_MS;
+
+    const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        foldingDomObserver?.disconnect();
+        foldingDomObserver = null;
+        observedViewLines = null;
+        editorDom?.removeEventListener('click', onFoldingClick, true);
+        if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
+        if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+        if (initialUpdateTimer) { clearTimeout(initialUpdateTimer); initialUpdateTimer = null; }
+        for (const timer of transientTimers) clearTimeout(timer);
+        transientTimers.clear();
+        if (immediateUpdateRafId) { cancelAnimationFrame(immediateUpdateRafId); immediateUpdateRafId = null; }
+        if (scrollRafId) { cancelAnimationFrame(scrollRafId); scrollRafId = null; }
+        for (const d of editorDisposables) {
+            try { d?.dispose?.(); } catch {}
+        }
+        editorDisposables.length = 0;
+        clearInfoElements();
+        unregisterFoldingInfoController(editor);
+    };
+
+    const controller: JsonFoldingInfoController = {
+        enableUpdateAndRefresh,
+        clearInfoElements,
+        dispose,
+    };
+    registerFoldingInfoController(editor, controller);
+
     editorDisposables.push(editor.onDidChangeModelContent(() => {
         syncFoldingDomObserverState();
         clearInfoElements();
@@ -395,29 +437,11 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
     }));
 
     syncFoldingDomObserverState();
-
-    const onFoldingClick = (e: Event) => {
-        const model = getActiveModel();
-        if (!model || model.isDisposed()) {
-            return;
-        }
-        const target = e.target as Element;
-        const isFoldingClick = target.closest('.folding, .codicon-folding-expanded, .codicon-folding-collapsed, .inline-folded');
-        if (isFoldingClick) {
-            scheduleImmediateUpdate();
-        }
-    };
     editorDom?.addEventListener('click', onFoldingClick, true);
-
-    let scrollRafId: number | null = null;
-    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastUpdateTime = 0;
-    const getScrollUpdateInterval = () =>
-        (getActiveModel()?.getLineCount() ?? 0) >= FOLDING_INFO_HUGE_LINE_THRESHOLD ? FOLDING_INFO_HUGE_SCROLL_INTERVAL_MS : FOLDING_INFO_SCROLL_INTERVAL_MS;
 
     editorDisposables.push(editor.onDidScrollChange(() => {
         const model = getActiveModel();
-        if (!model || model.isDisposed() || isUpdateDisabled) {
+        if (!model || model.isDisposed()) {
             return;
         }
 
@@ -428,7 +452,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             if (scrollRafId) cancelAnimationFrame(scrollRafId);
             scrollRafId = requestAnimationFrame(() => {
                 const currentModel = getActiveModel();
-                if (!isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
+                if (currentModel && !currentModel.isDisposed()) {
                     updateFoldingInfo();
                     lastUpdateTime = Date.now();
                 }
@@ -438,7 +462,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             scrollRafId = requestAnimationFrame(() => {
                 const checkTime = Date.now();
                 const currentModel = getActiveModel();
-                if (checkTime - lastUpdateTime >= scrollUpdateInterval && !isUpdateDisabled && currentModel && !currentModel.isDisposed()) {
+                if (checkTime - lastUpdateTime >= scrollUpdateInterval && currentModel && !currentModel.isDisposed()) {
                     updateFoldingInfo();
                     lastUpdateTime = checkTime;
                 }
@@ -448,6 +472,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
 
         if (scrollTimer) clearTimeout(scrollTimer);
         scrollTimer = setTimeout(() => {
+            scrollTimer = null;
             const currentModel = getActiveModel();
             if (!currentModel || currentModel.isDisposed()) {
                 return;
@@ -455,7 +480,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             if (scrollRafId) cancelAnimationFrame(scrollRafId);
             scrollRafId = requestAnimationFrame(() => {
                 const nextModel = getActiveModel();
-                if (!isUpdateDisabled && nextModel && !nextModel.isDisposed()) {
+                if (nextModel && !nextModel.isDisposed()) {
                     updateFoldingInfo();
                     lastUpdateTime = Date.now();
                 }
@@ -473,32 +498,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         scheduleImmediateUpdate();
     }));
 
-    editor.onDidDispose(() => {
-        disposed = true;
-        foldingDomObserver?.disconnect();
-        observedViewLines = null;
-        editorDom?.removeEventListener('click', onFoldingClick, true);
-        if (disableUpdateTimeout) clearTimeout(disableUpdateTimeout);
-        if (updateTimer) clearTimeout(updateTimer);
-        if (scrollTimer) clearTimeout(scrollTimer);
-        if (initialUpdateTimer) { clearTimeout(initialUpdateTimer); initialUpdateTimer = null; }
-        for (const timer of transientTimers) clearTimeout(timer);
-        transientTimers.clear();
-        if (immediateUpdateRafId) cancelAnimationFrame(immediateUpdateRafId);
-        if (scrollRafId) cancelAnimationFrame(scrollRafId);
-        for (const d of editorDisposables) {
-            try { d?.dispose?.(); } catch {}
-        }
-        editorDisposables.length = 0;
-        clearInfoElements();
-        unregisterFoldingInfoController(editor);
-    });
+    editorDisposables.push(editor.onDidDispose(dispose));
 
-    const controller: JsonFoldingInfoController = {
-        disableUpdate,
-        enableUpdateAndRefresh,
-        clearInfoElements,
-    };
-    registerFoldingInfoController(editor, controller);
     return controller;
 };

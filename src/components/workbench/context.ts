@@ -47,12 +47,9 @@ export interface WorkbenchSettingsState {
     fontSize: Ref<number>;
     arrayNewLine: Ref<boolean>;
     repairOnFormat: Ref<boolean>;
-    preserveNumberLiterals: { readonly value: boolean };
     showMinimap: Ref<boolean>;
     stickyScroll: Ref<boolean>;
     enableDiagnostics: Ref<boolean>;
-    preferredStickyScroll: Ref<boolean>;
-    preferredEnableDiagnostics: Ref<boolean>;
     encodingMode: Ref<boolean>;
     sortMethod: Ref<SortMethod>;
     sortOrder: Ref<SortOrder>;
@@ -127,7 +124,11 @@ export interface WorkbenchArchiveBridge {
     archives: Ref<JsonArchive[]>;
     activeArchiveId: Ref<string | null>;
     dragEnabledArchiveId: Ref<string | null>;
-    saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
+    createArchive: (archive: JsonArchive, content: string) => Promise<boolean>;
+    updateArchiveContent: (archiveId: string, content: string, size: number) => Promise<boolean>;
+    renameArchive: (archiveId: string, name: string) => Promise<boolean>;
+    deleteArchive: (archiveId: string) => Promise<boolean>;
+    readArchiveContent: (archiveId: string) => Promise<string | null>;
     getArchivesTotalSizeInfo: () => string;
 }
 
@@ -165,6 +166,7 @@ export interface WorkbenchContext {
     dropIndicatorIndex: Ref<number | null>;
     archiveListRef: Ref<HTMLElement | null>;
     archiveSidebarWidth: Ref<number>;
+    isArchiveResizing: Ref<boolean>;
     comparisonMode: Ref<boolean>;
     comparisonKind: Ref<ComparisonKind | null>;
     comparisonLoading: Ref<boolean>;
@@ -175,14 +177,13 @@ export interface WorkbenchContext {
     openSettingsDialog: () => void;
     exitComparisonMode: () => Promise<void>;
     formatJSON: () => Promise<void>;
-    compressJSON: () => void;
-    compressAndEscapeJSON: () => void;
-    handleEscapeCommand: (command: string) => void;
+    compressJSON: () => Promise<void>;
+    compressAndEscapeJSON: () => Promise<void>;
+    unescapeJSON: () => Promise<void>;
     openDataMaskingDialog: () => void;
     handleAdvancedCommand: (command: string) => void;
     handleSaveArchive: () => void;
     handleConvert: (command: string) => Promise<void>;
-    getFoldLevelOptionLabel: (level: number) => string;
     isFoldLevelDisabled: (level: number) => boolean;
     isSelectedFoldLevelDisabled: ComputedRef<boolean>;
     handleLevelAction: () => void;
@@ -197,8 +198,6 @@ export interface WorkbenchContext {
     onArchivePressStart: (id: string, event: MouseEvent | TouchEvent) => void;
     onArchiveDragStart: (archive: JsonArchive, event: DragEvent) => void;
     onArchiveDragEnter: (id: string) => void;
-    onArchiveDragOver: (event: DragEvent, id: string, index: number) => void;
-    onArchiveDrop: (id: string) => void;
     onArchiveDragEnd: () => void;
     onArchiveListDragOver: (event: DragEvent) => void;
     onArchiveListDrop: (event: DragEvent) => void;

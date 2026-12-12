@@ -13,6 +13,10 @@
     flex-shrink: 0;
 }
 
+.archive-sidebar.resizing {
+    transition: none;
+}
+
 .archive-sidebar.collapsed .archive-name {
     text-align: center;
 }

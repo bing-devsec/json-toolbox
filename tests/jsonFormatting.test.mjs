@@ -11,7 +11,6 @@ async function bundle(path) {
 }
 
 const { url: formatterUrl, api: { JsonPlusFormatter } } = await bundle('src/components/utils/jsonEngine/formatter.ts');
-const { api: { preprocessSpecialJsonValues } } = await bundle('src/components/utils/jsonEngine/preprocess.ts');
 const createFormatter = (decode = false, arrayNewLine = true) => new JsonPlusFormatter(decode, 2, arrayNewLine, true);
 const format = (input, decode = false) => {
     const formatter = createFormatter(decode);
@@ -78,7 +77,7 @@ test('hex and Unicode escape policies remain consistent through chunk boundaries
     assert.match(preserved, /"tail": 40\.40/);
 });
 
-test('special-value preprocessing replaces only undefined values and preserves untouched text', () => {
+test('special-value handling converts only undefined values and preserves keys, strings, and comments', () => {
     const input = String.raw`{
       undefined: undefined,
       text: "undefined 1.2300 \\",
@@ -86,11 +85,11 @@ test('special-value preprocessing replaces only undefined values and preserves u
       array: [undefined, "undefined"],
       tail: 40.40
     }`;
-    const expected = input.replace('undefined: undefined', 'undefined: null').replace('[undefined,', '[null,');
-    assert.equal(preprocessSpecialJsonValues(input), expected);
-    assert.deepEqual(JSON.parse(format(input)), { undefined: null, text: 'undefined 1.2300 \\', array: [null, 'undefined'], tail: 40.4 });
+    const formatted = format(input);
+    assert.deepEqual(JSON.parse(formatted), { undefined: null, text: 'undefined 1.2300 \\', array: [null, 'undefined'], tail: 40.4 });
+    assert.match(formatted, /"tail": 40\.40/);
     const untouched = '{"undefined": "undefined", "n": 1}';
-    assert.equal(preprocessSpecialJsonValues(untouched), untouched);
+    assert.deepEqual(JSON.parse(format(untouched)), { undefined: 'undefined', n: 1 });
 });
 
 test('large batches of protected numbers keep every literal under both array layouts', () => {
@@ -358,10 +357,4 @@ test('non-standard backslash escapes keep surrogate pairs whole, escape raw cont
     const dictSorted = formatter.format(sortJsonObject(dictParsed.data, 'dictionary', 'asc', '', dictParsed.escapeMap), dictParsed.escapeMap);
     assert(dictSorted.indexOf(String.raw`"\u0041"`) < dictSorted.indexOf('"a"'), dictSorted);
     assert(dictSorted.indexOf(String.raw`"\u0043"`) < dictSorted.indexOf('"a"'), dictSorted);
-
-    const { api: { sortJsonForDiff } } = await bundle('src/components/utils/sort/jsonDiffSort.ts');
-    const diffParsed = formatter.parseJson5(String.raw`{"\u0041": 1, "B": 2, "a": 3}`);
-    const diffSorted = sortJsonForDiff(diffParsed.data, { sortArrays: true, sortOrder: 'asc', escapeMap: diffParsed.escapeMap });
-    const diffFormatted = formatter.format(diffSorted, diffParsed.escapeMap);
-    assert(diffFormatted.indexOf('"B"') < diffFormatted.indexOf(String.raw`"\u0041"`) && diffFormatted.indexOf(String.raw`"\u0041"`) < diffFormatted.indexOf('"a"'), diffFormatted);
 });

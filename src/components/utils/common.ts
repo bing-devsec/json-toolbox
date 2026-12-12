@@ -118,6 +118,10 @@ export const detectInputLanguage = (value: string): EditorContentLanguage => {
         return 'html';
     }
 
+    if (sampleLines.some((line) => /^\s*(?:export\s+)?(?:interface|type)\s+[A-Za-z_$][\w$]*(?:\s*<[^>\n]+>)?\s*(?:extends\s+[^{}\n]+)?(?:\{|=)/.test(line))) {
+        return 'typescript';
+    }
+
     if ((/@[a-z-]+\b/i.test(sample) || /[.#]?[a-zA-Z][^{\n]*\{/.test(sample)) && /[a-z-]+\s*:\s*[^;\n{}]+;/.test(sample)) {
         return 'css';
     }
@@ -137,44 +141,65 @@ export const detectInputLanguage = (value: string): EditorContentLanguage => {
     return 'plaintext';
 };
 
-// 清理存档名称：保留英文/数字/中文及部分常见符号，最长 30 字符
+export const ARCHIVE_NAME_MAX_LENGTH = 20;
+export const ARCHIVE_NAME_ALLOWED_CHAR_RE = /^[A-Za-z0-9\u4e00-\u9fa5\-_+*/=.:@#]$/;
+export const ARCHIVE_NAME_PATTERN = /^[A-Za-z0-9\u4e00-\u9fa5\-_+*/=.:@#]{1,20}$/;
+
+// 清理存档名称：保留英文/数字/中文及部分常见符号，最长 20 字符（与弹窗校验一致）
 export const normalizeArchiveName = (rawName: string): string => {
-    // 允许：英文、数字、中文，以及部分常见符号 - _ + * / = . : @ #
-    const allowedCharPattern = /[A-Za-z0-9\u4e00-\u9fa5\-\_\+\*\/=\.\:\@\#]/g;
-    const matches = rawName.match(allowedCharPattern);
-    if (!matches) return '';
-    const normalized = matches.join('');
-    return normalized.slice(0, 30);
+    let normalized = '';
+    for (let i = 0; i < rawName.length && normalized.length < ARCHIVE_NAME_MAX_LENGTH; i++) {
+        const char = rawName[i];
+        if (ARCHIVE_NAME_ALLOWED_CHAR_RE.test(char)) normalized += char;
+    }
+    return normalized;
 };
 
-// 测量文本在指定字体下的渲染宽度（带 SSR 降级估算）
-export const measureTextWidth = (text: string): number => {
-    if (typeof document === 'undefined') {
-        // SSR 环境，使用估算
-        let width = 0;
-        for (let i = 0; i < text.length; i++) {
-            const char = text[i];
-            if (/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/.test(char)) {
-                width += 12 * 1.2;
-            } else {
-                width += 12 * 0.6;
-            }
-        }
-        return width;
-    }
+const MEASURE_TEXT_FONT = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const MAX_MEASURE_TEXT_CACHE_SIZE = 512;
+const measureTextWidthCache = new Map<string, number>();
+let measureTextContext: CanvasRenderingContext2D | null | undefined;
 
-    // 创建临时元素测量
-    const measureEl = document.createElement('span');
-    measureEl.style.cssText = `
-        position: absolute;
-        visibility: hidden;
-        white-space: nowrap;
-        font-size: 12px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    `;
-    measureEl.textContent = text;
-    document.body.appendChild(measureEl);
-    const width = measureEl.offsetWidth;
-    document.body.removeChild(measureEl);
+const getMeasureTextContext = (): CanvasRenderingContext2D | null => {
+    if (measureTextContext !== undefined) return measureTextContext;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+        measureTextContext = null;
+        return null;
+    }
+    try {
+        const canvas = document.createElement('canvas');
+        const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+        if (ctx) ctx.font = MEASURE_TEXT_FONT;
+        measureTextContext = ctx;
+        return ctx;
+    } catch {
+        measureTextContext = null;
+        return null;
+    }
+};
+
+const estimateTextWidthFallback = (text: string): number => {
+    let width = 0;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        width += /[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/.test(char) ? 12 * 1.2 : 12 * 0.6;
+    }
+    return width;
+};
+
+// 使用单例离屏 Canvas 2D measureText 测量宽度（零 DOM 插入重排，带缓存与 SSR 降级）
+export const measureTextWidth = (text: string): number => {
+    if (!text) return 0;
+    const cached = measureTextWidthCache.get(text);
+    if (cached !== undefined) return cached;
+
+    const ctx = getMeasureTextContext();
+    const width = ctx ? ctx.measureText(text).width : estimateTextWidthFallback(text);
+
+    if (measureTextWidthCache.size >= MAX_MEASURE_TEXT_CACHE_SIZE) {
+        const oldestKey = measureTextWidthCache.keys().next().value;
+        if (oldestKey !== undefined) measureTextWidthCache.delete(oldestKey);
+    }
+    measureTextWidthCache.set(text, width);
     return width;
 };

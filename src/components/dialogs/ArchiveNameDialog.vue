@@ -15,7 +15,7 @@
                     ref="inputRef"
                     v-model="archiveName"
                     :placeholder="placeholder"
-                    :maxlength="20"
+                    :maxlength="ARCHIVE_NAME_MAX_LENGTH"
                     show-word-limit
                     clearable
                     @keyup.enter="handleConfirm"
@@ -40,14 +40,9 @@ import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/input/style/css';
 
+import type { JsonArchive } from '../composables/useJsonArchives';
+import { ARCHIVE_NAME_ALLOWED_CHAR_RE, ARCHIVE_NAME_MAX_LENGTH, ARCHIVE_NAME_PATTERN } from '../utils/common';
 import { getSettingsTxt } from '../utils/i18n';
-
-interface JsonArchive {
-    id: string;
-    name: string;
-    size: number;
-    content: string;
-}
 
 interface Props {
     modelValue: boolean;
@@ -81,15 +76,14 @@ const archiveName = ref('');
 const errorMessage = ref('');
 const inputRef = ref();
 
-// 合法字符：中英文、数字、常见连字符（- _）和常见的几个数学符号（+ * / = . : @ #）
-const allowedCharPattern = /^[A-Za-z0-9\u4e00-\u9fa5\-\_\+\*\/=\.\:\@\#]$/;
+let settled = false;
 
 // 检测非法字符
 const checkInvalidChars = (value: string): string[] => {
     const invalidChars: string[] = [];
     for (let i = 0; i < value.length; i++) {
         const char = value[i];
-        if (!allowedCharPattern.test(char)) {
+        if (!ARCHIVE_NAME_ALLOWED_CHAR_RE.test(char)) {
             if (!invalidChars.includes(char)) {
                 invalidChars.push(char);
             }
@@ -106,23 +100,19 @@ const checkNameDuplicate = (name: string): boolean => {
     return props.existingArchives.some((archive) => archive.name === name && archive.id !== props.excludeArchiveId);
 };
 
-// 处理输入变化，实时校验
+// 处理输入变化，实时校验（先去首尾空白再校字符）
 const handleInput = () => {
     errorMessage.value = '';
+    const trimmedName = archiveName.value.trim();
+    if (!trimmedName) return;
 
-    if (!archiveName.value) {
-        return;
-    }
-
-    const invalidChars = checkInvalidChars(archiveName.value);
+    const invalidChars = checkInvalidChars(trimmedName);
     if (invalidChars.length > 0) {
         errorMessage.value = txt.value.archiveDialogErrCharLimit;
         return;
     }
 
-    // 检查名称是否重复
-    const trimmedName = archiveName.value.trim();
-    if (trimmedName && checkNameDuplicate(trimmedName)) {
+    if (checkNameDuplicate(trimmedName)) {
         errorMessage.value = txt.value.archiveDialogErrNameDuplicate;
     }
 };
@@ -133,6 +123,7 @@ watch(
     (newVal) => {
         dialogVisible.value = newVal;
         if (newVal) {
+            settled = false;
             archiveName.value = props.inputValue || '';
             errorMessage.value = '';
             // 弹窗打开后聚焦输入框
@@ -157,28 +148,19 @@ watch(dialogVisible, (newVal) => {
 
 const validateInput = (): boolean => {
     errorMessage.value = '';
+    const trimmedName = archiveName.value.trim();
 
-    if (!archiveName.value || !archiveName.value.trim()) {
+    if (!trimmedName) {
         errorMessage.value = txt.value.archiveDialogErrNameEmpty;
         return false;
     }
 
-    // 检查非法字符
-    const invalidChars = checkInvalidChars(archiveName.value);
-    if (invalidChars.length > 0) {
+    // 验证字符规则：去除首尾空白后长度 1-20，仅限白名单字符
+    if (!ARCHIVE_NAME_PATTERN.test(trimmedName)) {
         errorMessage.value = txt.value.archiveDialogErrCharsAllowed;
         return false;
     }
 
-    // 验证字符规则：长度 1-20，仅限中英文、数字、常见连字符和数学符号
-    const pattern = /^[A-Za-z0-9\u4e00-\u9fa5\-\_\+\*\/=\.\:\@\#]{1,20}$/;
-    if (!pattern.test(archiveName.value)) {
-        errorMessage.value = txt.value.archiveDialogErrCharsAllowed;
-        return false;
-    }
-
-    // 检查名称是否重复
-    const trimmedName = archiveName.value.trim();
     if (checkNameDuplicate(trimmedName)) {
         errorMessage.value = txt.value.archiveDialogErrNameDuplicate;
         return false;
@@ -189,18 +171,25 @@ const validateInput = (): boolean => {
 
 const handleConfirm = () => {
     if (validateInput()) {
+        settled = true;
         emit('confirm', archiveName.value.trim());
         dialogVisible.value = false;
     }
 };
 
 const handleCancel = () => {
-    emit('cancel');
+    if (!settled) {
+        settled = true;
+        emit('cancel');
+    }
     dialogVisible.value = false;
 };
 
 const handleClose = () => {
-    emit('cancel');
+    if (!settled) {
+        settled = true;
+        emit('cancel');
+    }
 };
 </script>
 

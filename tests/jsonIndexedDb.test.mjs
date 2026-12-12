@@ -5,7 +5,7 @@ import test from 'node:test';
 import { transform } from 'esbuild';
 
 let generation = 0;
-async function setup(t, stores = ['archivesByTab', 'diffDraftByTab', 'tabHeartbeats']) {
+async function setup(t, stores = ['archivesByTab', 'archiveContents', 'diffDraftByTab', 'tabHeartbeats']) {
     const requests = [];
     const transactions = [];
     let deletes = 0;
@@ -52,7 +52,7 @@ test('new databases create required stores without deleting anything', async t =
     fixture.requests[0].onsuccess();
     assert.equal(await opened, fixture.db);
     assert.equal(fixture.deletes, 0);
-    for (const name of ['archivesByTab', 'diffDraftByTab', 'tabHeartbeats']) assert(fixture.db.objectStoreNames.contains(name));
+    for (const name of ['archivesByTab', 'archiveContents', 'diffDraftByTab', 'tabHeartbeats']) assert(fixture.db.objectStoreNames.contains(name));
 });
 
 test('put and delete do not report success before their transaction commits', async t => {
@@ -193,4 +193,45 @@ test('missing, restricted, or throwing indexedDB fails gracefully with retryable
     const retried = fixture.api.openJsonToolDb();
     fixture.requests.at(-1).onsuccess();
     assert.equal(await retried, fixture.db);
+});
+
+test('archive content key helpers encode prefixes cleanly without cross-tab collisions', async t => {
+    const fixture = await setup(t);
+    const k1 = fixture.api.makeArchiveContentKey('tab-1', 'a:1');
+    const k2 = fixture.api.makeArchiveContentKey('tab-10', 'a:1');
+    const kSpecial = fixture.api.makeArchiveContentKey('tab:1%x', 'item:2');
+    assert.equal(fixture.api.parseArchiveContentTabId(k1), 'tab-1');
+    assert.equal(fixture.api.parseArchiveContentTabId(k2), 'tab-10');
+    assert.equal(fixture.api.parseArchiveContentTabId(kSpecial), 'tab:1%x');
+    assert.equal(fixture.api.parseArchiveContentTabId('malformed'), null);
+
+    const range = fixture.api.makeArchiveContentTabRange('tab-1');
+    assert(k1 >= range.lower && k1 <= range.upper);
+    assert(!(k2 >= range.lower && k2 <= range.upper));
+    assert(!(kSpecial >= range.lower && kSpecial <= range.upper));
+});
+
+test('idbRunReadwriteTransaction commits on complete and aborts on synchronous operation errors', async t => {
+    const fixture = await setup(t);
+    const opened = fixture.api.openJsonToolDb();
+    fixture.requests[0].onsuccess();
+    await opened;
+
+    let aborted = 0;
+    fixture.db.transaction = (name, mode) => {
+        const tx = { name, mode, abort() { aborted++; }, objectStore: () => ({ put: () => ({}), delete: () => ({}) }) };
+        fixture.transactions.push(tx);
+        return tx;
+    };
+
+    const ok = fixture.api.idbRunReadwriteTransaction(['archivesByTab', 'archiveContents'], () => {});
+    await turn();
+    fixture.transactions.at(-1).oncomplete();
+    await ok;
+
+    const failed = fixture.api.idbRunReadwriteTransaction(['archivesByTab', 'archiveContents'], () => {
+        throw new Error('sync boom');
+    });
+    await assert.rejects(failed, /sync boom/);
+    assert.equal(aborted, 1);
 });

@@ -1,4 +1,5 @@
 // JSON 结构分析与转义检查（纯函数）
+import { isLineTerminator } from '../jsonEngine/scanner';
 
 export const JSON_MAX_NESTING_LEVEL = 99;
 
@@ -76,33 +77,46 @@ export const calculateMaxLevel = (obj: unknown, currentLevel: number = 1): numbe
 
 // JSON documents have comments and quoted strings; raw string content does not.
 // Keep the original text scope as the default for existing callers.
-export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'text'): { hasIllegal: boolean; details: string[] } => {
+export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'text', failFast: boolean = false): { hasIllegal: boolean; details: string[] } => {
     const details: string[] = [];
-    const checkEscapeAt = (index: number) => {
+    const resolveLineContinuationEnd = (index: number): number => {
+        let lookahead = index + 1;
+        while (lookahead < str.length && (str[lookahead] === ' ' || str[lookahead] === '\t')) lookahead++;
+        const ch = str[lookahead];
+        if (!ch || !isLineTerminator(ch)) return -1;
+        return lookahead + (ch === '\r' && str[lookahead + 1] === '\n' ? 2 : 1);
+    };
+    const checkEscapeAt = (index: number): number => {
+        const continuationEnd = resolveLineContinuationEnd(index);
+        if (continuationEnd !== -1) return continuationEnd;
         const char = str[index + 1];
-        // The old /\\./g scan excludes line terminators and a trailing backslash.
-        // Leave these existing line-continuation/syntax rules to the parser.
-        if (!char || char === '\n' || char === '\r' || char === '\u2028' || char === '\u2029') return;
+        if (!char) return index + 1;
         const escapeSeq = str.slice(index, index + 2);
         if (char === 'u') {
-            const remaining = str.substr(index + 2, 4);
+            const remaining = str.slice(index + 2, index + 6);
             if (remaining.length < 4 || !/^[0-9a-fA-F]{4}$/.test(remaining)) {
-                details.push(`非法Unicode转义: ${escapeSeq}${remaining.substring(0, 4)}`);
+                details.push(`非法Unicode转义: ${escapeSeq}${remaining}`);
             }
         } else if (char === 'x') {
-            const remaining = str.substr(index + 2, 2);
+            const remaining = str.slice(index + 2, index + 4);
             if (remaining.length < 2 || !/^[0-9a-fA-F]{2}$/.test(remaining)) {
-                details.push(`非法十六进制转义: ${escapeSeq}${remaining.substring(0, 2)}`);
+                details.push(`非法十六进制转义: ${escapeSeq}${remaining}`);
             }
         } else if (!['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].includes(char)) {
             details.push(`非法转义序列: ${escapeSeq}`);
         }
+        return index + 2;
     };
 
     if (context === 'text') {
-        const escapeRegex = /\\./g;
-        let match;
-        while ((match = escapeRegex.exec(str)) !== null) checkEscapeAt(match.index);
+        if (str.includes('\\')) {
+            for (let i = 0; i < str.length; i++) {
+                if (str[i] === '\\') {
+                    i = checkEscapeAt(i) - 1;
+                    if (failFast && details.length > 0) return { hasIllegal: true, details };
+                }
+            }
+        }
     } else if (str.includes('\\')) {
         // Jump between syntax characters rather than copying or formatting the document.
         const syntaxRegex = /["'\\/#]/g;
@@ -113,8 +127,8 @@ export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'te
             const index = match.index;
             if (quote) {
                 if (char === '\\') {
-                    checkEscapeAt(index);
-                    syntaxRegex.lastIndex = index + 2;
+                    syntaxRegex.lastIndex = checkEscapeAt(index);
+                    if (failFast && details.length > 0) return { hasIllegal: true, details };
                 } else if (char === quote) {
                     quote = '';
                 }
@@ -123,8 +137,9 @@ export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'te
             if (char === '"' || char === "'") {
                 quote = char;
             } else if (char === '#' || (char === '/' && str[index + 1] === '/')) {
-                const end = str.indexOf('\n', index + 1);
-                syntaxRegex.lastIndex = end < 0 ? str.length : end + 1;
+                let end = index + (char === '#' ? 1 : 2);
+                while (end < str.length && !isLineTerminator(str[end]!)) end++;
+                syntaxRegex.lastIndex = end < str.length ? end + 1 : str.length;
             } else if (char === '/' && str[index + 1] === '*') {
                 const end = str.indexOf('*/', index + 2);
                 syntaxRegex.lastIndex = end < 0 ? str.length : end + 2;
@@ -158,13 +173,10 @@ const detectInconsistentEscapeLevelsInSegment = (str: string): boolean => {
         return false;
     }
 
-    const escapedQuoteRuns: Array<{ index: number; run: number }> = [];
-    const unicodeRuns: Array<{ index: number; run: number }> = [];
-
+    let lastEscapedQuoteRun = 0;
     let i = 0;
     while (i < str.length) {
         if (str[i] === '\\') {
-            const index = i;
             let run = 0;
             while (i < str.length && str[i] === '\\') {
                 run++;
@@ -173,13 +185,15 @@ const detectInconsistentEscapeLevelsInSegment = (str: string): boolean => {
             const next = str[i] || '';
             if (next === '"') {
                 // 奇数个反斜杠 + 引号 => 这是一个被转义的结构引号
-                if (run % 2 === 1) escapedQuoteRuns.push({ index, run });
+                if (run % 2 === 1) lastEscapedQuoteRun = run;
                 i++;
-            } else if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(str.substr(i + 1, 4))) {
-                unicodeRuns.push({ index, run });
-                i++;
-            } else if (next === 'x' && /^[0-9a-fA-F]{2}$/.test(str.substr(i + 1, 2))) {
-                unicodeRuns.push({ index, run });
+            } else if (
+                (next === 'u' && /^[0-9a-fA-F]{4}$/.test(str.slice(i + 1, i + 5)))
+                || (next === 'x' && /^[0-9a-fA-F]{2}$/.test(str.slice(i + 1, i + 3)))
+            ) {
+                if (lastEscapedQuoteRun > 0 && !isEscapeRunConsistentWithQuoteRun(run, lastEscapedQuoteRun)) {
+                    return true;
+                }
                 i++;
             }
         } else {
@@ -187,65 +201,100 @@ const detectInconsistentEscapeLevelsInSegment = (str: string): boolean => {
         }
     }
 
-    if (escapedQuoteRuns.length === 0 || unicodeRuns.length === 0) {
-        return false;
-    }
-
-    // Both lists are in source order. Advance once instead of rescanning all
-    // preceding quotes for every Unicode/hex escape (quadratic on large strings).
-    let quoteIndex = 0;
-    let previousQuoteRun: { index: number; run: number } | undefined;
-    for (const unicodeRun of unicodeRuns) {
-        while (quoteIndex < escapedQuoteRuns.length && escapedQuoteRuns[quoteIndex].index < unicodeRun.index) {
-            previousQuoteRun = escapedQuoteRuns[quoteIndex++];
-        }
-        if (previousQuoteRun && !isEscapeRunConsistentWithQuoteRun(unicodeRun.run, previousQuoteRun.run)) return true;
-    }
     return false;
 };
 
-const collectJsonStringSegments = (str: string): string[] => {
-    const segments: string[] = [];
-    let inString = false;
-    let current = '';
-
-    for (let i = 0; i < str.length; i++) {
-        const ch = str[i];
-        if (ch !== '"') {
-            if (inString) current += ch;
-            continue;
-        }
-
-        let backslashCount = 0;
-        for (let j = i - 1; j >= 0 && str[j] === '\\'; j--) {
-            backslashCount++;
-        }
-        const isEscapedQuote = backslashCount % 2 === 1;
-
-        if (inString) {
-            if (isEscapedQuote) {
-                current += ch;
-            } else {
-                segments.push(current);
-                current = '';
-                inString = false;
-            }
-            continue;
-        }
-
-        if (!isEscapedQuote) {
-            inString = true;
-            current = '';
-        }
-    }
-
-    return segments;
-};
-
 export const detectInconsistentEscapeLevels = (str: string): boolean => {
-    const segments = collectJsonStringSegments(str);
-    if (segments.length > 0) {
-        return segments.some(detectInconsistentEscapeLevelsInSegment);
+    if (!str.includes('\\"') || (!str.includes('\\u') && !str.includes('\\x'))) return false;
+
+    let hasAnyStringSegment = false;
+    let i = 0;
+    const len = str.length;
+
+    while (i < len) {
+        const ch = str[i];
+        if (ch === '\\') {
+            let run = 0;
+            while (i < len && str[i] === '\\') {
+                run++;
+                i++;
+            }
+            if (i < len && (str[i] === '"' || str[i] === "'") && run % 2 === 1) i++;
+            continue;
+        }
+        if (ch === '/' && str[i + 1] === '/') {
+            i += 2;
+            while (i < len && !isLineTerminator(str[i]!)) i++;
+            continue;
+        }
+        if (ch === '#') {
+            i++;
+            while (i < len && !isLineTerminator(str[i]!)) i++;
+            continue;
+        }
+        if (ch === '/' && str[i + 1] === '*') {
+            const close = str.indexOf('*/', i + 2);
+            i = close < 0 ? len : close + 2;
+            continue;
+        }
+        if (ch !== '"' && ch !== "'") {
+            i++;
+            continue;
+        }
+
+        const quote = ch;
+        i++;
+        const contentStart = i;
+        let sawEscapedQuote = false;
+        let sawUnicodeOrHex = false;
+        let closed = false;
+        while (i < len) {
+            const cur = str[i];
+            if (cur === '\\') {
+                let run = 0;
+                while (i < len && str[i] === '\\') {
+                    run++;
+                    i++;
+                }
+                if (i >= len) break;
+                const next = str[i]!;
+                if (next === quote) {
+                    if (run % 2 === 1) {
+                        if (quote === '"') sawEscapedQuote = true;
+                        i++;
+                        continue;
+                    }
+                    hasAnyStringSegment = true;
+                    if (sawEscapedQuote && sawUnicodeOrHex && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
+                        return true;
+                    }
+                    i++;
+                    closed = true;
+                    break;
+                }
+                if (next === '"' && run % 2 === 1) {
+                    sawEscapedQuote = true;
+                    i++;
+                } else if (next === 'u' || next === 'x') {
+                    sawUnicodeOrHex = true;
+                    i++;
+                }
+                continue;
+            }
+            if (cur === quote) {
+                hasAnyStringSegment = true;
+                if (sawEscapedQuote && sawUnicodeOrHex && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
+                    return true;
+                }
+                i++;
+                closed = true;
+                break;
+            }
+            i++;
+        }
+        if (!closed) break;
     }
+
+    if (hasAnyStringSegment) return false;
     return detectInconsistentEscapeLevelsInSegment(str);
 };

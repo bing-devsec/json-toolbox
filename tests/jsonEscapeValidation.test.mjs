@@ -59,3 +59,18 @@ test('the checker retains existing JSON5 line-continuation handling', () => {
         assert.equal(jsonCheck(source).hasIllegal,false);
     }
 });
+
+test('failFast returns on the first illegal escape while preserving default full-detail mode', () => {
+    const multiJson = String.raw`{"a":"\q","b":"\w","c":"\z"}`;
+    assert.equal(detectIllegalEscapes(multiJson, 'json').details.length, 3);
+    assert.deepEqual(detectIllegalEscapes(multiJson, 'json', true), {
+        hasIllegal: true,
+        details: [String.raw`非法转义序列: \q`],
+    });
+    const multiText = String.raw`one \q two \w three`;
+    assert.equal(detectIllegalEscapes(multiText, 'text').details.length, 2);
+    assert.deepEqual(detectIllegalEscapes(multiText, 'text', true), {
+        hasIllegal: true,
+        details: [String.raw`非法转义序列: \q`],
+    });
+});

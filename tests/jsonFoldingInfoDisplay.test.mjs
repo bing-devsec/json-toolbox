@@ -161,7 +161,7 @@ const fixture = ({ lines = MILLION_LINES, hitTest = true } = {}) => {
         Date: { now: () => clock },
     });
     module.exports.setupJsonFoldingInfoDisplay(editor, {
-        getSummaryIndex: () => index, getOutputType: () => 'json', domObserverMaxLines: 300000,
+        getSummaryIndex: () => index, getOutputType: () => 'json',
     });
     const flush = () => {
         let rounds = 0;
@@ -178,7 +178,7 @@ const fixture = ({ lines = MILLION_LINES, hitTest = true } = {}) => {
         const replacement = rowFor(line); rows.get(line).replaceWith(replacement); rows.set(line, replacement);
     };
     return {
-        editor, root, toolbar, rows, emit, flush, text, replaceRow,
+        editor, root, toolbar, rows, emit, flush, text, replaceRow, Element, setupController: (fn) => fn(module.exports.setupJsonFoldingInfoDisplay),
         get viewLines() { return viewLines; },
         counters: () => ({ lineTopReads, domScans, observerDeliveries, pendingTasks: tasks.size + microtasks.length }),
         lineTopQueries,
@@ -189,6 +189,7 @@ const fixture = ({ lines = MILLION_LINES, hitTest = true } = {}) => {
             for (const [line] of rows) rows.set(line, viewLines.appendChild(rowFor(line)));
         },
         rowFor,
+        getIndex: () => index,
     };
 };
 
@@ -276,4 +277,67 @@ test('line-position fallback finds the visible stats row without walking a milli
     assert.equal(view.text(STATS_LINE), ' 3 keys');
     assert.ok(view.counters().lineTopReads < 100, `fallback looks up only the visible rows, read count: ${view.counters().lineTopReads}`);
     assert.ok(view.lineTopQueries.every((line) => visibleModelLines.includes(line)), 'the native top lookup is never called for a hidden model position');
+});
+
+test('multi-line empty container lines do not inherit or steal an enclosing parent summary badge', () => {
+    const view = fixture();
+    view.flush();
+    const emptyRow = view.rowFor(6);
+    view.viewLines.insertBefore(emptyRow, view.rows.get(7));
+    view.flush();
+    assert.equal(emptyRow.querySelector('.folding-info-text'), null);
+    assert.equal(view.text(2), ' 3 keys');
+    assert.equal(view.text(7), ' 25385 items');
+});
+
+test('updateFoldingInfo batches all layout reads before any DOM badge insertion writes', () => {
+    const view = fixture();
+    view.flush();
+    let passOps = [];
+    const passes = [];
+    const origGetVisibleRanges = view.editor.getVisibleRanges;
+    const origGetRect = view.Element.prototype.getBoundingClientRect;
+    const origInsert = view.Element.prototype.insertBefore;
+    view.editor.getVisibleRanges = function (...args) {
+        if (passOps.length) { passes.push(passOps); passOps = []; }
+        passOps.push('start');
+        return origGetVisibleRanges.apply(this, args);
+    };
+    view.Element.prototype.getBoundingClientRect = function (...args) {
+        passOps.push('read');
+        return origGetRect.apply(this, args);
+    };
+    view.Element.prototype.insertBefore = function (node, before) {
+        if (node.className === 'folding-info-text') passOps.push('write');
+        return origInsert.call(this, node, before);
+    };
+    try {
+        view.replaceRow(2);
+        view.replaceRow(7);
+        view.flush();
+        if (passOps.length) passes.push(passOps);
+    } finally {
+        view.editor.getVisibleRanges = origGetVisibleRanges;
+        view.Element.prototype.getBoundingClientRect = origGetRect;
+        view.Element.prototype.insertBefore = origInsert;
+    }
+    const writePass = passes.find((ops) => ops.includes('write'));
+    assert.ok(writePass, 'expected a pass that inserts folding badges');
+    const firstWrite = writePass.indexOf('write');
+    assert.ok(firstWrite > 0);
+    assert.equal(writePass.slice(firstWrite).includes('read'), false, 'no layout read may follow a DOM write in the same pass');
+});
+
+test('re-registering setupJsonFoldingInfoDisplay disposes prior listeners and avoids duplicate badges', () => {
+    const view = fixture();
+    view.flush();
+    view.setupController((setup) => {
+        setup(view.editor, { getSummaryIndex: view.getIndex, getOutputType: () => 'json' });
+    });
+    view.flush();
+    assert.equal(view.watches().length, 1);
+    view.replaceRow(STATS_LINE);
+    view.flush();
+    assert.equal(view.rows.get(STATS_LINE).querySelectorAll('.folding-info-text').length, 1);
+    assert.equal(view.text(STATS_LINE), ' 3 keys');
 });

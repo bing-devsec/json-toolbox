@@ -2,7 +2,7 @@
 import { defineOwnJsonProperty } from '../common';
 import { compareJsonNumberLiterals } from '../jsonEngine/compareNumberLiterals';
 import { restoreDisplayEscapeText } from '../jsonEngine/formatter';
-import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../jsonEngine/numberLiteral';
+import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 
 import { getValueByPathParts, parsePathToParts } from './jsonPath';
 
@@ -39,8 +39,8 @@ export const compareFieldValues = (a: unknown, b: unknown, escapeMap?: ReadonlyM
     if (nullA) return -1;
     if (nullB) return 1;
 
-    const literalA = typeof a === 'string' ? tryParseHighPrecisionWrapper(a) : tryReadHighPrecisionWrapperObject(a);
-    const literalB = typeof b === 'string' ? tryParseHighPrecisionWrapper(b) : tryReadHighPrecisionWrapperObject(b);
+    const literalA = typeof a === 'string' ? tryParseHighPrecisionWrapper(a) : null;
+    const literalB = typeof b === 'string' ? tryParseHighPrecisionWrapper(b) : null;
     // A fixed type order avoids cycles such as 2 < 10 < "15" < 2.
     // Only authenticated engine wrappers count as numbers; numeric strings do not.
     const rankA = typeof a === 'boolean' ? 1 : typeof a === 'number' || literalA !== null ? 2 : typeof a === 'string' ? 3 : Array.isArray(a) ? 4 : 5;
@@ -105,70 +105,70 @@ const sortArrayByField = (items: unknown[], fieldPath: string, order: SortOrder,
     });
 };
 
-// 递归排序JSON对象
+// 迭代式递归排序 JSON 对象（避免深层嵌套栈溢出）
 export const sortJsonObject = (obj: unknown, method: SortMethod, order: SortOrder, fieldPath?: string, escapeMap?: ReadonlyMap<string, string>): unknown => {
     if (obj === null || typeof obj !== 'object') {
         return obj;
     }
 
-    if (Array.isArray(obj)) {
-        if (method === 'field' && fieldPath) {
-            return sortArrayByField(obj, fieldPath, order, escapeMap)
-                .map((item) => sortJsonObject(item, method, order, fieldPath, escapeMap));
-        } else {
-            // 普通数组：递归处理每个元素
-            return obj.map((item) => sortJsonObject(item, method, order, fieldPath, escapeMap));
-        }
-    }
+    const createShell = (value: unknown): unknown => (Array.isArray(value) ? new Array<unknown>(value.length) : {});
+    const root = createShell(obj);
+    const stack: Array<{ source: unknown; target: unknown }> = [{ source: obj, target: root }];
 
-    // 对象处理
-    const record = obj as Record<string, unknown>;
-    if (method === 'field' && fieldPath) {
-        // 检查对象的值是否是数组，如果是则对数组进行排序
-        const values = Object.values(record);
-        const hasArrayValues = values.some((val) => Array.isArray(val));
-
-        if (hasArrayValues) {
-            // 对象的值包含数组，对每个数组值进行排序
-            const sortedObj: Record<string, unknown> = {};
-            for (const [key, value] of Object.entries(record)) {
-                // Recursive array handling already performs the same field sort.
-                setOwnValue(sortedObj, key, sortJsonObject(value, method, order, fieldPath, escapeMap));
+    while (stack.length > 0) {
+        const { source, target } = stack.pop()!;
+        if (Array.isArray(source)) {
+            const ordered = method === 'field' && fieldPath ? sortArrayByField(source, fieldPath, order, escapeMap) : source;
+            const targetArr = target as unknown[];
+            for (let i = 0; i < ordered.length; i++) {
+                const item = ordered[i];
+                if (item !== null && typeof item === 'object') {
+                    const child = createShell(item);
+                    targetArr[i] = child;
+                    stack.push({ source: item, target: child });
+                } else {
+                    targetArr[i] = item;
+                }
             }
-            return sortedObj;
-        } else {
-            // 对象的值不是数组，尝试对对象本身按字段排序
-            // 这通常用于类似 {"1": {...}, "2": {...}} 的结构
-            const entries = Object.entries(record);
-            const compareFn = getCompareFunction(method, fieldPath, escapeMap);
+            continue;
+        }
 
-            const sortedEntries = entries.sort(([, valA], [, valB]) => {
-                const result = compareFn(valA, valB);
+        const record = source as Record<string, unknown>;
+        const targetRecord = target as Record<string, unknown>;
+        let orderedEntries: Array<[string, unknown]>;
+        if (method === 'field' && fieldPath) {
+            const entries = Object.entries(record);
+            const hasArrayValues = entries.some(([, val]) => Array.isArray(val));
+            if (hasArrayValues) {
+                orderedEntries = entries;
+            } else {
+                const compareFn = getCompareFunction(method, fieldPath, escapeMap);
+                orderedEntries = entries.sort(([, valA], [, valB]) => {
+                    const result = compareFn(valA, valB);
+                    return order === 'asc' ? result : -result;
+                });
+            }
+        } else {
+            const compareFn = getCompareFunction(method, fieldPath, escapeMap);
+            const sortedKeys = Object.keys(record).sort((a, b) => {
+                const result = compareFn(a, b);
                 return order === 'asc' ? result : -result;
             });
+            orderedEntries = sortedKeys.map((key) => [key, record[key]]);
+        }
 
-            const sortedObj: Record<string, unknown> = {};
-            for (const [key, value] of sortedEntries) {
-                setOwnValue(sortedObj, key, sortJsonObject(value, method, order, fieldPath, escapeMap));
+        for (const [key, value] of orderedEntries) {
+            if (value !== null && typeof value === 'object') {
+                const child = createShell(value);
+                setOwnValue(targetRecord, key, child);
+                stack.push({ source: value, target: child });
+            } else {
+                setOwnValue(targetRecord, key, value);
             }
-            return sortedObj;
         }
-    } else {
-        // 普通对象：对Key进行排序
-        const compareFn = getCompareFunction(method, fieldPath, escapeMap);
-        const sortedKeys = Object.keys(record).sort((a, b) => {
-            const result = compareFn(a, b);
-            return order === 'asc' ? result : -result;
-        });
-
-        const sortedObj: Record<string, unknown> = {};
-        for (const key of sortedKeys) {
-            // 递归处理值
-            setOwnValue(sortedObj, key, sortJsonObject(record[key], method, order, fieldPath, escapeMap));
-        }
-
-        return sortedObj;
     }
+
+    return root;
 };
 
 // 按字段值排序数据

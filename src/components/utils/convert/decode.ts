@@ -1,12 +1,10 @@
 // ========================================
-// 智能解码函数：自动识别并解码各种编码格式
+// UTF-8 Hex 字节序列解码（供 compat 解析与流式格式化复用）
 // ========================================
-
-const isUnsafeUnicodeDecodeTarget = (code: number): boolean => code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f);
 
 const isUtf8SurrogateCodePoint = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
 
-interface HexEscapeToken {
+export interface HexEscapeToken {
     value: number;
     escape: string;
 }
@@ -73,20 +71,7 @@ export const decodeUTF8Bytes = (bytes: number[]): string | null => {
     return result;
 };
 
-export const isReadableHexDecoded = (decoded: string): boolean => {
-    for (let i = 0; i < decoded.length; i++) {
-        const code = decoded.codePointAt(i);
-        if (code === undefined || isUnsafeUnicodeDecodeTarget(code) || isUtf8SurrogateCodePoint(code)) {
-            return false;
-        }
-        if (code > 0xffff) {
-            i++;
-        }
-    }
-    return true;
-};
-
-export const getUtf8SequenceLength = (byte: number): number | null => {
+const getUtf8SequenceLength = (byte: number): number | null => {
     if (byte <= 0x7f) return 1;
     if (byte >= 0xc2 && byte <= 0xdf) return 2;
     if (byte >= 0xe0 && byte <= 0xef) return 3;
@@ -94,159 +79,27 @@ export const getUtf8SequenceLength = (byte: number): number | null => {
     return null;
 };
 
-const readHexEscapeRun = (str: string, startIndex: number): { tokens: HexEscapeToken[]; endIndex: number } => {
-    const tokens: HexEscapeToken[] = [];
-    let i = startIndex;
-    while (i + 3 < str.length && str[i] === '\\' && str[i + 1] === 'x' && /^[0-9a-fA-F]{2}$/.test(str.substring(i + 2, i + 4))) {
-        const escape = str.substring(i, i + 4);
-        tokens.push({
-            value: parseInt(str.substring(i + 2, i + 4), 16),
-            escape,
-        });
-        i += 4;
-    }
-    return { tokens, endIndex: i };
-};
-
-// Hex 字节按原始 token 分段解码，控制字符和非法 UTF-8 保持原始 \xHH 文本。
-const decodeHexEscapeTokens = (tokens: HexEscapeToken[]): { text: string; hasMatch: boolean } => {
-    let text = '';
-    let hasMatch = false;
-    let i = 0;
-
-    while (i < tokens.length) {
-        const token = tokens[i];
-        const sequenceLength = getUtf8SequenceLength(token.value);
-        if (sequenceLength === null || i + sequenceLength > tokens.length) {
-            text += token.escape;
-            i++;
+export const flushUtf8HexByteRun = (pendingBytes: HexEscapeToken[], onDecoded: (decoded: string) => void, onInvalidByte: (escapeSeq: string) => void): void => {
+    if (pendingBytes.length === 0) return;
+    let idx = 0;
+    while (idx < pendingBytes.length) {
+        const byte = pendingBytes[idx]!;
+        const seqLen = getUtf8SequenceLength(byte.value);
+        if (seqLen === null || idx + seqLen > pendingBytes.length) {
+            onInvalidByte(byte.escape);
+            idx++;
             continue;
         }
-
-        const sequence = tokens.slice(i, i + sequenceLength);
-        const decoded = decodeUTF8Bytes(sequence.map((item) => item.value));
-        if (decoded !== null && isReadableHexDecoded(decoded)) {
-            text += decoded;
-            hasMatch = true;
-            i += sequenceLength;
-            continue;
-        }
-
+        const bytes = new Array<number>(seqLen);
+        for (let k = 0; k < seqLen; k++) bytes[k] = pendingBytes[idx + k]!.value;
+        const decoded = decodeUTF8Bytes(bytes);
         if (decoded !== null) {
-            text += sequence.map((item) => item.escape).join('');
-            i += sequenceLength;
-        } else {
-            text += token.escape;
-            i++;
+            onDecoded(decoded);
+            idx += seqLen;
+            continue;
         }
+        onInvalidByte(byte.escape);
+        idx++;
     }
-
-    return { text, hasMatch };
-};
-
-// 混合 Unicode / Hex 解码只扫描原始字符串，避免 \u005C 生成的新反斜杠继续触发二次解码。
-const decodeJsonEscapesOnce = (str: string, unicode = true, hex = true): string | null => {
-    try {
-        let result = '';
-        let i = 0;
-        let hasMatch = false;
-
-        while (i < str.length) {
-            if (str[i] === '\\') {
-                // A pair belongs to the original escape layer. Skip it together so
-                // long runs never repeatedly scan backwards for their parity.
-                if (str[i + 1] === '\\') {
-                    result += '\\\\';
-                    i += 2;
-                    continue;
-                }
-                if (unicode && i + 5 < str.length && str[i + 1] === 'u' && /^[0-9a-fA-F]{4}$/.test(str.substring(i + 2, i + 6))) {
-                    const hex = str.substring(i + 2, i + 6);
-                    const code = parseInt(hex, 16);
-                    if (isUnsafeUnicodeDecodeTarget(code)) {
-                        result += str.substring(i, i + 6);
-                        i += 6;
-                        continue;
-                    }
-                    if (code >= 0xd800 && code <= 0xdbff) {
-                        if (
-                            i + 11 < str.length
-                            && str[i + 6] === '\\'
-                            && str[i + 7] === 'u'
-                            && /^[0-9a-fA-F]{4}$/.test(str.substring(i + 8, i + 12))
-                        ) {
-                            const lowCode = parseInt(str.substring(i + 8, i + 12), 16);
-                            if (lowCode >= 0xdc00 && lowCode <= 0xdfff) {
-                                result += String.fromCharCode(code, lowCode);
-                                i += 12;
-                                hasMatch = true;
-                                continue;
-                            }
-                        }
-                        result += str.substring(i, i + 6);
-                        i += 6;
-                        continue;
-                    }
-                    if (code >= 0xdc00 && code <= 0xdfff) {
-                        result += str.substring(i, i + 6);
-                        i += 6;
-                        continue;
-                    }
-                    result += String.fromCharCode(code);
-                    i += 6;
-                    hasMatch = true;
-                    continue;
-                }
-
-                if (hex && i + 3 < str.length && str[i + 1] === 'x' && /^[0-9a-fA-F]{2}$/.test(str.substring(i + 2, i + 4))) {
-                    const { tokens, endIndex } = readHexEscapeRun(str, i);
-                    const decoded = decodeHexEscapeTokens(tokens);
-                    if (decoded.hasMatch) {
-                        result += decoded.text;
-                        hasMatch = true;
-                        i = endIndex;
-                        continue;
-                    }
-                    result += str.slice(i, endIndex);
-                    i = endIndex;
-                    continue;
-                }
-            }
-
-            result += str[i];
-            i++;
-        }
-
-        return hasMatch ? result : null;
-    } catch {
-        return null;
-    }
-};
-
-// Public single-encoding entry points share the same original-text scan.
-export const decodeUnicode = (str: string): string | null => decodeJsonEscapesOnce(str, true, false);
-export const decodeHex = (str: string): string | null => decodeJsonEscapesOnce(str, false, true);
-
-// 检查字符串是否可能是某种编码格式
-export const isLikelyEncoded = (str: string): boolean => {
-    if (str.length === 0) return false;
-    // Unicode 检测：包含 \uXXXX
-    if (/\\u[0-9a-fA-F]{4}/.test(str)) {
-        return true;
-    }
-    // Hex 检测：包含 \xHH
-    if (/\\x[0-9a-fA-F]{2}/i.test(str)) {
-        return true;
-    }
-    return false;
-};
-
-// 智能解码：仅做一层、局部替换式解码，避免整串被某一种编码误吞
-export const smartDecode = (str: string): string => {
-    if (!isLikelyEncoded(str)) {
-        return str;
-    }
-
-    const decoded = decodeJsonEscapesOnce(str);
-    return decoded && decoded !== str ? decoded : str;
+    pendingBytes.length = 0;
 };

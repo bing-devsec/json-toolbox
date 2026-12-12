@@ -1,4 +1,5 @@
-import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { hasLoneSurrogate } from '../utils/formatWorkerClient';
+import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
 export type DiffDepthSide = 'left' | 'right';
@@ -82,11 +83,18 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
         );
     };
 
+    const detachAndTerminateWorker = (target: Worker) => {
+        target.onmessage = null;
+        target.onerror = null;
+        target.onmessageerror = null;
+        target.terminate();
+    };
+
     const stopWorker = (side: DiffDepthSide) => {
         const state = states[side];
         state.activeRequest = null;
         if (state.worker) {
-            state.worker.terminate();
+            detachAndTerminateWorker(state.worker);
             state.worker = null;
         }
     };
@@ -137,7 +145,7 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
             const { id, level, error } = event.data;
             const currentRequest = state.activeRequest;
             if (!currentRequest || id !== currentRequest.id) return;
-            ownWorker.terminate();
+            detachAndTerminateWorker(ownWorker);
             state.worker = null;
             state.activeRequest = null;
             if (!isCurrent(side, currentRequest)) return;
@@ -148,7 +156,7 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
 
         const handleWorkerFailure = () => {
             if (state.worker !== ownWorker) return;
-            ownWorker.terminate();
+            detachAndTerminateWorker(ownWorker);
             state.worker = null;
             state.activeRequest = null;
         };
@@ -156,7 +164,15 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
         ownWorker.onmessageerror = handleWorkerFailure;
 
         try {
-            ownWorker.postMessage({ id: request.id, input, mode });
+            if (input.length >= LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS && typeof TextEncoder !== 'undefined' && (mode === 'structural' || !hasLoneSurrogate(input))) {
+                const bytes = new TextEncoder().encode(input);
+                input = '';
+                ownWorker.postMessage({ id: request.id, inputBuffer: bytes.buffer, mode }, [bytes.buffer]);
+            } else {
+                const payload = { id: request.id, input, mode };
+                input = '';
+                ownWorker.postMessage(payload);
+            }
         } catch {
             handleWorkerFailure();
         }
@@ -176,15 +192,17 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
         state.timer = window.setTimeout(() => {
             state.timer = null;
             if (!isCurrent(side, request)) return;
-            const value = model.getValue();
+            let value = model.getValue();
             if (!value.trim()) return;
 
             if (plan.useWorker) {
                 runWorkerAnalysis(side, request, value, plan.mode);
+                value = '';
                 return;
             }
             try {
                 const level = analyzeJsonLevelInput(value, plan.mode);
+                value = '';
                 if (level > JSON_MAX_NESTING_LEVEL) {
                     rejectTooDeep(side, request);
                 }

@@ -33,3 +33,34 @@ test('folding composable preserves successful folds and does not publish stale m
  await hApi.refreshMaxFoldableLevel('json');
  assert.equal(hMax.value,0);
 });
+
+test('single-line JSON models short-circuit resolveMaxFoldableLevel to 0 without polling folding model', async () => {
+ const singleLineModel={version:1,disposed:false,getVersionId:()=>1,isDisposed:()=>false,getLanguageId:()=> 'json',getValueLength:()=>128,getLineCount:()=>1};
+ const singleLineEditor={getModel:()=>singleLineModel,getContribution:()=>assert.fail('single-line model should not poll folding model')};
+ const api=useJsonFoldingLevels({selectedLevel:{value:1},maxFoldableLevel:{value:null},getOutputEditor:()=>singleLineEditor});
+ assert.equal(await api.resolveMaxFoldableLevel(singleLineEditor),0);
+});
+
+test('foldByIndentation uses a single toggleCollapseState batch and only materializes changed regions', async () => {
+ let toRegionCalls=0;
+ const toggles=[];
+ const startLines=[1,2,3];
+ const endLines=[10,5,4];
+ const collapsed=[true,false,true];
+ const regions={
+  length:3,
+  getStartLineNumber:i=>startLines[i],
+  getEndLineNumber:i=>endLines[i],
+  isCollapsed:i=>collapsed[i],
+  toRegion:i=>{toRegionCalls++;return {index:i};},
+ };
+ const model={version:1,disposed:false,getVersionId:()=>1,isDisposed:()=>false,getLanguageId:()=>'json'};
+ const editor={getModel:()=>model,getContribution:()=>({getFoldingModel:async()=>({regions,toggleCollapseState:batch=>toggles.push(batch)})})};
+ const api=useJsonFoldingLevels({selectedLevel:{value:2},maxFoldableLevel:{value:3},getOutputEditor:()=>editor});
+ const result=await api.foldByIndentation();
+ assert.equal(result.targetRegionCount,1);
+ assert.equal(result.firstCollapsedLine,2);
+ assert.equal(toRegionCalls,2);
+ assert.equal(toggles.length,1);
+ assert.deepEqual(toggles[0],[{index:0},{index:1}]);
+});

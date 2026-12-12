@@ -9,9 +9,10 @@ import { createOptionalLanguageLoader } from '../utils/monaco/optionalLanguageLo
  * 集中管理 JSON 工具的 Monaco Worker、主题与可选语言贡献。
  * themeMode 是当前明暗主题；返回值提供环境初始化、语言注册与按需加载能力。
  */
-export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>) => {
+export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>, initialDiagnosticsEnabled?: Ref<boolean> | boolean) => {
     let jsonLanguageActivation: ReturnType<typeof createJsonLanguageActivation> | undefined;
-    let diagnosticsEnabled = true;
+    let diagnosticsEnabled = typeof initialDiagnosticsEnabled === 'boolean' ? initialDiagnosticsEnabled : (initialDiagnosticsEnabled?.value ?? true);
+    /** 同步 JSON 诊断开关；语言折叠/补全等能力仍保持启用。 */
     const configureJsonLanguageFeatures = (enabled: boolean) => {
         diagnosticsEnabled = enabled;
         jsonLanguageActivation?.setDiagnosticsEnabled(enabled);
@@ -33,7 +34,7 @@ export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>) => 
     const ensureMonacoLanguageRegistered = languageLoader.load;
     const loadMonacoLanguageContribution = languageLoader.load;
 
-    /** 初始化 Monaco 的 Worker 路由和项目主题，无输入参数与返回值。 */
+    /** 初始化 Worker 路由、JSON 语言激活器与 Monaco 主题；可安全重复调用。 */
     const initializeMonacoEnvironment = (): void => {
         if (typeof window === 'undefined') return;
         jsonLanguageActivation ??= createJsonLanguageActivation(
@@ -41,6 +42,7 @@ export const useMonacoLanguageRegistry = (themeMode: Ref<JsonToolThemeMode>) => 
             configuration => monacoApi.languages.json.jsonDefaults.setModeConfiguration(configuration),
             diagnosticsEnabled,
         );
+        jsonLanguageActivation.setDiagnosticsEnabled(diagnosticsEnabled);
         window.MonacoEnvironment = {
             getWorker(_, label): Worker {
                 return createMonacoWorker(label);

@@ -1,21 +1,21 @@
 import { showMessageError, showMessageSuccess } from '@/utils/jsonToolMessage';
 
 import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
-import { getDefaultFoldLevel } from '../composables/useJsonFoldingLevels';
+import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
 import { calculateByteSize } from '../utils/byteUtils';
-import { getErrorMessage, normalizeArchiveName } from '../utils/common';
+import { detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../utils/common';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
-import { calculateMaxLevel } from '../utils/sort/jsonStructure';
+import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { MAX_SINGLE_ARCHIVE_SIZE } from '../utils/storage/idb';
 
-import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState } from './context';
+import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices } from './context';
 import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
 export interface UseWorkbenchArchiveActionsDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
-    document: Pick<WorkbenchDocumentState, 'maxLevel' | 'selectedLevel'>;
+    document: Pick<WorkbenchDocumentState, 'outputType' | 'maxLevel' | 'selectedLevel' | 'maxFoldableLevel'>;
     dialogs: Pick<
         WorkbenchDialogsState,
         | 'archiveNameDialogVisible'
@@ -25,6 +25,7 @@ export interface UseWorkbenchArchiveActionsDeps {
         | 'archiveNameDialogExcludeId'
         | 'archiveNameDialogCallback'
     >;
+    engine: Pick<WorkbenchEngineServices, 'repair'>;
     archives: WorkbenchArchiveBridge;
     editors: Pick<
         EditorsApi,
@@ -37,12 +38,46 @@ export interface UseWorkbenchArchiveActionsDeps {
     >;
 }
 
+let archiveIdSeq = 0;
+const createArchiveId = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return `${Date.now()}-${++archiveIdSeq}`;
+};
+
+// 按 0.1 MB 向上取整展示超限大小，避免 50.1 MB 被四舍五入成 “50MB 超过 50MB”。
+const formatOverLimitMb = (size: number): number => Math.ceil((size / (1024 * 1024)) * 10) / 10;
+
+// 零拷贝扫描前 64 KB 检测首行缩进样式，避免对大文本 split('\n') 产生峰值数组。
+const detectArchiveIndentStyle = (text: string): { size: number; insertSpaces: boolean } | null => {
+    const scanLimit = Math.min(text.length, 64 * 1024);
+    let start = 0;
+    while (start < scanLimit) {
+        const newline = text.indexOf('\n', start);
+        const end = newline < 0 || newline > scanLimit ? scanLimit : newline;
+        let cursor = start;
+        let hasTab = false;
+        while (cursor < end) {
+            const code = text.charCodeAt(cursor);
+            if (code === 32) { cursor++; continue; }
+            if (code === 9) { hasTab = true; cursor++; continue; }
+            break;
+        }
+        const indentLen = cursor - start;
+        if (indentLen > 0 && cursor < end && text.charCodeAt(cursor) !== 13) {
+            return hasTab ? { size: 4, insertSpaces: false } : { size: indentLen, insertSpaces: true };
+        }
+        if (newline < 0 || newline >= scanLimit) break;
+        start = newline + 1;
+    }
+    return null;
+};
+
 /**
  * 工作台存档创建、加载、更新、重命名与删除动作。
  */
 export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps) {
     const { runtime, settingsTxt, isTabPageClosing } = deps.core;
-    const { maxLevel, selectedLevel } = deps.document;
+    const { outputType, maxLevel, selectedLevel, maxFoldableLevel } = deps.document;
     const {
         archiveNameDialogVisible,
         archiveNameDialogTitle,
@@ -51,11 +86,16 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         archiveNameDialogExcludeId,
         archiveNameDialogCallback,
     } = deps.dialogs;
+    const { repair } = deps.engine;
     const {
         archives,
         activeArchiveId,
         dragEnabledArchiveId,
-        saveArchives,
+        createArchive,
+        updateArchiveContent,
+        renameArchive,
+        deleteArchive,
+        readArchiveContent,
         getArchivesTotalSizeInfo,
     } = deps.archives;
     const {
@@ -69,21 +109,20 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
 
     const findNextArchiveNumber = (): number => {
         const usedNumbers = new Set<number>();
+        const usedNames = new Set<string>();
         archives.value.forEach((archive) => {
             const name = archive.name.trim();
+            usedNames.add(name);
             if (/^\d+$/.test(name)) {
                 const num = parseInt(name, 10);
-                if (!isNaN(num)) {
-                    usedNumbers.add(num);
-                }
+                if (!isNaN(num)) usedNumbers.add(num);
             }
         });
 
         let nextNum = 1;
-        while (usedNumbers.has(nextNum) && nextNum <= MAX_ARCHIVE_COUNT) {
+        while ((usedNumbers.has(nextNum) || usedNames.has(String(nextNum))) && nextNum <= MAX_ARCHIVE_COUNT) {
             nextNum++;
         }
-
         return nextNum;
     };
 
@@ -98,23 +137,19 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         archiveNameDialogCallback.value = null;
     };
 
-    const calculateArchiveSize = (content: string): number => {
-        return calculateByteSize(content);
-    };
-
     const getActiveArchive = (): JsonArchive | null => {
         if (!activeArchiveId.value) return null;
         return archives.value.find((item) => item.id === activeArchiveId.value) || null;
     };
 
     const handleSaveArchive = () => {
-        if (!ensureProcessingFeatureAvailable()) return;
+        if (repair?.busy?.value || !ensureProcessingFeatureAvailable()) return;
         if (!runtime.inputEditor) {
             showMessageError(settingsTxt.value.msgEditorNotInit);
             return;
         }
 
-        const content = runtime.inputEditor.getValue() || '';
+        let content = runtime.inputEditor.getValue() || '';
         if (!content.trim()) {
             showMessageError(settingsTxt.value.msgArchiveNoContent);
             return;
@@ -125,42 +160,29 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
             return;
         }
 
-        const size = calculateArchiveSize(content);
+        const size = calculateByteSize(content);
         if (size > MAX_SINGLE_ARCHIVE_SIZE) {
-            showMessageError(settingsTxt.value.msgArchiveTooLarge(Math.round(size / (1024 * 1024))));
+            showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
             return;
         }
 
         // Saving is direct: use the next number, then let the existing rename action edit it.
         const nextNum = findNextArchiveNumber();
-        let name = normalizeArchiveName(`${nextNum}`);
-        if (!name) name = '1';
+        const name = normalizeArchiveName(`${nextNum}`) || '1';
+        const archive: JsonArchive = { id: createArchiveId(), name, size };
 
-        const id = `${Date.now()}-${archives.value.length + 1}`;
-        const archive: JsonArchive = {
-            id,
-            name,
-            size,
-            content,
-        };
-
-        archives.value.unshift(archive);
-        activeArchiveId.value = archive.id;
-        void (async () => {
-            const saveSuccess = await saveArchives();
-            if (saveSuccess) {
+        const savePromise = createArchive(archive, content);
+        content = '';
+        void savePromise.then((saveSuccess) => {
+            if (saveSuccess && !isTabPageClosing.value) {
                 showMessageSuccess(settingsTxt.value.msgArchiveSavedWithSize(getArchivesTotalSizeInfo()));
-            } else {
-                const failedIndex = archives.value.indexOf(archive);
-                if (failedIndex >= 0) archives.value.splice(failedIndex, 1);
-                if (activeArchiveId.value === archive.id) {
-                    activeArchiveId.value = null;
-                }
             }
-        })();
+        });
     };
 
+    const archiveLoadGuard = createLatestOperationGuard();
     const handleArchiveCommand = async (command: string) => {
+        if (repair?.busy?.value) return;
         dragEnabledArchiveId.value = null;
         const archive = archives.value.find((item) => item.id === command);
         if (!archive) {
@@ -173,43 +195,50 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
             return;
         }
 
-        setInputEditorValue(archive.content, 'json');
+        const inputIsCurrent = captureEditorSnapshot(() => runtime.inputEditor);
+        const isCurrent = archiveLoadGuard.begin(
+            () => !isTabPageClosing.value && inputIsCurrent() && !(repair?.busy?.value),
+        );
 
-        const detectArchiveIndentStyle = (text: string): { size: number; insertSpaces: boolean } => {
-            const lines = text.split('\n');
-            for (const line of lines) {
-                const match = line.match(/^[ \t]+(?=\S)/);
-                if (match) {
-                    const indentStr = match[0];
-                    if (indentStr.includes('\t')) {
-                        return { size: 4, insertSpaces: false };
-                    }
-                    return { size: indentStr.length || 2, insertSpaces: true };
-                }
-            }
-            return { size: 2, insertSpaces: true };
-        };
-
-        const detectedIndent = detectArchiveIndentStyle(archive.content);
-        const model = runtime.inputEditor.getModel();
-        if (model) {
-            updateModelDisplayOptions(model, detectedIndent.size, detectedIndent.insertSpaces);
+        let content: string | null = null;
+        try {
+            content = await readArchiveContent(archive.id);
+        } catch (error: unknown) {
+            if (!isCurrent()) return;
+            showMessageError(settingsTxt.value.msgArchiveLoadFail(getErrorMessage(error, settingsTxt.value.msgArchiveStorageError)));
+            return;
         }
-        updateEditorDisplayIndentOptions(runtime.inputEditor, detectedIndent.size);
+        if (!isCurrent()) {
+            content = null;
+            return;
+        }
+        if (content === null) {
+            await deleteArchive(archive.id);
+            showMessageError(settingsTxt.value.msgArchiveNotFound);
+            return;
+        }
+
+        const language = detectInputLanguage(content);
+        maxLevel.value = 0;
+        selectedLevel.value = 0;
+        maxFoldableLevel.value = null;
+
+        setInputEditorValue(content, language);
+
+        const detectedIndent = detectArchiveIndentStyle(content);
+        content = null;
+        if (detectedIndent) {
+            const model = runtime.inputEditor.getModel();
+            if (model) {
+                updateModelDisplayOptions(model, detectedIndent.size, detectedIndent.insertSpaces);
+            }
+            updateEditorDisplayIndentOptions(runtime.inputEditor, detectedIndent.size);
+        }
 
         if (runtime.outputEditor) {
             clearOutputFoldingInfo();
+            outputType.value = 'json';
             setOutputEditorValue('', 'json', true);
-        }
-
-        selectedLevel.value = 0;
-
-        try {
-            const parsed = JSON.parse(archive.content);
-            maxLevel.value = calculateMaxLevel(parsed);
-            selectedLevel.value = getDefaultFoldLevel(maxLevel.value);
-        } catch {
-            maxLevel.value = 0;
         }
 
         activeArchiveId.value = archive.id;
@@ -217,44 +246,35 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
     };
 
     const handleRefreshArchive = async (item: JsonArchive) => {
+        if (repair?.busy?.value) return;
         if (!runtime.inputEditor) {
             showMessageError(settingsTxt.value.msgEditorNotInit);
             return;
         }
 
-        const newContent = runtime.inputEditor.getValue() || '';
+        let newContent = runtime.inputEditor.getValue() || '';
         if (!newContent.trim()) {
             showMessageError(settingsTxt.value.msgArchiveRefreshNoContent);
             return;
         }
 
-        const newSize = calculateArchiveSize(newContent);
+        const newSize = calculateByteSize(newContent);
         if (newSize > MAX_SINGLE_ARCHIVE_SIZE) {
-            showMessageError(settingsTxt.value.msgArchiveRefreshTooLarge(Math.round(newSize / (1024 * 1024))));
+            showMessageError(settingsTxt.value.msgArchiveRefreshTooLarge(formatOverLimitMb(newSize)));
+            return;
+        }
+
+        if (!archives.value.some((archive) => archive.id === item.id)) {
+            showMessageError(settingsTxt.value.msgArchiveNotFound);
             return;
         }
 
         try {
-            const index = archives.value.findIndex((a) => a.id === item.id);
-            if (index !== -1) {
-                const oldContent = archives.value[index].content;
-                const oldSize = archives.value[index].size;
-
-                archives.value[index].content = newContent;
-                archives.value[index].size = newSize;
-
-                const saveSuccess = await saveArchives();
-                if (saveSuccess) {
-                    showMessageSuccess(settingsTxt.value.msgArchiveRefreshSuccess(getArchivesTotalSizeInfo()));
-                } else {
-                    const currentIndex = archives.value.findIndex((a) => a.id === item.id);
-                    if (currentIndex !== -1) {
-                        archives.value[currentIndex].content = oldContent;
-                        archives.value[currentIndex].size = oldSize;
-                    }
-                }
-            } else {
-                showMessageError(settingsTxt.value.msgArchiveNotFound);
+            const savePromise = updateArchiveContent(item.id, newContent, newSize);
+            newContent = '';
+            const saveSuccess = await savePromise;
+            if (saveSuccess && !isTabPageClosing.value) {
+                showMessageSuccess(settingsTxt.value.msgArchiveRefreshSuccess(getArchivesTotalSizeInfo()));
             }
         } catch (error: unknown) {
             showMessageError(settingsTxt.value.msgArchiveUpdateFail(getErrorMessage(error)));
@@ -262,6 +282,7 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
     };
 
     const handleDeleteArchive = async (item: JsonArchive) => {
+        if (repair?.busy?.value) return;
         let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
         try {
             messageBox = await loadJsonToolMessageBox();
@@ -283,42 +304,33 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
             return;
         }
 
-        if (isTabPageClosing.value) return;
-        const index = archives.value.findIndex((a) => a.id === item.id);
-        if (index !== -1) {
-            const deletedArchive = archives.value.splice(index, 1)[0];
-            const saveSuccess = await saveArchives();
-            if (saveSuccess) {
-                if (activeArchiveId.value === item.id) {
-                    activeArchiveId.value = null;
-                }
-                showMessageSuccess(settingsTxt.value.msgArchiveDeletedWithSize(getArchivesTotalSizeInfo()));
-            } else {
-                archives.value.splice(index, 0, deletedArchive);
-            }
+        if (isTabPageClosing.value || repair?.busy?.value) return;
+        const saveSuccess = await deleteArchive(item.id);
+        if (saveSuccess && !isTabPageClosing.value) {
+            showMessageSuccess(settingsTxt.value.msgArchiveDeletedWithSize(getArchivesTotalSizeInfo()));
         }
     };
 
     const handleRenameArchive = (item: JsonArchive) => {
+        if (repair?.busy?.value) return;
         archiveNameDialogTitle.value = settingsTxt.value.dialogRenameArchive;
         archiveNameDialogInputValue.value = item.name;
         archiveNameDialogPlaceholder.value = settingsTxt.value.placeholderArchiveName;
         archiveNameDialogExcludeId.value = item.id;
         archiveNameDialogCallback.value = (name: string) => {
             void (async () => {
-                const normalizedName = normalizeArchiveName(name);
+                const normalizedName = normalizeArchiveName(name.trim());
                 if (!normalizedName) {
                     showMessageError(settingsTxt.value.msgArchiveNameEmpty);
                     return;
                 }
-
-                const oldName = item.name;
-                item.name = normalizedName;
-                const saveSuccess = await saveArchives();
-                if (saveSuccess) {
+                if (archives.value.some((archive) => archive.id !== item.id && archive.name === normalizedName)) {
+                    showMessageError(settingsTxt.value.archiveDialogErrNameDuplicate);
+                    return;
+                }
+                const saveSuccess = await renameArchive(item.id, normalizedName);
+                if (saveSuccess && !isTabPageClosing.value) {
                     showMessageSuccess(settingsTxt.value.msgArchiveRenameSuccess);
-                } else {
-                    item.name = oldName;
                 }
             })();
         };

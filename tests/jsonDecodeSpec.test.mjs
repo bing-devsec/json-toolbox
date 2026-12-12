@@ -9,7 +9,7 @@ async function bundle(path) {
 }
 
 const { ESCAPE_PLACEHOLDER_START, JsonPlusFormatter } = await bundle('src/components/utils/jsonEngine/formatter.ts');
-const { JSON_FORMATTER_DECODE_CASES, JSON_FORMATTER_DECODE_CASE_OPTIONS } = await bundle('src/components/utils/jsonEngine/formatterDecodeCases.ts');
+const { JSON_FORMATTER_DECODE_CASES, JSON_FORMATTER_DECODE_CASE_OPTIONS } = await bundle('tests/fixtures/jsonFormatterDecodeCases.ts');
 
 // 非 UTF-8 的 \xA0-\xFF 字节在首轮解码模式降级输出为合法 \u00HH；
 // 再次以 decode=true 格式化该标准 JSON 输出时，\u00HH 会按单层 Unicode 规则解为 Latin-1 字符并从下一轮起完全收敛。

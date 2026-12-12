@@ -30,3 +30,7 @@ export const replaceEditorValuePreservingUndo = (editor: monaco.editor.IStandalo
     editor.executeEdits(source, [{ range: fullRange, text: newValue }]);
     model.pushStackElement();
 };
+
+/** 判定是否为全量替换输入区已有正文内容的操作（如 Ctrl+A 全选后粘贴/删除/覆盖输入）。 */
+export const isWholeDocumentContentReplacement = (event: { isFlush?: boolean; changes: ReadonlyArray<{ rangeOffset: number; rangeLength: number }> }, previousLength: number): boolean =>
+    previousLength > 0 && !event.isFlush && event.changes.some((change) => change.rangeOffset === 0 && change.rangeLength === previousLength);

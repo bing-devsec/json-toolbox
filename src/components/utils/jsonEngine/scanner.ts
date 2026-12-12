@@ -1,5 +1,3 @@
-export const isIdentifierChar = (ch: string): boolean => /[A-Za-z0-9_$]/.test(ch);
-
 export const isLineTerminator = (ch: string): boolean => ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029';
 
 export const getNextSignificantChar = (input: string, index: number): string => {

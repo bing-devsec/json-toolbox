@@ -1,72 +1,104 @@
-import parseJSON5 from 'json5/lib/parse.js';
-
-import { decodeUTF8Bytes, getUtf8SequenceLength } from '../convert/decode';
-
-import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from './numberLiteral';
-import { preprocessSpecialJsonValues, scanOutsideStringsAndComments } from './preprocess';
-import { getNextSignificantChar, isLineTerminator } from './scanner';
+import { isHighSurrogateCode, isLowSurrogateCode } from './compatLex';
+import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from './numberLiteral';
+import { parseCompatJson } from './parseCompatJson';
 import { ChunkedStringBuilder } from './stringBuilder';
-import { JsonInputParseError } from './types';
-
-interface PendingHexByte {
-    value: number;
-    escape: string;
-}
 
 export const ESCAPE_PLACEHOLDER_START = '\uE000';
-export const ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 11;
-export const ESCAPE_PLACEHOLDER_ID_LENGTH = 3;
+const ESCAPE_PLACEHOLDER_PREFIX_LENGTH = 11;
+const ESCAPE_PLACEHOLDER_ID_LENGTH = 3;
 export const ESCAPE_PLACEHOLDER_LENGTH = ESCAPE_PLACEHOLDER_PREFIX_LENGTH + ESCAPE_PLACEHOLDER_ID_LENGTH;
 
-const isHighSurrogateCode = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
-const isLowSurrogateCode = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
 const isSurrogateCode = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
 const isJsonControlCodePoint = (code: number): boolean => code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f);
 const formatUnicodeEscapeCode = (code: number): string => '\\u' + code.toString(16).padStart(4, '0').toUpperCase();
 const VALID_SHORT_JSON_ESCAPES = new Set(['\\"', '\\\\', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t']);
 
-const escapeJsonContent = (text: string, escapeMap?: ReadonlyMap<string, string>): string => {
+const getRandomInt = (maxExclusive: number): number => {
+    const cryptoObj = globalThis.crypto;
+    if (cryptoObj?.getRandomValues) {
+        const values = new Uint32Array(1);
+        cryptoObj.getRandomValues(values);
+        return values[0] % maxExclusive;
+    }
+    return Math.floor(Math.random() * maxExclusive);
+};
+
+const createRandomEscapePlaceholderPrefix = (): string => {
+    let prefix = ESCAPE_PLACEHOLDER_START;
+    for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
+        prefix += String.fromCharCode(0xe001 + getRandomInt(0xf8ff - 0xe001 + 1));
+    }
+    return prefix;
+};
+
+const createIndexedEscapePlaceholderPrefix = (index: number): string => {
+    let prefix = ESCAPE_PLACEHOLDER_START;
+    let value = index;
+    for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
+        prefix += String.fromCharCode(0xe001 + (value & 0x7ff));
+        value = value >>> 11;
+    }
+    return prefix;
+};
+
+export const createCollisionFreeEscapePrefix = (input: string): string => {
+    for (let attempt = 0; attempt < 16; attempt++) {
+        const prefix = createRandomEscapePlaceholderPrefix();
+        if (!input.includes(prefix)) return prefix;
+    }
+    for (let index = 0; index < 4096; index++) {
+        const prefix = createIndexedEscapePlaceholderPrefix(index);
+        if (!input.includes(prefix)) return prefix;
+    }
+    return createRandomEscapePlaceholderPrefix();
+};
+
+export const formatEscapePlaceholder = (prefix: string, id: number): string => {
+    const c0 = 0xe001 + ((id >>> 20) & 0x3ff);
+    const c1 = 0xe001 + ((id >>> 10) & 0x3ff);
+    const c2 = 0xe001 + (id & 0x3ff);
+    return prefix + String.fromCharCode(c0, c1, c2);
+};
+
+export const escapeJsonContent = (text: string, escapeMap?: ReadonlyMap<string, string>): string => {
     let result = '';
+    let unchangedStart = 0;
     for (let i = 0; i < text.length; i++) {
         if (escapeMap && text[i] === ESCAPE_PLACEHOLDER_START && i + ESCAPE_PLACEHOLDER_LENGTH <= text.length) {
             const originalEscape = escapeMap.get(text.slice(i, i + ESCAPE_PLACEHOLDER_LENGTH));
             if (originalEscape !== undefined) {
-                result += formatDisplayEscapeSequence(originalEscape);
+                result += text.slice(unchangedStart, i) + formatDisplayEscapeSequence(originalEscape);
                 i += ESCAPE_PLACEHOLDER_LENGTH - 1;
+                unchangedStart = i + 1;
                 continue;
             }
         }
         const char = text[i];
         const code = text.charCodeAt(i);
         if (isHighSurrogateCode(code) && i + 1 < text.length && isLowSurrogateCode(text.charCodeAt(i + 1))) {
-            result += char + text[i + 1];
             i++;
-        } else if (isSurrogateCode(code)) {
-            result += formatUnicodeEscapeCode(code);
-        } else if (char === '\n') {
-            result += '\\n';
-        } else if (char === '\t') {
-            result += '\\t';
-        } else if (char === '\r') {
-            result += '\\r';
-        } else if (char === '\b') {
-            result += '\\b';
-        } else if (char === '\f') {
-            result += '\\f';
-        } else if (char === '"') {
-            result += '\\"';
-        } else if (char === '\\') {
-            result += '\\\\';
-        } else if (isJsonControlCodePoint(code)) {
-            result += formatUnicodeEscapeCode(code);
-        } else {
-            result += char;
+            continue;
+        }
+        let replacement: string | undefined;
+        if (isSurrogateCode(code)) replacement = formatUnicodeEscapeCode(code);
+        else if (char === '\n') replacement = '\\n';
+        else if (char === '\t') replacement = '\\t';
+        else if (char === '\r') replacement = '\\r';
+        else if (char === '\b') replacement = '\\b';
+        else if (char === '\f') replacement = '\\f';
+        else if (char === '"') replacement = '\\"';
+        else if (char === '\\') replacement = '\\\\';
+        else if (isJsonControlCodePoint(code)) replacement = formatUnicodeEscapeCode(code);
+        if (replacement !== undefined) {
+            result += text.slice(unchangedStart, i) + replacement;
+            unchangedStart = i + 1;
         }
     }
-    return result;
+    if (unchangedStart === 0) return text;
+    return unchangedStart < text.length ? result + text.slice(unchangedStart) : result;
 };
 
-const formatDisplayEscapeSequence = (escape: string): string => {
+export const formatDisplayEscapeSequence = (escape: string): string => {
     if (/^\\x[0-9a-fA-F]{2}$/.test(escape)) {
         return '\\u00' + escape.slice(2).toUpperCase();
     }
@@ -113,173 +145,16 @@ export class JsonPlusFormatter {
         this.arrayNewLine = arrayNewLine;
         this.preserveNumberLiterals = preserveNumberLiterals;
         this.escapePlaceholderCounter = 0;
-        this.escapePlaceholderPrefix = JsonPlusFormatter.createIndexedEscapePlaceholderPrefix(0);
+        this.escapePlaceholderPrefix = '';
         this.indentCache = [''];
-    }
-
-    // Decoded bytes use the same escaping rules, without placeholder interpretation.
-    private escapeDecodedString(str: string, quote: string = '"'): string {
-        const escaped = this.quoteString(str).slice(1, -1);
-        return quote === "'" ? escaped.replace(/'/g, "\\'") : escaped;
-    }
-
-    // 将无法组成合法 UTF-8 的 JSON5 Hex 字节先占位，最终输出为合法 JSON Unicode escape。
-    private preservePendingHexByte(byte: PendingHexByte, escapeMap: Map<string, string>): string {
-        const placeholder = this.createEscapePlaceholder();
-        escapeMap.set(placeholder, byte.escape);
-        return placeholder;
-    }
-
-    private flushPendingHexBytes(pendingBytes: PendingHexByte[], escapeMap: Map<string, string>, quote: string = '"'): string {
-        if (pendingBytes.length === 0) {
-            return '';
-        }
-
-        let result = '';
-        let i = 0;
-        while (i < pendingBytes.length) {
-            const byte = pendingBytes[i];
-            const sequenceLength = getUtf8SequenceLength(byte.value);
-            if (sequenceLength === null || i + sequenceLength > pendingBytes.length) {
-                result += this.preservePendingHexByte(byte, escapeMap);
-                i++;
-                continue;
-            }
-
-            const sequence = pendingBytes.slice(i, i + sequenceLength);
-            const decoded = decodeUTF8Bytes(sequence.map((item) => item.value));
-            if (decoded !== null) {
-                result += this.escapeDecodedString(decoded, quote);
-                i += sequenceLength;
-                continue;
-            }
-
-            result += this.preservePendingHexByte(byte, escapeMap);
-            i++;
-        }
-
-        pendingBytes.length = 0;
-        return result;
-    }
-
-    private static getRandomInt(maxExclusive: number): number {
-        const cryptoObj = globalThis.crypto;
-        if (cryptoObj?.getRandomValues) {
-            const values = new Uint32Array(1);
-            cryptoObj.getRandomValues(values);
-            return values[0] % maxExclusive;
-        }
-        return Math.floor(Math.random() * maxExclusive);
-    }
-
-    private static createRandomEscapePlaceholderPrefix(): string {
-        let prefix = ESCAPE_PLACEHOLDER_START;
-        for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
-            prefix += String.fromCharCode(0xe001 + JsonPlusFormatter.getRandomInt(0xf8ff - 0xe001 + 1));
-        }
-        return prefix;
-    }
-
-    private static createIndexedEscapePlaceholderPrefix(index: number): string {
-        let prefix = ESCAPE_PLACEHOLDER_START;
-        let value = index;
-        for (let i = 1; i < ESCAPE_PLACEHOLDER_PREFIX_LENGTH; i++) {
-            prefix += String.fromCharCode(0xe001 + (value & 0x7ff));
-            value = value >>> 11;
-        }
-        return prefix;
     }
 
     private prepareEscapePlaceholders(input: string): void {
         this.escapePlaceholderCounter = 0;
-
-        for (let attempt = 0; attempt < 16; attempt++) {
-            const prefix = JsonPlusFormatter.createRandomEscapePlaceholderPrefix();
-            if (!input.includes(prefix)) {
-                this.escapePlaceholderPrefix = prefix;
-                return;
-            }
-        }
-
-        for (let index = 0; index < 4096; index++) {
-            const prefix = JsonPlusFormatter.createIndexedEscapePlaceholderPrefix(index);
-            if (!input.includes(prefix)) {
-                this.escapePlaceholderPrefix = prefix;
-                return;
-            }
-        }
-
-        this.escapePlaceholderPrefix = JsonPlusFormatter.createRandomEscapePlaceholderPrefix();
+        this.escapePlaceholderPrefix = createCollisionFreeEscapePrefix(input);
     }
 
-    // 处理 \uXXXX 转义，返回 { consumed, append }
-    private handleUnicodeEscape(input: string, startIndex: number, quote: string, escapeMap: Map<string, string>): { consumed: number; append: string } {
-        // startIndex 指向反斜杠位置 '\\'
-        const i = startIndex;
-        if (i + 5 < input.length && /^[0-9a-fA-F]{4}$/.test(input.substr(i + 2, 4))) {
-            const unicodeSeq = input.substr(i, 6); // \uXXXX
-            if (this.encodingMode) {
-                // 解码模式：保留 \uXXXX 交给 JSON 解析器自然解码为对应字符
-                return { consumed: 6, append: unicodeSeq };
-            } else {
-                // 不解码模式：用占位符保护 \uXXXX，防止被 JSON 解析器解码
-                const placeholder = this.createEscapePlaceholder();
-                escapeMap.set(placeholder, unicodeSeq);
-                return { consumed: 6, append: placeholder };
-            }
-        } else {
-            // 非法 \u 转义，收集最多4个十六进制字符作为非法序列
-            let invalidUSeq = '\\u';
-            let idx = i + 2;
-            let count = 0;
-            while (idx < input.length && input[idx] !== quote && count < 4) {
-                if (/^[0-9a-fA-F]$/.test(input[idx])) {
-                    invalidUSeq += input[idx];
-                    count++;
-                    idx++;
-                } else {
-                    break;
-                }
-            }
-            const placeholder = this.createEscapePlaceholder();
-            escapeMap.set(placeholder, invalidUSeq);
-            return { consumed: 2 + count, append: placeholder };
-        }
-    }
-
-    // 处理 \xHH 转义，支持收集字节用于后续 UTF-8 解码
-    private handleHexEscape(input: string, startIndex: number, quote: string, escapeMap: Map<string, string>, pendingBytes: PendingHexByte[]): { consumed: number; append: string } {
-        const i = startIndex;
-        if (i + 3 < input.length && /^[0-9a-fA-F]{2}$/.test(input.substr(i + 2, 2))) {
-            const hexSeq = input.substr(i, 4); // \xHH
-            const byte = parseInt(input.substr(i + 2, 2), 16);
-            if (this.encodingMode) {
-                // 收集字节用于 UTF-8 解码，暂不 append
-                pendingBytes.push({ value: byte, escape: hexSeq });
-                return { consumed: 4, append: '' };
-            } else {
-                // 不解码模式：占位，输出时按标准 JSON 规范转为 \u00HH
-                const placeholder = this.createEscapePlaceholder();
-                escapeMap.set(placeholder, hexSeq);
-                return { consumed: 4, append: placeholder };
-            }
-        } else {
-            // 遇到非法 \x 前先落盘已收集的合法字节，避免非法占位符与解码字节顺序颠倒
-            const flushed = this.flushPendingHexBytes(pendingBytes, escapeMap, quote);
-            // 非法 \x 转义，收集连续十六进制字符（最多2个）
-            let invalidXSeq = '\\x';
-            let idx = i + 2;
-            while (idx < input.length && input[idx] !== quote && /^[0-9a-fA-F]$/.test(input[idx])) {
-                invalidXSeq += input[idx];
-                idx++;
-            }
-            const placeholder = this.createEscapePlaceholder();
-            escapeMap.set(placeholder, invalidXSeq);
-            return { consumed: idx - i, append: flushed + placeholder };
-        }
-    }
-
-    // 解析 JSON5 字符串，支持非法转义和特殊值
+    // 解析 JSON5 / 兼容格式，支持非法转义、扩展关键字与高精度数字保护
     parseJson5(input: string): { data: unknown; escapeMap: Map<string, string> } {
         this.prepareEscapePlaceholders(input);
         const escapeMap = new Map<string, string>();
@@ -294,31 +169,17 @@ export class JsonPlusFormatter {
                 };
             } catch (error) {
                 if (!(error instanceof SyntaxError)) throw error;
-                // 不是严格 JSON 时继续走兼容预处理路径。
+                // 不是严格 JSON 时继续走单遍兼容解析器。
             }
         }
 
-        // 预处理字符串，处理特殊值、转义等
-        let processedInput: string | null = preprocessSpecialJsonValues(input);
-        if (needsNumberProtection) {
-            processedInput = this.preprocessHighPrecisionNumbers(processedInput);
-        }
-        processedInput = this.preprocessString(processedInput, escapeMap);
-
-        try {
-            let data: unknown;
-            try {
-                data = JSON.parse(processedInput);
-            } catch (error) {
-                if (!(error instanceof SyntaxError)) throw error;
-                data = parseJSON5(processedInput);
-            }
-            processedInput = null;
-            return { data, escapeMap };
-        } catch (error) {
-            if (!(error instanceof SyntaxError)) throw error;
-            throw new JsonInputParseError('JSON5 解析失败: ' + error.message);
-        }
+        const escapeToPlaceholder = new Map<string, string>();
+        const data = parseCompatJson(input, {
+            encodingMode: this.encodingMode,
+            preserveNumberLiterals: this.preserveNumberLiterals,
+            allocateEscapePlaceholder: (escapeSeq: string) => this.internEscapePlaceholder(escapeSeq, escapeMap, escapeToPlaceholder),
+        });
+        return { data, escapeMap };
     }
 
     private mayContainNumberLiteralNeedingProtection(input: string): boolean {
@@ -333,266 +194,20 @@ export class JsonPlusFormatter {
         return true;
     }
 
-    private preprocessHighPrecisionNumbers(input: string): string {
-        const numberToken = /[+-]?(?:(0[xX][\da-fA-F]+)|(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/y;
-        return scanOutsideStringsAndComments(input, (source, index, previous) => {
-            if (previous && !':[,'.includes(previous)) return null;
-            const char = source[index];
-            if (!(char >= '0' && char <= '9') && char !== '.' && char !== '+' && char !== '-') return null;
-
-            numberToken.lastIndex = index;
-            const match = numberToken.exec(source);
-            if (!match) return null;
-            let literal = match[0];
-            const hex = match[1];
-            if (hex) {
-                // The wrapper contains a strict JSON decimal, so every downstream format can read it.
-                if (Number.isSafeInteger(Number(hex))) return null;
-            } else if (!/[.eE]/.test(literal) && Number.isSafeInteger(Number(literal))) {
-                return null;
-            }
-
-            const nextIndex = numberToken.lastIndex;
-            const next = getNextSignificantChar(source, nextIndex);
-            if (next && !',]}'.includes(next)) return null;
-            if (hex) literal = (literal.startsWith('-') ? '-' : '') + BigInt(hex).toString();
-            return { replacement: JSON.stringify(createHighPrecisionNumberWrapper(literal)), nextIndex };
-        });
+    // 同一展示转义序列复用同一占位符，保证关闭解码时重复转义 key 语义去重并降低大文件内存。
+    private internEscapePlaceholder(escapeSeq: string, escapeMap: Map<string, string>, escapeToPlaceholder: Map<string, string>): string {
+        const displayKey = formatDisplayEscapeSequence(escapeSeq);
+        const existing = escapeToPlaceholder.get(displayKey);
+        if (existing !== undefined) return existing;
+        const placeholder = this.createEscapePlaceholder();
+        escapeMap.set(placeholder, escapeSeq);
+        escapeToPlaceholder.set(displayKey, placeholder);
+        return placeholder;
     }
 
     // 生成转义占位符
     private createEscapePlaceholder(): string {
-        const id = this.escapePlaceholderCounter++;
-        const c0 = 0xe001 + ((id >>> 20) & 0x3ff);
-        const c1 = 0xe001 + ((id >>> 10) & 0x3ff);
-        const c2 = 0xe001 + (id & 0x3ff);
-        return this.escapePlaceholderPrefix + String.fromCharCode(c0, c1, c2);
-    }
-
-    // 预处理字符串，处理非法转义和注释
-    private preprocessString(input: string, escapeMap: Map<string, string>, forRepair = false): string {
-        const result = new ChunkedStringBuilder();
-        let i = 0;
-
-        while (i < input.length) {
-            const char = input[i];
-            const nextChar = input[i + 1] || '';
-
-            // 处理注释
-            if (char === '/' && nextChar === '/' && (!forRepair || input[i - 1] !== ':')) {
-                // 单行注释 //
-                const start = i;
-                i += 2;
-                while (i < input.length && !isLineTerminator(input[i])) {
-                    i++;
-                }
-                if (forRepair) {
-                    result.append(input.slice(start, i));
-                    if (i < input.length && input[i] !== '\n') {
-                        result.append('\n');
-                        if (input[i] === '\r' && input[i + 1] === '\n') i += 2;
-                        else i++;
-                    }
-                }
-                continue;
-            } else if (char === '/' && nextChar === '*') {
-                // 多行注释 /* */
-                const start = i;
-                i += 2;
-                let closed = false;
-                while (i < input.length - 1) {
-                    if (input[i] === '*' && input[i + 1] === '/') {
-                        i += 2;
-                        closed = true;
-                        break;
-                    }
-                    i++;
-                }
-                if (!closed) {
-                    i = input.length;
-                    if (forRepair) {
-                        result.append(input.slice(start));
-                    } else {
-                        throw new JsonInputParseError('JSON5 解析失败: 未闭合的多行注释 /*');
-                    }
-                    continue;
-                }
-                if (forRepair) {
-                    result.append(input.slice(start, i));
-                } else {
-                    // 块注释在词法上属于分隔符，剥离时补一个空格防止相邻 token 粘连（如 [1/*c*/2] 误变为 [12]）。
-                    result.append(' ');
-                }
-                continue;
-            } else if (char === '#') {
-                // # 单行注释（扩展支持）
-                const start = i;
-                i++;
-                while (i < input.length && !isLineTerminator(input[i])) {
-                    i++;
-                }
-                if (forRepair) {
-                    result.append('//' + input.slice(start + 1, i));
-                    if (i < input.length && input[i] !== '\n') {
-                        result.append('\n');
-                        if (input[i] === '\r' && input[i + 1] === '\n') i += 2;
-                        else i++;
-                    }
-                }
-                continue;
-            }
-
-            if (char === '"' || char === "'") {
-                // 处理字符串
-                const quote = char;
-                result.append(quote);
-                i++;
-
-                const pendingBytes: PendingHexByte[] = []; // 用于收集连续的\xHH字节
-
-                while (i < input.length && input[i] !== quote) {
-                    if (input[i] === '\\') {
-                        // 处理转义
-                        if (i + 1 < input.length) {
-                            const nextChar = input[i + 1];
-
-                            if (
-                                nextChar === '\r' ||
-                                nextChar === '\n' ||
-                                nextChar === '\u2028' ||
-                                nextChar === '\u2029' ||
-                                nextChar === ' ' ||
-                                nextChar === '\t'
-                            ) {
-                                let j = i + 1;
-                                while (j < input.length && (input[j] === ' ' || input[j] === '\t')) {
-                                    j++;
-                                }
-                                const ch = input[j] || '';
-                                if (ch === '\r' || ch === '\n' || ch === '\u2028' || ch === '\u2029') {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                                    if (ch === '\r' && input[j + 1] === '\n') {
-                                        i = j + 2;
-                                    } else {
-                                        i = j + 1;
-                                    }
-                                    continue;
-                                }
-                            }
-
-                            if (quote === "'" && nextChar === "'") {
-                                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-                                result.append("\\'");
-                                i += 2;
-                                continue;
-                            }
-
-                            // 对于非标准转义
-                            if (!['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].includes(nextChar)) {
-                                // 特殊处理 \u转义（包括非法格式）
-                                if (nextChar === 'u') {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                                    const res = this.handleUnicodeEscape(input, i, quote, escapeMap);
-                                    result.append(res.append);
-                                    i += res.consumed;
-                                    continue;
-                                }
-                                // 特殊处理 \xHH（包括非法格式）
-                                if (nextChar === 'x') {
-                                    const res = this.handleHexEscape(input, i, quote, escapeMap, pendingBytes);
-                                    result.append(res.append);
-                                    i += res.consumed;
-                                    continue;
-                                } else {
-                                    result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                                    // 其他非法转义：完整保留代理对字符，避免劈裂非 BMP 字符
-                                    const hasSurrogatePair = isHighSurrogateCode(nextChar.charCodeAt(0))
-                                        && i + 2 < input.length
-                                        && isLowSurrogateCode(input.charCodeAt(i + 2));
-                                    const escapedChar = hasSurrogatePair ? input.slice(i + 1, i + 3) : nextChar;
-                                    const escapeSeq = '\\' + escapedChar;
-                                    const placeholder = this.createEscapePlaceholder();
-                                    escapeMap.set(placeholder, escapeSeq);
-                                    result.append(placeholder);
-                                    i += 1 + escapedChar.length; // 跳过转义序列
-                                }
-                            } else {
-                                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                                // 标准转义序列直接保留，不需要占位符
-                                // JSON5 能正确解析这些标准转义序列（如 \n \t \r 等）
-                                // 这样可以避免占位符恢复时产生实际的控制字符破坏 JSON 结构
-                                result.append('\\' + nextChar);
-                                i += 2; // 跳过转义序列
-                            }
-                        } else {
-                            result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                            result.append('\\');
-                            i++;
-                        }
-                    } else {
-                        result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                        const start = i;
-                        do {
-                            i++;
-                        } while (i < input.length && input[i] !== quote && input[i] !== '\\');
-                        result.append(input.slice(start, i));
-                    }
-                }
-
-                result.append(this.flushPendingHexBytes(pendingBytes, escapeMap, quote));
-
-                if (i < input.length) {
-                    result.append(quote);
-                }
-            } else {
-                const start = i;
-                do {
-                    i++;
-                } while (
-                    i < input.length && input[i] !== '"' && input[i] !== "'" &&
-                    input[i] !== '/' && input[i] !== '#'
-                );
-                result.append(input.slice(start, i));
-                continue;
-            }
-            i++;
-        }
-
-        return result.toString();
-    }
-
-    // Repair uses the same escape policy as normal formatting, but leaves comments for the repair parser.
-    prepareRepairInput(input: string): { text: string; escapeMap: Map<string, string> } {
-        this.prepareEscapePlaceholders(input);
-        const escapeMap = new Map<string, string>();
-        if (!/[\\#]/.test(input) && !(input.includes('//') && /[\r\u2028\u2029]/.test(input))) {
-            return { text: input, escapeMap };
-        }
-        return { text: this.preprocessString(input, escapeMap, true), escapeMap };
-    }
-
-    restoreRepairEscapes(input: string, escapeMap: Map<string, string>): string {
-        if (!escapeMap.size) return input;
-        // All placeholders share a collision-checked prefix. One pass, not N full-string replacements.
-        const prefix = this.escapePlaceholderPrefix;
-        const parts: string[] = [];
-        let start = 0, pos = input.indexOf(prefix);
-        while (pos >= 0) {
-            const formatted = this.formatEscapePlaceholderAt(input, pos, escapeMap);
-            if (formatted) {
-                parts.push(input.slice(start, pos), formatted.text);
-                start = pos + formatted.length;
-            }
-            pos = input.indexOf(prefix, formatted ? start : pos + prefix.length);
-        }
-        parts.push(input.slice(start));
-        return parts.join('');
+        return formatEscapePlaceholder(this.escapePlaceholderPrefix, this.escapePlaceholderCounter++);
     }
 
     // 格式化输出
@@ -617,27 +232,6 @@ export class JsonPlusFormatter {
         return this.indentCache[level];
     }
 
-    private formatEscapePlaceholderAt(value: string, index: number, escapeMap: Map<string, string>): { text: string; length: number } | null {
-        if (value[index] !== ESCAPE_PLACEHOLDER_START) {
-            return null;
-        }
-
-        if (index + ESCAPE_PLACEHOLDER_LENGTH > value.length) {
-            return null;
-        }
-
-        const placeholder = value.slice(index, index + ESCAPE_PLACEHOLDER_LENGTH);
-        const originalEscape = escapeMap.get(placeholder);
-        if (!originalEscape) {
-            return null;
-        }
-
-        return {
-            text: formatDisplayEscapeSequence(originalEscape),
-            length: ESCAPE_PLACEHOLDER_LENGTH,
-        };
-    }
-
     // 格式化数字
     private formatNumber(num: number): string {
         // Parsing keeps the sign of -0, but Number#toString would discard it.
@@ -656,11 +250,6 @@ export class JsonPlusFormatter {
                 return 'null';
             }
             return this.formatNumber(data);
-        }
-        const highPrecisionObjectLiteral = tryReadHighPrecisionWrapperObject(data);
-        if (highPrecisionObjectLiteral !== null) {
-            const normalizedLiteral = normalizeJsonNumberLiteral(highPrecisionObjectLiteral);
-            if (normalizedLiteral !== null) return normalizedLiteral;
         }
         if (typeof data === 'string') {
             return this.formatString(data, escapeMap);

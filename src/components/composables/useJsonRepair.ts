@@ -1,20 +1,18 @@
 import { onBeforeUnmount, ref } from 'vue';
 
-import { startFormatTask, type FormatTask } from '../utils/formatWorkerClient';
+import { startCompressTask, startFormatTask, startUnescapeTask, type FormatTask, type UnescapeTask } from '../utils/formatWorkerClient';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
-import type { FormatStage } from '../utils/repair/jsonRepair';
 
 /**
  * 管理一次格式化/修复任务的生命周期。
  * 新任务会取消旧任务；requestId 防止已取消任务的进度和结果回写。
  */
-export function useJsonRepair(createTask: typeof startFormatTask = startFormatTask) {
+export function useJsonRepair(createTask: typeof startFormatTask = startFormatTask, createCompressTask: typeof startCompressTask = startCompressTask, createUnescapeTask: typeof startUnescapeTask = startUnescapeTask) {
     const busy = ref(false);
     const repairing = ref(false);
     const showLoading = ref(false);
-    const stage = ref<FormatStage>('parsing');
     const comparisonId = ref('');
-    let task: FormatTask | undefined;
+    let task: FormatTask | UnescapeTask | undefined;
     let requestId = 0;
     let progressTimer: ReturnType<typeof setTimeout> | undefined;
     function clearRepairState() {
@@ -30,11 +28,9 @@ export function useJsonRepair(createTask: typeof startFormatTask = startFormatTa
         cancel();
         const id = ++requestId;
         busy.value = true;
-        stage.value = 'parsing';
         try {
             task = createTask(input, options, repairEnabled, (next) => {
                 if (id !== requestId) return;
-                stage.value = next;
                 // Only a failed compatible parse can enter repair. Keep this state through reparse/format/save.
                 if (repairEnabled && next === 'repairing' && !repairing.value) {
                     repairing.value = true;
@@ -53,6 +49,34 @@ export function useJsonRepair(createTask: typeof startFormatTask = startFormatTa
             if (id === requestId) { task = undefined; busy.value = false; clearRepairState(); }
         }
     }
+    async function compress(input: string, options: JsonFormatterOptions, escapeOutput: boolean = false) {
+        cancel();
+        const id = ++requestId;
+        busy.value = true;
+        try {
+            task = createCompressTask(input, options, escapeOutput);
+            input = '';
+            const result = await task.promise;
+            if (id !== requestId) return;
+            return result;
+        } finally {
+            if (id === requestId) { task = undefined; busy.value = false; clearRepairState(); }
+        }
+    }
+    async function unescape(input: string, options: JsonFormatterOptions, recursive: boolean = true) {
+        cancel();
+        const id = ++requestId;
+        busy.value = true;
+        try {
+            task = createUnescapeTask(input, options, recursive);
+            input = '';
+            const result = await task.promise;
+            if (id !== requestId) return;
+            return result;
+        } finally {
+            if (id === requestId) { task = undefined; busy.value = false; clearRepairState(); }
+        }
+    }
     onBeforeUnmount(cancel);
-    return { busy, repairing, showLoading, stage, comparisonId, format, cancel };
+    return { busy, repairing, showLoading, comparisonId, format, compress, unescape, cancel };
 }

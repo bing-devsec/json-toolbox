@@ -1,3 +1,4 @@
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { onBeforeUnmount, type Ref } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
@@ -7,14 +8,11 @@ import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
 import { calculateHash } from '../utils/byteUtils';
 import { getErrorMessage } from '../utils/common';
 import type { JsonUnescapeMessageKind } from '../utils/convert/jsonUnescape';
-import { prepareHighPrecisionConversion } from '../utils/jsonEngine';
-import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
+import { formatJsonParseErrorMessage, JsonInputParseError, prepareHighPrecisionConversion } from '../utils/jsonEngine';
 import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
-import { refreshFoldingInfoDisplay } from '../utils/monaco/foldingInfoDisplayRegistry';
 import { clearEditorContent, monacoApi } from '../utils/monaco/monacoRuntime';
-import { detectIllegalEscapes } from '../utils/sort/jsonStructure';
 
 import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchSettingsState } from './context';
 import { useWorkbenchArchiveActions } from './useWorkbenchArchiveActions';
@@ -29,10 +27,10 @@ export interface DataMaskingApplyMeta {
 }
 
 export interface UseWorkbenchActionsDeps {
-    core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
+    core: Pick<WorkbenchCoreRefs, 'props' | 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
     settings: Pick<
         WorkbenchSettingsState,
-        'indentSize' | 'arrayNewLine' | 'repairOnFormat' | 'preserveNumberLiterals' | 'recursiveUnescape' | 'encodingMode'
+        'indentSize' | 'arrayNewLine' | 'repairOnFormat' | 'recursiveUnescape' | 'encodingMode'
     >;
     document: Pick<
         WorkbenchDocumentState,
@@ -62,7 +60,6 @@ export interface UseWorkbenchActionsDeps {
     editors: Pick<
         EditorsApi,
         | 'ensureProcessingFeatureAvailable'
-        | 'ensureCollapseFeatureAvailable'
         | 'setInputEditorValue'
         | 'setOutputEditorValue'
         | 'writeProcessingResultToOutput'
@@ -94,12 +91,11 @@ export interface UseWorkbenchActionsDeps {
 }
 
 export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
-    const { runtime, settingsTxt, isTabPageClosing } = deps.core;
+    const { props, runtime, settingsTxt, isTabPageClosing } = deps.core;
     const {
         indentSize,
         arrayNewLine,
         repairOnFormat,
-        preserveNumberLiterals,
         recursiveUnescape,
         encodingMode,
     } = deps.settings;
@@ -114,12 +110,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
     const { jsonEngine, preprocessJSON, repair, loadMonacoLanguageContribution } = deps.engine;
     const {
         ensureProcessingFeatureAvailable,
-        ensureCollapseFeatureAvailable,
         setOutputEditorValue,
         writeProcessingResultToOutput,
         updateInputEditorConfig,
         updateOutputEditorConfig,
-        layoutEditorToContainer,
         clearOutputFoldingInfo,
         cancelPendingLevelAnalysis,
         shouldPrecomputeFoldingInfo,
@@ -320,12 +314,59 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
     };
 
 
-    // 兼容性函数
-    const stringifyJsonValueForCurrentSettings = (data: unknown, indentSize: number, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }): string => {
-        return jsonEngine.stringify(data, new Map<string, string>(), {
-            indentSize,
-            ...options,
-        });
+    const FORMAT_PARSE_ERROR_MARKER_OWNER = 'json-tool-parse-error';
+    let parseErrorMarkerModel: monaco.editor.ITextModel | null = null;
+    let parseErrorMarkerContentListener: monaco.IDisposable | null = null;
+    let parseErrorMarkerDisposeListener: monaco.IDisposable | null = null;
+
+    const localizeFormatError = (error: unknown): string =>
+        error instanceof JsonInputParseError ? formatJsonParseErrorMessage(error, props.locale === 'en' ? 'en' : 'zh') : getErrorMessage(error);
+
+    const clearParseErrorMarker = (targetModel?: monaco.editor.ITextModel | null): void => {
+        parseErrorMarkerContentListener?.dispose();
+        parseErrorMarkerContentListener = null;
+        parseErrorMarkerDisposeListener?.dispose();
+        parseErrorMarkerDisposeListener = null;
+        const previousModel = parseErrorMarkerModel;
+        parseErrorMarkerModel = null;
+        if (typeof monacoApi?.editor?.setModelMarkers !== 'function') return;
+        if (previousModel && !previousModel.isDisposed?.()) {
+            monacoApi.editor.setModelMarkers(previousModel, FORMAT_PARSE_ERROR_MARKER_OWNER, []);
+        }
+        if (targetModel && targetModel !== previousModel && !targetModel.isDisposed?.()) {
+            monacoApi.editor.setModelMarkers(targetModel, FORMAT_PARSE_ERROR_MARKER_OWNER, []);
+        }
+    };
+
+    // 解析出错时在输入编辑器中跳转定位并写入单点错误标记（大文件禁用 json.worker 时仍可见）。
+    const revealParseErrorInInputEditor = (error: unknown, localizedMessage?: string): void => {
+        if (!(error instanceof JsonInputParseError) || !error.lineNumber) return;
+        const editor = runtime.inputEditor;
+        const model = editor?.getModel();
+        if (!editor || !model || model.isDisposed?.()) return;
+        const lineCount = typeof model.getLineCount === 'function' ? model.getLineCount() : 1;
+        const lineNumber = Math.max(1, Math.min(error.lineNumber, lineCount));
+        const maxCol = typeof model.getLineMaxColumn === 'function' ? model.getLineMaxColumn(lineNumber) : (error.columnNumber ?? 1);
+        const column = Math.max(1, Math.min(error.columnNumber ?? 1, maxCol));
+        clearParseErrorMarker();
+        if (typeof monacoApi?.editor?.setModelMarkers === 'function') {
+            const startColumn = column === maxCol && column > 1 ? column - 1 : column;
+            const endColumn = Math.min(maxCol, Math.max(column + 1, startColumn + 1));
+            monacoApi.editor.setModelMarkers(model, FORMAT_PARSE_ERROR_MARKER_OWNER, [{
+                severity: monacoApi.MarkerSeverity?.Error ?? 8,
+                message: localizedMessage || localizeFormatError(error),
+                startLineNumber: lineNumber,
+                startColumn,
+                endLineNumber: lineNumber,
+                endColumn,
+            }]);
+            parseErrorMarkerModel = model;
+            parseErrorMarkerContentListener = model.onDidChangeContent?.(() => clearParseErrorMarker(model)) ?? null;
+            parseErrorMarkerDisposeListener = model.onWillDispose?.(() => clearParseErrorMarker(model)) ?? null;
+        }
+        editor.setPosition?.({ lineNumber, column });
+        editor.revealPositionInCenterIfOutsideViewport?.({ lineNumber, column });
+        editor.focus?.();
     };
 
     // 格式化 JSON
@@ -350,14 +391,19 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             value = '';
             const result = await formatPromise;
             if (!result || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || isTabPageClosing.value) return;
+            clearParseErrorMarker(model);
             outputType.value = 'json';
+            const formattedLength = result.formatted.length;
             runtime.applyingFormatResult = true;
             try {
-                if (result.formatted.length >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                if (formattedLength >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
                     runtime.outputEditor?.setValue('');
                 }
                 setOutputEditorValue(result.formatted, 'json', true);
-            } finally { runtime.applyingFormatResult = false; }
+            } finally {
+                runtime.applyingFormatResult = false;
+                result.formatted = '';
+            }
             outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
             recordReviewUse('format');
             if (result.comparisonId) {
@@ -382,159 +428,200 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 showMessageSuccess(currentInputLineCount.value > 300000
                     ? settingsTxt.value.msgFormatSuccessWithTime(elapsed.toFixed(0)) : settingsTxt.value.msgFormatSuccess);
             }
-            if (shouldPrecomputeFoldingInfo(result.formatted.length)) {
-                schedulePrecomputeFoldingInfo(undefined, getFoldingInfoPrecomputeDelay(result.formatted.length)).catch(() => {});
+            if (shouldPrecomputeFoldingInfo(formattedLength)) {
+                schedulePrecomputeFoldingInfo(undefined, getFoldingInfoPrecomputeDelay(formattedLength)).catch(() => {});
             } else clearOutputFoldingInfo();
         } catch (error: unknown) {
             const isAbortError = (error instanceof Error && error.name === 'AbortError')
                 || (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError');
             if (isAbortError || isTabPageClosing.value
                 || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || outputIsCurrent?.() === false) return;
-            showMessageError(settingsTxt.value.msgFormatFail(getErrorMessage(error)));
+            const errorText = localizeFormatError(error);
+            revealParseErrorInInputEditor(error, errorText);
+            showMessageError(settingsTxt.value.msgFormatFail(errorText));
         }
     };
 
-    // 压缩 JSON
-    const compressJSON = () => {
-        if (!ensureProcessingFeatureAvailable()) return;
+    // 压缩 JSON（后台 Worker 执行，避免大文件阻塞主线程，并统一保留高精度数字字面量）
+    const compressJSON = async () => {
+        if (repair.busy.value || !ensureProcessingFeatureAvailable()) return;
+        let value = runtime.inputEditor?.getValue() || '';
+        if (!value.trim()) {
+            showMessageError(settingsTxt.value.msgInputJsonRequired);
+            return;
+        }
+        const LARGE_FORMAT_CHAR_THRESHOLD = 8 * 1024 * 1024;
+        if (value.length >= LARGE_FORMAT_CHAR_THRESHOLD) {
+            cancelPendingLevelAnalysis?.();
+            clearOutputFoldingInfo();
+        }
+        const model = runtime.inputEditor?.getModel();
+        const version = model?.getVersionId();
         try {
+            const compressPromise = repair.compress(value, {
+                indentSize: indentSize.value,
+                arrayNewLine: true,
+                preserveNumberLiterals: true,
+                encodingMode: false,
+            }, false);
+            value = '';
+            const result = await compressPromise;
+            if (!result || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || isTabPageClosing.value) return;
+            clearParseErrorMarker(model);
+            clearOutputFoldingInfo();
             outputType.value = 'json';
-            const value = runtime.inputEditor?.getValue() || '';
-            if (!value.trim()) {
-                showMessageError(settingsTxt.value.msgInputJsonRequired);
-                return;
-            }
-
-            let compressed = '';
             try {
-                compressed = jsonEngine.compressInput(value, {
-                    preserveNumberLiterals: preserveNumberLiterals.value,
-                    encodingMode: false,
-                }).formatted;
-            } catch (error) {
-                showMessageError(settingsTxt.value.msgInvalidJson);
-                return;
+                if (result.formatted.length >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                    runtime.outputEditor?.setValue('');
+                }
+                setOutputEditorValue(result.formatted, 'json', true);
+            } finally {
+                result.formatted = '';
             }
-            setOutputEditorValue(compressed, 'json', true);
-
             recordReviewUse('compress');
             showMessageSuccess(settingsTxt.value.msgCompressSuccess);
         } catch (error: unknown) {
-            showMessageError(settingsTxt.value.msgCompressFail(getErrorMessage(error)));
+            const isAbortError = (error instanceof Error && error.name === 'AbortError')
+                || (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError');
+            if (isAbortError || isTabPageClosing.value
+                || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version) return;
+            const errorText = localizeFormatError(error);
+            revealParseErrorInInputEditor(error, errorText);
+            showMessageError(settingsTxt.value.msgCompressFail(errorText));
         }
     };
 
-    const loadJsonUnescapeModule = createRetryableModuleLoader(() => import('../utils/convert/jsonUnescape'));
-
-    // 去除JSON转义字符
-    const unescapeGuard = createLatestOperationGuard();
-    const unescapeJSON = async (recursive: boolean = true) => {
-        if (!ensureProcessingFeatureAvailable()) return;
-        const isInputCurrent = captureEditorSnapshot(() => runtime.inputEditor);
-        const isOutputCurrent = captureEditorSnapshot(() => runtime.outputEditor);
-        const isCurrent = unescapeGuard.begin(
-            () => !isTabPageClosing.value && isInputCurrent() && isOutputCurrent() && ensureProcessingFeatureAvailable(),
-        );
-
+    // 去除 JSON 转义字符（后台 Worker 执行）
+    const unescapeJSON = async (recursive: boolean = recursiveUnescape.value) => {
+        if (repair.busy.value || !ensureProcessingFeatureAvailable()) return;
+        let value = runtime.inputEditor?.getValue() || '';
+        if (!value.trim()) {
+            showMessageError(settingsTxt.value.msgInputContentRequired);
+            return;
+        }
+        const LARGE_FORMAT_CHAR_THRESHOLD = 8 * 1024 * 1024;
+        if (value.length >= LARGE_FORMAT_CHAR_THRESHOLD) {
+            cancelPendingLevelAnalysis?.();
+            clearOutputFoldingInfo();
+        }
+        const model = runtime.inputEditor?.getModel();
+        const version = model?.getVersionId();
         try {
-            const value = runtime.inputEditor?.getValue() || '';
-            if (!value.trim()) {
-                showMessageError(settingsTxt.value.msgInputContentRequired);
-                return;
-            }
-
-            const { unescapeJsonText } = await loadJsonUnescapeModule();
-            if (!isCurrent()) {
-                return;
-            }
-
-            outputType.value = 'json';
-
-            const result = unescapeJsonText(value, {
-                recursive,
+            const unescapePromise = repair.unescape(value, {
                 indentSize: indentSize.value,
-                arrayNewLine: arrayNewLine.value,
+                arrayNewLine: true,
                 preserveNumberLiterals: true,
-            });
-
-            if (!result.ok) {
-                setOutputEditorValue('', 'json', true);
-                if (result.code === 'illegal-escape') {
-                    showMessageError(settingsTxt.value.msgUnescapeIllegalRejected);
-                } else {
-                    showMessageError(settingsTxt.value.msgUnescapeInvalidJsonRejected);
+                encodingMode: false,
+            }, recursive);
+            value = '';
+            const result = await unescapePromise;
+            if (!result || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || isTabPageClosing.value) return;
+            clearParseErrorMarker(model);
+            let wrote = false;
+            try {
+                if (result.text.length >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                    runtime.outputEditor?.setValue('');
                 }
-                if (result.hasInconsistentEscape) {
-                    showMessageWarning(settingsTxt.value.msgUnescapeInconsistentEscape);
-                }
-                return;
+                wrote = writeProcessingResultToOutput(result.text, 'json');
+            } finally {
+                result.text = '';
             }
-
-            if (!writeProcessingResultToOutput(result.text, 'json')) return;
-            if (result.messageKind !== 'not-detected') recordReviewUse('unescape');
+            if (!wrote) return;
+            recordReviewUse('unescape');
 
             const successMessageMap: Record<JsonUnescapeMessageKind, string> = {
                 success: settingsTxt.value.msgUnescapeSuccess,
                 'shallow-success': settingsTxt.value.msgUnescapeShallowSuccess,
                 'double-success': settingsTxt.value.msgUnescapeDoubleSuccess,
-                'not-detected': settingsTxt.value.msgUnescapeNotDetected,
             };
 
             if (result.hasInconsistentEscape) {
                 showMessageWarning(settingsTxt.value.msgUnescapeInconsistentEscape);
-            } else if (result.messageKind === 'not-detected') {
-                showMessageWarning(successMessageMap[result.messageKind]);
             } else {
                 showMessageSuccess(successMessageMap[result.messageKind]);
             }
         } catch (error: unknown) {
+            const isAbortError = (error instanceof Error && error.name === 'AbortError')
+                || (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError');
+            if (isAbortError || isTabPageClosing.value
+                || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version) return;
+
+            const code = (error as { code?: unknown })?.code;
+            const hasInconsistentEscape = Boolean((error as { hasInconsistentEscape?: unknown })?.hasInconsistentEscape);
+            if (code === 'illegal-escape' || code === 'invalid-json') {
+                clearOutputFoldingInfo();
+                outputType.value = 'json';
+                setOutputEditorValue('', 'json', true);
+                if (code === 'illegal-escape') {
+                    showMessageError(settingsTxt.value.msgUnescapeIllegalRejected);
+                } else {
+                    revealParseErrorInInputEditor(error, localizeFormatError(error));
+                    showMessageError(settingsTxt.value.msgUnescapeInvalidJsonRejected);
+                }
+                if (hasInconsistentEscape) {
+                    showMessageWarning(settingsTxt.value.msgUnescapeInconsistentEscape);
+                }
+                return;
+            }
             showMessageError(settingsTxt.value.msgUnescapeFail(getErrorMessage(error)));
         }
     };
 
-    // 压缩并转义功能
-    const compressAndEscapeJSON = () => {
-        if (!ensureProcessingFeatureAvailable()) return;
+    // 压缩并转义功能（后台 Worker 执行）
+    const compressAndEscapeJSON = async () => {
+        if (repair.busy.value || !ensureProcessingFeatureAvailable()) return;
+        let value = runtime.inputEditor?.getValue() || '';
+        if (!value.trim()) {
+            showMessageError(settingsTxt.value.msgInputJsonRequired);
+            return;
+        }
+        const LARGE_FORMAT_CHAR_THRESHOLD = 8 * 1024 * 1024;
+        if (value.length >= LARGE_FORMAT_CHAR_THRESHOLD) {
+            cancelPendingLevelAnalysis?.();
+            clearOutputFoldingInfo();
+        }
+        const model = runtime.inputEditor?.getModel();
+        const version = model?.getVersionId();
         try {
-            const value = runtime.inputEditor?.getValue() || '';
-            if (!value.trim()) {
-                showMessageError(settingsTxt.value.msgInputJsonRequired);
-                return;
-            }
+            const escapePromise = repair.compress(value, {
+                indentSize: indentSize.value,
+                arrayNewLine: true,
+                preserveNumberLiterals: true,
+                encodingMode: false,
+            }, true);
+            value = '';
+            const result = await escapePromise;
+            if (!result || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || isTabPageClosing.value) return;
+            clearParseErrorMarker(model);
+            clearOutputFoldingInfo();
             outputType.value = 'json';
-
-            // 检测非法转义序列
-            const illegalCheck = detectIllegalEscapes(value);
-            if (illegalCheck.hasIllegal) {
-                // 对于包含非法编码的情况，直接拒绝处理
-                showMessageError(settingsTxt.value.msgEscapeIllegalRejected);
-                return;
-            }
-
-            let compressed = '';
             try {
-                compressed = jsonEngine.compressInput(value, {
-                    preserveNumberLiterals: true,
-                    encodingMode: false,
-                }).formatted;
-            } catch (error) {
-                showMessageError(settingsTxt.value.msgInvalidJson);
-                return;
+                if (result.formatted.length >= LARGE_FORMAT_CHAR_THRESHOLD && (runtime.outputEditor?.getModel()?.getValueLength() ?? 0) >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                    runtime.outputEditor?.setValue('');
+                }
+                setOutputEditorValue(result.formatted, 'json', true);
+            } finally {
+                result.formatted = '';
             }
-
-            // 直接用 JSON.stringify 包裹成字符串
-            const escapedString = JSON.stringify(compressed);
-            setOutputEditorValue(escapedString, 'json', true);
-
             recordReviewUse('escape');
             showMessageSuccess(settingsTxt.value.msgEscapeSuccess);
         } catch (error: unknown) {
-            showMessageError(settingsTxt.value.msgEscapeFail(getErrorMessage(error)));
+            const isAbortError = (error instanceof Error && error.name === 'AbortError')
+                || (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError');
+            if (isAbortError || isTabPageClosing.value
+                || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version) return;
+            if ((error as { code?: unknown })?.code === 'illegal-escape') {
+                showMessageError(settingsTxt.value.msgEscapeIllegalRejected);
+                return;
+            }
+            const errorText = localizeFormatError(error);
+            revealParseErrorInInputEditor(error, errorText);
+            showMessageError(settingsTxt.value.msgEscapeFail(errorText));
         }
     };
 
     // 收缩只改变编辑器折叠状态；已有 JSON 预览时不重新格式化，避免改变简单数组单行等展示结构。
-    const prepareJsonOutputForFolding = (): boolean => {
+    const prepareJsonOutputForFolding = async (): Promise<boolean> => {
         if (!runtime.outputEditor) {
             showMessageError(settingsTxt.value.msgEditorNotInit);
             return false;
@@ -545,12 +632,12 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             // Folding an unchanged preview must not flatten its full piece tree on every click.
             for (let line = 1; line <= outputModel.getLineCount(); line++) {
                 if (!outputModel.getLineContent(line).trim()) continue;
-                updateOutputEditorConfig('json', true);
+                updateOutputEditorConfig('json', true, undefined, { skipTokenization: true, skipRefreshFoldableLevel: true });
                 return true;
             }
         }
 
-        const value = runtime.inputEditor?.getValue() || '';
+        let value = runtime.inputEditor?.getValue() || '';
         if (!value.trim()) {
             showMessageError(settingsTxt.value.msgInputJsonRequired);
             selectedLevel.value = 1;
@@ -558,16 +645,57 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         }
 
         let formatted = '';
-        try {
-            formatted = jsonEngine.formatInput(value).formatted;
-        } catch {
-            showMessageError(settingsTxt.value.msgInvalidJson);
-            return false;
+        if (typeof repair?.format === 'function') {
+            if (repair.busy.value) return false;
+            const LARGE_FORMAT_CHAR_THRESHOLD = 8 * 1024 * 1024;
+            if (value.length >= LARGE_FORMAT_CHAR_THRESHOLD) {
+                cancelPendingLevelAnalysis?.();
+                clearOutputFoldingInfo();
+            }
+            const inputModel = runtime.inputEditor?.getModel();
+            const inputVersion = inputModel?.getVersionId();
+            try {
+                const formatPromise = repair.format(value, {
+                    indentSize: indentSize.value,
+                    arrayNewLine: arrayNewLine.value,
+                    preserveNumberLiterals: true,
+                    encodingMode: encodingMode.value,
+                }, false);
+                value = '';
+                const result = await formatPromise;
+                if (!result || runtime.inputEditor?.getModel() !== inputModel || inputModel?.getVersionId() !== inputVersion || isTabPageClosing.value || !runtime.outputEditor) {
+                    if (result) result.formatted = '';
+                    return false;
+                }
+                formatted = result.formatted;
+                result.formatted = '';
+            } catch (error: unknown) {
+                value = '';
+                const isAbortError = (error instanceof Error && error.name === 'AbortError')
+                    || (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError');
+                if (isAbortError || isTabPageClosing.value
+                    || runtime.inputEditor?.getModel() !== inputModel || inputModel?.getVersionId() !== inputVersion) return false;
+                showMessageError(settingsTxt.value.msgInvalidJson);
+                return false;
+            }
+        } else {
+            try {
+                formatted = jsonEngine.formatText(value);
+                value = '';
+            } catch {
+                value = '';
+                showMessageError(settingsTxt.value.msgInvalidJson);
+                return false;
+            }
         }
 
         clearOutputFoldingInfo();
         outputType.value = 'json';
-        setOutputEditorValue(formatted, 'json', true);
+        try {
+            setOutputEditorValue(formatted, 'json', true);
+        } finally {
+            formatted = '';
+        }
         return true;
     };
 
@@ -579,6 +707,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         foldTimers.add(timer);
     };
     onBeforeUnmount(() => {
+        clearParseErrorMarker();
         foldRequestGuard.cancel();
         runtime.isFoldOperationLocked = false;
         foldTimers.forEach(timer => clearTimeout(timer));
@@ -587,7 +716,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
     // 处理层级收缩
     const handleLevelAction = () => {
-        if (!ensureCollapseFeatureAvailable()) return;
         // 检查是否有正在进行的折叠操作，如果有则直接拒绝新请求
         if (runtime.isFoldOperationLocked) {
             showMessageWarning(settingsTxt.value.msgCollapseBusy);
@@ -596,18 +724,20 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
         runtime.isFoldOperationLocked = true;
         try {
-            if (!prepareJsonOutputForFolding() || !runtime.outputEditor) { runtime.isFoldOperationLocked = false; return; }
-            const targetEditor = runtime.outputEditor;
             const targetLevel = selectedLevel.value;
-            const outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
-            const isCurrent = foldRequestGuard.begin(
-                () => !isTabPageClosing.value && selectedLevel.value === targetLevel && outputIsCurrent(),
+            const isCurrentRequest = foldRequestGuard.begin(
+                () => !isTabPageClosing.value && selectedLevel.value === targetLevel,
             );
             const activeSequence = foldRequestGuard.getSequence();
 
             const performFold = async () => {
                 try {
-                    if (!isCurrent()) return;
+                    if (!isCurrentRequest()) return;
+                    const prepared = await prepareJsonOutputForFolding();
+                    if (!prepared || !runtime.outputEditor || !isCurrentRequest()) return;
+                    const targetEditor = runtime.outputEditor;
+                    const outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
+                    const isCurrent = () => isCurrentRequest() && outputIsCurrent();
                     const resolvedMaxFoldableLevel = await resolveMaxFoldableLevel(targetEditor);
                     if (!isCurrent()) return;
                     maxFoldableLevel.value = resolvedMaxFoldableLevel;
@@ -645,7 +775,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                     }
                     showMessageSuccess(settingsTxt.value.msgCollapseSuccess(selectedLevel.value));
 
-                    // 折叠完成后，启用折叠信息更新并立即刷新，然后重新计算
+                    // 折叠完成后定位到首个目标层级并预计算摘要；precompute 完成后内部会自动触发一次展示刷新。
                     scheduleFoldTask(() => {
                         if (!isCurrent()) return;
                         try {
@@ -666,25 +796,17 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                                 }
                             }
 
-                            // 先重新建立折叠范围缓存，再刷新 n keys / n items，避免从非 JSON 输出收缩时无统计信息。
+                            // 先重新建立折叠范围缓存，再触发 n keys / n items 刷新，避免从非 JSON 输出收缩时无统计信息。
                             if (!shouldPrecomputeFoldingInfo(targetEditor.getModel()?.getValueLength() ?? 0)) {
                                 clearOutputFoldingInfo();
                                 return;
                             }
 
-                            precomputeFoldingInfo()
-                                .then((hasFoldingInfo) => {
-                                    if (!hasFoldingInfo || !isCurrent()) return;
-                                    refreshFoldingInfoDisplay(targetEditor);
-                                    scheduleFoldTask(() => {
-                                        if (isCurrent()) refreshFoldingInfoDisplay(targetEditor);
-                                    }, 200);
-                                })
-                                .catch(() => {});
+                            precomputeFoldingInfo().catch(() => {});
                         } catch (e) {}
-                    }, 300); // 等待折叠动画完成
+                    }, 150);
                 } catch (error: unknown) {
-                    if (isCurrent()) showMessageError(settingsTxt.value.msgCollapseFail(getErrorMessage(error)));
+                    if (isCurrentRequest()) showMessageError(settingsTxt.value.msgCollapseFail(getErrorMessage(error)));
                 } finally {
                     // A stale task must never unlock a newer operation.
                     if (activeSequence === foldRequestGuard.getSequence()) runtime.isFoldOperationLocked = false;
@@ -699,6 +821,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             showMessageError(settingsTxt.value.msgCollapseFail(getErrorMessage(error)));
         }
     };
+
 
     // 打开数据脱敏对话框
     const openDataMaskingDialog = () => {
@@ -807,24 +930,15 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         core: deps.core,
         document: deps.document,
         dialogs: deps.dialogs,
+        engine: deps.engine,
         archives: deps.archives,
         editors: deps.editors,
     });
 
-    // 处理转义相关命令
-    const handleEscapeCommand = async (command: string) => {
-        if (!ensureProcessingFeatureAvailable()) return;
-        switch (command) {
-            case 'unescape':
-                await unescapeJSON(recursiveUnescape.value);
-                break;
-        }
-    };
 
     // 处理高级功能命令
     const handleAdvancedCommand = async (command: string) => {
         if (command === 'sort' && !ensureProcessingFeatureAvailable()) return;
-        if (command === 'collapse' && !ensureCollapseFeatureAvailable()) return;
         switch (command) {
             case 'sort':
                 await applySort();
@@ -855,6 +969,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
     // 清空输入
     const clearInput = (showToast: boolean = true) => {
         try {
+            clearParseErrorMarker();
             maxLevel.value = 0;
             selectedLevel.value = 0;
 
@@ -874,8 +989,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
             if (runtime.outputEditor) {
                 clearOutputFoldingInfo();
-                clearEditorContent(runtime.outputEditor, 'clear-output');
-                layoutEditorToContainer(runtime.outputEditor);
+                setOutputEditorValue('', 'json', true);
             }
 
             outputType.value = 'json';
@@ -986,7 +1100,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
     return {
         handleConvert,
-        stringifyJsonValueForCurrentSettings,
         formatJSON,
         compressJSON,
         unescapeJSON,
@@ -1003,7 +1116,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         handleRenameActiveArchive,
         handleRefreshActiveArchive,
         handleDeleteActiveArchive,
-        handleEscapeCommand,
         handleAdvancedCommand,
         inputFilePicker,
         openInputFilePicker,

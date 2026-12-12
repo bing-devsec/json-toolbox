@@ -1,8 +1,9 @@
-import { buildJsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
+import { buildJsonFoldingSummaryIndex, buildJsonFoldingSummaryIndexFromBytes, type JsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
 
 interface FoldingInfoRequest {
     id: number;
-    input: string;
+    input?: string;
+    inputBuffer?: ArrayBuffer;
 }
 
 interface FoldingInfoResponse {
@@ -14,9 +15,22 @@ interface FoldingInfoResponse {
 }
 
 self.onmessage = (event: MessageEvent<FoldingInfoRequest>) => {
-    const { id, input } = event.data;
+    const data = event.data;
+    const { id } = data;
     try {
-        const index = buildJsonFoldingSummaryIndex(input);
+        let index: JsonFoldingSummaryIndex;
+        if (data.inputBuffer instanceof ArrayBuffer) {
+            const buffer = data.inputBuffer;
+            data.inputBuffer = undefined;
+            data.input = undefined;
+            index = buildJsonFoldingSummaryIndexFromBytes(new Uint8Array(buffer));
+        } else {
+            let input = data.input ?? '';
+            data.input = undefined;
+            data.inputBuffer = undefined;
+            index = buildJsonFoldingSummaryIndex(input);
+            input = '';
+        }
         self.postMessage(
             {
                 id,
@@ -27,6 +41,8 @@ self.onmessage = (event: MessageEvent<FoldingInfoRequest>) => {
             [index.startLines.buffer, index.counts.buffer, index.types.buffer],
         );
     } catch (error) {
+        data.input = undefined;
+        data.inputBuffer = undefined;
         self.postMessage({
             id,
             error: error instanceof Error ? error.message : String(error),

@@ -10,6 +10,7 @@ import { useJsonFoldingSummaryPrecompute } from '../composables/useJsonFoldingSu
 import { useJsonLevelAnalysis } from '../composables/useJsonLevelAnalysis';
 import { debounce, detectInputLanguage, getErrorMessage, type EditorContentLanguage } from '../utils/common';
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import { isWholeDocumentContentReplacement } from '../utils/monaco/editorEdits';
 import { detectIndentSize as detectIndentSizeRaw } from '../utils/monaco/indentUtils';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
 import { monacoApi, optimizeLargeEditorLineMapping } from '../utils/monaco/monacoRuntime';
@@ -18,7 +19,7 @@ import { getJsonToolThemeForLanguage } from '../utils/monaco/monacoThemes';
 import { createModelLanguageSetter } from '../utils/monaco/optionalLanguageLoader';
 
 import type { WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchLayoutDomState, WorkbenchSettingsState } from './context';
-import { buildWorkbenchEditorOptions, initializeWorkbenchEditorLayout, layoutEditorToContainer as layoutEditorToParentContainer, syncEditorGuideFocus, syncEditorLargeFileOptions as applyLargeFileOptionsSync, updateLineNumberWidth } from './editorOptions';
+import { buildWorkbenchEditorOptions, initializeWorkbenchEditorLayout, isEditorLargeContent, layoutEditorToContainer as layoutEditorToParentContainer, syncEditorGuideFocus, syncEditorLargeFileOptions as applyLargeFileOptionsSync, updateLineNumberWidth } from './editorOptions';
 import { copyTextToClipboard, setupEditorSelectionListener, updateEditorStatus as applyEditorStatusUpdate } from './editorStatus';
 import { buildArrayFromTextLines, dedupeSimpleArray, extractValuesByKey, findStringRange, getJsonPathAtPosition, transformLines } from './editorTextTransforms';
 import { useEditorDiagnostics } from './useEditorDiagnostics';
@@ -297,12 +298,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         const restoredOutput = runtime.outputEditor as monaco.editor.IStandaloneCodeEditor | null;
         nextTick(() => {
             if (!isCurrent() || runtime.inputEditor !== restoredInput || runtime.outputEditor !== restoredOutput) return;
-            if (inputViewState) {
-                runtime.inputEditor?.restoreViewState(inputViewState);
-            }
-            if (outputViewState) {
-                runtime.outputEditor?.restoreViewState(outputViewState);
-            }
+            const restoreViews = () => {
+                if (inputViewState) runtime.inputEditor?.restoreViewState(inputViewState);
+                if (outputViewState) runtime.outputEditor?.restoreViewState(outputViewState);
+            };
+            if (typeof runWithoutSyncScroll === 'function') runWithoutSyncScroll(restoreViews);
+            else restoreViews();
             if (runtime.inputEditor) {
                 updateLineNumberWidth(runtime.inputEditor);
                 layoutEditorToContainer(runtime.inputEditor);
@@ -351,6 +352,16 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         editor.updateOptions({ tabSize: displayIndentSize, indentSize: displayIndentSize } as monaco.editor.IEditorOptions);
     };
 
+    const syncEmptyEditorsIndentSize = () => {
+        const size = indentSize.value;
+        for (const editor of [runtime.inputEditor, runtime.outputEditor, diffMode.getDiffLeftEditor(), diffMode.getDiffRightEditor()]) {
+            const model = editor?.getModel();
+            if (!editor || !model || model.isDisposed() || model.getValueLength() !== 0) continue;
+            updateModelDisplayOptions(model, size);
+            updateEditorDisplayIndentOptions(editor, size);
+        }
+    };
+
     const syncEditorDisplayOptions = (editor: monaco.editor.IStandaloneCodeEditor, language?: string, fallbackIndentSize: number = indentSize.value, content?: string): number => {
         const model = editor.getModel();
         const resolvedLanguage = language ?? model?.getLanguageId() ?? 'json';
@@ -390,7 +401,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     let inputEditorTextareaAttrObserver: MonacoTextareaAttrObserver | null = null;
     const {
         getFoldingSummaryIndex,
-        cancelFoldingInfoWorker,
         resetPrecomputedFoldingInfo,
         clearOutputFoldingInfo,
         precomputeFoldingInfo,
@@ -500,13 +510,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         scheduleTrackedEditorTimer,
     });
 
-    const { setupSyncScroll } = useEditorSyncScroll({
+    const { setupSyncScroll, runWithoutSyncScroll } = useEditorSyncScroll({
         runtime,
         syncScrollEnabled,
         syncScrollDisposables,
         disposeAll,
         pushDisposables,
-        scheduleTrackedEditorTimer,
     });
 
     const disposeOutputEditorWithModel = () => {
@@ -596,6 +605,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     };
 
     const getEditorLineCount = (editor: monaco.editor.IStandaloneCodeEditor | null) => editor?.getModel()?.getLineCount() || 1;
+    const getEditorValueLength = (editor: monaco.editor.IStandaloneCodeEditor | null) => editor?.getModel()?.getValueLength?.() ?? 0;
 
     const getLargeContentThresholds = () => ({
         foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
@@ -603,14 +613,14 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         largeEditorCharThreshold: LARGE_EDITOR_CHAR_THRESHOLD,
     });
 
+    const isLargeEditor = (editor: monaco.editor.IStandaloneCodeEditor | null) => isEditorLargeContent(editor, getLargeContentThresholds());
+
     const ensureProcessingFeatureAvailable = () => {
         if (repair.repairing.value) return false;
         // Ordinary formatting has no waiting UI; a new processing action takes precedence.
         repair.cancel();
         return true;
     };
-
-    const ensureCollapseFeatureAvailable = () => true;
 
     // 获取编辑器配置
     const getEditorOptions = (size: number, isReadOnly: boolean = false, language: string = 'json', enableLargeFileFolding: boolean = false, lineCount: number = 1, contentLength: number = 0, isFocused: boolean = false, singleLineDisplay: boolean = wordWrap.value) =>
@@ -641,13 +651,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             stickyScroll: stickyScroll.value,
             thresholds: getLargeContentThresholds(),
         });
-
-    const getFoldLevelOptionLabel = (level: number): string => {
-        if (isFoldLevelDisabled(level)) {
-            return settingsTxt.value.levelLabel(level);
-        }
-        return settingsTxt.value.levelLabel(level);
-    };
 
     const updateInputEditorConfig = (language?: EditorContentLanguage) => {
         if (!runtime.inputEditor) return;
@@ -683,7 +686,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
                 inputEffectiveSingleLine.value,
             ),
         );
-        syncEditorDisplayOptions(runtime.inputEditor, resolvedLanguage, indentSize.value);
+        updateEditorDisplayIndentOptions(runtime.inputEditor, displayIndentSize);
         if (resolvedLanguage === 'json') {
             forceJsonModelTokenization(runtime.inputEditor.getModel());
         }
@@ -693,7 +696,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     };
 
     // 更新输出编辑器配置（包括模型选项，确保缩进指南线正确显示）
-    const updateOutputEditorConfig = (language: string = 'json', enableLargeFileFolding: boolean = false, customIndentSize?: number) => {
+    const updateOutputEditorConfig = (language: string = 'json', enableLargeFileFolding: boolean = false, customIndentSize?: number, options?: { skipTokenization?: boolean; skipRefreshFoldableLevel?: boolean }) => {
         if (!runtime.outputEditor) return;
 
         const fallbackIndentSize = customIndentSize ?? indentSize.value;
@@ -720,13 +723,15 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             ),
         );
         syncEditorDisplayOptions(runtime.outputEditor, language, fallbackIndentSize);
-        if (language === 'json') {
+        if (language === 'json' && !options?.skipTokenization) {
             forceJsonModelTokenization(runtime.outputEditor.getModel());
         }
 
         updateLineNumberWidth(runtime.outputEditor);
         layoutEditorToContainer(runtime.outputEditor);
-        refreshMaxFoldableLevel(language).catch(() => {});
+        if (!options?.skipRefreshFoldableLevel) {
+            refreshMaxFoldableLevel(language).catch(() => {});
+        }
     };
 
     const syncInputEditorIndentFromContent = () => {
@@ -749,7 +754,11 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     watch([themeMode, interfaceStyle], ([mode]) => {
         if (!editorRuntimeReady.value) return;
-        const activeThemeLanguage = inputContentLanguage.value === 'toml' || getOutputEditorLanguage() === 'toml' ? 'toml' : inputContentLanguage.value;
+        const activeThemeLanguage = diffMode.isDiffMode.value
+            ? 'json'
+            : inputContentLanguage.value === 'toml' || getOutputEditorLanguage() === 'toml'
+                ? 'toml'
+                : inputContentLanguage.value;
         monacoApi.editor.setTheme(getJsonToolThemeForLanguage(activeThemeLanguage, mode));
     });
 
@@ -785,7 +794,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     });
 
     // 设置双击选中整个字符串并复制功能
-    // 注意：Monaco 原生双击扩选只到 word 边界，发生在 onMouseDown 触发前；此处同步扩选即可在首帧绘制前完成，
+    // Monaco 默认双击选词同步发生在 onMouseDown 触发前；此处同步扩选即可在首帧绘制前完成，
     // 避免 setTimeout 导致的「先选一部分再跳转全选」闪烁。
     const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEditor, enableCopy: boolean = true) => {
         return editor.onMouseDown((e: monaco.editor.IEditorMouseEvent) => {
@@ -844,7 +853,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     };
 
     const formatJsonValueForContextAction = (data: unknown, escapeMap: Map<string, string> = new Map(), compressed: boolean = false): string => {
-        return jsonEngine.stringify(data, escapeMap, undefined, compressed);
+        return jsonEngine.stringify(data, escapeMap, { arrayNewLine: true, encodingMode: false }, compressed);
     };
 
     /**
@@ -949,6 +958,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         showDepthLimitError: () => showMessageError(settingsTxt.value.msgJsonLevelTooDeep),
     });
 
+
     const {
         refreshInputEditorErrors,
         refreshInputMarkersListener,
@@ -963,8 +973,9 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     });
 
     let suppressContentLevelAnalysis = false;
+    let suppressFoldingReset = false;
 
-    const setInputEditorValue = (content: string, language: EditorContentLanguage = 'json', beforeWrite?: (model: monaco.editor.ITextModel, version: number) => void): boolean => {
+    const setInputEditorValue = (content: string, language: EditorContentLanguage = 'json', beforeWrite?: (model: monaco.editor.ITextModel, version: number) => void, options?: { preserveFolding?: boolean }): boolean => {
         if (!runtime.inputEditor) return false;
 
         if (language === 'json' && shouldUsePreparedJsonModel(content)) {
@@ -985,10 +996,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             const model = runtime.inputEditor.getModel();
             if (model) beforeWrite?.(model, model.getVersionId() + 1);
             suppressContentLevelAnalysis = true;
+            suppressFoldingReset = Boolean(options?.preserveFolding);
             try {
                 runtime.inputEditor.setValue(content);
             } finally {
                 suppressContentLevelAnalysis = false;
+                suppressFoldingReset = false;
             }
         }
 
@@ -1067,6 +1080,13 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             inputEditorErrors.value = [];
             currentErrorIndex.value = -1;
         }
+        if (!enableDiagnostics.value) {
+            for (const diffModel of [diffMode.getDiffLeftEditor()?.getModel(), diffMode.getDiffRightEditor()?.getModel()]) {
+                if (diffModel && !diffModel.isDisposed()) {
+                    monacoApi.editor.setModelMarkers(diffModel, 'json', []);
+                }
+            }
+        }
 
         // 空白页面保留高亮与手动补全；有 JSON 内容后再启用自动语言服务。
         configureJsonLanguageFeatures(enableDiagnostics.value);
@@ -1105,6 +1125,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
         // 监听输入变化
         let prevInputLineCount = getEditorLineCount(runtime.inputEditor);
+        let prevInputLength = getEditorValueLength(runtime.inputEditor);
         pushDisposables(inputEditorDisposables, runtime.inputEditor.onDidChangeModel(() => {
             onInputModelOrContentChanged?.();
             cancelPendingLevelAnalysis();
@@ -1115,6 +1136,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             }
             scheduleUnsafeLongLineDetection('input', runtime.inputEditor);
             prevInputLineCount = getEditorLineCount(runtime.inputEditor);
+            prevInputLength = getEditorValueLength(runtime.inputEditor);
             currentInputLineCount.value = prevInputLineCount;
             refreshInputMarkersListener();
             syncInputEditorIndentFromContent();
@@ -1131,13 +1153,16 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             scheduleUnsafeLongLineDetection('input', runtime.inputEditor, e);
             const model = runtime.inputEditor?.getModel();
             const lineCount = getEditorLineCount(runtime.inputEditor);
+            const currentInputLength = getEditorValueLength(runtime.inputEditor);
+            const isWholeDocReplaced = isWholeDocumentContentReplacement(e, prevInputLength);
             currentInputLineCount.value = lineCount;
 
             const isFullReplace = e.changes.some((change) => {
                 const replacedLines = change.range.endLineNumber - change.range.startLineNumber + 1;
                 return replacedLines >= prevInputLineCount && change.text.includes('\n');
             });
-            if (isFullReplace && lineCount < LARGE_EDITOR_LINE_THRESHOLD) {
+            const FOLDING_RESET_MAX_LINES = 300000;
+            if (!suppressFoldingReset && (isFullReplace || isWholeDocReplaced) && lineCount < FOLDING_RESET_MAX_LINES) {
                 const resettingEditor = runtime.inputEditor;
                 resettingEditor?.updateOptions({ folding: false });
                 nextTick(() => {
@@ -1146,17 +1171,25 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
                     }
                 });
             }
-            if (e.isUndoing || e.isRedoing || isFullReplace) {
+            if (e.isUndoing || e.isRedoing || isFullReplace || isWholeDocReplaced) {
                 syncInputEditorIndentFromContent();
             }
             prevInputLineCount = lineCount;
+            prevInputLength = currentInputLength;
             syncEditorLargeFileOptions(runtime.inputEditor, true, inputEffectiveSingleLine.value);
 
             // 使用防抖更新行号宽度，避免频繁调用
             debouncedUpdateInputLineNumberWidth();
-            const hasModelContent = Boolean((model?.getValueLength?.() ?? 0) > 0);
+            const hasModelContent = Boolean(currentInputLength > 0);
             inputHasContent.value = hasModelContent;
             if (!suppressContentLevelAnalysis) scheduleInputLevelAnalysis(hasModelContent);
+            if (isWholeDocReplaced && !suppressContentLevelAnalysis && !isWalkthroughActive() && runtime.outputEditor) {
+                if (getEditorValueLength(runtime.outputEditor) > 0 || outputType.value !== 'json') {
+                    clearOutputFoldingInfo();
+                    outputType.value = 'json';
+                    setOutputEditorValue('', 'json', true);
+                }
+            }
         }));
     };
 
@@ -1293,7 +1326,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         window.removeEventListener('keydown', handleGlobalFind, true);
         clearTrackedEditorTimers();
         destroyLevelAnalysisWorker();
-        cancelFoldingInfoWorker();
         clearOutputFoldingInfo();
         normalModeInputSnapshot = '';
         normalModeOutputSnapshot = '';
@@ -1356,7 +1388,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         schedulePrecomputeFoldingInfo,
         precomputeFoldingInfo,
         clearOutputFoldingInfo,
-        getFoldLevelOptionLabel,
         isFoldLevelDisabled,
         isSelectedFoldLevelDisabled,
         resolveMaxFoldableLevel,
@@ -1366,7 +1397,8 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         updateEditorLayout,
         handleUnsafeLongLineMouseDown,
         ensureProcessingFeatureAvailable,
-        ensureCollapseFeatureAvailable,
+        isLargeEditor,
+        syncEmptyEditorsIndentSize,
         updateInputEditorConfig,
         updateOutputEditorConfig,
         trackEditorFocus,
@@ -1396,6 +1428,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         configureJsonSchemaSupport,
         initializeNormalEditors,
         requestTrackedAnimationFrame,
+        runWithoutSyncScroll,
         disposeEditors,
     };
 }

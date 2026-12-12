@@ -202,7 +202,6 @@ if (!injected) {
 }
 const diffMode: UseDiffModeReturn = injected;
 
-const diffRootRef = ref<HTMLElement | null>(null);
 // Vue 函数 ref：DOM 挂载/卸载时直接同步到 composable 持有的容器 ref
 const bindLeftHost = (el: Element | ComponentPublicInstance | null) => {
     diffMode.diffLeftEditorContainer.value = (el instanceof Element ? el : null) as HTMLElement | null;
@@ -212,6 +211,7 @@ const bindRightHost = (el: Element | ComponentPublicInstance | null) => {
 };
 
 type DiffSide = 'left' | 'right';
+const diffRootRef = ref<HTMLElement | null>(null);
 const leftEditorErrors = ref<monaco.editor.IMarker[]>([]);
 const rightEditorErrors = ref<monaco.editor.IMarker[]>([]);
 const leftErrorIndex = ref(-1);
@@ -390,8 +390,8 @@ const restoreDiffLongLinePreview = (side: DiffSide) => {
 };
 
 watch(() => props.wordWrap, () => {
-    if (leftLongLineWrapRequested.value) applyDiffLongLineWrap('left', true);
-    if (rightLongLineWrapRequested.value) applyDiffLongLineWrap('right', true);
+    leftLongLineWrapRequested.value = false;
+    rightLongLineWrapRequested.value = false;
 });
 
 watch(() => props.enableDiagnostics, () => {
@@ -643,7 +643,7 @@ onUnmounted(() => {
     border-radius: 2px;
 }
 
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
+:global(.json-tool-theme-scope[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
     background: var(--theme-accent, #79b8ff);
 }
 
@@ -651,7 +651,7 @@ onUnmounted(() => {
     background: var(--theme-danger, #f56c6c);
 }
 
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
+:global(.json-tool-theme-scope[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
     background: #ff8a8a;
 }
 

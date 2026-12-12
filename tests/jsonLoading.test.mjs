@@ -16,6 +16,7 @@ function fakeStorage(records, calls) {
         return req;
     };
     const db = {
+        close() {},
         objectStoreNames: { contains: (name) => records.has(name) },
         transaction: (names) => {
             const tx = { objectStore: (name = names) => ({
@@ -26,8 +27,18 @@ function fakeStorage(records, calls) {
                 return request([...records.get(name).values()]);
             },
             getAllKeys() { calls.push(['getAllKeys', name]); return request([...records.get(name).keys()]); },
-            delete(key) { records.get(name).delete(key); return request(); },
-            put(value) { records.get(name).set(value.tabId, value); return request(); },
+            delete(key) {
+                const storeMap = records.get(name);
+                if (key && typeof key === 'object' && typeof key.lower === 'string' && typeof key.upper === 'string') {
+                    for (const existingKey of [...storeMap.keys()]) {
+                        if (existingKey >= key.lower && existingKey <= key.upper) storeMap.delete(existingKey);
+                    }
+                } else {
+                    storeMap.delete(key);
+                }
+                return request();
+            },
+            put(value) { records.get(name).set(value.key ?? value.tabId, value); return request(); },
             }) };
             // A successful request precedes transaction completion in IndexedDB.
             queueMicrotask(() => queueMicrotask(() => tx.oncomplete?.()));
@@ -42,7 +53,8 @@ test('GC reads only keys for large bodies, preserves live tabs, removes expired 
     const fresh=Date.now(), stale=fresh-600_000;
     const records=new Map([
         ['tabHeartbeats', new Map(['current','fresh','live','closed'].map(tabId=>[tabId,{tabId,updatedAt:tabId==='closed'||tabId==='live'?stale:fresh}]))],
-        ['archivesByTab', new Map(['current','fresh','live','closed','orphan'].map(tabId=>[tabId,{tabId,body:'large archive body'}]))],
+        ['archivesByTab', new Map(['current','fresh','live','closed','orphan'].map(tabId=>[tabId,{tabId,archives:[]}]))],
+        ['archiveContents', new Map(['current','fresh','live','closed','orphan'].map(tabId=>[`${tabId}:a1`,{key:`${tabId}:a1`,tabId,id:'a1',content:'large archive body'}]))],
         ['diffDraftByTab', new Map(['current','fresh','live','closed','orphan'].map(tabId=>[tabId,{tabId,body:'large Diff body'}]))],
     ]);
     t.mock.method(globalThis, 'setTimeout', (fn) => { queueMicrotask(fn); return 1; });
@@ -58,15 +70,23 @@ test('GC reads only keys for large bodies, preserves live tabs, removes expired 
     const lifecycle=useTabLifecycle({tabId:{value:'current'},runtimeInstanceId:'test',isTabPageClosing:{value:false}});
     lifecycle.setupTabGcChannel();
     await lifecycle.garbageCollectClosedTabs();
-    for(const store of records.values())assert.deepEqual([...store.keys()].sort(),['current','fresh','live']);
+    assert.deepEqual([...records.get('tabHeartbeats').keys()].sort(),['current','fresh','live']);
+    assert.deepEqual([...records.get('archivesByTab').keys()].sort(),['current','fresh','live']);
+    assert.deepEqual([...records.get('diffDraftByTab').keys()].sort(),['current','fresh','live']);
+    assert.deepEqual([...records.get('archiveContents').keys()].sort(),['current:a1','fresh:a1','live:a1']);
     assert(records.get('tabHeartbeats').get('live').updatedAt>=fresh);
-    assert.deepEqual(calls.sort(),[['getAll','tabHeartbeats'],['getAllKeys','archivesByTab'],['getAllKeys','diffDraftByTab']].sort());
+    assert.deepEqual(calls.sort(),[['getAll','tabHeartbeats'],['getAllKeys','archiveContents'],['getAllKeys','archivesByTab'],['getAllKeys','diffDraftByTab']].sort());
     lifecycle.disposeTabGcChannel();
 });
 
 test('GC stops if the page unmounts during a liveness probe', async (t) => {
     const closing={value:false}; const calls=[];
-    const records=new Map(['tabHeartbeats','archivesByTab','diffDraftByTab'].map(name=>[name,new Map([['closed',{tabId:'closed',updatedAt:0}]])]));
+    const records=new Map([
+        ['tabHeartbeats',new Map([['closed',{tabId:'closed',updatedAt:0}]])],
+        ['archivesByTab',new Map([['closed',{tabId:'closed',archives:[]}]])],
+        ['archiveContents',new Map([['closed:a1',{key:'closed:a1',tabId:'closed',id:'a1',content:'body'}]])],
+        ['diffDraftByTab',new Map([['closed',{tabId:'closed',body:'draft'}]])],
+    ]);
     const original={window:globalThis.window,indexedDB:globalThis.indexedDB,BroadcastChannel:globalThis.BroadcastChannel};
     globalThis.window={localStorage:{length:0,key(){return null;},getItem(){return null;},removeItem(){}}};globalThis.indexedDB=fakeStorage(records,calls);
     globalThis.BroadcastChannel=class {addEventListener(){}removeEventListener(){}close(){}postMessage(){closing.value=true;}};
@@ -75,7 +95,8 @@ test('GC stops if the page unmounts during a liveness probe', async (t) => {
     const {useTabLifecycle}=await importLifecycle();
     const lifecycle=useTabLifecycle({tabId:{value:'current'},runtimeInstanceId:'test',isTabPageClosing:closing});
     lifecycle.setupTabGcChannel(); await lifecycle.garbageCollectClosedTabs();
-    for(const store of records.values())assert(store.has('closed'));
+    for(const name of ['tabHeartbeats','archivesByTab','diffDraftByTab'])assert(records.get(name).has('closed'));
+    assert(records.get('archiveContents').has('closed:a1'));
     lifecycle.disposeTabGcChannel();
 });
 

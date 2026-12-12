@@ -5,6 +5,9 @@ import { importTsModule } from './helpers/importTsModule.mjs';
 
 const {
     buildWorkbenchEditorOptions,
+    isEditorLargeContent,
+    isLargeEditorContent,
+    syncEditorLargeFileOptions,
     updateLineNumberWidth,
     initializeWorkbenchEditorLayout,
 } = await importTsModule('src/components/workbench/editorOptions.ts', { mockMonacoRuntime: true });
@@ -177,4 +180,39 @@ test('missing editors and detached models preserve the existing empty-width beha
     assert.equal(instance.layouts.length, 1);
     updateLineNumberWidth(instance);
     assert.equal(instance.layouts.length, 1);
+});
+
+test('large-editor threshold uses strict greater-than for 3,000,000 lines and 60 MB', () => {
+    const thresholds = { foldingMaximumRegions: 10000000, largeEditorLineThreshold: 3000000, largeEditorCharThreshold: 60 * 1024 * 1024 };
+    assert.equal(isLargeEditorContent(3000000, 60 * 1024 * 1024, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold), false);
+    assert.equal(isLargeEditorContent(3000001, 100, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold), true);
+    assert.equal(isLargeEditorContent(100, 60 * 1024 * 1024 + 1, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold), true);
+
+    const exactBoundaryOptions = buildWorkbenchEditorOptions({
+        size: 4, isReadOnly: false, language: 'json', enableLargeFileFolding: true,
+        lineCount: 2000000, contentLength: 40 * 1024 * 1024, isFocused: false, singleLineDisplay: true,
+        themeMode: 'light', walkthroughActive: false,
+        settingsTxt: { inputEditorAriaLabel: 'in', previewEditorAriaLabel: 'out' },
+        showMinimap: true, stickyScroll: true, fontSize: 12, thresholds,
+    });
+    assert.deepEqual(exactBoundaryOptions.minimap, { enabled: true });
+    assert.deepEqual(exactBoundaryOptions.stickyScroll, { enabled: true });
+
+    const modelState = { lineCount: 3000000, length: 60 * 1024 * 1024 };
+    const updates = [];
+    const editorMock = {
+        getModel: () => ({ getLineCount: () => modelState.lineCount, getValueLength: () => modelState.length }),
+        hasWidgetFocus: () => false,
+        updateOptions: next => updates.push(next),
+    };
+    assert.equal(isEditorLargeContent(editorMock, thresholds), false);
+    syncEditorLargeFileOptions({ editor: editorMock, enableLargeFileFolding: true, singleLineDisplay: true, showMinimap: true, stickyScroll: true, thresholds });
+    assert.deepEqual(updates.at(-1).minimap, { enabled: true });
+    assert.deepEqual(updates.at(-1).stickyScroll, { enabled: true });
+
+    modelState.lineCount = 3000001;
+    assert.equal(isEditorLargeContent(editorMock, thresholds), true);
+    syncEditorLargeFileOptions({ editor: editorMock, enableLargeFileFolding: true, singleLineDisplay: true, showMinimap: true, stickyScroll: true, thresholds });
+    assert.deepEqual(updates.at(-1).minimap, { enabled: false });
+    assert.deepEqual(updates.at(-1).stickyScroll, { enabled: false });
 });

@@ -39,7 +39,7 @@ import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
-import { getJsonToolWordWrapOptions } from '../utils/monaco/editorWordWrap';
+import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monaco/monacoTextareaAttrs';
@@ -86,7 +86,6 @@ export interface UseDiffEditorsOptions {
     onError: (msg: string) => void;
 
     // 与普通模式共享的设置项（响应式 ref）
-    showMinimap: Ref<boolean>;
     fontSize: Ref<number>;
     /** wordWrap.value === true 表示用户要"不换行"，与设置开关取反语义 */
     wordWrap: Ref<boolean>;
@@ -167,7 +166,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         leftStatusRef,
         rightStatusRef,
         onError,
-        showMinimap,
         fontSize,
         wordWrap,
         themeMode,
@@ -734,7 +732,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             folding: false,
             readOnly: opts.exactComparison?.value ?? false,
             domReadOnly: opts.exactComparison?.value ?? false,
-            minimap: { enabled: showMinimap.value },
+            minimap: { enabled: false },
             lineNumbers: 'on',
             lineNumbersMinChars: 2,
             roundedSelection: true,
@@ -755,7 +753,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             // 注意：设置对话框里的 switch 做了值反转（active=false, inactive=true），
             // 所以 wordWrap.value === true 代表"用户要不换行"。
             // 此处必须与 getEditorOptions / updateWordWrap 保持同一语义约定，
-            ...getJsonToolWordWrapOptions(wordWrap.value),
+            ...getJsonToolLongLineViewOptions(wordWrap.value),
             unicodeHighlight: {
                 ambiguousCharacters: true,
                 invisibleCharacters: true,
@@ -868,26 +866,32 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             }),
             diffLeftEditor.onDidScrollChange((e) => {
                 if (isLargeRepairDiff()) { scheduleViewportRender(); updateDiffSyncButtons(); return; }
-                if (diffSyncingScroll || !diffRightEditor) return;
-                diffSyncingScroll = true;
-                try {
-                    diffRightEditor.setScrollTop(e.scrollTop);
-                    diffRightEditor.setScrollLeft(e.scrollLeft);
-                } finally {
-                    diffSyncingScroll = false;
+                const syncTop = e.scrollTopChanged !== false;
+                const syncLeft = e.scrollLeftChanged !== false;
+                if ((syncTop || syncLeft) && !diffSyncingScroll && diffRightEditor) {
+                    diffSyncingScroll = true;
+                    try {
+                        if (syncTop) diffRightEditor.setScrollTop(e.scrollTop);
+                        if (syncLeft) diffRightEditor.setScrollLeft(e.scrollLeft);
+                    } finally {
+                        diffSyncingScroll = false;
+                    }
                 }
                 scheduleViewportRender();
                 updateDiffSyncButtons();
             }),
             diffRightEditor.onDidScrollChange((e) => {
                 if (isLargeRepairDiff()) { scheduleViewportRender(); updateDiffSyncButtons(); return; }
-                if (diffSyncingScroll || !diffLeftEditor) return;
-                diffSyncingScroll = true;
-                try {
-                    diffLeftEditor.setScrollTop(e.scrollTop);
-                    diffLeftEditor.setScrollLeft(e.scrollLeft);
-                } finally {
-                    diffSyncingScroll = false;
+                const syncTop = e.scrollTopChanged !== false;
+                const syncLeft = e.scrollLeftChanged !== false;
+                if ((syncTop || syncLeft) && !diffSyncingScroll && diffLeftEditor) {
+                    diffSyncingScroll = true;
+                    try {
+                        if (syncTop) diffLeftEditor.setScrollTop(e.scrollTop);
+                        if (syncLeft) diffLeftEditor.setScrollLeft(e.scrollLeft);
+                    } finally {
+                        diffSyncingScroll = false;
+                    }
                 }
                 scheduleViewportRender();
                 updateDiffSyncButtons();

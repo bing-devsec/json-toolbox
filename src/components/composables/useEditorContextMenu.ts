@@ -320,7 +320,7 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
 
             if (source.isSelection) {
                 try {
-                    const selectedResult = preprocessJSON(source.text, { preserveNumberLiterals: true });
+                    const selectedResult = preprocessJSON(source.text, { preserveNumberLiterals: true, encodingMode: false });
                     if (shouldUseSelectedData(selectedResult.data)) {
                         return selectedResult;
                     }
@@ -333,10 +333,10 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
                 if (!fullText.trim()) {
                     throw new Error(settingsTxt.value.msgContextNoContent);
                 }
-                return preprocessJSON(fullText, { preserveNumberLiterals: true });
+                return preprocessJSON(fullText, { preserveNumberLiterals: true, encodingMode: false });
             }
 
-            return preprocessJSON(source.text, { preserveNumberLiterals: true });
+            return preprocessJSON(source.text, { preserveNumberLiterals: true, encodingMode: false });
         };
 
         const parseArrayActionSource = (editor: monaco.editor.IStandaloneCodeEditor): PreprocessJsonResult =>
@@ -370,8 +370,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
             contextMenuOrder: 1,
             run: async () => {
                 const { sortJsonArrayByCanonicalKey } = await loadJsonDiffSortModule();
-                await runArrayAction((array) => {
-                    const sorted = sortJsonArrayByCanonicalKey(array, sortOrder.value);
+                await runArrayAction((array, escapeMap) => {
+                    const sorted = sortJsonArrayByCanonicalKey(array, sortOrder.value, escapeMap);
                     const orderText = sortOrder.value === 'asc' ? settingsTxt.value.sortOrderAsc : settingsTxt.value.sortOrderDesc;
                     return {
                         data: sorted,

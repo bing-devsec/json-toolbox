@@ -226,16 +226,21 @@ const customEngine = await build({
 });
 const customActual = await import('data:text/javascript;base64,' + Buffer.from(customEngine.outputFiles[0].text).toString('base64'));
 
-test('context menu formatting respects arrayNewLine, encodingMode, and compressed options', () => {
+test('context menu formatting ignores arrayNewLine and encodingMode settings and preserves compressed option', () => {
     const sample = { items: [1, 2, 3], text: '中' };
-    assert.equal(customActual.formatJsonValueForContextAction(sample, new Map(), false), '{\n  "items": [1, 2, 3],\n  "text": "中"\n}');
+    assert.equal(
+        customActual.formatJsonValueForContextAction(sample, new Map(), false),
+        '{\n  "items": [\n    1,\n    2,\n    3\n  ],\n  "text": "中"\n}',
+    );
     assert.equal(customActual.formatJsonValueForContextAction(sample, new Map(), true), '{"items":[1,2,3],"text":"中"}');
 });
 
-test('sort formatters do not hardcode arrayNewLine or encodingMode overrides', async () => {
-    const workbenchEntry = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
+test('sort formatters isolate arrayNewLine=true and keep encodingMode=false for sorting', async () => {
+    const workbenchSource = await readFile('src/components/JsonToolWorkbench.vue', 'utf8');
     const shellSource = await readFile('src/components/workbench/useWorkbenchShellFeatures.ts', 'utf8');
-    assert(!workbenchEntry.includes('{ arrayNewLine: true, encodingMode: false }'));
-    assert(!shellSource.includes('arrayNewLine: true'));
-    assert(!shellSource.includes('encodingMode: false'));
+    const sortSource = await readFile('src/components/composables/useJsonSort.ts', 'utf8');
+    assert(workbenchSource.includes('{ arrayNewLine: true, encodingMode: false }'));
+    assert(shellSource.includes('arrayNewLine: true, encodingMode: false'));
+    assert(shellSource.includes('arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false'));
+    assert(sortSource.includes('encodingMode: false'));
 });

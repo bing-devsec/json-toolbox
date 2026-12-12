@@ -1,4 +1,4 @@
-import parseJSON5 from 'json5/lib/parse.js';
+import { parseCompatJson } from '../jsonEngine/parseCompatJson';
 
 export interface PathSuggestion {
     value: string;
@@ -184,7 +184,7 @@ export const parseJsonForAutocomplete = (source: string): unknown => {
         return JSON.parse(source);
     } catch {
         try {
-            return parseJSON5(source);
+            return parseCompatJson(source, { encodingMode: true, preserveNumberLiterals: false, allocateEscapePlaceholder: (seq) => seq });
         } catch {
             return undefined;
         }

@@ -102,7 +102,7 @@
                     <el-button
                         class="transfer-button" data-guide-tool="transfer"
                         type="primary"
-                        :disabled="isDemoMode || repair.repairing.value"
+                        :disabled="isDemoMode || repair.busy.value"
                         @pointerdown.stop
                         @click.stop="transferToInput"
                         :aria-label="settingsTxt.transferToInput">

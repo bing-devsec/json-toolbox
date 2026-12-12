@@ -63,10 +63,6 @@
             :settings-txt="settingsTxt"
             :is-diff-mode="diffMode.isDiffMode.value"
             @switch-locale="switchJsonToolLocale"
-            @update-font-size="updateFontSize"
-            @update-word-wrap="updateWordWrap"
-            @update-minimap="updateMinimap"
-            @update-sticky-scroll="updateStickyScroll"
             :walkthrough-active="walkthrough.active.value">
             <template v-if="walkthrough.active.value" #walkthrough>
                 <JsonToolWalkthrough embedded :active="walkthrough.active.value" :step="walkthrough.step.value" :busy="walkthrough.busy.value" :done="walkthrough.done.value" :error="walkthrough.error.value" :target="walkthroughLiveTarget || walkthrough.target.value" :pointer="walkthroughPointer" :caption="walkthroughGuideCaption" :awaiting-continue="walkthroughAwaitingFold" :locale="props.locale" :extension="true" @action="walkthrough.action" @select="walkthrough.goTo" @next="walkthrough.next" @back="walkthrough.back" @close="walkthrough.finish()" />
@@ -206,10 +202,10 @@ const appendErrorDetail = (base: string, detail?: string): string => (detail ? `
 
 // ==================== 常量与共享状态 ====================
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
-const LARGE_EDITOR_LINE_THRESHOLD = 300000;
-const LARGE_EDITOR_CHAR_THRESHOLD = 8 * 1024 * 1024;
+const LARGE_EDITOR_LINE_THRESHOLD = 3000000;
+const LARGE_EDITOR_CHAR_THRESHOLD = 60 * 1024 * 1024;
 const JSON_PREVIEW_TOKENIZATION_MAX_LINES = 50000;
-const JSON_PREVIEW_TOKENIZATION_MAX_CHARS = LARGE_EDITOR_CHAR_THRESHOLD;
+const JSON_PREVIEW_TOKENIZATION_MAX_CHARS = 8 * 1024 * 1024;
 const JSON_FOLDING_MAXIMUM_REGIONS = 10000000;
 
 const outputType = ref<JsonToolOutputType>('json');
@@ -243,15 +239,15 @@ const editorRuntimeError = ref(false);
 const {
     indentSize, recursiveUnescape, wordWrap, fontSize, arrayNewLine, repairOnFormat,
     preserveNumberLiterals, showMinimap, enableDiagnostics,
-    preferredEnableDiagnostics, encodingMode, sortMethod, sortOrder, diffSortArrays, stickyScroll,
-    preferredStickyScroll, themeMode, interfaceStyle, buttonVisibility, syncScrollEnabled,
+    encodingMode, sortMethod, sortOrder, diffSortArrays, stickyScroll,
+    themeMode, interfaceStyle, buttonVisibility, syncScrollEnabled,
     markInitialized: markSettingsInitialized,
 } = useToolSettings();
 
 const {
     isMonacoLanguageRegistered, ensureMonacoLanguageRegistered,
     initializeMonacoEnvironment, configureJsonLanguageFeatures, loadMonacoLanguageContribution,
-} = useMonacoLanguageRegistry(themeMode);
+} = useMonacoLanguageRegistry(themeMode, enableDiagnostics);
 
 const jsonEngine = useJsonEngine({ indentSize, arrayNewLine, preserveNumberLiterals, encodingMode });
 const preprocessJSON = (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) =>
@@ -320,7 +316,7 @@ const diffMode = useDiffMode({
     onComparisonMounted: () => { void shellFeaturesApi.loadComparison(); },
     settingsTxt, locale: computed(() => props.locale), tabId,
     isTabPageClosing: computed(() => layoutApi?.isTabPageClosing.value ?? false),
-    showMinimap, fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
+    fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
     showMessageSuccess, showMessageWarning, showMessageError,
     getInputEditor: () => runtime.inputEditor,
     cacheNormalEditorsState: () => editorsApi.cacheNormalEditorsState(),
@@ -336,13 +332,13 @@ const diffMode = useDiffMode({
     detectIndentSize: (content) => editorsApi.detectEditorIndentSize(content),
     getBuiltinIndentFallback: () => indentSize.value,
     onBeforeDisposeEditor: (editor) => editorsApi.clearLastFocusedEditor(editor),
-    formatJsonValue: (value: string) => jsonEngine.formatInput(value).formatted,
+    formatJsonValue: (value: string) => jsonEngine.formatText(value),
     sortJsonForDiffValue: async (value: string, sortArrays: boolean, order) => {
         const [{ sortJsonForDiff }, result] = await Promise.all([
             loadJsonDiffSortModule(),
-            Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true })),
+            Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false })),
         ]);
-        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order, escapeMap: result.escapeMap }), result.escapeMap);
+        return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order, escapeMap: result.escapeMap }), result.escapeMap, { arrayNewLine: true, encodingMode: false });
     },
 });
 provide(DIFF_MODE_INJECTION_KEY, diffMode);
@@ -363,12 +359,9 @@ const workbenchSettings = {
     fontSize,
     arrayNewLine,
     repairOnFormat,
-    preserveNumberLiterals,
     showMinimap,
     stickyScroll,
     enableDiagnostics,
-    preferredStickyScroll,
-    preferredEnableDiagnostics,
     encodingMode,
     sortMethod,
     sortOrder,
@@ -449,12 +442,13 @@ layoutApi = useWorkbenchLayoutAndTabs({
         isComparisonMode: () => shellFeaturesApi.comparisonMode.value,
         getIsDemoMode: () => shellFeaturesApi.isDemoMode.value,
         isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
+        isRepairBusy: () => repair.busy.value,
         onExitComparisonMode: () => shellFeaturesApi.exitComparisonMode(),
         onHandleResize: () => editorsApi.handleResize(),
         onUpdateEditorLayout: () => editorsApi.updateEditorLayout(),
-        onSetInputEditorValue: (v, l, bw) => editorsApi.setInputEditorValue(v, l, bw),
+        onSetInputEditorValue: (v, l, bw, opts) => editorsApi.setInputEditorValue(v, l, bw, opts),
         onSetOutputEditorValue: (v, l, fp) => editorsApi.setOutputEditorValue(v, l, fp),
-        onSyncEditorDisplayOptions: (ed, l, f, c) => (ed ? editorsApi.syncEditorDisplayOptions(ed, l, f, c) : 0),
+        onRunWithoutSyncScroll: (callback) => editorsApi.runWithoutSyncScroll(callback),
         onRefreshEditorStatus: (ed, statusRef) => editorsApi.refreshEditorStatus(ed, statusRef),
         inputEditorStatus: computed({ get: () => editorsApi.inputEditorStatus.value, set: (v) => { editorsApi.inputEditorStatus.value = v; } }),
         onClearOutputFoldingInfo: () => editorsApi.clearOutputFoldingInfo(),
@@ -468,7 +462,7 @@ const workbenchCore = {
 };
 
 archivesApi = useJsonArchives({
-    tabId: layoutApi.tabId, settingsTxt, inputEditorContainer,
+    tabId: layoutApi.tabId, settingsTxt,
     updateEditorLayouts: (updateOutputEditor) => layoutApi.relayoutVisibleEditors(updateOutputEditor),
 });
 
@@ -504,7 +498,11 @@ actionsApi = useWorkbenchActions({
         archives: archivesApi.archives,
         activeArchiveId: archivesApi.activeArchiveId,
         dragEnabledArchiveId: archivesApi.dragEnabledArchiveId,
-        saveArchives: archivesApi.saveArchives,
+        createArchive: archivesApi.createArchive,
+        updateArchiveContent: archivesApi.updateArchiveContent,
+        renameArchive: archivesApi.renameArchive,
+        deleteArchive: archivesApi.deleteArchive,
+        readArchiveContent: archivesApi.readArchiveContent,
         getArchivesTotalSizeInfo: archivesApi.getArchivesTotalSizeInfo,
     },
     editors: editorsApi,
@@ -532,7 +530,6 @@ shellFeaturesApi = useWorkbenchShellFeatures({
         onCancelPendingTransfer: layoutApi.cancelPendingTransfer,
         onCheckToolBarScroll: layoutApi.checkToolBarScroll,
         formatJSON: actionsApi.formatJSON,
-        stringifyJsonValueForCurrentSettings: actionsApi.stringifyJsonValueForCurrentSettings,
     },
 });
 
@@ -601,16 +598,17 @@ provide(WORKBENCH_CONTEXT_KEY, {
     draggingArchiveId: archivesApi.draggingArchiveId, dragOverArchiveId: archivesApi.dragOverArchiveId,
     dragEnabledArchiveId: archivesApi.dragEnabledArchiveId, dropIndicatorIndex: archivesApi.dropIndicatorIndex,
     archiveListRef: archivesApi.archiveListRef, archiveSidebarWidth: archivesApi.archiveSidebarWidth,
+    isArchiveResizing: archivesApi.isArchiveResizing,
     comparisonMode: shellFeaturesApi.comparisonMode, comparisonKind: shellFeaturesApi.comparisonKind, comparisonLoading: shellFeaturesApi.comparisonLoading,
     isDemoMode: shellFeaturesApi.isDemoMode, walkthrough: shellFeaturesApi.walkthrough,
     scrollToolBar: layoutApi.scrollToolBar, handleToolBarScroll: layoutApi.handleToolBarScroll,
     openSettingsDialog: shellFeaturesApi.openSettingsDialog, exitComparisonMode: shellFeaturesApi.exitComparisonMode,
     formatJSON: actionsApi.formatJSON,
     compressJSON: actionsApi.compressJSON, compressAndEscapeJSON: actionsApi.compressAndEscapeJSON,
-    handleEscapeCommand: actionsApi.handleEscapeCommand, openDataMaskingDialog: actionsApi.openDataMaskingDialog,
+    unescapeJSON: () => actionsApi.unescapeJSON(), openDataMaskingDialog: actionsApi.openDataMaskingDialog,
     handleAdvancedCommand: actionsApi.handleAdvancedCommand, handleSaveArchive: actionsApi.handleSaveArchive,
     handleConvert: actionsApi.handleConvert,
-    getFoldLevelOptionLabel: editorsApi.getFoldLevelOptionLabel, isFoldLevelDisabled: editorsApi.isFoldLevelDisabled,
+    isFoldLevelDisabled: editorsApi.isFoldLevelDisabled,
     isSelectedFoldLevelDisabled: editorsApi.isSelectedFoldLevelDisabled, handleLevelAction: actionsApi.handleLevelAction,
     calculateArchiveMinWidth: archivesApi.calculateArchiveMinWidth,
     getArchiveHeaderGap: archivesApi.getArchiveHeaderGap, getCollapsedArchiveName: archivesApi.getCollapsedArchiveName,
@@ -618,7 +616,6 @@ provide(WORKBENCH_CONTEXT_KEY, {
     handleDeleteActiveArchive: actionsApi.handleDeleteActiveArchive, startArchiveResize: archivesApi.startArchiveResize,
     handleArchiveCommand: actionsApi.handleArchiveCommand, onArchivePressStart: archivesApi.onArchivePressStart,
     onArchiveDragStart: archivesApi.onArchiveDragStart, onArchiveDragEnter: archivesApi.onArchiveDragEnter,
-    onArchiveDragOver: archivesApi.onArchiveDragOver, onArchiveDrop: archivesApi.onArchiveDrop,
     onArchiveDragEnd: archivesApi.onArchiveDragEnd, onArchiveListDragOver: archivesApi.onArchiveListDragOver,
     onArchiveListDrop: archivesApi.onArchiveListDrop, toggleInputMaximize: layoutApi.toggleInputMaximize,
     toggleOutputMaximize: layoutApi.toggleOutputMaximize, clearInput: actionsApi.clearInput,
@@ -635,8 +632,8 @@ const {
     comparisonMode, comparisonKind, fieldSortDialogVisible, sortRootPath, sortFieldName, isDemoMode, demoGuideVisible,
     currentDemoStepData, demoPopoverAnchor, demoPopoverPlacement, currentDemoStep, queryRootPaths,
     queryFieldPathsFromScope, getTypeLabel, showFieldSortDemo, executeFieldSort, endDemoMode,
-    settingsDialogVisible, settingsCollapseActiveNames, updateWordWrap, updateFontSize, updateMinimap,
-    updateStickyScroll, switchJsonToolLocale, walkthroughPointer,
+    settingsDialogVisible, settingsCollapseActiveNames,
+    switchJsonToolLocale, walkthroughPointer,
     walkthroughLiveTarget, walkthroughGuideCaption, walkthroughAwaitingFold, walkthrough,
     shouldShowFirstUseGuide, dismissFirstUseGuide,
 } = shellFeaturesApi;

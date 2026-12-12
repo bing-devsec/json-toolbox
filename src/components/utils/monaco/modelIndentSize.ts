@@ -29,3 +29,9 @@ export const getModelDisplayIndentSize = (model: monaco.editor.ITextModel | null
     indents.set(model, { version, detected });
     return detected || fallback;
 };
+
+export const getCachedModelIndentSize = (model: monaco.editor.ITextModel | null): number | null => {
+    if (!model || model.isDisposed?.()) return null;
+    const cached = indents.get(model);
+    return cached && cached.version === model.getVersionId() && cached.detected > 0 ? cached.detected : null;
+};

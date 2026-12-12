@@ -15,7 +15,7 @@ export interface UseWorkbenchFileImportDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
     document: Pick<
         WorkbenchDocumentState,
-        'maxLevel' | 'selectedLevel' | 'maxFoldableLevel' | 'isInputDragActive' | 'inputDragEnterDepth'
+        'outputType' | 'maxLevel' | 'selectedLevel' | 'maxFoldableLevel' | 'isInputDragActive' | 'inputDragEnterDepth'
     >;
     engine: Pick<WorkbenchEngineServices, 'repair' | 'MAX_FILE_SIZE'>;
     editors: Pick<EditorsApi, 'setInputEditorValue' | 'setOutputEditorValue' | 'clearOutputFoldingInfo'>;
@@ -26,7 +26,7 @@ export interface UseWorkbenchFileImportDeps {
  */
 export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
     const { runtime, settingsTxt, isTabPageClosing } = deps.core;
-    const { maxLevel, selectedLevel, maxFoldableLevel, isInputDragActive, inputDragEnterDepth } = deps.document;
+    const { outputType, maxLevel, selectedLevel, maxFoldableLevel, isInputDragActive, inputDragEnterDepth } = deps.document;
     const { repair, MAX_FILE_SIZE } = deps.engine;
     const { setInputEditorValue, setOutputEditorValue, clearOutputFoldingInfo } = deps.editors;
 
@@ -122,6 +122,7 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
 
             if (runtime.outputEditor) {
                 clearOutputFoldingInfo();
+                outputType.value = 'json';
                 setOutputEditorValue('', 'json', true);
             }
 

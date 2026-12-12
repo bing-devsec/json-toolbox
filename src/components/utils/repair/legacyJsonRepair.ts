@@ -1,8 +1,9 @@
-import { JsonPlusFormatter } from '../jsonEngine/formatter';
-import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
+import { restoreDisplayEscapeText } from '../jsonEngine/formatter';
+import { formatJsonText, parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../jsonEngine/types';
 
 import { findEmbeddedJsonStringRepair } from './repairEmbeddedJsonStrings';
+import { prepareRepairInput } from './repairEscapeProtector';
 import { selectRepairRoots } from './repairRoots';
 import { findStringBoundaryRepair, insertMissingObjectCommas } from './repairStringBoundaries';
 // Keep the compatibility pipeline, but share the precision-safe lexical normalizer.
@@ -15,12 +16,14 @@ export { normalizeRepairValues } from './repairValueTokens';
 
 export async function formatWithOptionalRepair(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void = () => {}): Promise<RepairFormatResult> {
     onStage('parsing');
-    let parsed;
     try {
-        parsed = parseJsonInput(input, options);
+        const formatted = formatJsonText(input, options);
+        onStage('formatting');
+        return { formatted };
     } catch (error) {
         // A formatter/stack/memory error is not a syntax error and must not trigger another expensive parse.
         if (!repairEnabled || !(error instanceof JsonInputParseError)) throw error;
+        let parsed;
         onStage('repairing');
         const boundaryCandidate = findStringBoundaryRepair(input);
         if (boundaryCandidate !== undefined) {
@@ -46,8 +49,7 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             return { repaired: embeddedRepair, formatted: stringifyJsonValue(embeddedParsed.data, embeddedParsed.escapeMap, options) };
         }
         const { jsonrepair } = await import('jsonrepair');
-        const protector = new JsonPlusFormatter(Boolean(options.encodingMode), options.indentSize, options.arrayNewLine, true);
-        const protectedInput = protector.prepareRepairInput(normalizeRepairValues(selectRepairRoots(input)));
+        const protectedInput = prepareRepairInput(normalizeRepairValues(selectRepairRoots(input)), Boolean(options.encodingMode));
         let repairedRaw: string;
         try { repairedRaw = jsonrepair(protectedInput.text); }
         catch (error) {
@@ -55,7 +57,7 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             const message = error instanceof Error ? error.message : String(error);
             throw new Error('JSON repair failed: ' + message.replace(/ at position \d+/, ''));
         }
-        const repaired = protector.restoreRepairEscapes(repairedRaw, protectedInput.escapeMap);
+        const repaired = restoreDisplayEscapeText(repairedRaw, protectedInput.escapeMap);
         onStage('parsing');
         if (options.encodingMode && protectedInput.escapeMap.size > 0) {
             parsed = parseJsonInput(repairedRaw, options);
@@ -68,6 +70,4 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         onStage('formatting');
         return { repaired, formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options) };
     }
-    onStage('formatting');
-    return { formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, options) };
 }

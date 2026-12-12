@@ -13,7 +13,7 @@
 
 import type { Ref } from 'vue';
 
-import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, idbGetAll, idbGetAllKeys, idbPut, type TabHeartbeatRecord } from '../utils/storage/idb';
+import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, idbGetAll, idbGetAllKeys, idbPut, parseArchiveContentTabId, type TabHeartbeatRecord } from '../utils/storage/idb';
 import { purgeTabDataIfUnchanged } from '../utils/storage/tabDataGc';
 import { isTabDataRetained } from '../utils/storage/tabRetention';
 
@@ -49,6 +49,10 @@ export interface UseTabLifecycleReturn {
     disposeTabGcChannel: () => void;
 }
 
+/**
+ * 维护标签页心跳、存活探测和关闭标签页的存储回收。
+ * 所有异步 GC 都带 generation/isCurrent 校验，避免挂起或已关闭页面继续删除数据。
+ */
 export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleReturn => {
     const { tabId, runtimeInstanceId, isTabPageClosing } = opts;
 
@@ -61,6 +65,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
     let probeSequence = 0;
     const gcGenerations = new Set<number>();
 
+    /** 写入当前标签页心跳；关闭或挂起状态下不写，失败按非关键路径忽略。 */
     const refreshTabHeartbeat = async () => {
         if (typeof window === 'undefined') return;
         if (!tabId.value || isTabPageClosing.value || suspended) return;
@@ -116,6 +121,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         }
     };
 
+    /** 通过 BroadcastChannel 询问目标标签页是否仍存活，超时视为已关闭。 */
     const probeTabAlive = async (targetTabId: string): Promise<boolean> => {
         if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
             // 没有 BroadcastChannel 时保守：不做远程探活，仅靠时间戳
@@ -156,9 +162,10 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         const currentTabId = tabId.value;
         const isCurrent = () => generation === lifecycleGeneration && !suspended && !isTabPageClosing.value && tabId.value === currentTabId;
         try {
-            const [heartbeats, archives, diffDrafts] = await Promise.all([
+            const [heartbeats, archives, archiveContentKeys, diffDrafts] = await Promise.all([
                 idbGetAll<TabHeartbeatRecord>(IDB_STORE_TAB_HEARTBEATS),
                 idbGetAllKeys(IDB_STORE_ARCHIVES),
+                idbGetAllKeys(IDB_STORE_ARCHIVE_CONTENTS),
                 idbGetAllKeys(IDB_STORE_DIFF_DRAFTS),
             ]);
             if (!isCurrent()) return;
@@ -173,7 +180,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
                 }
             });
 
-            // 2) 反向扫描：archives / diffDraft 中存在但心跳表里没有任何记录的孤儿 tabId
+            // 2) 反向扫描：archives / archiveContents / diffDraft 中存在但心跳表里没有任何记录的孤儿 tabId
             const heartbeatTabIds = new Set(heartbeats.map((h) => h?.tabId).filter(Boolean) as string[]);
             const orphanCollect = (tid: IDBValidKey) => {
                 if (typeof tid !== 'string' || !tid || tid === tabId.value || isTabDataRetained(tid)) return;
@@ -181,6 +188,10 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
                 candidateMap.set(tid, null);
             };
             archives.forEach(orphanCollect);
+            archiveContentKeys.forEach((key) => {
+                const parsedTabId = parseArchiveContentTabId(key);
+                if (parsedTabId) orphanCollect(parsedTabId);
+            });
             diffDrafts.forEach(orphanCollect);
 
             // 3) 逐个探活并处理

@@ -124,8 +124,7 @@ test('manual size changes update both normal editors, Diff options and layout wi
         const dialog = f.scope.run(() => f.api.useJsonToolSettingsDialog({
             wordWrap: settings.wordWrap, fontSize: settings.fontSize, indentSize: settings.indentSize,
             arrayNewLine: settings.arrayNewLine, showMinimap: settings.showMinimap, stickyScroll: settings.stickyScroll,
-            enableDiagnostics: settings.enableDiagnostics, preferredStickyScroll: settings.preferredStickyScroll,
-            preferredEnableDiagnostics: settings.preferredEnableDiagnostics, buttonVisibility: settings.buttonVisibility,
+            enableDiagnostics: settings.enableDiagnostics, buttonVisibility: settings.buttonVisibility,
             selectedLevel: vue.ref(0), isDiffMode: vue.ref(false),
             getInputEditor: () => ({ updateOptions: value => normal[0].push(value), getValue: () => '' }),
             getOutputEditor: () => ({ updateOptions: value => normal[1].push(value) }),
@@ -148,25 +147,29 @@ test('manual size changes update both normal editors, Diff options and layout wi
     });
 });
 
-
 test('local extension settings keep supported fields and discard website-only or obsolete preferences', async () => {
-    await withFixture({
-        fontSize: 14, fontSizePreference: 'auto', defaultFullscreen: true, isFullscreen: true,
-        buttonVisibility: { archive: false, share: true, fetchJson: true, fullscreen: true, compress: 'false' },
-    }, MAC, async f => {
-        assert.equal(f.settings.fontSize.value, 14);
-        assert.equal(f.settings.buttonVisibility.value.archive, false);
-        assert.equal(f.settings.buttonVisibility.value.compress, true);
-        for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, key), false);
-        f.settings.markInitialized();
-        f.settings.saveSettings();
-        const saved = f.saved();
-        for (const key of ['fontSizePreference', 'defaultFullscreen', 'isFullscreen']) assert.equal(Object.hasOwn(saved, key), false);
-        for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(saved.buttonVisibility, key), false);
-    });
+    for (const interfaceStyle of [undefined, 'paper', 'ide', 'glass', 'brutal', 'default', 'retro', 'unknown']) {
+        await withFixture({ interfaceStyle, themeMode: 'dark', defaultFullscreen: true, isFullscreen: true, fontSize: 14, fontSizePreference: 'auto',
+            buttonVisibility: { archive: false, fetchJson: true, share: true, fullscreen: true, compress: 'false' } }, MAC, async f => {
+            assert.equal(f.settings.interfaceStyle.value, interfaceStyle && interfaceStyle !== 'unknown' && interfaceStyle !== 'retro' ? interfaceStyle : 'default');
+            assert.equal(f.settings.fontSize.value, 14);
+            assert.equal(f.settings.buttonVisibility.value.archive, false);
+            assert.equal(f.settings.buttonVisibility.value.compress, true);
+            for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, key), false);
+            f.settings.markInitialized();
+            f.settings.interfaceStyle.value = 'glass';
+            await vue.nextTick();
+            f.settings.saveSettings();
+            const saved = f.saved();
+            assert.equal(saved.interfaceStyle, 'glass');
+            assert.equal(saved.themeMode, 'dark');
+            for (const key of ['fontSizePreference', 'defaultFullscreen', 'isFullscreen']) assert.equal(Object.hasOwn(saved, key), false);
+            for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(saved.buttonVisibility, key), false);
+        });
+    }
 });
 
-test('malformed saved button maps fall back to supported local button defaults', async () => {
+test('malformed saved button maps and corrupted settings fall back safely to supported local defaults', async () => {
     for (const buttonVisibility of [null, [], ['archive'], 'text', 14, true]) {
         await withFixture({ fontSize: 13, buttonVisibility }, MAC, async f => {
             assert.equal(f.settings.fontSize.value, 13);
@@ -175,4 +178,116 @@ test('malformed saved button maps fall back to supported local button defaults',
             assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, '0'), false);
         });
     }
+    await withFixture({
+        indentSize: -1,
+        sortMethod: 'unknown',
+        sortOrder: 'random',
+        arrayNewLine: 'false',
+        encodingMode: 1,
+        repairOnFormat: 'yes',
+        wordWrap: 'no',
+        stickyScroll: 0,
+        enableDiagnostics: 'true',
+        diffSortArrays: 'yes',
+        defaultFullscreen: 'true',
+        buttonVisibility: { compress: 'false', diff: false, share: 123 },
+    }, MAC, async f => {
+        assert.equal(f.settings.indentSize.value, 4);
+        assert.equal(f.settings.sortMethod.value, 'dictionary');
+        assert.equal(f.settings.sortOrder.value, 'asc');
+        assert.equal(f.settings.arrayNewLine.value, true);
+        assert.equal(f.settings.encodingMode.value, false);
+        assert.equal(f.settings.repairOnFormat.value, false);
+        assert.equal(f.settings.wordWrap.value, true);
+        assert.equal(f.settings.stickyScroll.value, false);
+        assert.equal(f.settings.enableDiagnostics.value, true);
+        assert.equal(f.settings.diffSortArrays.value, false);
+        assert.equal(f.settings.buttonVisibility.value.compress, true);
+        assert.equal(f.settings.buttonVisibility.value.diff, false);
+        assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, 'share'), false);
+        f.settings.markInitialized();
+        f.settings.saveSettings();
+        const saved = f.saved();
+        assert.equal(saved.indentSize, 4);
+        assert.equal(saved.arrayNewLine, true);
+        assert.equal(saved.encodingMode, false);
+        assert.equal(saved.buttonVisibility.compress, true);
+        assert.equal(Object.hasOwn(saved, 'defaultFullscreen'), false);
+    });
+    for (const invalidIndent of [0, 16, 1.5, '4', null]) {
+        await withFixture({ indentSize: invalidIndent }, MAC, async f => {
+            assert.equal(f.settings.indentSize.value, 4);
+        });
+    }
+});
+
+test('stickyScroll and enableDiagnostics persist immediately on first tick without stale preferred race', async () => {
+    await withFixture(undefined, MAC, async f => {
+        f.settings.markInitialized();
+        const dialog = f.scope.run(() => f.api.useJsonToolSettingsDialog({
+            wordWrap: f.settings.wordWrap, fontSize: f.settings.fontSize, indentSize: f.settings.indentSize,
+            arrayNewLine: f.settings.arrayNewLine, showMinimap: f.settings.showMinimap, stickyScroll: f.settings.stickyScroll,
+            enableDiagnostics: f.settings.enableDiagnostics, buttonVisibility: f.settings.buttonVisibility,
+            selectedLevel: vue.ref(0), isDiffMode: vue.ref(false),
+            getInputEditor: () => null, getOutputEditor: () => null,
+            updateDiffEditorOptions() {}, updateEditorLayout() {}, scheduleDiffEditorLayout() {},
+            scheduleDiffRecompute() {}, configureJsonSchemaSupport() {}, refreshInputEditorErrors() {}, checkToolBarScroll() {},
+        }));
+        assert.ok(dialog);
+        for (const sticky of [true, false, true]) {
+            f.settings.stickyScroll.value = sticky;
+            await vue.nextTick();
+            assert.equal(f.saved().stickyScroll, sticky);
+        }
+        for (const diag of [false, true, false]) {
+            f.settings.enableDiagnostics.value = diag;
+            await vue.nextTick();
+            assert.equal(f.saved().enableDiagnostics, diag);
+        }
+        await withFixture(f.saved(), WINDOWS, async reloaded => {
+            assert.equal(reloaded.settings.stickyScroll.value, true);
+            assert.equal(reloaded.settings.enableDiagnostics.value, false);
+        });
+    });
+});
+
+test('minimap/stickyScroll respect isLargeEditor and settings watchers drive fontSize, wordWrap, indentSize cleanly', async () => {
+    await withFixture(undefined, MAC, async f => {
+        const inputUpdates = [], outputUpdates = [], diffUpdates = [];
+        let largeInput = false, emptyIndentSyncs = 0;
+        const inputEditor = { updateOptions: value => inputUpdates.push(value), getValue: () => '' };
+        const outputEditor = { updateOptions: value => outputUpdates.push(value) };
+        const settings = f.settings;
+        f.scope.run(() => f.api.useJsonToolSettingsDialog({
+            wordWrap: settings.wordWrap, fontSize: settings.fontSize, indentSize: settings.indentSize,
+            arrayNewLine: settings.arrayNewLine, showMinimap: settings.showMinimap, stickyScroll: settings.stickyScroll,
+            enableDiagnostics: settings.enableDiagnostics, buttonVisibility: settings.buttonVisibility,
+            selectedLevel: vue.ref(0), isDiffMode: vue.ref(false),
+            getInputEditor: () => inputEditor, getOutputEditor: () => outputEditor,
+            isLargeEditor: editor => editor === inputEditor && largeInput,
+            syncEmptyEditorsIndentSize: () => emptyIndentSyncs++,
+            updateDiffEditorOptions: value => diffUpdates.push(value),
+            updateEditorLayout() {}, scheduleDiffEditorLayout() {}, scheduleDiffRecompute() {},
+            configureJsonSchemaSupport() {}, refreshInputEditorErrors() {}, checkToolBarScroll() {},
+        }));
+        largeInput = true;
+        settings.showMinimap.value = true;
+        settings.stickyScroll.value = true;
+        await vue.nextTick();
+        assert.equal(inputUpdates.at(-2).minimap.enabled, false);
+        assert.equal(outputUpdates.at(-2).minimap.enabled, true);
+        assert.equal(inputUpdates.at(-1).stickyScroll.enabled, false);
+        assert.equal(outputUpdates.at(-1).stickyScroll.enabled, true);
+        assert.equal(diffUpdates.length, 0, 'Diff mode never receives minimap updates');
+
+        settings.fontSize.value = 14;
+        settings.wordWrap.value = false;
+        settings.indentSize.value = 2;
+        await vue.nextTick();
+        assert.equal(inputUpdates.some(u => u.fontSize === 14 && u.lineHeight === 20), true);
+        assert.equal(diffUpdates.some(u => u.fontSize === 14 && u.lineHeight === 20), true);
+        assert.equal(inputUpdates.some(u => u.wordWrap === 'on' && u.stopRenderingLineAfter === -1), true);
+        assert.equal(diffUpdates.some(u => u.wordWrap === 'on' && u.stopRenderingLineAfter === -1), true);
+        assert.equal(emptyIndentSyncs, 1);
+    });
 });

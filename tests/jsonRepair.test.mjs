@@ -12,7 +12,7 @@ const { formatWithOptionalRepair, normalizeRepairValues } = await bundle('src/co
 const { formatJsonInput } = await bundle('src/components/utils/jsonEngine/service.ts');
 const { findStringBoundaryRepair, insertMissingObjectCommas } = await bundle('src/components/utils/repair/repairStringBoundaries.ts');
 const { repairJsonWithContext } = await bundle('src/components/utils/repair/contextualRepair/parser.ts');
-const { startFormatTask } = await bundle('src/components/utils/formatWorkerClient.ts');
+const { startCompressTask, startFormatTask, startUnescapeTask } = await bundle('src/components/utils/formatWorkerClient.ts');
 const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
 const fixtures = JSON.parse(await readFile(new URL('./fixtures/jsonRepairCases.json', import.meta.url)));
 for (const sample of fixtures.filter(x => x.expected != null)) {
@@ -388,10 +388,14 @@ test('precision and escape protection are preserved together with decoding optio
 test('cancel terminates a busy worker and ignores delayed success', async () => {
     const worker = { postMessage() {}, terminate() { this.terminated = true; } };
     const task = startFormatTask('input', opts, true, () => {}, () => worker);
+    const onMessage = worker.onmessage;
     task.cancel();
     await assert.rejects(task.promise, { name: 'AbortError' });
     assert.equal(worker.terminated, true);
-    worker.onmessage({ data: { type: 'success', formatted: 'late' } });
+    assert.equal(worker.onmessage, null);
+    assert.equal(worker.onerror, null);
+    assert.equal(worker.onmessageerror, null);
+    onMessage({ data: { type: 'success', formatted: 'late' } });
     task.cancel();
 });
 test('worker success releases worker, stage is delivered before final output', async () => {
@@ -402,6 +406,9 @@ test('worker success releases worker, stage is delivered before final output', a
     worker.onmessage({ data: { type: 'success', formatted: '{"a":1}', comparisonId: 'snapshot' } });
     assert.deepEqual(await task.promise, { formatted: '{"a":1}', comparisonId: 'snapshot' });
     assert.equal(worker.terminated, true);
+    assert.equal(worker.onmessage, null);
+    assert.equal(worker.onerror, null);
+    assert.equal(worker.onmessageerror, null);
     assert.deepEqual(stages, ['repairing']);
 });
 test('worker startup failure and execution error release resources', async () => {
@@ -411,6 +418,9 @@ test('worker startup failure and execution error release resources', async () =>
     worker.onerror({ message: 'failed' });
     await assert.rejects(task.promise, /failed/);
     assert(worker.terminated);
+    assert.equal(worker.onmessage, null);
+    assert.equal(worker.onerror, null);
+    assert.equal(worker.onmessageerror, null);
 });
 test('formatting failure is not retried as JSON repair', async () => {
     const stages = [];
@@ -600,4 +610,88 @@ test('startFormatTask transfers UTF-8 ArrayBuffer above threshold and keeps smal
     assert.equal(smallPosted[0].transfer, undefined);
     smallWorker.onmessage({ data: { type: 'success', formatted: '{"a": 1}' } });
     assert.deepEqual(await smallTask.promise, { formatted: '{"a": 1}', comparisonId: undefined });
+});
+
+test('startCompressTask sends compress modes and reconstructs parse error locations and error codes', async () => {
+    const posted = [];
+    const worker = {
+        postMessage(payload, transfer) { posted.push({ payload, transfer }); },
+        terminate() { this.terminated = true; },
+    };
+    const task = startCompressTask('{"a": 1}', opts, false, () => worker);
+    assert.equal(posted[0].payload.mode, 'compress');
+    assert.equal(posted[0].payload.repairEnabled, false);
+    worker.onmessage({ data: { type: 'success', formatted: '{"a":1}' } });
+    assert.deepEqual(await task.promise, { formatted: '{"a":1}', comparisonId: undefined });
+    assert.equal(worker.terminated, true);
+
+    const escapePosted = [];
+    const errWorker = {
+        postMessage(payload) { escapePosted.push(payload); },
+        terminate() {},
+    };
+    const escapeTask = startCompressTask('{"a": "\\q"}', opts, true, () => errWorker);
+    assert.equal(escapePosted[0].mode, 'compress-escape');
+    errWorker.onmessage({ data: { type: 'error', code: 'illegal-escape', message: 'Illegal escape sequence detected' } });
+    await assert.rejects(escapeTask.promise, err => err.code === 'illegal-escape');
+
+    const parseErrWorker = {
+        postMessage() {},
+        terminate() {},
+    };
+    const locTask = startCompressTask('{\n"a": 01}', opts, false, () => parseErrWorker);
+    parseErrWorker.onmessage({ data: { type: 'error', message: 'JSON5 解析失败: 数字存在非法前导零 (第 2 行，第 6 列)', location: { lineNumber: 2, columnNumber: 6, offset: 7 }, parseDetail: { code: 'LEADING_ZERO_NUMBER' } } });
+    await assert.rejects(locTask.promise, err => err instanceof Error && err.name === 'JsonInputParseError' && err.lineNumber === 2 && err.columnNumber === 6 && err.offset === 7 && err.parseCode === 'LEADING_ZERO_NUMBER');
+});
+
+test('startUnescapeTask and useJsonRepair.unescape handle Transferable buffers, metadata and errors', async () => {
+    const bigInput = '{"data":"' + 'a'.repeat(FORMAT_WORKER_TRANSFERABLE_MIN_CHARS) + '"}';
+    const postedBig = [];
+    const bigWorker = {
+        postMessage(payload, transfer) { postedBig.push({ payload, transfer }); },
+        terminate() { this.terminated = true; },
+    };
+    const bigTask = startUnescapeTask(bigInput, opts, false, () => bigWorker);
+    assert.equal(postedBig[0].payload.mode, 'unescape');
+    assert.equal(postedBig[0].payload.recursive, false);
+    assert.ok(postedBig[0].payload.inputBuffer instanceof ArrayBuffer);
+    assert.equal(postedBig[0].transfer.length, 1);
+    const bigOut = '{"ok":true}';
+    bigWorker.onmessage({ data: { type: 'success', formattedBuffer: new TextEncoder().encode(bigOut).buffer, messageKind: 'shallow-success', hasInconsistentEscape: true } });
+    assert.deepEqual(await bigTask.promise, { text: bigOut, messageKind: 'shallow-success', hasInconsistentEscape: true });
+    assert.equal(bigWorker.terminated, true);
+
+    const errWorker = { postMessage() {}, terminate() {} };
+    const invalidTask = startUnescapeTask('{\n"a": 01}', opts, true, () => errWorker);
+    errWorker.onmessage({
+        data: {
+            type: 'error',
+            code: 'invalid-json',
+            hasInconsistentEscape: true,
+            message: 'JSON5 解析失败: 数字存在非法前导零 (第 2 行，第 6 列)',
+            location: { lineNumber: 2, columnNumber: 6, offset: 7 },
+            parseDetail: { code: 'LEADING_ZERO_NUMBER' },
+        },
+    });
+    await assert.rejects(invalidTask.promise, err =>
+        err.name === 'JsonInputParseError' && err.code === 'invalid-json' && err.hasInconsistentEscape === true
+        && err.lineNumber === 2 && err.columnNumber === 6 && err.parseCode === 'LEADING_ZERO_NUMBER');
+
+    const unescapeTasks = [];
+    const ui = useJsonRepair(undefined, undefined, (input, _options, recursive) => {
+        let resolve, reject;
+        const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+        const task = { input, recursive, promise, cancelled: false, resolve, reject,
+            cancel() { this.cancelled = true; const e = new Error('Superseded'); e.name = 'AbortError'; reject(e); } };
+        unescapeTasks.push(task);
+        return task;
+    });
+    const first = ui.unescape('{"a":1}', opts, true);
+    assert.equal(ui.busy.value, true);
+    const second = ui.unescape('{"b":2}', opts, false);
+    await assert.rejects(first, { name: 'AbortError' });
+    assert.equal(unescapeTasks[0].cancelled, true);
+    unescapeTasks[1].resolve({ text: '{\n  "b": 2\n}', messageKind: 'shallow-success', hasInconsistentEscape: false });
+    assert.deepEqual(await second, { text: '{\n  "b": 2\n}', messageKind: 'shallow-success', hasInconsistentEscape: false });
+    assert.equal(ui.busy.value, false);
 });

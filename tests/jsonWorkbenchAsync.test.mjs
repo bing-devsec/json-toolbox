@@ -24,7 +24,7 @@ function context() {
   preprocessJSON:()=>({data:{},escapeMap:new Map()}),prepareHighPrecisionConversion:data=>({data,restoreOutput:s=>s}),
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},
   showMessageError:m=>errors.push(m),showMessageSuccess:()=>{},localizeConvertError:e=>e.message,
-  loadMonacoLanguageContribution:async()=>{},MAX_FILE_SIZE:100000,clearOutputFoldingInfo:()=>{},
+  loadMonacoLanguageContribution:async()=>{},MAX_FILE_SIZE:100000,clearOutputFoldingInfo:()=>{},clearParseErrorMarker:()=>{},
   maxLevel:{value:0},selectedLevel:{value:0},maxFoldableLevel:{value:null},
   setInputEditorValue(text){writes.push(text);this.inputEditor.text=text;this.inputEditor.model.version++;},
  };
@@ -41,7 +41,7 @@ test('snapshot uses identity/version/disposal and never copies editor text', () 
 
 test('actual conversion handler rejects older completions and does not publish a pending output type', async () => {
  const ctx=context();const yaml=deferred(),toml=deferred();ctx.loadJsonConvertModule=async()=>({convertToYAML:()=>yaml.promise,convertToTOML:()=>toml.promise});
- const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);
+ const run=await handler('const conversionGuard =','const FORMAT_PARSE_ERROR_MARKER_OWNER =','handleConvert',ctx);
  const first=run('yaml');await Promise.resolve();const second=run('toml');await Promise.resolve();
  assert.equal(ctx.outputType.value,'json');toml.resolve('new');await second;yaml.resolve('old');await first;
  assert.deepEqual(ctx.writes,[['new','toml']]);assert.equal(ctx.outputType.value,'toml');
@@ -62,7 +62,7 @@ test('the workbench preserves exact hex values for data and Go and infers TypeSc
     ctx.preprocessJSON = (text, options) => api.parseJsonInput(text, { indentSize: 2, arrayNewLine: true, ...options });
     ctx.prepareHighPrecisionConversion = api.prepareHighPrecisionConversion;
     ctx.loadJsonConvertModule = async () => api;
-    const run = await handler('const conversionGuard =', '// 兼容性函数', 'handleConvert', ctx);
+    const run = await handler('const conversionGuard =', 'const FORMAT_PARSE_ERROR_MARKER_OWNER =', 'handleConvert', ctx);
     for (const [command, checks] of [
         ['go', [/ID uint64/, /Label string/]],
         ['typescript', [/id: number/, /scale: number/, /label: string/]],
@@ -81,12 +81,12 @@ test('the workbench preserves exact hex values for data and Go and infers TypeSc
 test('actual conversion handler rejects changed input, output, disposal and unmount through each await',async()=>{
  for(const change of [ctx=>ctx.inputEditor.model.version++,ctx=>ctx.outputEditor.model.version++,ctx=>ctx.inputEditor=editor(),ctx=>ctx.outputEditor.model.disposed=true,ctx=>ctx.isTabPageClosing.value=true,ctx=>ctx.repair.busy.value=true]){
   const ctx=context(),pending=deferred();ctx.loadJsonConvertModule=()=>pending.promise;
-  const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);
+  const run=await handler('const conversionGuard =','const FORMAT_PARSE_ERROR_MARKER_OWNER =','handleConvert',ctx);
   const task=run('cookie');change(ctx);pending.resolve({cookieToJSON:()=>'{"stale":true}'});await task;
   assert.deepEqual(ctx.writes,[]);assert.equal(ctx.outputType.value,'json');
  }
  const ctx=context(),pending=deferred();ctx.loadJsonConvertModule=async()=>({convertToYAML:async()=> 'yaml'});ctx.loadMonacoLanguageContribution=()=>pending.promise;
- const run=await handler('const conversionGuard =','// 兼容性函数','handleConvert',ctx);const task=run('yaml');await new Promise(r=>setImmediate(r));ctx.outputEditor.model.version++;pending.resolve();await task;assert.deepEqual(ctx.writes,[]);
+ const run=await handler('const conversionGuard =','const FORMAT_PARSE_ERROR_MARKER_OWNER =','handleConvert',ctx);const task=run('yaml');await new Promise(r=>setImmediate(r));ctx.outputEditor.model.version++;pending.resolve();await task;assert.deepEqual(ctx.writes,[]);
 });
 
 test('actual upload handler keeps the latest file and ignores edits made during FileReader',async()=>{
@@ -133,7 +133,7 @@ test('actual fold handler locks before its timer, rejects stale output and relea
   const ctx=context(),timers=[],unmount=[];let folds=0,reveals=0;const pending=deferred();
   ctx.outputEditor.getVisibleRanges=()=>[{startLineNumber:1,endLineNumber:5}];ctx.outputEditor.revealLineInCenter=()=>reveals++;
   Object.assign(ctx,{setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{},onBeforeUnmount:fn=>unmount.push(fn),
-    isFoldOperationLocked:false,ensureCollapseFeatureAvailable:()=>true,prepareJsonOutputForFolding:()=>'{"a":{}}',
+    isFoldOperationLocked:false,ensureCollapseFeatureAvailable:()=>true,prepareJsonOutputForFolding:async()=>'{"a":{}}',
     selectedLevel:{value:1},maxFoldableLevel:{value:null},resolveMaxFoldableLevel:()=>pending.promise,
     foldByIndentation:async()=>{folds++;return {targetRegionCount:1,firstTargetLevelLine:10};},showMessageWarning:()=>{},
     shouldPrecomputeFoldingInfo:()=>false});
@@ -152,18 +152,45 @@ test('actual fold handler locks before its timer, rejects stale output and relea
 
 test('actual fold preparation reuses JSON output without flattening text and preserves whitespace fallback', async () => {
  for (const lines of [['{', '"a": 1', '}'], ['', '  ', '{', '}'], [' ', '\t', '\u00a0', '\uFEFF'], [' '.repeat(1024 * 1024) + '{}']]) {
-  const ctx=context();let lineReads=0,configs=0,formats=0;
+  const ctx=context();let lineReads=0,configs=[],formats=0;
   ctx.outputEditor.getValue=()=>assert.fail('fold preparation must not read the full preview');
   Object.assign(ctx.outputEditor.model,{getLineCount:()=>lines.length,getLineContent:line=>{lineReads++;return lines[line-1];}});
-  ctx.updateOutputEditorConfig=()=>configs++;
-  ctx.jsonEngine={formatInput:()=>{formats++;return {formatted:'{}'};}};
+  ctx.updateOutputEditorConfig=(...args)=>configs.push(args);
+  ctx.jsonEngine={formatInput:()=>{formats++;return {formatted:'{}'};},formatText:()=>{formats++;return '{}';}};
   const prepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',ctx);
-  assert.equal(prepare(),true);
+  assert.equal(await prepare(),true);
   const blank=lines.every(line=>!line.trim());
   assert.equal(formats,blank?1:0);
-  assert.equal(configs,blank?0:1);
+  if (blank) assert.equal(configs.length,0);
+  else assert.deepEqual(configs,[['json',true,undefined,{skipTokenization:true,skipRefreshFoldableLevel:true}]]);
   assert.equal(lineReads,blank?lines.length:lines.findIndex(line=>line.trim())+1);
  }
+});
+
+test('actual fold preparation formats empty preview asynchronously via worker and releases formatted result', async () => {
+ const ctx=context();
+ Object.assign(ctx.outputEditor.model,{getLineCount:()=>1,getLineContent:()=>''});
+ const formattedPayload={formatted:'{\n  "a": 1\n}'};
+ Object.assign(ctx,{
+  indentSize:{value:2},arrayNewLine:{value:true},encodingMode:{value:false},cancelPendingLevelAnalysis:()=>{},
+  repair:{busy:{value:false},format:async()=>formattedPayload},
+ });
+ ctx.inputEditor.text='{"a":1}';
+ const prepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',ctx);
+ assert.equal(await prepare(),true);
+ assert.equal(formattedPayload.formatted,'');
+ assert.deepEqual(ctx.writes,[['{\n  "a": 1\n}','json']]);
+
+ const abortedCtx=context();
+ Object.assign(abortedCtx.outputEditor.model,{getLineCount:()=>1,getLineContent:()=>''});
+ Object.assign(abortedCtx,{
+  indentSize:{value:2},arrayNewLine:{value:true},encodingMode:{value:false},cancelPendingLevelAnalysis:()=>{},
+  repair:{busy:{value:false},format:async()=>{const err=new Error('aborted');err.name='AbortError';throw err;}},
+ });
+ abortedCtx.inputEditor.text='{"a":1}';
+ const abortedPrepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',abortedCtx);
+ assert.equal(await abortedPrepare(),false);
+ assert.deepEqual(abortedCtx.errors,[]);
 });
 
 test('actual fold handler does not schedule summary work when a level has no target regions', async () => {
@@ -208,4 +235,188 @@ test('actual upload handler resets stale level state on valid upload and leaves 
   assert.equal(ctx.selectedLevel.value,15);
   assert.equal(ctx.maxFoldableLevel.value,15);
  }
+});
+
+test('parse error markers clear on model disposal and never retain a previous model when clearing another', async () => {
+ class MockParseError extends Error {
+  constructor(message,lineNumber,columnNumber){super(message);this.lineNumber=lineNumber;this.columnNumber=columnNumber;}
+ }
+ function trackableModel(){
+  const listeners={change:[],dispose:[]},disposedListeners=[];
+  return {
+   disposed:false,listeners,disposedListeners,
+   isDisposed(){return this.disposed;},
+   getLineCount:()=>10,getLineMaxColumn:()=>20,
+   onDidChangeContent(cb){listeners.change.push(cb);return {dispose(){disposedListeners.push('change');}};},
+   onWillDispose(cb){listeners.dispose.push(cb);return {dispose(){disposedListeners.push('dispose');}};},
+  };
+ }
+ const markers=[];
+ const ctx=context();
+ Object.assign(ctx,{
+  props:{locale:'zh'},JsonInputParseError:MockParseError,formatJsonParseErrorMessage:err=>err.message,
+  monacoApi:{MarkerSeverity:{Error:8},editor:{setModelMarkers:(model,owner,entries)=>markers.push({model,owner,entries})}},
+ });
+ const {clearParseErrorMarker,revealParseErrorInInputEditor}=await handler(
+  'const FORMAT_PARSE_ERROR_MARKER_OWNER =',
+  '// 格式化 JSON',
+  '{ clearParseErrorMarker, revealParseErrorInInputEditor }',
+  ctx,
+ );
+
+ const model1=trackableModel();
+ ctx.inputEditor={getModel:()=>model1,setPosition(){},revealPositionInCenterIfOutsideViewport(){},focus(){}};
+ revealParseErrorInInputEditor(new MockParseError('bad json',2,5));
+ assert.equal(model1.listeners.change.length,1);
+ assert.equal(model1.listeners.dispose.length,1);
+ assert.equal(markers.length,1);
+
+ model1.listeners.dispose[0]();
+ assert.deepEqual(model1.disposedListeners,['change','dispose']);
+ assert.equal(markers.length,2);
+ assert.deepEqual(markers[1],{model:model1,owner:'json-tool-parse-error',entries:[]});
+
+ revealParseErrorInInputEditor(new MockParseError('bad json again',3,2));
+ const model2=trackableModel();
+ markers.length=0;
+ model1.disposedListeners.length=0;
+ clearParseErrorMarker(model2);
+ assert.deepEqual(model1.disposedListeners,['change','dispose']);
+ assert.deepEqual(markers,[
+  {model:model1,owner:'json-tool-parse-error',entries:[]},
+  {model:model2,owner:'json-tool-parse-error',entries:[]},
+ ]);
+
+ markers.length=0;
+ clearParseErrorMarker();
+ assert.deepEqual(markers,[]);
+});
+
+test('clearInput clears parse markers, clears input edits, and replaces read-only output via setOutputEditorValue', async () => {
+ const ctx=context(),clearEditorCalls=[],clearMarkerCalls=[],foldingClearCalls=[],setOutputCalls=[],scheduleCalls=[];
+ ctx.clearEditorContent=(target,source)=>clearEditorCalls.push({target,source});
+ ctx.clearParseErrorMarker=()=>clearMarkerCalls.push(true);
+ ctx.clearOutputFoldingInfo=()=>foldingClearCalls.push(true);
+ ctx.setOutputEditorValue=(text,lang,folding)=>{setOutputCalls.push([text,lang,folding]);return true;};
+ ctx.scheduleFoldTask=(fn,delay)=>scheduleCalls.push({fn,delay});
+ ctx.outputType.value='yaml';
+ ctx.maxLevel.value=5;
+ ctx.selectedLevel.value=3;
+
+ const clearInput=await handler('const clearInput =','// 复制输出','clearInput',ctx);
+ clearInput(false);
+
+ assert.equal(clearMarkerCalls.length,1);
+ assert.equal(foldingClearCalls.length,1);
+ assert.deepEqual(clearEditorCalls,[{target:ctx.inputEditor,source:'clear-input'}]);
+ assert.deepEqual(setOutputCalls,[['','json',true]]);
+ assert.equal(ctx.outputType.value,'json');
+ assert.equal(ctx.maxLevel.value,0);
+ assert.equal(ctx.selectedLevel.value,0);
+ assert.equal(scheduleCalls.length,1);
+});
+
+test('actual unescapeJSON runs via Worker, clears output on rejection (Option 1), reveals errors and guards stale edits', async () => {
+ const ctx = context();
+ const warnings = [], successes = [], clearMarkerCalls = [], revealCalls = [];
+ const results = [];
+ ctx.outputType.value = 'yaml';
+ ctx.indentSize = { value: 2 };
+ ctx.arrayNewLine = { value: false };
+ ctx.encodingMode = { value: true };
+ ctx.recursiveUnescape = { value: true };
+ ctx.clearParseErrorMarker = () => clearMarkerCalls.push(true);
+ ctx.revealParseErrorInInputEditor = (err, text) => revealCalls.push({ err, text });
+ ctx.localizeFormatError = err => err.message || 'localized';
+ ctx.showMessageWarning = m => warnings.push(m);
+ ctx.showMessageSuccess = m => successes.push(m);
+ ctx.writeProcessingResultToOutput = (text, kind) => { results.push([text, kind]); ctx.outputType.value = kind; return true; };
+
+ let nextOutcome;
+ const unescapeOptions = [];
+ ctx.repair = {
+  busy: { value: false },
+  unescape: async (_value, opts) => {
+   unescapeOptions.push(opts);
+   return nextOutcome();
+  },
+ };
+
+ const unescapeJSON = await handler('// 去除 JSON 转义字符（后台 Worker 执行）', '// 压缩并转义功能', 'unescapeJSON', ctx);
+
+ // 1. Success path clears parse error markers and writes result
+ ctx.inputEditor.text = '{"payload":"{\\"a\\":1}"}';
+ const payloadObj = { text: '{\n  "payload": {\n    "a": 1\n  }\n}', messageKind: 'success', hasInconsistentEscape: false };
+ nextOutcome = () => payloadObj;
+ await unescapeJSON(true);
+ assert.deepEqual(unescapeOptions, [{ indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false }]);
+ assert.equal(clearMarkerCalls.length, 1);
+ assert.equal(payloadObj.text, '');
+ assert.deepEqual(results, [['{\n  "payload": {\n    "a": 1\n  }\n}', 'json']]);
+ assert.equal(successes.length, 1);
+
+ // 2. Rejection path (invalid-json) clears preview (Option 1), reveals input error, and shows inconsistent warning
+ ctx.outputType.value = 'yaml';
+ ctx.writes.length = 0;
+ nextOutcome = () => {
+  const err = Object.assign(new Error('bad json'), { code: 'invalid-json', hasInconsistentEscape: true });
+  throw err;
+ };
+ await unescapeJSON(true);
+ assert.deepEqual(ctx.writes, [['', 'json']]);
+ assert.equal(ctx.outputType.value, 'json');
+ assert.equal(revealCalls.length, 1);
+ assert.equal(ctx.errors.length, 1);
+ assert.equal(warnings.length, 1);
+
+ // 3. Rejection with illegal-escape clears preview without revealing parse error cursor
+ ctx.writes.length = 0; revealCalls.length = 0; ctx.errors.length = 0; warnings.length = 0;
+ nextOutcome = () => {
+  const err = Object.assign(new Error('illegal'), { code: 'illegal-escape', hasInconsistentEscape: false });
+  throw err;
+ };
+ await unescapeJSON(true);
+ assert.deepEqual(ctx.writes, [['', 'json']]);
+ assert.equal(revealCalls.length, 0);
+ assert.equal(ctx.errors.length, 1);
+
+ // 4. Stale edit / AbortError is ignored without wiping preview
+ ctx.writes.length = 0; ctx.errors.length = 0;
+ nextOutcome = () => {
+  ctx.inputEditor.model.version++;
+  throw Object.assign(new Error('invalid'), { code: 'invalid-json' });
+ };
+ await unescapeJSON(true);
+ assert.deepEqual(ctx.writes, []);
+ assert.deepEqual(ctx.errors, []);
+
+ ctx.writes.length = 0; ctx.errors.length = 0;
+ nextOutcome = () => {
+  const err = new Error('Cancelled');
+  err.name = 'AbortError';
+  throw err;
+ };
+ await unescapeJSON(true);
+ assert.deepEqual(ctx.writes, []);
+ assert.deepEqual(ctx.errors, []);
+});
+
+test('whole-document replacement helper distinguishes Ctrl+A full replace from incremental edits and flushes', async () => {
+ const { isWholeDocumentContentReplacement } = await (async () => {
+  const built = await build({
+   entryPoints: ['src/components/utils/monaco/editorEdits.ts'],
+   bundle: true, write: false, platform: 'node', format: 'esm',
+   plugins: [{ name: 'stub-monaco-runtime', setup(b) {
+    b.onResolve({ filter: /monacoRuntime$/ }, () => ({ path: 'monacoRuntime', namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const monacoApi = {};', loader: 'js' }));
+   } }],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString('base64')}`);
+ })();
+
+ assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 0, rangeLength: 10 }] }, 10), true);
+ assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 0, rangeLength: 10 }] }, 25), false);
+ assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 3, rangeLength: 10 }] }, 10), false);
+ assert.equal(isWholeDocumentContentReplacement({ isFlush: true, changes: [{ rangeOffset: 0, rangeLength: 10 }] }, 10), false);
+ assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 0, rangeLength: 0 }] }, 0), false);
 });

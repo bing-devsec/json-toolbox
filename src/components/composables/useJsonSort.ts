@@ -73,6 +73,10 @@ export interface UseJsonSortCtx {
     state?: Partial<UseJsonSortSharedState>;
 }
 
+/**
+ * 管理 JSON 排序（普通排序、字段路径排序）及字段排序演示。
+ * 路径建议、读取与执行必须使用同一编辑器/解析器；演示模式可恢复排序参数和编辑器内容。
+ */
 export const useJsonSort = (ctx: UseJsonSortCtx) => {
     // 字段排序对话框相关状态
     const fieldSortDialogVisible = ctx.state?.fieldSortDialogVisible ?? ref(false);
@@ -181,12 +185,13 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         ? ctx.getDiffSideEditor('left')
         : fieldSortTarget.value === 'diff-right' ? ctx.getDiffSideEditor('right') : ctx.getInputEditor();
 
+    /** 从当前排序源解析路径建议；转义占位符不会暴露给用户。无效 JSON 返回空建议。 */
     const queryPaths = (kind: 'root' | 'field', query: string, cb: (suggestions: PathSuggestion[]) => void) => {
         let suggestions: PathSuggestion[] = [];
         try {
             const raw = getSortSourceEditor()?.getValue() || '';
             if (raw.trim()) {
-                const { data, escapeMap } = ctx.preprocessJSON(raw, { preserveNumberLiterals: true });
+                const { data, escapeMap } = ctx.preprocessJSON(raw, { preserveNumberLiterals: true, encodingMode: false });
                 suggestions = kind === 'root'
                     ? getRootPathSuggestions(data, query)
                     : getFieldPathSuggestions(data, sortRootPath.value, query);
@@ -386,6 +391,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
     // explicitly. Scope cleanup covers synchronous consumers and test fixtures.
     if (getCurrentScope()) onScopeDispose(dispose);
 
+    /** 执行字段排序并写回目标编辑器；普通模式写预览，Diff 模式保留撤销历史。 */
     const executeFieldSort = () => {
         if (!ctx.ensureProcessingFeatureAvailable()) return;
         fieldSortDialogVisible.value = false;
@@ -409,7 +415,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
 
         try {
             const value = sourceEditor.getValue() || '';
-            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true });
+            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
 
             const rootPathTrim = sortRootPath.value.trim();
             const fieldTrim = sortFieldName.value.trim();
@@ -451,7 +457,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             }
 
             ctx.setOutputTypeJson();
-            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true });
+            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
             const sorted = sortJsonObject(result.data, ctx.sortMethod.value, ctx.sortOrder.value, '', result.escapeMap);
             const outputResult = ctx.formatJsonResult(sorted, result.escapeMap);
             ctx.writeOutputJson(outputResult);

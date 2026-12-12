@@ -37,8 +37,6 @@ export interface UseWorkbenchShellFeaturesDeps {
         | 'showMinimap'
         | 'stickyScroll'
         | 'enableDiagnostics'
-        | 'preferredStickyScroll'
-        | 'preferredEnableDiagnostics'
         | 'sortMethod'
         | 'sortOrder'
         | 'buttonVisibility'
@@ -78,6 +76,8 @@ export interface UseWorkbenchShellFeaturesDeps {
         | 'cancelPendingLevelAnalysis'
         | 'setInputEditorValue'
         | 'cancelPendingExtraction'
+        | 'isLargeEditor'
+        | 'syncEmptyEditorsIndentSize'
     >;
     callbacks: {
         onSwitchLocale: () => void;
@@ -85,7 +85,6 @@ export interface UseWorkbenchShellFeaturesDeps {
         onCancelPendingTransfer: () => void;
         onCheckToolBarScroll: () => void;
         formatJSON: ActionsApi['formatJSON'];
-        stringifyJsonValueForCurrentSettings: ActionsApi['stringifyJsonValueForCurrentSettings'];
     };
 }
 
@@ -99,8 +98,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         showMinimap,
         stickyScroll,
         enableDiagnostics,
-        preferredStickyScroll,
-        preferredEnableDiagnostics,
         buttonVisibility,
         sortMethod,
         sortOrder,
@@ -136,6 +133,8 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         cancelPendingLevelAnalysis,
         setInputEditorValue,
         cancelPendingExtraction,
+        isLargeEditor,
+        syncEmptyEditorsIndentSize,
     } = deps.editors;
     const {
         onSwitchLocale,
@@ -143,7 +142,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         onCancelPendingTransfer,
         onCheckToolBarScroll,
         formatJSON,
-        stringifyJsonValueForCurrentSettings,
     } = deps.callbacks;
 
     const switchJsonToolLocale = () => {
@@ -264,10 +262,10 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             showMessageError: (msg: string) => showMessageError(msg),
             preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => preprocessJSON(input, options),
             formatJsonResult: (data: unknown, escapeMap: Map<string, string>) => {
-                return jsonEngine.stringify(data, escapeMap);
+                return jsonEngine.stringify(data, escapeMap, { arrayNewLine: true, encodingMode: false });
             },
             formatDemoResult: (data: unknown, _originalData: unknown) => {
-                const formatted = stringifyJsonValueForCurrentSettings(data, 2, { preserveNumberLiterals: true });
+                const formatted = jsonEngine.stringify(data, new Map<string, string>(), { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false });
                 return formatted.replace(/\\u([0-9a-fA-F]{4})/g, '\\\\u$1');
             },
             writeOutputJson: (content: string) => {
@@ -353,12 +351,12 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         showMinimap,
         stickyScroll,
         enableDiagnostics,
-        preferredStickyScroll,
-        preferredEnableDiagnostics,
         buttonVisibility,
         selectedLevel,
         getInputEditor: () => runtime.inputEditor,
         getOutputEditor: () => runtime.outputEditor,
+        isLargeEditor: (editor) => isLargeEditor(editor),
+        syncEmptyEditorsIndentSize: () => syncEmptyEditorsIndentSize(),
         isDiffMode: diffMode.isDiffMode,
         updateDiffEditorOptions: (options) => diffMode.updateDiffEditorOptions(options),
         scheduleDiffEditorLayout: () => diffMode.scheduleDiffEditorLayout(),
@@ -660,7 +658,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         updateMinimap,
         updateStickyScroll,
         openSettingsDialog,
-        walkthroughTopics,
         walkthroughPointer,
         walkthroughLiveTarget,
         walkthroughGuideCaption,

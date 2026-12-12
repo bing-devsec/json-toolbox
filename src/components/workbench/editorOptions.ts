@@ -90,7 +90,15 @@ export const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaxi
           }
         : {};
 
-export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number) => lineCount >= lineThreshold || contentLength >= charThreshold;
+export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number) => lineCount > lineThreshold || contentLength > charThreshold;
+
+export const isEditorLargeContent = (editor: monaco.editor.IStandaloneCodeEditor | null, thresholds: EditorLargeContentThresholds): boolean => {
+    if (!editor) return false;
+    const model = editor.getModel();
+    const lineCount = model?.getLineCount() || 1;
+    const contentLength = model?.getValueLength() ?? 0;
+    return isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold);
+};
 
 export const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean): monaco.editor.IGuidesOptions => ({
     indentation: true,
@@ -222,14 +230,7 @@ export interface SyncEditorLargeFileOptionsParams {
 export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsParams) => {
     const { editor, enableLargeFileFolding, singleLineDisplay, showMinimap, stickyScroll, thresholds } = params;
     if (!editor) return;
-    const lineCount = editor.getModel()?.getLineCount() || 1;
-    const contentLength = editor.getModel()?.getValueLength() ?? 0;
-    const isLargeEditor = isLargeEditorContent(
-        lineCount,
-        contentLength,
-        thresholds.largeEditorLineThreshold,
-        thresholds.largeEditorCharThreshold,
-    );
+    const isLargeEditor = isEditorLargeContent(editor, thresholds);
     editor.updateOptions({
         ...getLargeFileOptions(enableLargeFileFolding, thresholds.foldingMaximumRegions),
         renderLineHighlight: 'line' as const,

@@ -1,9 +1,9 @@
-import { IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, openJsonToolDb, type TabHeartbeatRecord } from './idb';
+import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, makeArchiveContentTabRange, openJsonToolDb, type TabHeartbeatRecord } from './idb';
 import { isTabDataRetained } from './tabRetention';
 
 /**
  * A liveness probe is only a hint: a frozen page can resume while the probe runs.
- * Recheck the candidate and delete its three buckets in one transaction so a
+ * Recheck the candidate and delete its four buckets in one transaction so a
  * resumed page's new heartbeat cannot be interleaved with stale GC deletes.
  */
 export const purgeTabDataIfUnchanged = async (tabId: string, expectedHeartbeat: TabHeartbeatRecord | null, expireMs: number, isCurrent: () => boolean): Promise<boolean> => {
@@ -11,7 +11,7 @@ export const purgeTabDataIfUnchanged = async (tabId: string, expectedHeartbeat: 
     if (!isCurrent()) return false;
 
     return new Promise<boolean>((resolve, reject) => {
-        const tx = db.transaction([IDB_STORE_TAB_HEARTBEATS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS], 'readwrite');
+        const tx = db.transaction([IDB_STORE_TAB_HEARTBEATS, IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_DIFF_DRAFTS], 'readwrite');
         let deleted = false;
         tx.oncomplete = () => resolve(deleted);
         tx.onerror = () => reject(tx.error ?? new Error('Tab cleanup transaction failed'));
@@ -32,6 +32,7 @@ export const purgeTabDataIfUnchanged = async (tabId: string, expectedHeartbeat: 
 
             heartbeats.delete(tabId);
             tx.objectStore(IDB_STORE_ARCHIVES).delete(tabId);
+            tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).delete(makeArchiveContentTabRange(tabId) as IDBKeyRange);
             tx.objectStore(IDB_STORE_DIFF_DRAFTS).delete(tabId);
             deleted = true;
         };

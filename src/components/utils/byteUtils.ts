@@ -1,12 +1,26 @@
 // 字节大小、文件大小格式化、内容哈希工具
+// 单遍扫描统计 UTF-8 字节长度，避免对大文本创建临时 Uint8Array 峰值内存
 export const calculateByteSize = (content: string): number => {
-    try {
-        const encoder = new TextEncoder();
-        return encoder.encode(content).length;
-    } catch {
-        // 兼容性降级：使用字符串长度近似
-        return content.length;
+    let bytes = 0;
+    for (let i = 0; i < content.length; i++) {
+        const code = content.charCodeAt(i);
+        if (code <= 0x7f) {
+            bytes += 1;
+        } else if (code <= 0x7ff) {
+            bytes += 2;
+        } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < content.length) {
+            const next = content.charCodeAt(i + 1);
+            if (next >= 0xdc00 && next <= 0xdfff) {
+                bytes += 4;
+                i++;
+            } else {
+                bytes += 3;
+            }
+        } else {
+            bytes += 3;
+        }
     }
+    return bytes;
 };
 
 export const formatFileSize = (bytes: number): string => {

@@ -12,17 +12,18 @@ const bundled = await build({
         build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: path === 'vue' ? 'export const onBeforeUnmount = callback => fixture.hooks.push(callback);' : 'export default fixture.Worker;' }));
     } }],
 });
-function setup(model = null) {
+function setup(model = null, globals = {}) {
     const timers = new Map(); let id = 0;
     const fixture = { hooks: [], workers: [], refreshes: 0, throwConstructor: false, throwPost: false, throwRefresh: false, model };
     fixture.Worker = class {
         constructor() { if (fixture.throwConstructor) throw Error('constructor'); fixture.workers.push(this); }
-        postMessage(value) { if (fixture.throwPost) throw Error('post'); this.message = value; }
+        postMessage(value, transfer) { if (fixture.throwPost) throw Error('post'); this.message = value; this.transfer = transfer; }
         terminate() { this.terminated = true; }
     };
     const module = { exports: {} };
     runInNewContext(bundled.outputFiles[0].text, { module, exports: module.exports, fixture, console,
         setTimeout: callback => { timers.set(++id, callback); return id; }, clearTimeout: handle => timers.delete(handle),
+        ...globals,
     });
     const controller = module.exports.useJsonFoldingSummaryPrecompute({
         getOutputEditor: () => ({ getModel: () => fixture.model }),
@@ -71,9 +72,11 @@ test('constructor, postMessage and unreadable response failures settle and relea
 test('cancelled Worker responses cannot replace newer folding summaries', async () => {
     const { fixture, controller } = setup();
     const first = controller.precomputeFoldingInfo(large), oldWorker = fixture.workers[0];
+    const oldOnMessage = oldWorker.onmessage;
     const second = controller.precomputeFoldingInfo(large), nextWorker = fixture.workers[1];
     assert.equal(await first, false); assert.equal(oldWorker.terminated, true);
-    oldWorker.onmessage({ data: { id: oldWorker.message.id, startLines: new Uint32Array([99]), counts: new Uint32Array([1]), types: new Uint8Array([1]) } });
+    assert.equal(oldWorker.onmessage, null); assert.equal(oldWorker.onerror, null); assert.equal(oldWorker.onmessageerror, null);
+    oldOnMessage({ data: { id: oldWorker.message.id, startLines: new Uint32Array([99]), counts: new Uint32Array([1]), types: new Uint8Array([1]) } });
     nextWorker.onmessage({ data: { id: nextWorker.message.id, startLines: new Uint32Array([1]), counts: new Uint32Array([2]), types: new Uint8Array([1]) } });
     assert.equal(await second, true);
     assert.equal(controller.getFoldingSummaryIndex().startLines[0], 1);
@@ -184,9 +187,13 @@ test('delayed, in-flight and completed model summaries reject edits, replacement
     for (const change of [f => f.model.version++, f => { f.model = createModel(); }, f => { f.model.disposed = true; }, f => f.hooks.forEach(hook => hook())]) {
         const { controller, fixture } = setup(createModel());
         const pending = controller.precomputeFoldingInfo();
+        const worker = fixture.workers[0], onMessage = worker.onmessage;
         change(fixture);
-        finishWorker(fixture.workers[0]);
+        onMessage({ data: { id: worker.message.id, startLines: new Uint32Array([1]), counts: new Uint32Array([2]), types: new Uint8Array([1]) } });
         assert.equal(await pending, false);
+        assert.equal(worker.onmessage, null);
+        assert.equal(worker.onerror, null);
+        assert.equal(worker.onmessageerror, null);
         assert.equal(controller.getFoldingSummaryIndex().startLines.length, 0);
     }
 });
@@ -194,11 +201,15 @@ test('delayed, in-flight and completed model summaries reject edits, replacement
 test('superseding a model request terminates immediately and an obsolete message cannot clear newer pending work', async () => {
     const { controller, fixture, flush } = setup(createModel());
     const old = controller.precomputeFoldingInfo();
+    const oldWorker = fixture.workers[0], oldOnMessage = oldWorker.onmessage;
     fixture.model.version++;
     const next = controller.schedulePrecomputeFoldingInfo(undefined, 300);
     assert.equal(await old, false);
-    assert.equal(fixture.workers[0].terminated, true);
-    finishWorker(fixture.workers[0]);
+    assert.equal(oldWorker.terminated, true);
+    assert.equal(oldWorker.onmessage, null);
+    assert.equal(oldWorker.onerror, null);
+    assert.equal(oldWorker.onmessageerror, null);
+    oldOnMessage({ data: { id: oldWorker.message.id, startLines: new Uint32Array([1]), counts: new Uint32Array([2]), types: new Uint8Array([1]) } });
     await Promise.resolve();
     assert.equal(controller.precomputeFoldingInfo(), next);
     flush();
@@ -234,4 +245,22 @@ test('a throwing display hook cannot strand worker completion or turn cache hits
         assert.equal(await cached, true);
         assert.equal(controller.getFoldingSummaryIndex().startLines.length, 1);
     }
+});
+
+test('folding Worker transfers UTF-8 ArrayBuffer when TextEncoder is available and detaches handlers on completion', async () => {
+    const { controller, fixture } = setup(null, { TextEncoder });
+    const pending = controller.precomputeFoldingInfo(large);
+    const worker = fixture.workers[0];
+    assert.equal(worker.message.input, undefined);
+    assert.ok(worker.message.inputBuffer instanceof ArrayBuffer);
+    assert.equal(worker.transfer.length, 1);
+    assert.equal(worker.transfer[0], worker.message.inputBuffer);
+    assert.equal(new TextDecoder().decode(worker.message.inputBuffer), large);
+    finishWorker(worker, 4);
+    assert.equal(await pending, true);
+    assert.equal(worker.terminated, true);
+    assert.equal(worker.onmessage, null);
+    assert.equal(worker.onerror, null);
+    assert.equal(worker.onmessageerror, null);
+    assert.equal(controller.getFoldingSummaryIndex().counts[0], 4);
 });

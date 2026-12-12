@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 const bundled = await build({ entryPoints: ['src/components/composables/useTabLifecycle.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const importLifecycle = () => import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text + `\n// ${Math.random()}`).toString('base64')}`);
-const stores = ['tabHeartbeats', 'archivesByTab', 'diffDraftByTab'];
+const stores = ['tabHeartbeats', 'archivesByTab', 'archiveContents', 'diffDraftByTab'];
 
 function memoryLocalStorage() {
     const values = new Map();
@@ -60,8 +60,19 @@ function createStorage(records, transactions) {
                     getAll: () => enqueue(() => structuredClone([...records.get(name).values()])),
                     getAllKeys: () => enqueue(() => [...records.get(name).keys()]),
                     get: (key) => enqueue(() => structuredClone(records.get(name).get(key))),
-                    put: (value) => enqueue(() => { changes.push(() => records.get(name).set(value.tabId, structuredClone(value))); }),
-                    delete: (key) => enqueue(() => { changes.push(() => records.get(name).delete(key)); }),
+                    put: (value) => enqueue(() => { changes.push(() => records.get(name).set(value.key ?? value.tabId, structuredClone(value))); }),
+                    delete: (key) => enqueue(() => {
+                        changes.push(() => {
+                            const storeMap = records.get(name);
+                            if (key && typeof key === 'object' && typeof key.lower === 'string' && typeof key.upper === 'string') {
+                                for (const existingKey of [...storeMap.keys()]) {
+                                    if (existingKey >= key.lower && existingKey <= key.upper) storeMap.delete(existingKey);
+                                }
+                            } else {
+                                storeMap.delete(key);
+                            }
+                        });
+                    }),
                 };
             };
             complete();
@@ -71,12 +82,21 @@ function createStorage(records, transactions) {
     return { open: () => request(() => db) };
 }
 
-async function setup(t, { orphan = false, onProbe } = {}) {
+async function setup(t, { orphan = false, contentsOnlyOrphan = false, onProbe } = {}) {
     const stale = Date.now() - 600_000;
-    const records = new Map(stores.map(name => [name, new Map([['cached', name === 'tabHeartbeats'
-        ? { tabId: 'cached', updatedAt: stale }
-        : { tabId: 'cached', body: `preserved ${name}` }]])]));
+    const records = new Map([
+        ['tabHeartbeats', new Map([['cached', { tabId: 'cached', updatedAt: stale }], ['cached-2', { tabId: 'cached-2', updatedAt: Date.now() }]])],
+        ['archivesByTab', new Map([['cached', { tabId: 'cached', archives: [] }], ['cached-2', { tabId: 'cached-2', archives: [] }]])],
+        ['archiveContents', new Map([
+            ['cached:a1', { key: 'cached:a1', tabId: 'cached', id: 'a1', content: 'body cached' }],
+            ['cached-2:a1', { key: 'cached-2:a1', tabId: 'cached-2', id: 'a1', content: 'body cached-2' }],
+        ])],
+        ['diffDraftByTab', new Map([['cached', { tabId: 'cached', body: 'preserved diffDraftByTab' }], ['cached-2', { tabId: 'cached-2', body: 'live' }]])],
+    ]);
     if (orphan) records.get('tabHeartbeats').delete('cached');
+    if (contentsOnlyOrphan) {
+        records.get('archiveContents').set('content-only-tab:x1', { key: 'content-only-tab:x1', tabId: 'content-only-tab', id: 'x1', content: 'orphan body' });
+    }
     const transactions = [];
     const original = { window: globalThis.window, indexedDB: globalThis.indexedDB, BroadcastChannel: globalThis.BroadcastChannel };
     t.after(() => Object.assign(globalThis, original));
@@ -106,15 +126,29 @@ for (const orphan of [false, true]) {
             onProbe(records) { records.get('tabHeartbeats').set('cached', { tabId: 'cached', updatedAt: Date.now() }); },
         });
         await lifecycle.garbageCollectClosedTabs();
-        for (const store of records.values()) assert(store.has('cached'));
+        assert(records.get('tabHeartbeats').has('cached'));
+        assert(records.get('archivesByTab').has('cached'));
+        assert(records.get('archiveContents').has('cached:a1'));
+        assert(records.get('diffDraftByTab').has('cached'));
     });
 }
 
-test('GC deletes unchanged expired data in one three-store readwrite transaction', async (t) => {
+test('GC deletes unchanged expired data in one four-store readwrite transaction without touching prefix neighbors', async (t) => {
     const { lifecycle, records, transactions } = await setup(t);
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of records.values()) assert.equal(store.has('cached'), false);
+    assert.equal(records.get('tabHeartbeats').has('cached'), false);
+    assert.equal(records.get('archivesByTab').has('cached'), false);
+    assert.equal(records.get('archiveContents').has('cached:a1'), false);
+    assert.equal(records.get('diffDraftByTab').has('cached'), false);
+    assert.equal(records.get('archiveContents').has('cached-2:a1'), true);
     assert.deepEqual(transactions.filter(tx => tx.mode === 'readwrite'), [{ scope: stores, mode: 'readwrite' }]);
+});
+
+test('GC cleans up orphan archiveContents even when no heartbeat or bucket record remains', async (t) => {
+    const { lifecycle, records } = await setup(t, { contentsOnlyOrphan: true });
+    await lifecycle.garbageCollectClosedTabs();
+    assert.equal(records.get('archiveContents').has('content-only-tab:x1'), false);
+    assert.equal(records.get('archiveContents').has('cached-2:a1'), true);
 });
 
 test('GC preserves a changed heartbeat even if the replacement is still old', async (t) => {
@@ -122,7 +156,8 @@ test('GC preserves a changed heartbeat even if the replacement is still old', as
         onProbe(records) { records.get('tabHeartbeats').get('cached').updatedAt -= 1; },
     });
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of records.values()) assert(store.has('cached'));
+    assert(records.get('tabHeartbeats').has('cached'));
+    assert(records.get('archiveContents').has('cached:a1'));
 });
 
 test('suspending then resuming during a probe cancels the old GC generation', async (t) => {
@@ -132,7 +167,7 @@ test('suspending then resuming during a probe cancels the old GC generation', as
     });
     lifecycle = state.lifecycle;
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of state.records.values()) assert(store.has('cached'));
+    assert(state.records.get('archiveContents').has('cached:a1'));
     assert.equal(state.channels[0].closed, true);
     assert.equal(state.transactions.filter(tx => tx.mode === 'readwrite').length, 0);
 });
@@ -153,7 +188,7 @@ test('suspended lifecycle ignores late queued GC and heartbeat work until setup 
     await lifecycle.garbageCollectClosedTabs();
     await lifecycle.refreshTabHeartbeat();
     assert.equal(transactions.length, 0);
-    for (const store of records.values()) assert(store.has('cached'));
+    assert(records.get('archiveContents').has('cached:a1'));
     lifecycle.setupTabGcChannel();
     await lifecycle.refreshTabHeartbeat();
     assert(records.get('tabHeartbeats').has('current'));
@@ -169,7 +204,7 @@ test('GC preserves a retention lease created after candidate scanning, during th
         },
     });
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of records.values()) assert(store.has('cached'));
+    assert(records.get('archiveContents').has('cached:a1'));
 });
 
 test('GC preserves unexpired retention and reclaims it after expiry', async (t) => {
@@ -178,10 +213,13 @@ test('GC preserves unexpired retention and reclaims it after expiry', async (t) 
     const record = { tabId: 'cached', runtimeInstanceId: 'cached-runtime', expiresAt: Date.now() + 86_400_000 };
     window.localStorage.setItem(key, JSON.stringify(record));
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of records.values()) assert(store.has('cached'));
+    assert(records.get('archiveContents').has('cached:a1'));
     assert.equal(transactions.filter(tx => tx.mode === 'readwrite').length, 0);
     window.localStorage.setItem(key, JSON.stringify({ ...record, expiresAt: Date.now() - 1 }));
     await lifecycle.garbageCollectClosedTabs();
-    for (const store of records.values()) assert.equal(store.has('cached'), false);
+    assert.equal(records.get('tabHeartbeats').has('cached'), false);
+    assert.equal(records.get('archivesByTab').has('cached'), false);
+    assert.equal(records.get('archiveContents').has('cached:a1'), false);
+    assert.equal(records.get('diffDraftByTab').has('cached'), false);
     assert.equal(window.localStorage.getItem(key), null);
 });

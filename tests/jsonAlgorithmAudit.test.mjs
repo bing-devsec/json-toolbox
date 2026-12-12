@@ -5,6 +5,7 @@ import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 const sort = await bundleModule('src/components/utils/sort/jsonSort.ts');
 const { detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
+const { compressJsonInput, formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 
 test('dictionary comparator matches localeCompare options including stable ties', () => {
     const words = ['中文', 'z', 'A', 'a', 'é', 'e', 'a10', 'a2', '🙂', '', 'Ö', 'o'];
@@ -40,19 +41,18 @@ test('escape level matching uses the nearest preceding structural quote', () => 
     assert.equal(detectInconsistentEscapeLevels(String.raw`{"ordinary":"\\u0041"}`), false);
 });
 
-const { decodeHex, smartDecode } = await import('../src/components/utils/convert/decode.ts');
-test('long unreadable hex runs remain verbatim and later readable runs still decode', () => {
+const formatDecoded = (input) => formatJsonText(input, { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: false, encodingMode: true });
+test('long unreadable hex runs remain safe escapes and later readable runs still decode', () => {
     const run = String.raw`\x00\xFF\xC2\x80`.repeat(12000);
-    assert.equal(decodeHex(run), null);
-    assert.equal(smartDecode(run), run);
-    assert.equal(decodeHex(run + String.raw`\x41`), run + 'A');
-    assert.equal(smartDecode(run + String.raw`\u0041`), run + 'A');
+    const expectedRun = String.raw`\u0000\u00FF\u0080`.repeat(12000);
+    assert.equal(formatDecoded(`"${run}"`), `"${expectedRun}"`);
+    assert.equal(formatDecoded(`"${run}${String.raw`\x41`}"`), `"${expectedRun}A"`);
 });
 test('long backslash runs preserve original parity and decode only one layer', () => {
     const even = '\\'.repeat(24000);
-    assert.equal(smartDecode(even + 'u0041'), even + 'u0041');
-    assert.equal(smartDecode(even + String.raw`\u0041`), even + 'A');
-    assert.equal(smartDecode(String.raw`\u005Cu0041`), String.raw`\u0041`);
+    assert.equal(formatDecoded(`"${even}u0041"`), `"${even}u0041"`);
+    assert.equal(formatDecoded(`"${even}${String.raw`\u0041`}"`), `"${even}A"`);
+    assert.equal(formatDecoded(String.raw`"\u005Cu0041"`), String.raw`"\\u0041"`);
 });
 
 const { cookieToJSON } = await bundleModule('src/components/utils/convert/jsonConvert.ts');
@@ -63,21 +63,23 @@ test('cookie conversion retains prototype-named cookie keys as ordinary data', (
     assert.equal(result.constructor, 'other');
 });
 
-const { replaceUndefinedValuesWithNull } = await bundleModule('src/components/utils/jsonEngine/preprocess.ts');
-test('undefined preprocessing keeps strings, keys, identifiers and comments opaque', () => {
-    for (const [input,expected] of [
-        ['[undefined, undefined]', '[null, null]'],
-        ['{undefined: undefined, xundefined: "undefined"}', '{undefined: null, xundefined: "undefined"}'],
-        ['[/* undefined */ undefined,// undefined\nundefined]', '[/* undefined */ null,// undefined\nnull]'],
-        ['[\'undefined\',undefined]', '[\'undefined\',null]'],
-        ['[undefinedThing, undefined_1, $undefined]', '[undefinedThing, undefined_1, $undefined]'],
-        ['{ a: /*x*/ undefined /*y*/ }', '{ a: /*x*/ null /*y*/ }'],
-        ['[\n# undefined\nundefined]', '[\n# undefined\nnull]'],
-    ]) assert.equal(replaceUndefinedValuesWithNull(input),expected);
+const compress = (input) => compressJsonInput(input, { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: false, encodingMode: false }).formatted;
+test('undefined handling keeps strings, keys, identifiers and comments opaque', () => {
+    for (const [input, expected] of [
+        ['[undefined, undefined]', '[null,null]'],
+        ['{undefined: undefined, xundefined: "undefined"}', '{"undefined":null,"xundefined":"undefined"}'],
+        ['[/* undefined */ undefined,// undefined\nundefined]', '[null,null]'],
+        ['[\'undefined\',undefined]', '["undefined",null]'],
+        ['{ a: /*x*/ undefined /*y*/ }', '{"a":null}'],
+        ['[\n# undefined\nundefined]', '[null]'],
+    ]) assert.equal(compress(input), expected);
+    for (const invalidInput of ['[undefinedThing]', '[undefined_1]', '[$undefined]']) {
+        assert.throws(() => compress(invalidInput), /JSON5 解析失败/);
+    }
 });
 test('large minified undefined lists preserve every value without repeated prefix scans', () => {
     const input = '[' + 'undefined,'.repeat(50000) + 'undefined]';
-    assert.equal(replaceUndefinedValuesWithNull(input), '[' + 'null,'.repeat(50000) + 'null]');
+    assert.equal(compress(input), '[' + 'null,'.repeat(50000) + 'null]');
 });
 
 test('field sorting preserves empty paths, nested array branches and non-array siblings', () => {
@@ -85,12 +87,4 @@ test('field sorting preserves empty paths, nested array branches and non-array s
     assert.deepEqual(sort.sortJsonByField([[{n:2},{n:1}], {keep:true}], 'n'), [[{n:1},{n:2}], {keep:true}]);
     assert.deepEqual(sort.sortJsonByField({list:[{n:2},{n:1}], keep:'same'}, 'n'), {list:[{n:1},{n:2}], keep:'same'});
     assert.deepEqual(sort.sortJsonObject({list:[{n:1},{n:2}], nested:{list:[{n:0},{n:3}]}}, 'field', 'desc', 'n'), {list:[{n:2},{n:1}], nested:{list:[{n:3},{n:0}]}});
-});
-
-test('single-encoding decoders do not accidentally activate the other encoding', async () => {
-    const { decodeUnicode, decodeHex } = await import('../src/components/utils/convert/decode.ts');
-    assert.equal(decodeUnicode(String.raw`\x41-\u0042`), String.raw`\x41-B`);
-    assert.equal(decodeHex(String.raw`\x41-\u0042`), String.raw`A-\u0042`);
-    assert.equal(decodeUnicode(String.raw`\x41`), null);
-    assert.equal(decodeHex(String.raw`\u0042`), null);
 });

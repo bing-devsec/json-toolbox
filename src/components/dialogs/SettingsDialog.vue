@@ -88,7 +88,7 @@
                     <div class="settings-collapse-content"><div class="settings-switch-grid"><div class="switch-card">
                                 <div class="switch-card-head">
                                     <span class="switch-card-title">{{ settingsTxt.fontSizeTitleValue(fontSizeModel) }}</span>
-                                    <el-radio-group v-model="fontSizeModel" class="switch-card-radio-group" :aria-label="settingsTxt.fontSizeLabel" @change="$emit('updateFontSize')">
+                                    <el-radio-group v-model="fontSizeModel" class="switch-card-radio-group" :aria-label="settingsTxt.fontSizeLabel">
                                         <el-radio :value="12" border>12</el-radio>
                                         <el-radio :value="13" border>13</el-radio>
                                         <el-radio :value="14" border>14</el-radio>
@@ -113,8 +113,7 @@
                                         v-model="wordWrapModel"
                                         :inactive-value="true"
                                         :active-value="false"
-                                        size="default"
-                                        @change="$emit('updateWordWrap')" />
+                                        size="default" />
                                 </div>
                                 <span class="switch-card-desc">{{ settingsTxt.wordWrapStaticDesc }}</span>
                             </div><div v-if="!isDiffMode" class="switch-card">
@@ -130,7 +129,7 @@
                                     <span class="switch-card-title">
                                         {{ stickyScrollModel ? settingsTxt.stickyScrollTitleOn : settingsTxt.stickyScrollTitleOff }}
                                     </span>
-                                    <el-switch class="switch-card-toggle" v-model="stickyScrollModel" size="default" @change="$emit('updateStickyScroll')" />
+                                    <el-switch class="switch-card-toggle" v-model="stickyScrollModel" size="default" />
                                 </div>
                                 <span class="switch-card-desc">{{ settingsTxt.stickyScrollStaticDesc }}</span>
                             </div>
@@ -139,7 +138,7 @@
                             <div v-if="!isDiffMode" class="switch-card">
                                 <div class="switch-card-head">
                                     <span class="switch-card-title">{{ showMinimapModel ? settingsTxt.minimapTitleOn : settingsTxt.minimapTitleOff }}</span>
-                                    <el-switch class="switch-card-toggle" v-model="showMinimapModel" size="default" @change="$emit('updateMinimap')" />
+                                    <el-switch class="switch-card-toggle" v-model="showMinimapModel" size="default" />
                                 </div>
                                 <span class="switch-card-desc">{{ settingsTxt.minimapStaticDesc }}</span>
                             </div></div></div>
@@ -387,10 +386,6 @@ const emit = defineEmits<{
     'update:sortMethod': [value: SortMethod];
     'update:sortOrder': [value: SortOrder];
     'update:diffSortArrays': [value: boolean];
-    updateFontSize: [];
-    updateWordWrap: [];
-    updateMinimap: [];
-    updateStickyScroll: [];
 }>();
 
 const createModel = <K extends ModelKey>(key: K) =>

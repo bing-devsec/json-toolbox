@@ -2,7 +2,7 @@
 import { defineOwnJsonProperty } from '../common';
 import { compareJsonNumberLiterals } from '../jsonEngine/compareNumberLiterals';
 import { restoreDisplayEscapeText } from '../jsonEngine/formatter';
-import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper, tryReadHighPrecisionWrapperObject } from '../jsonEngine/numberLiteral';
+import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 
 export type JsonCanonicalSortOrder = 'asc' | 'desc';
 
@@ -24,7 +24,7 @@ const applySortOrder = (result: number, order: DiffSortOptions['sortOrder']): nu
 };
 
 const getHighPrecisionNumberLiteral = (value: unknown): string | null => {
-    const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : tryReadHighPrecisionWrapperObject(value);
+    const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : null;
     return literal === null ? null : normalizeJsonNumberLiteral(literal);
 };
 
@@ -101,56 +101,69 @@ const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen
     if (value === null || value === undefined || typeof value !== 'object') {
         return value;
     }
+    const existingRoot = seen.get(value);
+    if (existingRoot) return existingRoot;
 
-    if (tryReadHighPrecisionWrapperObject(value) !== null) {
-        return value;
-    }
+    const createNormalizedShell = (node: unknown): { resolved: unknown; expand: boolean } => {
+        if (node === null || node === undefined || typeof node !== 'object') return { resolved: node, expand: false };
+        const cached = seen.get(node);
+        if (cached) return { resolved: cached, expand: false };
+        const shell: unknown = Array.isArray(node) ? new Array<unknown>(node.length) : {};
+        seen.set(node, shell);
+        return { resolved: shell, expand: true };
+    };
 
-    const cached = seen.get(value);
-    if (cached) return cached;
+    const rootInfo = createNormalizedShell(value);
+    if (!rootInfo.expand) return rootInfo.resolved;
 
-    if (Array.isArray(value)) {
-        const normalizedItems: unknown[] = [];
-        seen.set(value, normalizedItems);
+    type DiffSortTask = { kind: 'visit'; source: object; target: unknown } | { kind: 'sortArray'; target: unknown[] };
+    const stack: DiffSortTask[] = [{ kind: 'visit', source: value, target: rootInfo.resolved }];
 
-        for (const item of value) {
-            normalizedItems.push(normalizeNodeForDiffSort(item, options, seen));
+    while (stack.length > 0) {
+        const task = stack.pop()!;
+        if (task.kind === 'sortArray') {
+            const sortedItems = task.target
+                .map((item, index) => ({ item, index }))
+                .sort((a, b) => {
+                    const result = compareDiffSortValues(a.item, b.item, options.escapeMap);
+                    return result === 0 ? a.index - b.index : applySortOrder(result, options.sortOrder);
+                });
+            for (let i = 0; i < sortedItems.length; i++) task.target[i] = sortedItems[i]!.item;
+            continue;
         }
 
-        if (!options.sortArrays) {
-            return normalizedItems;
+        if (Array.isArray(task.source)) {
+            const targetArr = task.target as unknown[];
+            if (options.sortArrays) stack.push({ kind: 'sortArray', target: targetArr });
+            const childVisits: DiffSortTask[] = [];
+            for (let i = 0; i < task.source.length; i++) {
+                const info = createNormalizedShell(task.source[i]);
+                targetArr[i] = info.resolved;
+                if (info.expand) childVisits.push({ kind: 'visit', source: task.source[i] as object, target: info.resolved });
+            }
+            for (let i = childVisits.length - 1; i >= 0; i--) stack.push(childVisits[i]!);
+        } else {
+            const record = task.source as Record<string, unknown>;
+            const targetRecord = task.target as Record<string, unknown>;
+            const sortedKeys = Object.keys(record).sort((a, b) => applySortOrder(compareText(a, b, options.escapeMap), options.sortOrder));
+            const childVisits: DiffSortTask[] = [];
+            for (const key of sortedKeys) {
+                const info = createNormalizedShell(record[key]);
+                // JSON keys are data, including __proto__; never invoke inherited setters.
+                defineOwnJsonProperty(targetRecord, key, info.resolved);
+                if (info.expand) childVisits.push({ kind: 'visit', source: record[key] as object, target: info.resolved });
+            }
+            for (let i = childVisits.length - 1; i >= 0; i--) stack.push(childVisits[i]!);
         }
-
-        const sortedItems = normalizedItems
-            .map((item, index) => ({
-                item,
-                index,
-            }))
-            .sort((a, b) => {
-                const result = compareDiffSortValues(a.item, b.item, options.escapeMap);
-                return result === 0 ? a.index - b.index : applySortOrder(result, options.sortOrder);
-            })
-            .map(({ item }) => item);
-        seen.set(value, sortedItems);
-        return sortedItems;
     }
 
-    const result: Record<string, unknown> = {};
-    const record = value as Record<string, unknown>;
-    seen.set(value, result);
-
-    for (const key of Object.keys(record).sort((a, b) => applySortOrder(compareText(a, b, options.escapeMap), options.sortOrder))) {
-        // JSON keys are data, including __proto__; never invoke inherited setters.
-        defineOwnJsonProperty(result, key, normalizeNodeForDiffSort(record[key], options, seen));
-    }
-
-    return result;
+    return rootInfo.resolved;
 };
 
 export const sortJsonForDiff = (data: unknown, options: DiffSortOptions): unknown => {
     return normalizeNodeForDiffSort(data, options, new WeakMap<object, unknown>());
 };
 
-export const sortJsonArrayByCanonicalKey = (array: unknown[], sortOrder: JsonCanonicalSortOrder): unknown[] => {
-    return normalizeNodeForDiffSort(array, { sortArrays: true, sortOrder }, new WeakMap<object, unknown>()) as unknown[];
+export const sortJsonArrayByCanonicalKey = (array: unknown[], sortOrder: JsonCanonicalSortOrder, escapeMap?: ReadonlyMap<string, string>): unknown[] => {
+    return normalizeNodeForDiffSort(array, { sortArrays: true, sortOrder, escapeMap }, new WeakMap<object, unknown>()) as unknown[];
 };

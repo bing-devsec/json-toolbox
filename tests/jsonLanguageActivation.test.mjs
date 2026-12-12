@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+import { build } from 'esbuild';
 
 import { createJsonLanguageActivation } from '../src/components/utils/monaco/jsonLanguageActivation.ts';
 
@@ -117,4 +120,59 @@ test('disposing empty models or the page releases listeners and prevents stale a
     assert.equal(h.configurations.length, 1);
     assert.equal(h.listenerCount(), 0);
     assert.equal(replacement.changed.listeners.size, 0);
+});
+
+test('useMonacoLanguageRegistry syncs initial diagnostics ref false during initializeMonacoEnvironment', async () => {
+    const modeConfigs = [];
+    const built = await build({
+        stdin: {
+            contents: `export { useMonacoLanguageRegistry } from './src/components/composables/useMonacoLanguageRegistry';`,
+            resolveDir: process.cwd(),
+            loader: 'ts',
+        },
+        bundle: true,
+        write: false,
+        format: 'cjs',
+        platform: 'node',
+        plugins: [{
+            name: 'mock-monaco-registry-deps',
+            setup(pluginBuild) {
+                pluginBuild.onResolve({ filter: /^vue$/ }, () => ({ path: 'vue', namespace: 'mock' }));
+                pluginBuild.onResolve({ filter: /monacoRuntime$/ }, () => ({ path: 'monacoRuntime', namespace: 'mock' }));
+                pluginBuild.onResolve({ filter: /monacoThemes$/ }, () => ({ path: 'monacoThemes', namespace: 'mock' }));
+                pluginBuild.onResolve({ filter: /^monaco-editor\// }, args => ({ path: args.path, external: true }));
+                pluginBuild.onLoad({ filter: /.*/, namespace: 'mock' }, ({ path }) => ({
+                    loader: 'js',
+                    contents: path === 'vue'
+                        ? 'export const onBeforeUnmount = () => {};'
+                        : path === 'monacoRuntime'
+                            ? `export const monacoApi = {
+                                editor: {
+                                    getModels: () => [{ getLanguageId: () => 'json', getValueLength: () => 5 }],
+                                    onDidCreateModel: () => ({ dispose() {} }),
+                                    onDidChangeModelLanguage: () => ({ dispose() {} }),
+                                    onWillDisposeModel: () => ({ dispose() {} }),
+                                    setTheme: () => {},
+                                },
+                                languages: {
+                                    json: { jsonDefaults: { setModeConfiguration: cfg => globalThis.__modeConfigs.push(cfg) } },
+                                },
+                            };
+                            export const createMonacoWorker = () => ({});`
+                            : 'export const defineJsonToolMonacoThemes = () => {}; export const getJsonToolThemeForLanguage = () => "light";',
+                }));
+            },
+        }],
+    });
+    const module = { exports: {} };
+    runInNewContext(built.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        window: {},
+        __modeConfigs: modeConfigs,
+    });
+    const registry = module.exports.useMonacoLanguageRegistry({ value: 'light' }, { value: false });
+    registry.initializeMonacoEnvironment();
+    assert.equal(modeConfigs.at(-1).diagnostics, false);
+    assert.equal(modeConfigs.at(-1).foldingRanges, true);
 });

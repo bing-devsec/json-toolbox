@@ -25,6 +25,7 @@ export interface FoldingRegionsLike {
 interface FoldingModelLike {
     readonly textModel?: unknown;
     readonly regions?: FoldingRegionsLike;
+    readonly onDidChange?: (listener: () => void) => { dispose: () => void };
     updatePost?: (regions: FoldingRegionsLike) => void;
     _getLinesChecksum?: (startLineNumber: number, endLineNumber: number) => number;
 }
@@ -40,8 +41,16 @@ type FoldStamp = {
     promise: unknown;
     folding: FoldingModelLike;
     regions: FoldingRegionsLike;
+    cleanup?: () => void;
 };
 const currentFolding = new WeakMap<object, FoldStamp>();
+
+const clearTransferFolding = (model: object): void => {
+    const previous = currentFolding.get(model);
+    if (!previous) return;
+    currentFolding.delete(model);
+    previous.cleanup?.();
+};
 
 const getController = (editor: Editor): FoldingControllerLike | null =>
     editor.getContribution(FOLDING_ID) as FoldingControllerLike | null;
@@ -72,14 +81,29 @@ export const rememberCurrentTransferFolding = (editor: Editor, folding: unknown)
     if (candidate.textModel !== model || !hasRegionsShape(candidate.regions) || controller?.foldingModel !== candidate) {
         return;
     }
-    currentFolding.set(model, {
+    clearTransferFolding(model);
+    const regions = candidate.regions;
+    const stamp: FoldStamp = {
         version: model.getVersionId(),
         language: model.getLanguageId(),
         controller,
         promise: controller.getFoldingModel?.(),
         folding: candidate,
-        regions: candidate.regions,
-    });
+        regions,
+    };
+    currentFolding.set(model, stamp);
+    if (typeof candidate.onDidChange === 'function') {
+        const disposable = candidate.onDidChange(() => {
+            if (currentFolding.get(model) !== stamp) {
+                disposable.dispose();
+                return;
+            }
+            if (candidate.regions !== regions || controller?.foldingModel !== candidate) {
+                clearTransferFolding(model);
+            }
+        });
+        stamp.cleanup = () => disposable.dispose();
+    }
 };
 
 const cloneRegions = (regions: FoldingRegionsLike): FoldingRegionsLike => {
@@ -100,7 +124,7 @@ const cloneRegions = (regions: FoldingRegionsLike): FoldingRegionsLike => {
     return copy;
 };
 
-export interface TransferFoldingSnapshot {
+interface TransferFoldingSnapshot {
     readonly lineCount: number;
     readonly language: string;
     readonly ranges: readonly FoldRange[];
@@ -115,7 +139,7 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
     if (!Array.isArray(ranges) || ranges.length > MAX_TRANSFER_REGIONS || ranges.some((range: FoldRange) =>
         !range || !Number.isInteger(range.startLineNumber) || !Number.isInteger(range.endLineNumber)
         || range.startLineNumber < 1 || range.endLineNumber <= range.startLineNumber || range.endLineNumber > state.lineCount
-        || (range.source !== undefined && ![0, 1, 2].includes(range.source))
+        || (range.source !== undefined && range.source !== 0 && range.source !== 1 && range.source !== 2)
         || (range.checksum !== undefined && !Number.isFinite(range.checksum)))) return null;
     const stamp = currentFolding.get(model), controller = getController(editor), folding = controller?.foldingModel;
     let topology: FoldingRegionsLike | null = null;
@@ -123,6 +147,8 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
         && stamp.controller === controller && stamp.promise === controller.getFoldingModel?.() && stamp.folding === folding
         && stamp.regions === folding?.regions && hasRegionsShape(stamp.regions)) {
         try { topology = cloneRegions(stamp.regions); } catch { /* Unsupported runtime stays on the native memento path. */ }
+    } else if (stamp) {
+        clearTransferFolding(model);
     }
     return { lineCount: state.lineCount, language: model.getLanguageId(), ranges, topology };
 };
@@ -149,7 +175,7 @@ const getRestoredRanges = (snapshot: TransferFoldingSnapshot, folding: FoldingMo
  * The caller proves that the transfer is current and its transform preserves line numbers.
  * Native provider computation is deliberately left running.
  */
-export const restoreTransferFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): boolean => {
+export const restoreTransferFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean, runViewRestore: (callback: () => void) => void = callback => callback()): boolean => {
     if (!isCurrent()) return false;
     const folding = getTargetFolding(editor, snapshot);
     if (!folding || !folding.regions || !snapshot || typeof folding.updatePost !== 'function') return false;
@@ -163,19 +189,19 @@ export const restoreTransferFolding = (editor: Editor, snapshot: TransferFolding
     if (!isCurrent()) return true;
     const contributionsState = { ...viewState.contributionsState };
     delete contributionsState[FOLDING_ID];
-    editor.restoreViewState({ ...viewState, contributionsState });
+    runViewRestore(() => { editor.restoreViewState({ ...viewState, contributionsState }); });
     return true;
 };
 
 /** Small models may recreate their folding controller on nextTick. An unknown adapter
  * stays on native restoration, but no old completion may affect a newer editor/model.
  */
-export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean): Promise<void> => {
+export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean, runViewRestore: (callback: () => void) => void = callback => callback()): Promise<void> => {
     if (!isCurrent()) return;
     const controller = getController(editor);
     const folding = await controller?.getFoldingModel?.();
     if (!isCurrent() || !controller || getController(editor) !== controller || (folding && controller.foldingModel !== folding)) return;
-    if (restoreTransferFolding(editor, snapshot, viewState, unchangedText, isCurrent)) return;
+    if (restoreTransferFolding(editor, snapshot, viewState, unchangedText, isCurrent, runViewRestore)) return;
     // setValue destroys the old fold decorations. The native update awaited above therefore
     // already discarded those old collapsed ranges; an extra asynchronous unfold is unsafe.
     let restoredState = viewState;
@@ -185,5 +211,5 @@ export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: 
         restoredState = { ...viewState, contributionsState: { ...viewState.contributionsState,
             [FOLDING_ID]: { ...viewState.contributionsState[FOLDING_ID], collapsedRegions: getRestoredRanges(snapshot, controller.foldingModel, false) } } };
     }
-    if (isCurrent()) editor.restoreViewState(restoredState);
+    if (isCurrent()) runViewRestore(() => { editor.restoreViewState(restoredState); });
 };

@@ -18,12 +18,12 @@ export interface UseJsonToolSettingsDialogCtx {
     showMinimap: Ref<boolean>;
     stickyScroll: Ref<boolean>;
     enableDiagnostics: Ref<boolean>;
-    preferredStickyScroll: Ref<boolean>;
-    preferredEnableDiagnostics: Ref<boolean>;
     buttonVisibility: Ref<ButtonVisibility>;
     selectedLevel: Ref<number>;
     getInputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
     getOutputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
+    isLargeEditor?: (editor: monaco.editor.IStandaloneCodeEditor | null) => boolean;
+    syncEmptyEditorsIndentSize?: () => void;
     isDiffMode: Ref<boolean>;
     updateDiffEditorOptions: (options: monaco.editor.IEditorOptions) => void;
     scheduleDiffEditorLayout: () => void;
@@ -34,11 +34,19 @@ export interface UseJsonToolSettingsDialogCtx {
     checkToolBarScroll: () => void;
 }
 
+/**
+ * 把设置面板的改动同步到普通输入、预览和 Diff 编辑器。
+ * 换行按左右各自的临时保护值应用，其余选项统一透传给所有编辑器。
+ */
 export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => {
     const settingsDialogVisible = ref(false);
     const settingsCollapseActiveNames = ref<string | number>('');
+    let lastAppliedFontSize = ctx.fontSize?.value;
+    let lastAppliedWordWrap = ctx.wordWrap?.value;
 
+    /** 分别应用输入、预览和 Diff 的换行策略，并在下一帧重新布局。 */
     const updateWordWrap = () => {
+        lastAppliedWordWrap = ctx.wordWrap.value;
         const baseOptions: monaco.editor.IEditorOptions = {
             padding: { bottom: 0 },
             scrollbar: {
@@ -73,6 +81,7 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
     };
 
     const updateFontSize = () => {
+        lastAppliedFontSize = ctx.fontSize.value;
         const options = getJsonToolEditorTypography(ctx.fontSize.value);
 
         ctx.getInputEditor()?.updateOptions(options);
@@ -87,24 +96,22 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
     };
 
     const updateMinimap = () => {
-        const options = {
-            minimap: { enabled: ctx.showMinimap.value },
-        };
-
-        ctx.getInputEditor()?.updateOptions(options);
-        ctx.getOutputEditor()?.updateOptions(options);
-        ctx.updateDiffEditorOptions(options);
+        const isLarge = ctx.isLargeEditor ?? (() => false);
+        const inputEditor = ctx.getInputEditor();
+        const outputEditor = ctx.getOutputEditor();
+        inputEditor?.updateOptions({ minimap: { enabled: !isLarge(inputEditor) && ctx.showMinimap.value } });
+        outputEditor?.updateOptions({ minimap: { enabled: !isLarge(outputEditor) && ctx.showMinimap.value } });
     };
 
     const updateStickyScroll = () => {
-        const options = {
-            stickyScroll: { enabled: ctx.stickyScroll.value },
-        };
-
-        ctx.getInputEditor()?.updateOptions(options);
-        ctx.getOutputEditor()?.updateOptions(options);
+        const isLarge = ctx.isLargeEditor ?? (() => false);
+        const inputEditor = ctx.getInputEditor();
+        const outputEditor = ctx.getOutputEditor();
+        inputEditor?.updateOptions({ stickyScroll: { enabled: !isLarge(inputEditor) && ctx.stickyScroll.value } });
+        outputEditor?.updateOptions({ stickyScroll: { enabled: !isLarge(outputEditor) && ctx.stickyScroll.value } });
     };
 
+    /** 打开设置；从 Diff 进入时收起不适用于 Diff 的展开项。 */
     const openSettingsDialog = () => {
         settingsDialogVisible.value = true;
         if (ctx.isDiffMode.value && ['settings', 'unescape'].includes(String(settingsCollapseActiveNames.value))) {
@@ -112,6 +119,18 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
             return;
         }
     };
+
+    if (ctx.fontSize) {
+        watch(ctx.fontSize, (next) => {
+            if (next !== lastAppliedFontSize) updateFontSize();
+        });
+    }
+
+    if (ctx.wordWrap) {
+        watch(ctx.wordWrap, (next) => {
+            if (next !== lastAppliedWordWrap) updateWordWrap();
+        });
+    }
 
     watch(ctx.showMinimap, () => {
         updateMinimap();
@@ -121,17 +140,13 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
         updateStickyScroll();
     });
 
-    watch(ctx.stickyScroll, (value) => {
-        ctx.preferredStickyScroll.value = value;
-    });
-
     watch(ctx.enableDiagnostics, () => {
         ctx.configureJsonSchemaSupport();
         ctx.refreshInputEditorErrors();
     });
 
-    watch(ctx.enableDiagnostics, (value) => {
-        ctx.preferredEnableDiagnostics.value = value;
+    watch(ctx.indentSize, () => {
+        ctx.syncEmptyEditorsIndentSize?.();
     });
 
     watch([ctx.indentSize, ctx.arrayNewLine], () => {
@@ -160,6 +175,7 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
         },
         { immediate: true },
     );
+
 
     watch(
         () => ctx.buttonVisibility.value,
