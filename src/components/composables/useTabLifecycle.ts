@@ -148,9 +148,8 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
      * 启动时执行一次 GC：
      *   1) 拉取所有心跳；
      *   2) 找到 updatedAt 已经过期 ≥ 5 分钟、且不是自己的 tabId；
-     *   3) 反向扫描 archives / diffDraft 两个 store，找到那些「数据存在但完全没有
-     *      心跳记录」的 tabId（典型场景：旧版本代码留下的存档，或心跳已被自清理但
-     *      数据写盘失败的边角情况）—— 这些孤儿 tabId 同样加入候选；
+     *   3) 反向扫描 archives / archiveContents / diffDraft，找到那些「数据存在但完全没有
+     *      心跳记录」的 tabId（典型场景：页面关闭时心跳已自清理，但数据残留或写盘交错的边角情况）—— 这些孤儿 tabId 同样加入候选；
      *   4) 对每个候选 tab 发广播探活；
      *   5) 200ms 内没回应 → 事务内复查心跳仍未变化且过期 → 原子删除三个存储桶。
      */

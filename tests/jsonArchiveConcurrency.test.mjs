@@ -243,25 +243,17 @@ test('unavailable IndexedDB silently clears startup archives and keeps backgroun
     assert.equal(c.errors.length, 0);
 });
 
-test('v1 legacy archive bucket migrates content out of archivesByTab and strips content from memory', async () => {
+test('loadArchives reads metadata without triggering migration write transactions', async () => {
     const c = setup();
     const load = c.api.loadArchives();
     c.reads[0].resolve({
         tabId: 'one',
-        version: 1,
+        version: 2,
         archives: [{ id: 'a1', name: '1', size: 11, content: '{"k":"val"}' }],
     });
-    await tick();
-    assert.equal(c.txs.length, 1);
-    assert.deepEqual([...c.txs[0].stores], ['archivesByTab', 'archiveContents']);
-    const bucketPut = c.txs[0].ops.puts.find(p => p.store === 'archivesByTab');
-    const contentPut = c.txs[0].ops.puts.find(p => p.store === 'archiveContents');
-    assert.equal(bucketPut.val.version, 2);
-    assert.equal('content' in bucketPut.val.archives[0], false);
-    assert.equal(contentPut.val.key, 'one:a1');
-    assert.equal(contentPut.val.content, '{"k":"val"}');
-    c.txs[0].resolve();
     await load;
+    assert.equal(c.txs.length, 0);
+    assert.equal(c.writes.length, 0);
     assert.deepEqual(c.api.archives.value.map(x => ({ ...x })), [{ id: 'a1', name: '1', size: 11 }]);
     assert.equal('content' in c.api.archives.value[0], false);
 });

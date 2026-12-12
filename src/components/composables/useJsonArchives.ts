@@ -15,13 +15,9 @@ export interface JsonArchive {
     size: number;
 }
 
-interface LegacyJsonArchive extends JsonArchive {
-    content?: string;
-}
-
 interface ArchiveBucketRecord {
     tabId: string;
-    archives: LegacyJsonArchive[];
+    archives: JsonArchive[];
     updatedAt: number;
     version: number;
 }
@@ -77,7 +73,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     let tabGeneration = 0;
     let writeQueue: Promise<unknown> = Promise.resolve();
     const pendingContentWrites = new Map<string, { content: string; seq: number }>();
-    const unmigratedLegacyContents = new Map<string, string>();
     const contentMutationVersions = new Map<string, number>();
     const renameMutationVersions = new Map<string, number>();
 
@@ -86,7 +81,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         snapshotReady = false;
         loadedTabId = null;
         pendingContentWrites.clear();
-        unmigratedLegacyContents.clear();
     }, { flush: 'sync' });
 
     const enqueueWrite = <T>(task: () => Promise<T>): Promise<T> => {
@@ -116,7 +110,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         );
     };
 
-    /** 从当前标签页的 IndexedDB 存储桶读取存档元数据；兼容将旧版含正文记录原地迁移到 archiveContents。 */
+    /** 从当前标签页的 IndexedDB 存储桶读取存档元数据。 */
     const loadArchives = async (onlyIfMissing: boolean = false): Promise<void> => {
         const tabId = options.tabId.value;
         if (onlyIfMissing && snapshotReady && loadedTabId === tabId) return;
@@ -128,41 +122,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             const record = await idbGet<ArchiveBucketRecord>(IDB_STORE_ARCHIVES, tabId);
             if (!isCurrent()) return;
             const rawArchives = Array.isArray(record?.archives) ? record.archives : [];
-            const metaList: JsonArchive[] = rawArchives.map(({ id, name, size }) => ({ id, name, size }));
-            const legacyItems = rawArchives.filter((item): item is LegacyJsonArchive & { content: string } => typeof item?.content === 'string');
-
-            unmigratedLegacyContents.clear();
-            if (legacyItems.length > 0) {
-                const migratedBucket: ArchiveBucketRecord = {
-                    tabId,
-                    archives: metaList.map(({ id, name, size }) => ({ id, name, size })),
-                    updatedAt: Date.now(),
-                    version: 2,
-                };
-                const migrated = await enqueueWrite(async () => {
-                    if (!isCurrent()) return false;
-                    try {
-                        await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
-                            const contentStore = tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS);
-                            for (const item of legacyItems) {
-                                contentStore.put({ key: makeArchiveContentKey(tabId, item.id), tabId, id: item.id, content: item.content } satisfies ArchiveContentRecord);
-                            }
-                            tx.objectStore(IDB_STORE_ARCHIVES).put(migratedBucket);
-                        });
-                        return true;
-                    } catch {
-                        return false;
-                    }
-                });
-                if (!isCurrent()) return;
-                if (!migrated) {
-                    for (const item of legacyItems) {
-                        unmigratedLegacyContents.set(makeArchiveContentKey(tabId, item.id), item.content);
-                    }
-                }
-            }
-
-            archives.value = metaList;
+            archives.value = rawArchives.map(({ id, name, size }) => ({ id, name, size }));
             snapshotReady = true;
             loadedTabId = tabId;
         } catch (error) {
@@ -274,7 +234,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archiveId, content } satisfies ArchiveContentRecord);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
-                unmigratedLegacyContents.delete(key);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
@@ -338,7 +297,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         const [deletedArchive] = list.splice(index, 1);
         const tabId = options.tabId.value;
         const key = makeArchiveContentKey(tabId, archiveId);
-        unmigratedLegacyContents.delete(key);
         if (typeof window === 'undefined') {
             if (activeArchiveId.value === archiveId) activeArchiveId.value = null;
             return true;
@@ -372,7 +330,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 按需读取单条存档正文（优先命中在途写入或未迁移缓存，否则按复合键读取 IDB）。 */
+    /** 按需读取单条存档正文（优先命中在途写入缓存，否则按复合键读取 IDB）。 */
     const readArchiveContent = async (archiveId: string): Promise<string | null> => {
         if (disposed) return null;
         const tabId = options.tabId.value;
@@ -380,8 +338,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         const key = makeArchiveContentKey(tabId, archiveId);
         const pending = pendingContentWrites.get(key);
         if (pending !== undefined) return pending.content;
-        const unmigrated = unmigratedLegacyContents.get(key);
-        if (unmigrated !== undefined) return unmigrated;
         if (typeof window === 'undefined') return null;
 
         try {
