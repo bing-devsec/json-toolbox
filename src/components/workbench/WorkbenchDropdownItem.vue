@@ -1,13 +1,7 @@
 <template>
     <li role="none">
-        <button
-            type="button"
-            role="menuitem"
-            class="el-dropdown-menu__item"
-            :class="{ 'is-disabled': disabled }"
-            :disabled="disabled"
-            @click="onClick">
-            <slot />
+        <button type="button" role="menuitem" class="el-dropdown-menu__item" :class="{ 'is-disabled': disabled }" :disabled="disabled" @click="onClick">
+            <slot></slot>
         </button>
     </li>
 </template>

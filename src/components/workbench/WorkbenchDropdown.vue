@@ -10,9 +10,9 @@
             :aria-expanded="isOpen ? 'true' : 'false'"
             @click="toggle"
             @keydown="onTriggerKeydown">
-            <slot />
+            <slot></slot>
             <i class="el-icon el-icon--right" aria-hidden="true">
-                <WorkbenchIcon name="arrow-down" />
+                <WorkbenchIcon name="arrow-down"></WorkbenchIcon>
             </i>
         </button>
         <Teleport :to="appendTo || 'body'">
@@ -24,8 +24,9 @@
                 :data-popper-placement="placement"
                 @keydown="onMenuKeydown">
                 <ul class="el-dropdown-menu" role="menu">
-                    <slot name="dropdown" />
+                    <slot name="dropdown"></slot>
                 </ul>
+                <span class="el-popper__arrow" :style="arrowStyle" data-popper-arrow></span>
             </div>
         </Teleport>
     </div>
@@ -57,8 +58,9 @@ const focusItemAt = (index: number) => {
     items[wrapped]?.focus();
 };
 
-const { isOpen, rootRef, triggerRef, popperRef, placement, popperStyle, open, close, toggle } = useFloatingMenu({
+const { isOpen, rootRef, triggerRef, popperRef, placement, popperStyle, arrowStyle, open, close, toggle } = useFloatingMenu({
     disabled: () => Boolean(props.disabled),
+    align: 'center',
     onAfterOpen: () => focusItemAt(0),
     onCloseRestoreFocus: () => triggerRef.value?.focus(),
 });

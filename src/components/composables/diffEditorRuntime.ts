@@ -45,6 +45,7 @@ import { HIDDEN_CONTEXT_MENU_COMMAND_IDS } from '../utils/monaco/editorSnapshot'
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
+import { attachMonacoContextMenuTheme } from '../utils/monaco/monacoContextMenuTheme';
 import { monacoApi, optimizeLargeEditorLineMapping } from '../utils/monaco/monacoRuntime';
 import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monaco/monacoTextareaAttrs';
 import { getJsonToolThemeForLanguage, type JsonToolThemeMode } from '../utils/monaco/monacoThemes';
@@ -876,6 +877,8 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         };
         pushDisposables(attachEditorHttpLinks(diffLeftEditor, { getLabels: getDiffHttpLinkLabels }));
         pushDisposables(attachEditorHttpLinks(diffRightEditor, { getLabels: getDiffHttpLinkLabels }));
+        pushDisposables(attachMonacoContextMenuTheme(diffLeftEditor));
+        pushDisposables(attachMonacoContextMenuTheme(diffRightEditor));
 
         // 右键菜单：Base64 / URL 编解码（与普通模式 input 一致，使用同一份 i18n 文案）
         pushDisposables(registerClipboardActions(diffLeftEditor));

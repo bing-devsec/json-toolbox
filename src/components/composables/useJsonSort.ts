@@ -26,6 +26,25 @@ export interface SortDemoStep {
     completed: boolean;
 }
 
+export interface JsonSortFeatureModel {
+    fieldSortDialogVisible: Ref<boolean>;
+    sortRootPath: Ref<string>;
+    sortFieldName: Ref<string>;
+    sortOrder: Ref<SortOrder>;
+    isDemoMode: Ref<boolean>;
+    demoGuideVisible: Ref<boolean>;
+    currentDemoStepData: Ref<SortDemoStep | null>;
+    demoPopoverAnchor: Ref<HTMLElement | null>;
+    demoPopoverPlacement: Ref<DemoPopoverPlacement>;
+    currentDemoStep: Ref<number>;
+    queryRootPaths: (queryString: string, cb: (suggestions: PathSuggestion[]) => void) => void;
+    queryFieldPathsFromScope: (queryString: string, cb: (suggestions: PathSuggestion[]) => void) => void;
+    getTypeLabel: (type?: string) => string;
+    showFieldSortDemo: () => void;
+    executeFieldSort: () => void;
+    endDemoMode: () => void;
+}
+
 export interface UseJsonSortSharedState {
     fieldSortDialogVisible: Ref<boolean>;
     sortRootPath: Ref<string>;

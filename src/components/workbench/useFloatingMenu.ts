@@ -6,6 +6,7 @@ export interface UseFloatingMenuOptions {
     margin?: number;
     minWidth?: number;
     matchTriggerWidth?: boolean;
+    align?: 'start' | 'center';
     onAfterOpen?: () => void;
     onCloseRestoreFocus?: () => void;
 }
@@ -15,15 +16,17 @@ export interface UseFloatingMenuOptions {
  * 纯 DOM 实现，零外部定位库依赖。
  */
 export function useFloatingMenu(options: UseFloatingMenuOptions) {
-    const gap = options.gap ?? 6;
+    const gap = options.gap ?? 12;
     const margin = options.margin ?? 8;
+    const align = options.align ?? 'start';
 
     const isOpen = ref(false);
     const rootRef = ref<HTMLElement | null>(null);
     const triggerRef = ref<HTMLElement | null>(null);
     const popperRef = ref<HTMLElement | null>(null);
-    const placement = ref<'bottom-start' | 'top-start'>('bottom-start');
+    const placement = ref<'bottom' | 'top' | 'bottom-start' | 'top-start'>(align === 'center' ? 'bottom' : 'bottom-start');
     const popperStyle = ref<CSSProperties>({});
+    const arrowStyle = ref<CSSProperties>({});
 
     const updatePosition = () => {
         if (!isOpen.value || typeof window === 'undefined') return;
@@ -32,28 +35,40 @@ export function useFloatingMenu(options: UseFloatingMenuOptions) {
 
         const rect = triggerEl.getBoundingClientRect();
         const popperRect = popperRef.value?.getBoundingClientRect();
-        const popperWidth = popperRect?.width || options.minWidth || rect.width;
+        const matchedWidth = options.matchTriggerWidth ? Math.max(rect.width, options.minWidth ?? 0) : 0;
+        const popperWidth = matchedWidth || popperRect?.width || options.minWidth || rect.width;
         const popperHeight = popperRect?.height || 0;
 
         let top = rect.bottom + gap;
-        let nextPlacement: 'bottom-start' | 'top-start' = 'bottom-start';
+        let vertical: 'bottom' | 'top' = 'bottom';
         if (popperHeight > 0 && top + popperHeight > window.innerHeight - margin && rect.top - gap - popperHeight >= margin) {
             top = rect.top - gap - popperHeight;
-            nextPlacement = 'top-start';
+            vertical = 'top';
         }
+        placement.value = align === 'center' ? vertical : `${vertical}-start`;
 
+        const rawLeft = align === 'center' ? rect.left + (rect.width - popperWidth) / 2 : rect.left;
         const maxLeft = Math.max(margin, window.innerWidth - popperWidth - margin);
-        const left = Math.min(Math.max(margin, rect.left), maxLeft);
-        placement.value = nextPlacement;
+        const left = Math.min(Math.max(margin, rawLeft), maxLeft);
+        const roundedLeft = Math.round(left);
+
+        const arrowSize = 10;
+        const arrowPadding = 12;
+        const triggerCenterX = rect.left + rect.width / 2;
+        const rawArrowLeft = triggerCenterX - roundedLeft - arrowSize / 2;
+        const minArrowLeft = Math.min(arrowPadding, Math.max(0, (popperWidth - arrowSize) / 2));
+        const maxArrowLeft = Math.max(minArrowLeft, popperWidth - arrowPadding - arrowSize);
+        const arrowLeft = Math.min(Math.max(minArrowLeft, rawArrowLeft), maxArrowLeft);
+        arrowStyle.value = { left: `${Math.round(arrowLeft)}px` };
 
         const nextStyle: CSSProperties = {
+            position: 'fixed',
             top: `${Math.round(top)}px`,
-            left: `${Math.round(left)}px`,
+            left: `${roundedLeft}px`,
         };
         if (options.matchTriggerWidth) {
-            const width = Math.max(rect.width, options.minWidth ?? 0);
-            nextStyle.width = `${Math.round(width)}px`;
-            nextStyle.minWidth = `${Math.round(width)}px`;
+            nextStyle.width = `${Math.round(matchedWidth)}px`;
+            nextStyle.minWidth = `${Math.round(matchedWidth)}px`;
         }
         popperStyle.value = nextStyle;
     };
@@ -128,6 +143,7 @@ export function useFloatingMenu(options: UseFloatingMenuOptions) {
         popperRef,
         placement,
         popperStyle,
+        arrowStyle,
         open,
         close,
         toggle,

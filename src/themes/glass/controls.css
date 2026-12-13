@@ -44,6 +44,14 @@ body[data-interface-style="glass"] {
     --control-option-hover-fg: var(--glass-selected-fg);
     --control-option-selected-bg: var(--glass-selected-bg);
     --control-option-selected-fg: var(--glass-selected-fg);
+    --json-menu-bg: var(--glass-popover);
+    --json-menu-border: 1px solid var(--glass-popover-border);
+    --json-menu-radius: var(--glass-radius);
+    --json-menu-item-radius: var(--glass-radius-small);
+    --json-menu-shadow: var(--glass-popover-shadow);
+    --json-menu-backdrop: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
+    --json-menu-selection-bg: var(--glass-selected-bg);
+    --json-menu-selection-fg: var(--glass-selected-fg);
 
     --control-check-bg: var(--glass-input);
     --control-check-border: var(--glass-input-border);
@@ -82,7 +90,6 @@ body[data-interface-style="glass"] {
     --collapse-hover-bg: var(--glass-neutral-hover-bg);
     --collapse-active-bg: var(--glass-neutral-active-bg);
     --collapse-active-shadow: var(--toolbar-active-shadow);
-    --collapse-divider: var(--glass-divider);
     --collapse-disabled-bg: var(--glass-neutral-disabled-bg);
     --collapse-disabled-inner-bg: transparent;
     --collapse-disabled-fg: var(--glass-neutral-disabled-fg);
@@ -107,6 +114,8 @@ body[data-interface-style="glass"] {
     --dialog-card-hover-bg: var(--glass-card-hover);
     --dialog-card-hover-border: var(--glass-card-hover-border);
     --dialog-card-hover-shadow: var(--glass-card-hover-shadow);
+    --dialog-card-selected-bg: var(--glass-selected-bg);
+    --dialog-card-selected-border: var(--glass-chrome-border);
     --dialog-panel-bg: var(--glass-card-surface);
     --dialog-panel-border: var(--glass-chrome-border);
     --dialog-panel-radius: var(--glass-radius-small);

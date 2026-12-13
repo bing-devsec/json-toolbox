@@ -49,6 +49,11 @@ body[data-interface-style="brutal"] {
     --control-option-hover-fg: var(--brutal-selected-fg);
     --control-option-selected-bg: var(--brutal-selected-bg);
     --control-option-selected-fg: var(--brutal-selected-fg);
+    --json-menu-bg: var(--brutal-surface);
+    --json-menu-border: 1px solid var(--brutal-ink);
+    --json-menu-radius: var(--brutal-radius);
+    --json-menu-item-radius: var(--brutal-radius-sm);
+    --json-menu-shadow: var(--brutal-ring-sm), var(--brutal-popover-shadow);
 
     --control-check-bg: var(--brutal-input);
     --control-check-border: var(--brutal-ink);
@@ -89,8 +94,6 @@ body[data-interface-style="brutal"] {
     --collapse-hover-bg: var(--brutal-fold-hover-bg);
     --collapse-active-bg: var(--brutal-fold-active-bg);
     --collapse-active-shadow: inset 0 2px 0 var(--brutal-inset-shadow);
-    --collapse-divider: var(--brutal-fold-divider);
-    --collapse-divider-inset: 5px;
     --collapse-disabled-bg: var(--brutal-neutral-disabled-bg);
     --collapse-disabled-inner-bg: transparent;
     --collapse-disabled-fg: var(--brutal-neutral-disabled-fg);
@@ -116,6 +119,8 @@ body[data-interface-style="brutal"] {
     --dialog-card-hover-bg: var(--brutal-selected-bg);
     --dialog-card-hover-border: var(--brutal-ink);
     --dialog-card-hover-shadow: var(--brutal-ring-sm), var(--brutal-shadow-sm);
+    --dialog-card-selected-bg: var(--brutal-selected-bg);
+    --dialog-card-selected-border: var(--brutal-ink);
     --dialog-panel-bg: var(--brutal-soft);
     --dialog-panel-border: var(--brutal-ink);
     --dialog-panel-radius: var(--brutal-radius);

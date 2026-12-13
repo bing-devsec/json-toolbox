@@ -11,7 +11,7 @@ const CUSTOM_STYLE_SHA = '959a06f71dd274f3bdc624037d4e915d6038a49498608412db5c82
 const INDEX_SHA = '396de6f92017b66b66449d34e0ab0a4732146dbdaa7eec996ab513e6b5578b3e';
 const CLOSURE_SHA = '6708afacd65153f218228f1533e1ac784c6fb4ae77830678165f70a56d205058';
 // Reviewed capture-notice SVG close control and theme tokens; dynamic workbench binding is unchanged.
-const SHELL_SHA = 'a076ba5b1ac2fbd61809b7db9d4ba7e1e61f5f5e46087309e69a35ce63812e4d';
+const SHELL_SHA = '24cdfe28ba178de14da65fab4152dcd9cea4750c70c57430face59d56ccd219c';
 const entries = [
     'alert', 'autocomplete', 'button', 'checkbox', 'collapse-transition', 'collapse', 'dialog',
     'dropdown', 'empty', 'icon', 'input-number', 'input', 'message-box', 'message', 'popover',
@@ -22,8 +22,8 @@ const reviewedExternalPackages = new Set([
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
-// Reviewed 1.2.13 release version bump; dependency records otherwise match the reviewed lockfile.
-const LOCK_SHA = '68b26030818d53723f2ceb06322f36dd2afade823c926cfcf7517c8edf38537c';
+// Reviewed 1.2.14 release version bump; dependency records otherwise match the reviewed lockfile.
+const LOCK_SHA = '436da9f13f29993be4a255d591cc3b927222fbaf3398f863d85e2fb2bb7da2ea';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

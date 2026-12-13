@@ -23,7 +23,8 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --collapse-disabled-bg: var(--control-disabled-bg);
     --collapse-disabled-fg: var(--control-disabled-fg);
     --collapse-disabled-border: var(--control-disabled-border);
-    --collapse-divider-inset: 7px;
+    --collapse-divider: var(--collapse-border);
+    --collapse-divider-inset: 0;
     --collapse-divider-opacity: 1;
     --dialog-collapse-bg: var(--json-tool-surface);
     --dialog-collapse-border: var(--json-tool-border);
@@ -34,6 +35,8 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --dialog-card-hover-bg: var(--json-tool-surface-soft);
     --dialog-card-hover-border: var(--json-tool-border);
     --dialog-card-hover-shadow: none;
+    --dialog-card-selected-bg: var(--dialog-card-hover-bg);
+    --dialog-card-selected-border: var(--dialog-card-border);
     --dialog-panel-bg: var(--json-tool-surface-soft);
     --dialog-panel-border: var(--json-tool-border);
     --dialog-panel-radius: var(--theme-radius);
@@ -49,6 +52,15 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --diff-nav-radius: var(--theme-radius);
     --diff-nav-shadow: none;
     --diff-nav-status-shadow: none;
+    --json-menu-bg: var(--vscode-menu-background);
+    --json-menu-border: 1px solid var(--vscode-menu-border);
+    --json-menu-radius: var(--theme-radius);
+    --json-menu-item-radius: var(--theme-radius);
+    --json-menu-shadow: var(--json-tool-shadow);
+    --json-menu-backdrop: none;
+    --json-menu-selection-bg: var(--vscode-menu-selectionBackground);
+    --json-menu-selection-fg: var(--vscode-menu-selectionForeground);
+    --json-menu-keybinding-fg: var(--json-tool-text-muted);
 }
 
 /* ---------- 1. Shared Buttons & Actions ---------- */
@@ -421,6 +433,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control:has(.el-select__wrapper.is-disabled) {
     background: var(--collapse-disabled-bg);
     border-color: var(--collapse-disabled-border);
+    --collapse-divider: var(--collapse-disabled-border);
 }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control :is(.el-select__wrapper.is-disabled, .level-action-button:disabled) {
     background: var(--collapse-disabled-inner-bg, var(--collapse-disabled-bg));

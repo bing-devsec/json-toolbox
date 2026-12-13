@@ -48,6 +48,9 @@ body[data-interface-style="paper"] {
     --control-input-focus-shadow: inset 0 0 0 2px var(--paper-focus);
     --control-option-selected-bg: var(--paper-selected-bg);
     --control-option-selected-fg: var(--paper-selected-fg);
+    --json-menu-radius: var(--theme-radius);
+    --json-menu-item-radius: var(--theme-radius);
+    --json-menu-shadow: var(--paper-popover-shadow);
 
     --control-check-checked-bg: var(--paper-primary-background);
     --control-check-checked-border: var(--paper-primary-border);
@@ -74,8 +77,6 @@ body[data-interface-style="paper"] {
     --collapse-hover-bg: var(--paper-fold-hover-background);
     --collapse-active-bg: var(--paper-fold-active-background);
     --collapse-active-shadow: var(--toolbar-active-shadow);
-    --collapse-divider: var(--paper-fold-border);
-    --collapse-divider-opacity: .55;
     --collapse-disabled-bg: var(--paper-disabled-background);
     --collapse-disabled-inner-bg: var(--paper-disabled-background);
     --collapse-disabled-fg: var(--paper-disabled-foreground);
@@ -96,6 +97,8 @@ body[data-interface-style="paper"] {
     --dialog-card-border: var(--json-tool-border);
     --dialog-card-hover-bg: var(--json-tool-surface-soft);
     --dialog-card-hover-border: var(--paper-neutral-border);
+    --dialog-card-selected-bg: var(--paper-selected-bg);
+    --dialog-card-selected-border: var(--paper-neutral-border);
     --dialog-code-bg: var(--paper-selected-bg);
     --dialog-code-fg: var(--paper-selected-fg);
     --dialog-code-border: var(--json-tool-border);
@@ -145,10 +148,6 @@ body[data-interface-style="paper"] .path-help-content {
 }
 body[data-interface-style="paper"] .path-help-panel {
     border-left-color: var(--theme-accent);
-}
-body[data-interface-style="paper"] .json-tool-root .collapse-control .level-action-button:disabled::before {
-    background: var(--paper-disabled-border);
-    opacity: .65;
 }
 body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.el-dialog__header, .el-dialog__footer) {
     box-shadow: none;

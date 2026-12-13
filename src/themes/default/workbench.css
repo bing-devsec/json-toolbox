@@ -1,4 +1,11 @@
 @layer base {
+body[data-interface-style="default"] {
+    --json-menu-radius: 6px;
+    --json-menu-item-radius: 4px;
+    --json-menu-shadow: var(--default-popover-shadow);
+    --json-menu-keybinding-fg: var(--json-tool-text-muted);
+}
+
 body[data-interface-style="default"].json-tool-theme-dark .el-overlay {
     background-color: rgba(0, 0, 0, 0.64);
 }

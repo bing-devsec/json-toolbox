@@ -1,14 +1,21 @@
 <template>
-    <el-dialog append-to-body class="field-sort-dialog-wrapper" v-model="fieldSortDialogVisibleModel" width="600px" align-center :close-on-click-modal="false" :show-close="false">
+    <el-dialog
+        append-to-body
+        class="field-sort-dialog-wrapper"
+        v-model="fieldSortDialogVisible"
+        width="600px"
+        align-center
+        :close-on-click-modal="false"
+        :show-close="false">
         <template #header>
             <div class="dialog-header-with-close">
                 <span class="dialog-title-with-close">{{ settingsTxt.fieldSortTitle }}</span>
-                <DialogCloseButton :aria-label="settingsTxt.fieldSortCloseAria" @click="fieldSortDialogVisibleModel = false" />
+                <DialogCloseButton :aria-label="settingsTxt.fieldSortCloseAria" @click="fieldSortDialogVisible = false"></DialogCloseButton>
             </div>
         </template>
         <div class="form-item form-value-quote--compact sort-direction-control">
             <span id="sort-direction-label" class="sort-direction-label">{{ settingsTxt.sortOrderLabel }}</span>
-            <el-radio-group v-model="sortOrderModel" class="switch-card-radio-group sort-direction-options" aria-labelledby="sort-direction-label">
+            <el-radio-group v-model="sortOrder" class="switch-card-radio-group sort-direction-options" aria-labelledby="sort-direction-label">
                 <el-radio value="asc" border>{{ settingsTxt.sortOrderAsc }}</el-radio>
                 <el-radio value="desc" border>{{ settingsTxt.sortOrderDesc }}</el-radio>
             </el-radio-group>
@@ -19,7 +26,7 @@
             <el-autocomplete
                 id="sort-root-path-input"
                 aria-labelledby="sort-root-path-label"
-                v-model="sortRootPathModel"
+                v-model="sortRootPath"
                 :fetch-suggestions="queryRootPaths"
                 popper-class="sort-path-autocomplete"
                 fit-input-width
@@ -41,7 +48,7 @@
             <el-autocomplete
                 id="sort-field-name-input"
                 aria-labelledby="sort-field-name-label"
-                v-model="sortFieldNameModel"
+                v-model="sortFieldName"
                 :fetch-suggestions="queryFieldPathsFromScope"
                 popper-class="sort-path-autocomplete"
                 fit-input-width
@@ -60,7 +67,7 @@
         </div>
 
         <template #footer>
-            <el-button @click="fieldSortDialogVisibleModel = false">{{ settingsTxt.btnCancel }}</el-button>
+            <el-button @click="fieldSortDialogVisible = false">{{ settingsTxt.btnCancel }}</el-button>
             <el-button type="warning" @click="showFieldSortDemo">{{ settingsTxt.btnDemoExample }}</el-button>
             <el-button type="primary" @click="executeFieldSort">{{ settingsTxt.btnStartSort }}</el-button>
         </template>
@@ -81,14 +88,19 @@
         <div class="demo-guide-inner" @keydown.esc.stop.prevent="endDemoMode">
             <div class="demo-guide-header">
                 <h3>{{ currentDemoStepData.title }}</h3>
-                <DialogCloseButton :aria-label="settingsTxt.demoCloseAria" @click="endDemoMode" />
+                <DialogCloseButton :aria-label="settingsTxt.demoCloseAria" @click="endDemoMode"></DialogCloseButton>
             </div>
             <div class="demo-guide-content">
                 <p class="demo-guide-hint"><strong>{{ settingsTxt.demoExamplesHint }}</strong></p>
                 <div class="demo-example-switcher" role="group" :aria-label="settingsTxt.demoExamplesTitle">
-                    <button v-for="(example, index) in currentDemoStepData.examples" :key="index"
-                        type="button" class="demo-example-button" :class="{ 'is-active': currentDemoStep === index }"
-                        :aria-pressed="currentDemoStep === index" @click="example.action()">
+                    <button
+                        v-for="(example, index) in currentDemoStepData.examples"
+                        :key="index"
+                        type="button"
+                        class="demo-example-button"
+                        :class="{ 'is-active': currentDemoStep === index }"
+                        :aria-pressed="currentDemoStep === index"
+                        @click="example.action()">
                         {{ example.text }}
                     </button>
                 </div>
@@ -135,7 +147,6 @@
 
 <script setup lang="ts">
 import { ElAutocomplete, ElButton, ElDialog, ElPopover, ElRadio, ElRadioGroup } from 'element-plus';
-import { computed } from 'vue';
 
 import 'element-plus/es/components/autocomplete/style/css';
 import 'element-plus/es/components/button/style/css';
@@ -144,64 +155,32 @@ import 'element-plus/es/components/popover/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
 
-import type { SortDemoStep } from '../composables/useJsonSort';
-import type { SortOrder } from '../composables/useToolSettings';
+import type { JsonSortFeatureModel } from '../composables/useJsonSort';
 import type { SettingsTxt } from '../utils/i18n';
-import type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 
 import DialogCloseButton from './DialogCloseButton.vue';
 
 import '../styles/option-group.css';
 
-type SuggestionCallback = (suggestions: PathSuggestion[]) => void;
-
-interface Props {
-    fieldSortDialogVisible: boolean;
-    sortRootPath: string;
-    sortFieldName: string;
-    sortOrder: SortOrder;
-    settingsTxt: SettingsTxt;
-    isDemoMode: boolean;
-    demoGuideVisible: boolean;
-    currentDemoStepData: SortDemoStep | null;
-    demoPopoverAnchor: HTMLElement | null;
-    demoPopoverPlacement: 'right-start' | 'left-start' | 'bottom-start' | 'top-start';
-    currentDemoStep: number;
-    queryRootPaths: (queryString: string, cb: SuggestionCallback) => void;
-    queryFieldPathsFromScope: (queryString: string, cb: SuggestionCallback) => void;
-    getTypeLabel: (type: string) => string;
-    showFieldSortDemo: () => void;
-    executeFieldSort: () => void;
-    endDemoMode: () => void;
-}
-
-const props = defineProps<Props>();
-const emit = defineEmits<{
-    'update:fieldSortDialogVisible': [value: boolean];
-    'update:sortRootPath': [value: string];
-    'update:sortFieldName': [value: string];
-    'update:sortOrder': [value: SortOrder];
-}>();
-
-const fieldSortDialogVisibleModel = computed({
-    get: () => props.fieldSortDialogVisible,
-    set: (value) => emit('update:fieldSortDialogVisible', value),
-});
-
-const sortOrderModel = computed({
-    get: () => props.sortOrder,
-    set: (value: SortOrder) => emit('update:sortOrder', value),
-});
-
-const sortRootPathModel = computed({
-    get: () => props.sortRootPath,
-    set: (value) => emit('update:sortRootPath', value),
-});
-
-const sortFieldNameModel = computed({
-    get: () => props.sortFieldName,
-    set: (value) => emit('update:sortFieldName', value),
-});
+const props = defineProps<{ feature: JsonSortFeatureModel; settingsTxt: SettingsTxt }>();
+const {
+    fieldSortDialogVisible,
+    sortRootPath,
+    sortFieldName,
+    sortOrder,
+    isDemoMode,
+    demoGuideVisible,
+    currentDemoStepData,
+    demoPopoverAnchor,
+    demoPopoverPlacement,
+    currentDemoStep,
+    queryRootPaths,
+    queryFieldPathsFromScope,
+    getTypeLabel,
+    showFieldSortDemo,
+    executeFieldSort,
+    endDemoMode,
+} = props.feature;
 </script>
 
 <style scoped>
@@ -451,12 +430,13 @@ const sortFieldNameModel = computed({
 }
 
 .demo-example-button:hover {
-    border-color: var(--theme-accent, #409eff);
+    border-color: var(--dialog-card-hover-border, var(--json-tool-hover-border));
+    background: var(--dialog-card-hover-bg, var(--json-tool-hover-bg));
 }
 
 .demo-example-button.is-active {
-    border-color: var(--theme-accent, #409eff);
-    background: color-mix(in srgb, var(--theme-accent, #409eff) 15%, var(--json-tool-surface-soft));
+    border-color: var(--dialog-card-selected-border, var(--json-tool-accent-soft-border, var(--json-tool-border)));
+    background: var(--dialog-card-selected-bg, var(--json-tool-accent-soft-bg));
     font-weight: 600;
 }
 

@@ -14,37 +14,36 @@
             <template #header>
                 <div class="dialog-header">
                     <span class="dialog-title">{{ maskTxt.title }}</span>
-                    <DialogCloseButton :aria-label="maskTxt.closeAria" @click="dialogVisible = false" />
+                    <DialogCloseButton :aria-label="maskTxt.closeAria" @click="dialogVisible = false"></DialogCloseButton>
                 </div>
             </template>
             <div class="data-masking-dialog">
                 <!-- 模式选择页（无默认进入模式） -->
                 <div v-if="viewMode === 'select'" class="mode-selector-view">
-                    <p class="mode-selector-subtitle">{{ maskTxt.modeSelectSubtitle }}</p>
                     <div class="mode-cards-grid">
                         <button type="button" class="mode-card" @click="enterBuiltinMode">
                             <div class="mode-card-header">
-                                <span class="mode-card-icon"><Hide /></span>
+                                <span class="mode-card-icon"><Hide></Hide></span>
                                 <span class="mode-card-title">{{ maskTxt.modeBuiltinTitle }}</span>
                             </div>
                             <p class="mode-card-desc">{{ maskTxt.modeBuiltinDesc }}</p>
                             <div class="mode-card-tags">{{ maskTxt.modeBuiltinTags }}</div>
                             <span class="mode-card-action">
                                 {{ maskTxt.modeBuiltinAction }}
-                                <el-icon><ArrowRight /></el-icon>
+                                <el-icon><ArrowRight></ArrowRight></el-icon>
                             </span>
                         </button>
 
                         <button type="button" class="mode-card" @click="enterCustomMode">
                             <div class="mode-card-header">
-                                <span class="mode-card-icon"><Operation /></span>
+                                <span class="mode-card-icon"><Operation></Operation></span>
                                 <span class="mode-card-title">{{ maskTxt.modeCustomTitle }}</span>
                             </div>
                             <p class="mode-card-desc">{{ maskTxt.modeCustomDesc }}</p>
                             <div class="mode-card-tags">{{ maskTxt.modeCustomTags }}</div>
                             <span class="mode-card-action">
                                 {{ maskTxt.modeCustomAction }}
-                                <el-icon><ArrowRight /></el-icon>
+                                <el-icon><ArrowRight></ArrowRight></el-icon>
                             </span>
                         </button>
                     </div>
@@ -53,7 +52,7 @@
                 <!-- 路径 1 & 2 公共返回栏 -->
                 <div v-if="viewMode !== 'select'" class="mode-subview-nav">
                     <el-button size="small" :disabled="applying" @click="backToModeSelector">
-                        <el-icon class="header-action-icon"><ArrowLeft /></el-icon>
+                        <el-icon class="header-action-icon"><ArrowLeft></ArrowLeft></el-icon>
                         {{ maskTxt.btnBackToModes }}
                     </el-button>
                 </div>
@@ -66,243 +65,239 @@
                     :is-large-input="isLargeBuiltinScanSkipped"
                     :is-scanning="builtinScanLoading"
                     :mask-txt="maskTxt"
-                    @update:model-value="handleBuiltinConfigUpdate" />
+                    @update:model-value="handleBuiltinConfigUpdate">
+                </DataMaskingBuiltinPanel>
 
                 <!-- 路径 2：自定义规则脱敏 -->
                 <template v-else-if="viewMode === 'custom'">
                     <!-- 使用说明 -->
                     <el-alert class="path-help-alert" type="info" :closable="false" style="margin-bottom: 20px">
-                    <template #title>
-                        <div class="path-help-intro">
-                            <p class="path-help-intro-text">
-                                <strong>{{ maskTxt.introLabel }}</strong>
-                                {{ maskTxt.introText }}
-                            </p>
-                            <div class="path-help-trigger-row">
+                        <template #title>
+                            <div class="path-help-intro">
+                                <p class="path-help-intro-text">
+                                    <strong>{{ maskTxt.introLabel }}</strong>
+                                    {{ maskTxt.introText }}
+                                </p>
+                                <div class="path-help-trigger-row">
+                                    <el-button class="path-help-toggle-btn" text size="small" @click="openPathHelpDialog">
+                                        <el-icon class="path-help-trigger-icon"><QuestionFilled></QuestionFilled></el-icon>
+                                        {{ maskTxt.pathHelpToggle }}
+                                    </el-button>
+                                </div>
+                            </div>
+                        </template>
+                    </el-alert>
+
+                    <!-- 脱敏规则配置 -->
+                    <div class="masking-rules-section">
+                        <div class="section-header">
+                            <span class="section-title">{{ maskTxt.sectionRules }}</span>
+                            <div class="header-actions">
+                                <el-button size="small" :disabled="isCurrentRuleBlank" @click="resetCurrentRule">
+                                    <el-icon class="header-action-icon"><RefreshLeft></RefreshLeft></el-icon>
+                                    {{ maskTxt.btnResetRule }}
+                                </el-button>
                                 <el-button
-                                    class="path-help-toggle-btn"
-                                    text
+                                    type="success"
                                     size="small"
-                                    @click="openPathHelpDialog">
-                                    <el-icon class="path-help-trigger-icon"><QuestionFilled /></el-icon>
-                                    {{ maskTxt.pathHelpToggle }}
+                                    @click="saveCurrentRule"
+                                    :disabled="!canSaveNewRule"
+                                    :title="savedRulesList.length >= MAX_SAVED_RULES && !canSaveNewRule ? maskTxt.ruleLimitTitle : ''">
+                                    <el-icon class="header-action-icon"><DocumentAdd></DocumentAdd></el-icon>
+                                    {{ maskTxt.btnSaveRule }}
+                                </el-button>
+                                <el-button type="info" size="small" @click="openManageRulesDialog" :disabled="savedRulesList.length === 0">
+                                    <el-icon class="header-action-icon"><FolderOpened></FolderOpened></el-icon>
+                                    {{ maskTxt.btnManageRules }}
                                 </el-button>
                             </div>
                         </div>
-                    </template>
-                </el-alert>
 
-                <!-- 脱敏规则配置 -->
-                <div class="masking-rules-section">
-                    <div class="section-header">
-                        <span class="section-title">{{ maskTxt.sectionRules }}</span>
-                        <div class="header-actions">
-                            <el-button
-                                size="small"
-                                :disabled="isCurrentRuleBlank"
-                                @click="resetCurrentRule">
-                                <el-icon class="header-action-icon"><RefreshLeft /></el-icon>
-                                {{ maskTxt.btnResetRule }}
-                            </el-button>
-                            <el-button
-                                type="success"
-                                size="small"
-                                @click="saveCurrentRule"
-                                :disabled="!canSaveNewRule"
-                                :title="savedRulesList.length >= MAX_SAVED_RULES && !canSaveNewRule ? maskTxt.ruleLimitTitle : ''">
-                                <el-icon class="header-action-icon"><DocumentAdd /></el-icon>
-                                {{ maskTxt.btnSaveRule }}
-                            </el-button>
-                            <el-button type="info" size="small" @click="openManageRulesDialog" :disabled="savedRulesList.length === 0">
-                                <el-icon class="header-action-icon"><FolderOpened /></el-icon>
-                                {{ maskTxt.btnManageRules }}
-                            </el-button>
-                        </div>
-                    </div>
-
-                    <div class="rules-list">
-                        <div class="rule-item">
-                            <div class="rule-header">
-                                <div class="rule-name-input-wrapper">
-                                    <label class="rule-name-label" for="rule-name">{{ maskTxt.ruleNameLabel }}</label>
-                                    <el-input
-                                        id="rule-name"
-                                        v-model="currentRule.name"
-                                        :placeholder="maskTxt.ruleNamePlaceholder"
-                                        clearable
-                                        maxlength="30"
-                                        show-word-limit
-                                        style="flex: 1" />
-                                </div>
-                            </div>
-
-                            <div class="rule-content">
-                                <!-- 优先级提示 -->
-                                <div class="priority-hint">
-                                    <el-alert type="info" :closable="false">
-                                        <template #title>
-                                            <span class="priority-hint-text">{{ maskTxt.priorityHint }}</span>
-                                        </template>
-                                    </el-alert>
+                        <div class="rules-list">
+                            <div class="rule-item">
+                                <div class="rule-header">
+                                    <div class="rule-name-input-wrapper">
+                                        <label class="rule-name-label" for="rule-name">{{ maskTxt.ruleNameLabel }}</label>
+                                        <el-input
+                                            id="rule-name"
+                                            v-model="currentRule.name"
+                                            :placeholder="maskTxt.ruleNamePlaceholder"
+                                            clearable
+                                            maxlength="30"
+                                            show-word-limit
+                                            style="flex: 1">
+                                        </el-input>
+                                    </div>
                                 </div>
 
-                                <!-- 字段路径配置列表（最多5个，支持拖拽调序） -->
-                                <div
-                                    class="field-paths-list"
-                                    @dragover="onFieldPathsContainerDragOver"
-                                    @drop="onFieldPathsContainerDrop">
-                                    <template v-for="(fieldPathConfig, pathIndex) in currentRule.fieldPaths" :key="fieldPathConfig.id || pathIndex">
-                                        <div v-if="dropIndicatorIndex === pathIndex" class="field-path-drop-indicator"></div>
-                                        <div
-                                            class="field-path-item"
-                                            :draggable="dragReadyIndex === pathIndex && currentRule.fieldPaths.length > 1"
-                                            :class="{
-                                                'is-dragging': draggingIndex === pathIndex,
-                                                'drag-ready': dragReadyIndex === pathIndex,
-                                            }"
-                                            @dragstart="onFieldPathDragStart(pathIndex, $event)"
-                                            @dragover="onFieldPathDragOver(pathIndex, $event)"
-                                            @drop="onFieldPathDrop(pathIndex, $event)"
-                                            @dragend="onFieldPathDragEnd">
-                                            <div class="field-path-header">
-                                                <div class="field-path-header-left">
-                                                    <button
-                                                        v-if="currentRule.fieldPaths.length > 1"
-                                                        type="button"
-                                                        class="field-path-drag-handle"
-                                                        :data-drag-handle-index="pathIndex"
-                                                        :title="maskTxt.dragSortTooltip"
-                                                        :aria-label="maskTxt.dragSortAria(pathIndex + 1)"
-                                                        @mousedown="onDragHandlePressStart(pathIndex)"
-                                                        @pointerdown="onDragHandlePressStart(pathIndex)"
-                                                        @keydown="onDragHandleKeydown(pathIndex, $event)">
-                                                        <el-icon><Rank /></el-icon>
-                                                    </button>
-                                                    <label class="field-path-label" :for="`mask-field-path-${pathIndex}`">{{ maskTxt.fieldPathLabel(pathIndex + 1) }}</label>
-                                                </div>
-                                                <div class="field-path-header-right">
-                                                    <span class="field-path-priority">{{ maskTxt.priorityLabel(currentRule.fieldPaths.length - pathIndex) }}</span>
-                                                    <el-button
-                                                        v-if="currentRule.fieldPaths.length > 1"
-                                                        type="danger"
-                                                        size="small"
-                                                        text
-                                                        class="field-path-delete-btn"
-                                                        @click="removeFieldPath(pathIndex)">
-                                                        <el-icon><Delete /></el-icon>
-                                                        {{ maskTxt.btnDelete }}
-                                                    </el-button>
-                                                </div>
-                                            </div>
+                                <div class="rule-content">
+                                    <!-- 优先级提示 -->
+                                    <div class="priority-hint">
+                                        <el-alert type="info" :closable="false">
+                                            <template #title>
+                                                <span class="priority-hint-text">{{ maskTxt.priorityHint }}</span>
+                                            </template>
+                                        </el-alert>
+                                    </div>
 
-                                            <!-- 字段路径输入（带智能提示） -->
-                                            <div class="rule-field">
-                                                <el-autocomplete
-                                                    :ref="(el: unknown) => setFieldPathAutocompleteRef(fieldPathConfig.id || String(pathIndex), el)"
-                                                    :id="`mask-field-path-${pathIndex}`"
-                                                    :aria-label="maskTxt.fieldPathLabel(pathIndex + 1)"
-                                                    v-model="fieldPathConfig.fieldPath"
-                                                    :fetch-suggestions="queryFieldPaths"
-                                                    :placeholder="maskTxt.fieldPathPlaceholder"
-                                                    clearable
-                                                    maxlength="300"
-                                                    show-word-limit
-                                                    :trigger-on-focus="true"
-                                                    :debounce="100"
-                                                    :fit-input-width="true"
-                                                    popper-class="field-path-autocomplete"
-                                                    @select="(item: Record<string, unknown>) => handleFieldPathSelect(item, pathIndex)"
-                                                    @input="(value: string | number) => handleFieldPathInput(String(value), pathIndex)"
-                                                    @keyup.enter="(event: KeyboardEvent) => handleFieldPathEnter(event, pathIndex)">
-                                                    <template #default="{ item }">
-                                                        <div class="autocomplete-item">
-                                                            <span class="path-text" :title="item.value">{{ item.value }}</span>
-                                                            <span v-if="item.itemCount !== undefined" class="path-type">{{ item.itemCount }} items</span>
-                                                            <span v-else-if="item.keyCount !== undefined" class="path-type">{{ item.keyCount }} keys</span>
+                                    <!-- 字段路径配置列表（最多5个，支持拖拽调序） -->
+                                    <div class="field-paths-list" @dragover="onFieldPathsContainerDragOver" @drop="onFieldPathsContainerDrop">
+                                        <template v-for="(fieldPathConfig, pathIndex) in currentRule.fieldPaths" :key="fieldPathConfig.id || pathIndex">
+                                            <div v-if="dropIndicatorIndex === pathIndex" class="field-path-drop-indicator"></div>
+                                            <div
+                                                class="field-path-item"
+                                                :draggable="dragReadyIndex === pathIndex && currentRule.fieldPaths.length > 1"
+                                                :class="{
+                                                    'is-dragging': draggingIndex === pathIndex,
+                                                    'drag-ready': dragReadyIndex === pathIndex,
+                                                }"
+                                                @dragstart="onFieldPathDragStart(pathIndex, $event)"
+                                                @dragover="onFieldPathDragOver(pathIndex, $event)"
+                                                @drop="onFieldPathDrop(pathIndex, $event)"
+                                                @dragend="onFieldPathDragEnd">
+                                                <div class="field-path-header">
+                                                    <div class="field-path-header-left">
+                                                        <button
+                                                            v-if="currentRule.fieldPaths.length > 1"
+                                                            type="button"
+                                                            class="field-path-drag-handle"
+                                                            :data-drag-handle-index="pathIndex"
+                                                            :title="maskTxt.dragSortTooltip"
+                                                            :aria-label="maskTxt.dragSortAria(pathIndex + 1)"
+                                                            @mousedown="onDragHandlePressStart(pathIndex)"
+                                                            @pointerdown="onDragHandlePressStart(pathIndex)"
+                                                            @keydown="onDragHandleKeydown(pathIndex, $event)">
+                                                            <el-icon><Rank></Rank></el-icon>
+                                                        </button>
+                                                        <label class="field-path-label" :for="`mask-field-path-${pathIndex}`">{{ maskTxt.fieldPathLabel(pathIndex + 1) }}</label>
+                                                    </div>
+                                                    <div class="field-path-header-right">
+                                                        <span class="field-path-priority">{{ maskTxt.priorityLabel(currentRule.fieldPaths.length - pathIndex) }}</span>
+                                                        <el-button
+                                                            v-if="currentRule.fieldPaths.length > 1"
+                                                            type="danger"
+                                                            size="small"
+                                                            text
+                                                            class="field-path-delete-btn"
+                                                            @click="removeFieldPath(pathIndex)">
+                                                            <el-icon><Delete></Delete></el-icon>
+                                                            {{ maskTxt.btnDelete }}
+                                                        </el-button>
+                                                    </div>
+                                                </div>
+
+                                                <!-- 字段路径输入（带智能提示） -->
+                                                <div class="rule-field">
+                                                    <el-autocomplete
+                                                        :ref="(el: unknown) => setFieldPathAutocompleteRef(fieldPathConfig.id || String(pathIndex), el)"
+                                                        :id="`mask-field-path-${pathIndex}`"
+                                                        :aria-label="maskTxt.fieldPathLabel(pathIndex + 1)"
+                                                        v-model="fieldPathConfig.fieldPath"
+                                                        :fetch-suggestions="queryFieldPaths"
+                                                        :placeholder="maskTxt.fieldPathPlaceholder"
+                                                        clearable
+                                                        maxlength="300"
+                                                        show-word-limit
+                                                        :trigger-on-focus="true"
+                                                        :debounce="100"
+                                                        :fit-input-width="true"
+                                                        popper-class="field-path-autocomplete"
+                                                        @select="(item: Record<string, unknown>) => handleFieldPathSelect(item, pathIndex)"
+                                                        @input="(value: string | number) => handleFieldPathInput(String(value), pathIndex)"
+                                                        @keyup.enter="(event: KeyboardEvent) => handleFieldPathEnter(event, pathIndex)">
+                                                        <template #default="{ item }">
+                                                            <div class="autocomplete-item">
+                                                                <span class="path-text" :title="item.value">{{ item.value }}</span>
+                                                                <span v-if="item.itemCount !== undefined" class="path-type">{{ item.itemCount }} items</span>
+                                                                <span v-else-if="item.keyCount !== undefined" class="path-type">{{ item.keyCount }} keys</span>
+                                                            </div>
+                                                        </template>
+                                                    </el-autocomplete>
+                                                </div>
+
+                                                <!-- 脱敏策略 -->
+                                                <div class="rule-field">
+                                                    <div :class="fieldPathConfig.strategy === 'fixed' ? 'strategy-row' : 'strategy-single'">
+                                                        <div class="strategy-item">
+                                                            <label class="field-label" :for="'strategy-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
+                                                            <el-select
+                                                                :id="'strategy-' + pathIndex"
+                                                                v-model="fieldPathConfig.strategy"
+                                                                style="width: 100%"
+                                                                @change="handleStrategyChange(fieldPathConfig)">
+                                                                <el-option :label="maskTxt.strategyRemove" value="remove"></el-option>
+                                                                <el-option :label="maskTxt.strategyNull" value="null"></el-option>
+                                                                <el-option :label="maskTxt.strategyFixed" value="fixed"></el-option>
+                                                                <el-option :label="maskTxt.strategyPartial" value="partial"></el-option>
+                                                            </el-select>
                                                         </div>
-                                                    </template>
-                                                </el-autocomplete>
-                                            </div>
+                                                        <div v-if="fieldPathConfig.strategy === 'fixed'" class="strategy-item">
+                                                            <label class="field-label" :for="'fixed-value-' + pathIndex">{{ maskTxt.fixedValueLabel }}</label>
+                                                            <el-input
+                                                                :id="'fixed-value-' + pathIndex"
+                                                                v-model="fieldPathConfig.fixedValue"
+                                                                :placeholder="maskTxt.fixedValuePlaceholder"
+                                                                clearable
+                                                                maxlength="10"
+                                                                show-word-limit>
+                                                            </el-input>
+                                                        </div>
+                                                    </div>
 
-                                            <!-- 脱敏策略 -->
-                                            <div class="rule-field">
-                                                <div :class="fieldPathConfig.strategy === 'fixed' ? 'strategy-row' : 'strategy-single'">
-                                                    <div class="strategy-item">
-                                                        <label class="field-label" :for="'strategy-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
-                                                        <el-select
-                                                            :id="'strategy-' + pathIndex"
-                                                            v-model="fieldPathConfig.strategy"
-                                                            style="width: 100%"
-                                                            @change="handleStrategyChange(fieldPathConfig)">
-                                                            <el-option :label="maskTxt.strategyRemove" value="remove" />
-                                                            <el-option :label="maskTxt.strategyNull" value="null" />
-                                                            <el-option :label="maskTxt.strategyFixed" value="fixed" />
-                                                            <el-option :label="maskTxt.strategyPartial" value="partial" />
-                                                        </el-select>
-                                                    </div>
-                                                    <div v-if="fieldPathConfig.strategy === 'fixed'" class="strategy-item">
-                                                        <label class="field-label" :for="'fixed-value-' + pathIndex">{{ maskTxt.fixedValueLabel }}</label>
-                                                        <el-input
-                                                            :id="'fixed-value-' + pathIndex"
-                                                            v-model="fieldPathConfig.fixedValue"
-                                                            :placeholder="maskTxt.fixedValuePlaceholder"
-                                                            clearable
-                                                            maxlength="10"
-                                                            show-word-limit />
-                                                    </div>
-                                                </div>
-
-                                                <div v-if="fieldPathConfig.strategy === 'partial'" class="partial-config">
-                                                    <div class="partial-item">
-                                                        <label class="field-label" :for="'prefix-length-' + pathIndex">{{ maskTxt.prefixLengthLabel }}</label>
-                                                        <el-input-number
-                                                            :id="'prefix-length-' + pathIndex"
-                                                            v-model="fieldPathConfig.prefixLength"
-                                                            :min="0"
-                                                            :max="10"
-                                                            :precision="0"
-                                                            style="width: 100%" />
-                                                    </div>
-                                                    <div class="partial-item">
-                                                        <label class="field-label" :for="'suffix-length-' + pathIndex">{{ maskTxt.suffixLengthLabel }}</label>
-                                                        <el-input-number
-                                                            :id="'suffix-length-' + pathIndex"
-                                                            v-model="fieldPathConfig.suffixLength"
-                                                            :min="0"
-                                                            :max="10"
-                                                            :precision="0"
-                                                            style="width: 100%" />
-                                                    </div>
-                                                    <div class="partial-item">
-                                                        <label class="field-label" :for="'mask-char-' + pathIndex">{{ maskTxt.maskCharLabel }}</label>
-                                                        <el-input
-                                                            :id="'mask-char-' + pathIndex"
-                                                            v-model="fieldPathConfig.maskChar"
-                                                            :placeholder="maskTxt.maskCharPlaceholder"
-                                                            maxlength="1"
-                                                            style="width: 100%" />
+                                                    <div v-if="fieldPathConfig.strategy === 'partial'" class="partial-config">
+                                                        <div class="partial-item">
+                                                            <label class="field-label" :for="'prefix-length-' + pathIndex">{{ maskTxt.prefixLengthLabel }}</label>
+                                                            <el-input-number
+                                                                :id="'prefix-length-' + pathIndex"
+                                                                v-model="fieldPathConfig.prefixLength"
+                                                                :min="0"
+                                                                :max="10"
+                                                                :precision="0"
+                                                                style="width: 100%">
+                                                            </el-input-number>
+                                                        </div>
+                                                        <div class="partial-item">
+                                                            <label class="field-label" :for="'suffix-length-' + pathIndex">{{ maskTxt.suffixLengthLabel }}</label>
+                                                            <el-input-number
+                                                                :id="'suffix-length-' + pathIndex"
+                                                                v-model="fieldPathConfig.suffixLength"
+                                                                :min="0"
+                                                                :max="10"
+                                                                :precision="0"
+                                                                style="width: 100%">
+                                                            </el-input-number>
+                                                        </div>
+                                                        <div class="partial-item">
+                                                            <label class="field-label" :for="'mask-char-' + pathIndex">{{ maskTxt.maskCharLabel }}</label>
+                                                            <el-input
+                                                                :id="'mask-char-' + pathIndex"
+                                                                v-model="fieldPathConfig.maskChar"
+                                                                :placeholder="maskTxt.maskCharPlaceholder"
+                                                                maxlength="1"
+                                                                style="width: 100%">
+                                                            </el-input>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
+                                        </template>
+                                        <div v-if="dropIndicatorIndex === currentRule.fieldPaths.length" class="field-path-drop-indicator"></div>
+                                    </div>
+
+                                    <!-- 添加字段路径按钮和错误提示 -->
+                                    <div v-if="currentRule.fieldPaths.length < MAX_FIELD_PATHS" class="add-field-path-action">
+                                        <el-button type="primary" size="small" text :disabled="!canAddFieldPath" @click="addFieldPath">
+                                            <el-icon><Plus></Plus></el-icon>
+                                            {{ maskTxt.addFieldPath(currentRule.fieldPaths.length) }}
+                                        </el-button>
+                                        <div v-if="getAddFieldPathError" class="add-field-path-error">
+                                            {{ getAddFieldPathError }}
                                         </div>
-                                    </template>
-                                    <div v-if="dropIndicatorIndex === currentRule.fieldPaths.length" class="field-path-drop-indicator"></div>
-                                </div>
-
-                                <!-- 添加字段路径按钮和错误提示 -->
-                                <div v-if="currentRule.fieldPaths.length < MAX_FIELD_PATHS" class="add-field-path-action">
-                                    <el-button type="primary" size="small" text :disabled="!canAddFieldPath" @click="addFieldPath">
-                                        <el-icon><Plus /></el-icon>
-                                        {{ maskTxt.addFieldPath(currentRule.fieldPaths.length) }}
-                                    </el-button>
-                                    <div v-if="getAddFieldPathError" class="add-field-path-error">
-                                        {{ getAddFieldPathError }}
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
                 </template>
             </div>
 
@@ -326,10 +321,11 @@
             :saved-rules-list="savedRulesList"
             :mask-txt="maskTxt"
             @load="loadRule"
-            @delete="executeDelete" />
+            @delete="executeDelete">
+        </DataMaskingManageRulesDialog>
 
         <!-- 字段路径匹配语法说明对话框 -->
-        <DataMaskingPathHelpDialog v-model="pathHelpDialogVisible" :mask-txt="maskTxt" />
+        <DataMaskingPathHelpDialog v-model="pathHelpDialogVisible" :mask-txt="maskTxt"></DataMaskingPathHelpDialog>
     </div>
 </template>
 
@@ -988,13 +984,6 @@ onBeforeUnmount(() => {
     gap: 16px;
 }
 
-.mode-selector-subtitle {
-    margin: 0;
-    font-size: 13px;
-    color: var(--json-tool-text-muted);
-    line-height: 1.5;
-}
-
 .mode-cards-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1007,20 +996,24 @@ onBeforeUnmount(() => {
     align-items: flex-start;
     gap: 10px;
     padding: 20px;
-    border-radius: 8px;
-    border: 1px solid var(--json-tool-border);
-    background-color: var(--json-tool-surface-soft);
+    border-radius: var(--dialog-card-radius, 8px);
+    border: 1px solid var(--dialog-card-border, var(--json-tool-border));
+    background-color: var(--dialog-card-bg, var(--json-tool-surface-soft));
     color: var(--json-tool-text);
     text-align: left;
     cursor: pointer;
-    transition: border-color 0.18s ease, background-color 0.18s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.mode-card:hover,
+.mode-card:hover {
+    border-color: var(--dialog-card-hover-border, var(--json-tool-hover-border));
+    background-color: var(--dialog-card-hover-bg, var(--json-tool-hover-bg));
+    box-shadow: var(--dialog-card-hover-shadow, none);
+}
+
 .mode-card:focus-visible {
-    border-color: var(--theme-accent);
-    background-color: var(--json-tool-accent-soft-bg);
-    outline: none;
+    outline: var(--control-focus-width, 2px) solid var(--control-focus-color, var(--theme-accent));
+    outline-offset: 2px;
 }
 
 .mode-card-header {
@@ -1065,7 +1058,7 @@ onBeforeUnmount(() => {
     font-size: 12px;
     padding: 4px 10px;
     border-radius: 4px;
-    background-color: var(--json-tool-surface-raised);
+    background-color: color-mix(in srgb, var(--json-tool-text) 4%, transparent);
     border: 1px solid var(--json-tool-border);
     color: var(--json-tool-text);
 }

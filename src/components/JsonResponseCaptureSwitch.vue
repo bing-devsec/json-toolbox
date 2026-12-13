@@ -2,8 +2,15 @@
     <div class="switch-card capture-switch" :aria-busy="busy">
         <div class="switch-card-head">
             <span :id="`${labelId}-title`" class="switch-card-title">{{ txt.title }}</span>
-            <el-switch class="switch-card-toggle" :model-value="enabled" :disabled="!available || busy"
-                :aria-labelledby="`${labelId}-title`" :aria-describedby="`${labelId}-description`" size="default" @change="change" />
+            <el-switch
+                class="switch-card-toggle"
+                :model-value="enabled"
+                :disabled="!available || busy"
+                :aria-labelledby="`${labelId}-title`"
+                :aria-describedby="`${labelId}-description`"
+                size="default"
+                @change="change">
+            </el-switch>
         </div>
         <span :id="`${labelId}-description`" class="switch-card-desc">{{ available ? txt.description : txt.unavailable }}</span>
         <span v-if="errorMessage" class="capture-error" role="alert">{{ errorMessage }}</span>

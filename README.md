@@ -37,6 +37,7 @@ npm ci --include=dev
 npm run dev
 npm run check:imports
 npm run check:signatures
+npm run check:template
 npm run typecheck
 npm test
 npm run build
@@ -45,7 +46,7 @@ npm run verify-package
 ```
 
 - `build` 依次执行类型检查、生产构建与本地离线依赖/权限检查；构建后需在扩展管理页点击「重新加载」生效。
-- `package` 生成 `release/json-tool-extension-1.2.13.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
+- `package` 生成 `release/json-tool-extension-1.2.14.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
 - 专项校验：运行 `npm run score:go` 查看 JSON 转 Go 推断质量评分，运行 `npm run test:settings-scrollbar` 核对设置面板滚动条宽度回归；历史验证明细见 [docs/VALIDATION.md](./docs/VALIDATION.md)。
 
 ## 目录结构
@@ -65,6 +66,7 @@ scripts/
   vite/monaco-large-folding.mjs  大文件折叠补丁
   check-imports.mjs              单行分组 import 规范检查
   check-signatures.mjs           单行函数签名规范检查
+  check-template.mjs             模板成对标签、160 字符行宽与 4 空格嵌套检查
   check-local-only.mjs           离线边界与权限校验
   package.mjs                    发布打包脚本
 docs/                            解码规范、打包安装说明与历史验证记录
@@ -74,6 +76,13 @@ tests/                           核心功能、修复、折叠、性能与双�
 工作台默认采用双栏桌面布局，浏览器宽度低于 `901px` 时会显示大屏使用提示。
 
 ## 版本更新记录
+
+### 2026-12-13：数据脱敏高精度识别、右键与弹窗主题打磨、100 MB 阈值与模板规范化（1.2.14）
+
+- **内置脱敏双模式与误伤防护升级**：将数据脱敏面板拆分为「内置脱敏（10 类高辨识度敏感字段开箱即用）」与「自定义规则脱敏」，移除冗余模式引导文案与低价值方式选项；强化内置规则算法验证（精准排除 Passes Luhn 的整数 UID、字符串 ID 键、LLM Token 计数字段及短值/占位符误伤），并优化五套主题下卡片标签与徽章融色效果。
+- **百万行 Diff、排序、压缩/转义与动态复杂度优化**：统一大差异、空白对齐（1 万）与行内细化窗口（10 万）等 100 MB 级容灾阈值并引入动态 JSON 复杂度分级；重构 Diff 后台计算与跳转导航对齐、对齐普通/Diff 同步滚动与工具栏样式；精简字段排序冗余代码并强化大文本性能与长整数保护；同步优化压缩、去除转义边界处理并清理旧版 v1 存档迁移遗留逻辑。
+- **右键菜单主题适配与下拉定位交互完善**：为 Monaco 编辑器右键菜单补齐默认主题及极简 IDE、柔光玻璃、新粗野、温润纸感五套主题明暗配色与圆角/阴影 Token；为折叠层级选择与「数据转换」菜单补齐 `.el-popper__arrow` 指示箭头与触发器居中对齐；修复极简 IDE 及多主题弹窗卡片悬停/选中边框、折叠控制栏全高分隔线与激活存档项对比度；反转设置中「数组换行展示」开关默认状态为关闭（功能语义默认保持换行）。
+- **模板规范化校验与弹窗绑定收口**：新增 `npm run check:template`（所有非 void HTML/Vue/SVG 成对闭合、禁止 void 闭合标签、`160` 字符行宽紧凑换行与 `4` 空格层级缩进）；通过强类型配置对象收口 `SettingsDialog`、`JsonSortFeature` 与 `BatchAffixDialog` 的成批 `v-model` 透传绑定。
 
 ### 2026-12-12：交互重构、JWT 解码、链接识别与启动性能全面优化（1.2.13）
 

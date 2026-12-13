@@ -26,7 +26,7 @@ const KEYED_PHONE_RE = /^\+?[\d\s()-]{7,20}$/;
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const ID_CARD_RE = /^[1-9]\d{5}(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/;
 const BANK_CARD_FORMAT_RE = /^\d(?:[\d -]*\d)$/;
-const BANK_CARD_BIN_RE = /^(?:62|4|5[1-5]|3[47])/;
+const MASTERCARD_BIN_RE = /^(?:5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/;
 const JWT_TOKEN_RE = /^(Bearer\s+)?eyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*$/i;
 const IPV4_PART_RE = /^(?:0|[1-9]\d{0,2})$/;
 const IPV6_GROUP_RE = /^[0-9a-fA-F]{1,4}$/;
@@ -49,10 +49,37 @@ const METADATA_SUFFIX_TOKENS = new Set([
     'count', 'type', 'expire', 'expires', 'expired', 'ttl', 'len', 'length', 'status',
     'valid', 'enabled', 'flag', 'hint', 'format', 'policy', 'strength', 'changed',
     'updated', 'time', 'at', 'date', 'scheme', 'header', 'name', 'required',
+    'limit', 'max', 'min', 'num', 'size', 'budget', 'usage', 'cost', 'price',
+    'rate', 'quota', 'bucket', 'version', 'level', 'mode', 'index', 'score',
+    'weight', 'ratio', 'threshold', 'window', 'timeout', 'interval',
 ]);
 const BOOLEAN_PREFIX_TOKENS = new Set(['has', 'is', 'can', 'allow', 'enable', 'disable', 'require', 'check']);
 const PHONE_HINT_TOKENS = new Set(['phone', 'mobile', 'cellphone', 'tel', 'telephone']);
 const BANK_CARD_HINT_TOKENS = new Set(['card', 'bank', 'pan', 'account', 'cardno', 'bankcard', 'accountno']);
+const NON_BANK_CARD_ID_TOKENS = new Set([
+    'uid', 'uids', 'userid', 'orderid', 'traceid', 'spanid', 'requestid', 'reqid',
+    'itemid', 'taskid', 'jobid', 'msgid', 'logid', 'eventid', 'deviceid', 'clientid',
+    'bizid', 'flowid', 'snowflake',
+]);
+const NON_CREDENTIAL_TOKEN_MODIFIERS = new Set([
+    'max', 'min', 'total', 'prompt', 'completion', 'input', 'output', 'cached',
+    'used', 'remaining', 'avg', 'mean', 'sum', 'limit', 'budget', 'usage', 'cost',
+    'price', 'rate', 'quota', 'bucket', 'num', 'size', 'count', 'len', 'length',
+    'llm', 'slm', 'nlp', 'embed', 'embedding', 'context', 'window', 'chunk',
+    'batch', 'seq', 'sequence', 'vocab', 'pad', 'bos', 'eos', 'cls', 'sep',
+    'unk', 'mask',
+]);
+const CREDENTIAL_TOKEN_PREFIXES = new Set([
+    'access', 'refresh', 'auth', 'bearer', 'oauth', 'csrf', 'xsrf', 'jwt',
+    'session', 'api', 'id', 'client', 'user', 'app', 'verify', 'reset',
+    'invite', 'login', 'sign',
+]);
+const NON_CREDENTIAL_PLACEHOLDER_VALUES = new Set([
+    'true', 'false', 'null', 'none', 'nil', 'na', 'n/a', 'empty', 'unknown',
+    'default', 'normal', 'active', 'inactive', 'enabled', 'disabled', 'pending',
+    'success', 'failed', 'error', 'ok', 'yes', 'no', 'on', 'off', 'auto',
+    'manual', 'bearer', 'basic', 'digest', 'jwt', 'oauth', 'oauth2',
+]);
 const SECRET_TOKENS = new Set([
     'password', 'passwd', 'pwd', 'secret', 'appsecret', 'clientsecret',
     'apikey', 'accesskey', 'privatekey', 'secretkey', 'passphrase',
@@ -82,8 +109,17 @@ const matchesKeySet = (key: string, tokenSet: ReadonlySet<string>): boolean => {
 
 const isPhoneHintKey = (key: string): boolean => matchesKeySet(key, PHONE_HINT_TOKENS);
 const isBankCardHintKey = (key: string): boolean => matchesKeySet(key, BANK_CARD_HINT_TOKENS);
+const isNonBankCardIdKey = (key: string): boolean => !isBankCardHintKey(key) && matchesKeySet(key, NON_BANK_CARD_ID_TOKENS);
 const isSecretKey = (key: string): boolean => matchesKeySet(key, SECRET_TOKENS);
-const isTokenKey = (key: string): boolean => matchesKeySet(key, TOKEN_TOKENS);
+const isTokenKey = (key: string): boolean => {
+    if (!matchesKeySet(key, TOKEN_TOKENS)) return false;
+    const tokens = splitKeyTokens(key);
+    const hasNonCredentialModifier = tokens.some((token) => NON_CREDENTIAL_TOKEN_MODIFIERS.has(token));
+    if (!hasNonCredentialModifier) return true;
+    return tokens.some((token) => CREDENTIAL_TOKEN_PREFIXES.has(token));
+};
+const isPlausibleTokenString = (value: string): boolean => value.length >= 3 && !NON_CREDENTIAL_PLACEHOLDER_VALUES.has(value.toLowerCase());
+const isPlausibleSecretString = (value: string): boolean => value.length >= 3 && !NON_CREDENTIAL_PLACEHOLDER_VALUES.has(value.toLowerCase());
 
 export const isValidChineseIdCard = (value: string): boolean => {
     if (!ID_CARD_RE.test(value)) return false;
@@ -188,12 +224,23 @@ export const isValidChineseCreditCode = (value: string): boolean => {
     return value[17] === USCC_CHARSET[checkIndex];
 };
 
+const matchesStandardBankCardBin = (digits: string): boolean => {
+    if (digits.startsWith('62')) return digits.length >= 16 && digits.length <= 19;
+    if (digits.startsWith('4')) return digits.length === 16 || digits.length === 19;
+    if (MASTERCARD_BIN_RE.test(digits)) return digits.length === 16;
+    return false;
+};
+
 const isBankCardMatch = (key: string | null, raw: string, isStringValue: boolean): boolean => {
-    if (isStringValue && !BANK_CARD_FORMAT_RE.test(raw)) return false;
-    const digits = isStringValue ? raw.replace(/[ -]/g, '') : raw;
+    if (!isStringValue) {
+        return key !== null && isBankCardHintKey(key) && isValidLuhn(raw);
+    }
+    if (!BANK_CARD_FORMAT_RE.test(raw)) return false;
+    const digits = raw.replace(/[ -]/g, '');
     if (!isValidLuhn(digits)) return false;
     if (key !== null && isBankCardHintKey(key)) return true;
-    return BANK_CARD_BIN_RE.test(digits);
+    if (key !== null && isNonBankCardIdKey(key)) return false;
+    return matchesStandardBankCardBin(digits);
 };
 
 const isPhoneMatch = (key: string | null, raw: string, isStringValue: boolean): boolean => {
@@ -227,8 +274,9 @@ const detectBuiltinIntegerLiteral = (key: string | null, intLiteral: string, ena
         if (enabledSet.has('bankCard') && isBankCardMatch(key, intLiteral, false)) return 'bankCard';
         if (enabledSet.has('phone') && isPhoneMatch(key, intLiteral, false)) return 'phone';
     }
-    if (enabledSet.has('secret') && key !== null && isSecretKey(key)) return 'secret';
-    if (enabledSet.has('token') && key !== null && isTokenKey(key)) return 'token';
+    const digitLen = intLiteral.startsWith('-') ? intLiteral.length - 1 : intLiteral.length;
+    if (enabledSet.has('secret') && key !== null && isSecretKey(key) && digitLen >= 4) return 'secret';
+    if (enabledSet.has('token') && key !== null && isTokenKey(key) && digitLen >= 8) return 'token';
     return null;
 };
 
@@ -245,8 +293,8 @@ const detectBuiltinStringValue = (key: string | null, value: string, enabledSet:
     if (enabledSet.has('ip') && (isValidIpv4(trimmed) || isValidIpv6(trimmed))) return 'ip';
     if (enabledSet.has('licensePlate') && isValidChineseLicensePlate(trimmed)) return 'licensePlate';
     if (enabledSet.has('phone') && isPhoneMatch(key, trimmed, true)) return 'phone';
-    if (enabledSet.has('secret') && key !== null && isSecretKey(key)) return 'secret';
-    if (enabledSet.has('token') && key !== null && isTokenKey(key)) return 'token';
+    if (enabledSet.has('secret') && key !== null && isSecretKey(key) && isPlausibleSecretString(trimmed)) return 'secret';
+    if (enabledSet.has('token') && key !== null && isTokenKey(key) && isPlausibleTokenString(trimmed)) return 'token';
     return null;
 };
 

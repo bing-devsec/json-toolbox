@@ -44,16 +44,10 @@
                     @keydown.enter.prevent="toggleField(item.type)">
                     <div class="builtin-field-top">
                         <div class="builtin-field-title-row">
-                            <el-checkbox
-                                :model-value="isFieldSelected(item.type)"
-                                @click.stop
-                                @change="toggleField(item.type)" />
+                            <el-checkbox :model-value="isFieldSelected(item.type)" @click.stop @change="toggleField(item.type)"></el-checkbox>
                             <span class="builtin-field-name">{{ item.label }}</span>
                         </div>
-                        <span
-                            v-if="scanCounts !== null"
-                            class="builtin-hit-badge"
-                            :class="{ 'is-active': scanCounts[item.type] > 0 }">
+                        <span v-if="scanCounts !== null" class="builtin-hit-badge" :class="{ 'is-active': scanCounts[item.type] > 0 }">
                             {{ scanCounts[item.type] > 0 ? maskTxt.builtinHitCount(scanCounts[item.type]) : maskTxt.builtinHitNone }}
                         </span>
                     </div>
@@ -79,10 +73,10 @@
                         :model-value="modelValue.stringStrategy"
                         style="width: 100%"
                         @update:model-value="(val: BuiltinStringStrategy) => updateConfig({ stringStrategy: val })">
-                        <el-option :label="maskTxt.builtinStrSmart" value="smart" />
-                        <el-option :label="maskTxt.builtinStrFixed" value="fixed" />
-                        <el-option :label="maskTxt.builtinStrNull" value="null" />
-                        <el-option :label="maskTxt.builtinStrRemove" value="remove" />
+                        <el-option :label="maskTxt.builtinStrSmart" value="smart"></el-option>
+                        <el-option :label="maskTxt.builtinStrFixed" value="fixed"></el-option>
+                        <el-option :label="maskTxt.builtinStrNull" value="null"></el-option>
+                        <el-option :label="maskTxt.builtinStrRemove" value="remove"></el-option>
                     </el-select>
                     <div v-if="modelValue.stringStrategy === 'fixed'" class="builtin-fixed-row">
                         <label class="builtin-strategy-label" for="builtin-string-fixed">
@@ -95,7 +89,8 @@
                             clearable
                             maxlength="10"
                             show-word-limit
-                            @update:model-value="(val: string) => updateConfig({ stringFixedValue: val })" />
+                            @update:model-value="(val: string) => updateConfig({ stringFixedValue: val })">
+                        </el-input>
                     </div>
                 </div>
 
@@ -108,10 +103,10 @@
                         :model-value="modelValue.integerStrategy"
                         style="width: 100%"
                         @update:model-value="(val: BuiltinIntegerStrategy) => updateConfig({ integerStrategy: val })">
-                        <el-option :label="maskTxt.builtinIntMaskString" value="maskString" />
-                        <el-option :label="maskTxt.builtinIntZero" value="zero" />
-                        <el-option :label="maskTxt.builtinIntNull" value="null" />
-                        <el-option :label="maskTxt.builtinIntRemove" value="remove" />
+                        <el-option :label="maskTxt.builtinIntMaskString" value="maskString"></el-option>
+                        <el-option :label="maskTxt.builtinIntZero" value="zero"></el-option>
+                        <el-option :label="maskTxt.builtinIntNull" value="null"></el-option>
+                        <el-option :label="maskTxt.builtinIntRemove" value="remove"></el-option>
                     </el-select>
                 </div>
             </div>
@@ -246,22 +241,31 @@ const clearAllFields = () => {
     flex-direction: column;
     gap: 6px;
     padding: 12px;
-    border-radius: 6px;
-    border: 1px solid var(--json-tool-border);
-    background-color: var(--json-tool-surface-raised);
+    border-radius: var(--dialog-card-radius, 6px);
+    border: 1px solid var(--dialog-card-border, var(--json-tool-border));
+    background-color: var(--dialog-card-bg, var(--json-tool-surface-raised));
     cursor: pointer;
-    transition: border-color 0.18s ease, background-color 0.18s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.builtin-field-card:hover,
+.builtin-field-card:hover {
+    border-color: var(--dialog-card-hover-border, var(--json-tool-hover-border));
+    background-color: var(--dialog-card-hover-bg, var(--json-tool-hover-bg));
+    box-shadow: var(--dialog-card-hover-shadow, none);
+}
+
 .builtin-field-card:focus-visible {
-    border-color: var(--theme-accent);
-    outline: none;
+    outline: var(--control-focus-width, 2px) solid var(--control-focus-color, var(--theme-accent));
+    outline-offset: 2px;
 }
 
 .builtin-field-card.is-selected {
-    border-color: var(--theme-accent);
-    background-color: var(--json-tool-accent-soft-bg);
+    border-color: var(--dialog-card-selected-border, var(--json-tool-accent-soft-border, var(--json-tool-border)));
+    background-color: var(--dialog-card-selected-bg, var(--json-tool-accent-soft-bg));
+}
+
+.builtin-field-card.is-selected:hover {
+    box-shadow: var(--dialog-card-hover-shadow, none);
 }
 
 .builtin-field-top {
@@ -290,7 +294,7 @@ const clearAllFields = () => {
     border-radius: 999px;
     border: 1px solid var(--json-tool-border);
     color: var(--json-tool-text-muted);
-    background-color: var(--json-tool-surface-soft);
+    background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -318,7 +322,7 @@ const clearAllFields = () => {
     font-size: 11px;
     padding: 2px 6px;
     border-radius: 4px;
-    background-color: var(--json-tool-surface-soft);
+    background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
     border: 1px solid var(--json-tool-border);
     color: var(--json-tool-text);
 }

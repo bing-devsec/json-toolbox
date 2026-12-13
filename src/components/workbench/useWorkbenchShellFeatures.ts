@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
 import { preloadThemeStyles } from '../../themes/styles';
-import type { DemoPopoverPlacement, PathSuggestion, SortDemoStep, UseJsonSortReturn } from '../composables/useJsonSort';
+import type { DemoPopoverPlacement, JsonSortFeatureModel, PathSuggestion, SortDemoStep, UseJsonSortReturn } from '../composables/useJsonSort';
 import { useJsonToolFirstUseGuide } from '../composables/useJsonToolFirstUseGuide';
 import { useJsonToolSettingsDialog } from '../composables/useJsonToolSettingsDialog';
 import type { EditorContentLanguage } from '../utils/common';
@@ -354,6 +354,24 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             reportLazySortLoadError(error);
         }
     };
+    const sortFeature: JsonSortFeatureModel = {
+        fieldSortDialogVisible,
+        sortRootPath,
+        sortFieldName,
+        sortOrder: deps.settings.sortOrder,
+        isDemoMode,
+        demoGuideVisible,
+        currentDemoStepData,
+        demoPopoverAnchor,
+        demoPopoverPlacement,
+        currentDemoStep,
+        queryRootPaths,
+        queryFieldPathsFromScope,
+        getTypeLabel,
+        showFieldSortDemo,
+        executeFieldSort,
+        endDemoMode,
+    };
 
     const jsonToolSettingsDialog = useJsonToolSettingsDialog({
         wordWrap: wordWrap,
@@ -651,20 +669,9 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         openRepairComparisonById,
         openMaskingComparisonById,
         fieldSortDialogVisible,
-        sortRootPath,
-        sortFieldName,
         isDemoMode,
         demoGuideVisible,
-        currentDemoStepData,
-        demoPopoverAnchor,
-        demoPopoverPlacement,
-        currentDemoStep,
-        queryRootPaths,
-        queryFieldPathsFromScope,
-        getTypeLabel,
-        showFieldSortDemo,
-        executeFieldSort,
-        endDemoMode,
+        sortFeature,
         applySort,
         settingsDialogVisible,
         settingsCollapseActiveNames,

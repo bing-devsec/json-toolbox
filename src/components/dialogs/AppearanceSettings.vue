@@ -9,7 +9,16 @@
         <div class="appearance-style-section">
             <strong :id="styleLabelId">{{ txt.themeStyle }}</strong>
             <div class="appearance-style-list" role="group" :aria-labelledby="styleLabelId">
-                <button v-for="style in interfaceStyles" :key="style.id" type="button" class="appearance-style-card" :data-style="style.id" :aria-pressed="interfaceStyle === style.id" @pointerenter="prewarmTheme(style.id)" @focus="prewarmTheme(style.id)" @click="$emit('update:interfaceStyle', style.id)">
+                <button
+                    v-for="style in interfaceStyles"
+                    :key="style.id"
+                    type="button"
+                    class="appearance-style-card"
+                    :data-style="style.id"
+                    :aria-pressed="interfaceStyle === style.id"
+                    @pointerenter="prewarmTheme(style.id)"
+                    @focus="prewarmTheme(style.id)"
+                    @click="$emit('update:interfaceStyle', style.id)">
                     <span class="appearance-swatch" :class="`swatch-${style.id}`" :data-mode="themeMode" aria-hidden="true">
                         <span class="swatch-bar"><i></i><i></i><i></i></span>
                         <span class="swatch-panes">

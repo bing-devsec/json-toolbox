@@ -148,7 +148,7 @@ test('response capture stays available in browser integration while toolbar visi
     assert.equal(visibilityDirectives(toolbar)[0].name, 'if');
     assert.equal(visibilityDirectives(toolbar)[0].exp.content, '!isDiffMode');
     assert.equal((template.match(/<JsonResponseCaptureSwitch/g) ?? []).length, 1);
-    assert.match(section('browser'), /<JsonResponseCaptureSwitch v-if="visible" :locale="locale" :active="activeName === 'browser'"/);
+    assert.match(section('browser'), /<JsonResponseCaptureSwitch v-if="visibleModel" :locale="locale" :active="activeNameModel === 'browser'"/);
     assert.doesNotMatch(section('settings'), /JsonResponseCaptureSwitch|switchLocale/);
     assert.match(section('settings'), /v-model="buttonVisibilityModel.compress"/);
     assert.match(section('theme'), /@change="\$emit\('switchLocale'\)"/);

@@ -12,286 +12,323 @@
         <template #header>
             <div class="dialog-header-with-close">
                 <span class="dialog-title-with-close">{{ settingsTxt.dialogTitle }}</span>
-                <DialogCloseButton :aria-label="settingsTxt.closeAria" @click="visibleModel = false" />
+                <DialogCloseButton :aria-label="settingsTxt.closeAria" @click="visibleModel = false"></DialogCloseButton>
             </div>
         </template>
         <div class="settings-dialog-layout" :class="{ 'has-guide': walkthroughActive }">
-        <div class="settings-dialog-content" :inert="walkthroughActive">
-            <el-collapse v-model="activeNameModel" accordion>
-                <el-collapse-item name="theme" data-guide-section="theme">
-                    <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Brush /></el-icon><span>{{ sectionCopy.themeTitle }}</span><span class="settings-section-current">{{ currentThemeSummary }}</span></div></template>
-                    <div class="settings-collapse-content interface-settings-content">
-                        <div class="switch-card">
-                            <div class="switch-card-head">
-                                <span class="switch-card-title">{{ sectionCopy.language }}</span>
-                                <el-radio-group :model-value="locale ?? 'zh'" class="switch-card-radio-group" :aria-label="sectionCopy.language" @change="$emit('switchLocale')">
-                                    <el-radio value="zh" border>简体中文</el-radio>
-                                    <el-radio value="en" border>English</el-radio>
-                                </el-radio-group>
-                            </div>
-                            <span class="switch-card-desc">{{ sectionCopy.languageDescription }}</span>
-                        </div>
-                        <AppearanceSettings :locale="locale" :interface-style="interfaceStyle" :theme-mode="themeMode" @update:interface-style="$emit('update:interfaceStyle', $event)" @update:theme-mode="$emit('update:themeMode', $event)" />
-                    </div>
-                </el-collapse-item>
-
-                <el-collapse-item v-if="!isDiffMode" name="settings" data-guide-section="settings">
-                    <template #title>
-                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Operation /></el-icon><span>{{ settingsTxt.sectionGeneral }}</span></div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <div class="toolbar-settings-options"><div class="settings-subsection">
-                                <div class="settings-subsection-title">{{ settingsTxt.menuVisibilityTitle }}</div>
-                                <div class="button-visibility-list">
-                                    <!-- 本地数据处理 -->
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.compress">{{ settingsTxt.btnCompress }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.escape">{{ settingsTxt.btnEscape }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.unescape">{{ settingsTxt.btnUnescape }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.dataConvert">{{ settingsTxt.btnDataConvert }}</el-checkbox>
-                                    </div>
-                                    <!-- 第二行：数据处理与管理 -->
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.masking">{{ settingsTxt.btnMasking }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.sort">{{ settingsTxt.btnSort }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.archive">{{ settingsTxt.btnArchive }}</el-checkbox>
-                                    </div>
-                                    <div class="button-visibility-item">
-                                        <el-checkbox v-model="buttonVisibilityModel.diff">{{ settingsTxt.btnDiff }}</el-checkbox>
-                                    </div>
-                                </div>
-                            </div></div>
-                    </div>
-                </el-collapse-item>
-
-                <el-collapse-item name="browser" data-guide-section="browser">
-                    <template #title>
-                        <div class="settings-collapse-title"><el-icon class="column-title-icon"><Compass /></el-icon><span>{{ sectionCopy.browserTitle }}</span></div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <JsonResponseCaptureSwitch v-if="visible" :locale="locale" :active="activeName === 'browser'" />
-                    </div>
-                </el-collapse-item>
-
-                <el-collapse-item name="editor" data-guide-section="editor">
-                    <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Edit /></el-icon><span>{{ sectionCopy.editorTitle }}</span></div></template>
-                    <div class="settings-collapse-content"><div class="settings-switch-grid"><div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">{{ settingsTxt.fontSizeTitleValue(fontSizeModel) }}</span>
-                                    <el-radio-group v-model="fontSizeModel" class="switch-card-radio-group" :aria-label="settingsTxt.fontSizeLabel">
-                                        <el-radio :value="12" border>12</el-radio>
-                                        <el-radio :value="13" border>13</el-radio>
-                                        <el-radio :value="14" border>14</el-radio>
-                                    </el-radio-group>
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.fontSizeStaticDesc }}</span>
-                            </div><div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ enableDiagnosticsModel ? settingsTxt.diagnosticsTitleOn : settingsTxt.diagnosticsTitleOff }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="enableDiagnosticsModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.diagnosticsStaticDesc }}</span>
-                            </div><div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ wordWrapModel ? settingsTxt.wordWrapTitleOff : settingsTxt.wordWrapTitleOn }}
-                                    </span>
-                                    <el-switch
-                                        class="switch-card-toggle"
-                                        v-model="wordWrapModel"
-                                        :inactive-value="true"
-                                        :active-value="false"
-                                        size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.wordWrapStaticDesc }}</span>
-                            </div><div v-if="!isDiffMode" class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ syncScrollEnabledModel ? settingsTxt.syncScrollTitleOn : settingsTxt.syncScrollTitleOff }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="syncScrollEnabledModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.syncScrollStaticDesc }}</span>
-                            </div><div v-if="!isDiffMode" class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ stickyScrollModel ? settingsTxt.stickyScrollTitleOn : settingsTxt.stickyScrollTitleOff }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="stickyScrollModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.stickyScrollStaticDesc }}</span>
-                            </div>
-
-                            <!-- 缩略图（仅普通模式） -->
-                            <div v-if="!isDiffMode" class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">{{ showMinimapModel ? settingsTxt.minimapTitleOn : settingsTxt.minimapTitleOff }}</span>
-                                    <el-switch class="switch-card-toggle" v-model="showMinimapModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.minimapStaticDesc }}</span>
-                            </div></div></div>
-                </el-collapse-item>
-
-                <!-- 格式化设置 -->
-                <el-collapse-item name="format" data-guide-section="format">
-                    <template #title>
-                        <div class="settings-collapse-title">
-                            <el-icon class="column-title-icon">
-                                <Document />
-                            </el-icon>
-                            <span>{{ settingsTxt.sectionFormat }}</span>
-                        </div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <div class="settings-switch-grid">
-<div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span :id="`${settingsLabelId}-indent`" class="switch-card-title">{{ settingsTxt.indentTitleValue(indentSizeModel) }}</span>
-                                    <el-radio-group v-model="indentSizeModel" class="switch-card-radio-group" :aria-labelledby="`${settingsLabelId}-indent`">
-                                        <el-radio :value="2" border>2</el-radio>
-                                        <el-radio :value="4" border>4</el-radio>
-                                        <el-radio :value="8" border>8</el-radio>
-                                    </el-radio-group>
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.indentStaticDesc }}</span>
-                            </div>
-                            <div v-if="!isDiffMode" class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">{{ repairOnFormatModel ? settingsTxt.repairSettingTitleOn : settingsTxt.repairSettingTitleOff }}</span>
-                                    <el-switch class="switch-card-toggle" v-model="repairOnFormatModel" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.repairSettingDesc }}</span>
-                            </div>
-                            <!-- 自动解码 -->
+            <div class="settings-dialog-content" :inert="walkthroughActive">
+                <el-collapse v-model="activeNameModel" accordion>
+                    <el-collapse-item name="theme" data-guide-section="theme">
+                        <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Brush></Brush></el-icon><span>{{ sectionCopy.themeTitle }}</span><span class="settings-section-current">{{ currentThemeSummary }}</span></div></template>
+                        <div class="settings-collapse-content interface-settings-content">
                             <div class="switch-card">
                                 <div class="switch-card-head">
-                                    <span class="switch-card-title">{{ encodingModeModel ? settingsTxt.encodingTitleOn : settingsTxt.encodingTitleOff }}</span>
-                                    <el-switch class="switch-card-toggle" v-model="encodingModeModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.encodingStaticDesc }}</span>
-                            </div>
-
-                            <!-- 数组样式 -->
-                            <div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ arrayNewLineModel ? settingsTxt.arrayStyleTitleOn : settingsTxt.arrayStyleTitleOff }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="arrayNewLineModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.arrayStyleStaticDesc }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </el-collapse-item>
-
-                <!-- 去除转义设置 -->
-                <el-collapse-item v-if="!isDiffMode" name="unescape" data-guide-section="unescape">
-                    <template #title>
-                        <div class="settings-collapse-title">
-                            <el-icon class="column-title-icon">
-                                <Refresh />
-                            </el-icon>
-                            <span>{{ settingsTxt.sectionUnescape }}</span>
-                        </div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <div class="settings-switch-grid">
-                            <!-- 处理模式（递归 / 仅外层） -->
-                            <div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ recursiveUnescapeModel ? settingsTxt.unescapeTitleRecursive : settingsTxt.unescapeTitleShallow }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="recursiveUnescapeModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.unescapeStaticDesc }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </el-collapse-item>
-
-                <!-- 排序设置 -->
-                <el-collapse-item name="sort" data-guide-section="sort">
-                    <template #title>
-                        <div class="settings-collapse-title">
-                            <el-icon class="column-title-icon">
-                                <Sort />
-                            </el-icon>
-                            <span>{{ settingsTxt.sectionSort }}</span>
-                        </div>
-                    </template>
-                    <div class="settings-collapse-content">
-                        <div v-if="isDiffMode" class="settings-switch-grid">
-                            <!-- Diff 模式数组排序 -->
-                            <div class="switch-card">
-                                <div class="switch-card-head">
-                                    <span class="switch-card-title">
-                                        {{ diffSortArraysModel ? settingsTxt.diffSortArraysTitleOn : settingsTxt.diffSortArraysTitleOff }}
-                                    </span>
-                                    <el-switch class="switch-card-toggle" v-model="diffSortArraysModel" size="default" />
-                                </div>
-                                <span class="switch-card-desc">{{ settingsTxt.diffSortArraysStaticDesc }}</span>
-                            </div>
-
-                            <!-- 排序方向（与普通模式共用） -->
-                            <div class="switch-card switch-card--wide">
-                                <div class="switch-card-head">
-                                    <span :id="`${settingsLabelId}-sort-order`" class="switch-card-title">{{ settingsTxt.sortOrderLabel }}</span>
-                                    <el-radio-group v-model="sortOrderModel" class="switch-card-radio-group" :aria-labelledby="`${settingsLabelId}-sort-order`">
-                                        <el-radio value="asc" border>{{ settingsTxt.sortOrderAsc }}</el-radio>
-                                        <el-radio value="desc" border>{{ settingsTxt.sortOrderDesc }}</el-radio>
+                                    <span class="switch-card-title">{{ sectionCopy.language }}</span>
+                                    <el-radio-group
+                                        :model-value="locale ?? 'zh'"
+                                        class="switch-card-radio-group"
+                                        :aria-label="sectionCopy.language"
+                                        @change="$emit('switchLocale')">
+                                        <el-radio value="zh" border>简体中文</el-radio>
+                                        <el-radio value="en" border>English</el-radio>
                                     </el-radio-group>
                                 </div>
-                                <span class="switch-card-desc">{{ settingsTxt.diffSortOrderStaticDesc }}</span>
+                                <span class="switch-card-desc">{{ sectionCopy.languageDescription }}</span>
+                            </div>
+                            <AppearanceSettings
+                                :locale="locale"
+                                v-model:interface-style="interfaceStyleModel"
+                                v-model:theme-mode="themeModeModel">
+                            </AppearanceSettings>
+                        </div>
+                    </el-collapse-item>
+
+                    <el-collapse-item v-if="!isDiffMode" name="settings" data-guide-section="settings">
+                        <template #title>
+                            <div class="settings-collapse-title"><el-icon class="column-title-icon"><Operation></Operation></el-icon><span>{{ settingsTxt.sectionGeneral }}</span></div>
+                        </template>
+                        <div class="settings-collapse-content">
+                            <div class="toolbar-settings-options">
+                                <div class="settings-subsection">
+                                    <div class="settings-subsection-title">{{ settingsTxt.menuVisibilityTitle }}</div>
+                                    <div class="button-visibility-list">
+                                        <!-- 本地数据处理 -->
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.compress">{{ settingsTxt.btnCompress }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.escape">{{ settingsTxt.btnEscape }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.unescape">{{ settingsTxt.btnUnescape }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.dataConvert">{{ settingsTxt.btnDataConvert }}</el-checkbox>
+                                        </div>
+                                        <!-- 第二行：数据处理与管理 -->
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.masking">{{ settingsTxt.btnMasking }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.sort">{{ settingsTxt.btnSort }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.archive">{{ settingsTxt.btnArchive }}</el-checkbox>
+                                        </div>
+                                        <div class="button-visibility-item">
+                                            <el-checkbox v-model="buttonVisibilityModel.diff">{{ settingsTxt.btnDiff }}</el-checkbox>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div v-else class="settings-switch-grid settings-switch-grid--values">
-                            <!-- 排序方式 -->
-                            <div class="switch-card switch-card--wide">
-                                <div class="switch-card-head">
-                                    <span :id="`${settingsLabelId}-sort-method`" class="switch-card-title">{{ settingsTxt.sortMethodLabel }}</span>
-                                    <el-radio-group v-model="sortMethodModel" class="switch-card-radio-group" :aria-labelledby="`${settingsLabelId}-sort-method`">
-                                        <el-radio value="dictionary" border>{{ settingsTxt.sortMethodDictionary }}</el-radio>
-                                        <el-radio value="length" border>{{ settingsTxt.sortMethodLength }}</el-radio>
-                                        <el-radio value="field" border>{{ settingsTxt.sortMethodField }}</el-radio>
-                                    </el-radio-group>
-                                </div>
-                                <span class="switch-card-desc">{{ sortMethodDynamicDesc }}</span>
-                            </div>
+                    </el-collapse-item>
 
-                            <!-- 排序方向 -->
-                            <div class="switch-card switch-card--wide">
-                                <div class="switch-card-head">
-                                    <span :id="`${settingsLabelId}-sort-order`" class="switch-card-title">{{ settingsTxt.sortOrderLabel }}</span>
-                                    <el-radio-group v-model="sortOrderModel" class="switch-card-radio-group" :aria-labelledby="`${settingsLabelId}-sort-order`">
-                                        <el-radio value="asc" border>{{ settingsTxt.sortOrderAsc }}</el-radio>
-                                        <el-radio value="desc" border>{{ settingsTxt.sortOrderDesc }}</el-radio>
-                                    </el-radio-group>
+                    <el-collapse-item name="browser" data-guide-section="browser">
+                        <template #title>
+                            <div class="settings-collapse-title"><el-icon class="column-title-icon"><Compass></Compass></el-icon><span>{{ sectionCopy.browserTitle }}</span></div>
+                        </template>
+                        <div class="settings-collapse-content">
+                            <JsonResponseCaptureSwitch v-if="visibleModel" :locale="locale" :active="activeNameModel === 'browser'"></JsonResponseCaptureSwitch>
+                        </div>
+                    </el-collapse-item>
+
+                    <el-collapse-item name="editor" data-guide-section="editor">
+                        <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Edit></Edit></el-icon><span>{{ sectionCopy.editorTitle }}</span></div></template>
+                        <div class="settings-collapse-content">
+                            <div class="settings-switch-grid">
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">{{ settingsTxt.fontSizeTitleValue(fontSizeModel) }}</span>
+                                        <el-radio-group v-model="fontSizeModel" class="switch-card-radio-group" :aria-label="settingsTxt.fontSizeLabel">
+                                            <el-radio :value="12" border>12</el-radio>
+                                            <el-radio :value="13" border>13</el-radio>
+                                            <el-radio :value="14" border>14</el-radio>
+                                        </el-radio-group>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.fontSizeStaticDesc }}</span>
                                 </div>
-                                <span class="switch-card-desc">{{ settingsTxt.sortOrderStaticDesc }}</span>
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ enableDiagnosticsModel ? settingsTxt.diagnosticsTitleOn : settingsTxt.diagnosticsTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="enableDiagnosticsModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.diagnosticsStaticDesc }}</span>
+                                </div>
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ wordWrapModel ? settingsTxt.wordWrapTitleOff : settingsTxt.wordWrapTitleOn }}
+                                        </span>
+                                        <el-switch
+                                            class="switch-card-toggle"
+                                            v-model="wordWrapModel"
+                                            :inactive-value="true"
+                                            :active-value="false"
+                                            size="default">
+                                        </el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.wordWrapStaticDesc }}</span>
+                                </div>
+                                <div v-if="!isDiffMode" class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ syncScrollEnabledModel ? settingsTxt.syncScrollTitleOn : settingsTxt.syncScrollTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="syncScrollEnabledModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.syncScrollStaticDesc }}</span>
+                                </div>
+                                <div v-if="!isDiffMode" class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ stickyScrollModel ? settingsTxt.stickyScrollTitleOn : settingsTxt.stickyScrollTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="stickyScrollModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.stickyScrollStaticDesc }}</span>
+                                </div>
+
+                                <!-- 缩略图（仅普通模式） -->
+                                <div v-if="!isDiffMode" class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">{{ showMinimapModel ? settingsTxt.minimapTitleOn : settingsTxt.minimapTitleOff }}</span>
+                                        <el-switch class="switch-card-toggle" v-model="showMinimapModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.minimapStaticDesc }}</span>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </el-collapse-item>
+                    </el-collapse-item>
 
-            </el-collapse>
-        </div>
+                    <!-- 格式化设置 -->
+                    <el-collapse-item name="format" data-guide-section="format">
+                        <template #title>
+                            <div class="settings-collapse-title">
+                                <el-icon class="column-title-icon">
+                                    <Document></Document>
+                                </el-icon>
+                                <span>{{ settingsTxt.sectionFormat }}</span>
+                            </div>
+                        </template>
+                        <div class="settings-collapse-content">
+                            <div class="settings-switch-grid">
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span :id="`${settingsLabelId}-indent`" class="switch-card-title">{{ settingsTxt.indentTitleValue(indentSizeModel) }}</span>
+                                        <el-radio-group
+                                            v-model="indentSizeModel"
+                                            class="switch-card-radio-group"
+                                            :aria-labelledby="`${settingsLabelId}-indent`">
+                                            <el-radio :value="2" border>2</el-radio>
+                                            <el-radio :value="4" border>4</el-radio>
+                                            <el-radio :value="8" border>8</el-radio>
+                                        </el-radio-group>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.indentStaticDesc }}</span>
+                                </div>
+                                <div v-if="!isDiffMode" class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">{{ repairOnFormatModel ? settingsTxt.repairSettingTitleOn : settingsTxt.repairSettingTitleOff }}</span>
+                                        <el-switch class="switch-card-toggle" v-model="repairOnFormatModel"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.repairSettingDesc }}</span>
+                                </div>
+                                <!-- 自动解码 -->
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">{{ encodingModeModel ? settingsTxt.encodingTitleOn : settingsTxt.encodingTitleOff }}</span>
+                                        <el-switch class="switch-card-toggle" v-model="encodingModeModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.encodingStaticDesc }}</span>
+                                </div>
+
+                                <!-- 数组样式 -->
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ arrayNewLineModel ? settingsTxt.arrayStyleTitleOn : settingsTxt.arrayStyleTitleOff }}
+                                        </span>
+                                        <el-switch
+                                            class="switch-card-toggle"
+                                            v-model="arrayNewLineModel"
+                                            :inactive-value="true"
+                                            :active-value="false"
+                                            size="default">
+                                        </el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.arrayStyleStaticDesc }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </el-collapse-item>
+
+                    <!-- 去除转义设置 -->
+                    <el-collapse-item v-if="!isDiffMode" name="unescape" data-guide-section="unescape">
+                        <template #title>
+                            <div class="settings-collapse-title">
+                                <el-icon class="column-title-icon">
+                                    <Refresh></Refresh>
+                                </el-icon>
+                                <span>{{ settingsTxt.sectionUnescape }}</span>
+                            </div>
+                        </template>
+                        <div class="settings-collapse-content">
+                            <div class="settings-switch-grid">
+                                <!-- 处理模式（递归 / 仅外层） -->
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ recursiveUnescapeModel ? settingsTxt.unescapeTitleRecursive : settingsTxt.unescapeTitleShallow }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="recursiveUnescapeModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.unescapeStaticDesc }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </el-collapse-item>
+
+                    <!-- 排序设置 -->
+                    <el-collapse-item name="sort" data-guide-section="sort">
+                        <template #title>
+                            <div class="settings-collapse-title">
+                                <el-icon class="column-title-icon">
+                                    <Sort></Sort>
+                                </el-icon>
+                                <span>{{ settingsTxt.sectionSort }}</span>
+                            </div>
+                        </template>
+                        <div class="settings-collapse-content">
+                            <div v-if="isDiffMode" class="settings-switch-grid">
+                                <!-- Diff 模式数组排序 -->
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ diffSortArraysModel ? settingsTxt.diffSortArraysTitleOn : settingsTxt.diffSortArraysTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="diffSortArraysModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.diffSortArraysStaticDesc }}</span>
+                                </div>
+
+                                <!-- 排序方向（与普通模式共用） -->
+                                <div class="switch-card switch-card--wide">
+                                    <div class="switch-card-head">
+                                        <span :id="`${settingsLabelId}-sort-order`" class="switch-card-title">{{ settingsTxt.sortOrderLabel }}</span>
+                                        <el-radio-group
+                                            v-model="sortOrderModel"
+                                            class="switch-card-radio-group"
+                                            :aria-labelledby="`${settingsLabelId}-sort-order`">
+                                            <el-radio value="asc" border>{{ settingsTxt.sortOrderAsc }}</el-radio>
+                                            <el-radio value="desc" border>{{ settingsTxt.sortOrderDesc }}</el-radio>
+                                        </el-radio-group>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.diffSortOrderStaticDesc }}</span>
+                                </div>
+                            </div>
+                            <div v-else class="settings-switch-grid settings-switch-grid--values">
+                                <!-- 排序方式 -->
+                                <div class="switch-card switch-card--wide">
+                                    <div class="switch-card-head">
+                                        <span :id="`${settingsLabelId}-sort-method`" class="switch-card-title">{{ settingsTxt.sortMethodLabel }}</span>
+                                        <el-radio-group
+                                            v-model="sortMethodModel"
+                                            class="switch-card-radio-group"
+                                            :aria-labelledby="`${settingsLabelId}-sort-method`">
+                                            <el-radio value="dictionary" border>{{ settingsTxt.sortMethodDictionary }}</el-radio>
+                                            <el-radio value="length" border>{{ settingsTxt.sortMethodLength }}</el-radio>
+                                            <el-radio value="field" border>{{ settingsTxt.sortMethodField }}</el-radio>
+                                        </el-radio-group>
+                                    </div>
+                                    <span class="switch-card-desc">{{ sortMethodDynamicDesc }}</span>
+                                </div>
+
+                                <!-- 排序方向 -->
+                                <div class="switch-card switch-card--wide">
+                                    <div class="switch-card-head">
+                                        <span :id="`${settingsLabelId}-sort-order`" class="switch-card-title">{{ settingsTxt.sortOrderLabel }}</span>
+                                        <el-radio-group
+                                            v-model="sortOrderModel"
+                                            class="switch-card-radio-group"
+                                            :aria-labelledby="`${settingsLabelId}-sort-order`">
+                                            <el-radio value="asc" border>{{ settingsTxt.sortOrderAsc }}</el-radio>
+                                            <el-radio value="desc" border>{{ settingsTxt.sortOrderDesc }}</el-radio>
+                                        </el-radio-group>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.sortOrderStaticDesc }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </el-collapse-item>
+
+                </el-collapse>
+            </div>
         </div>
         <template #footer>
-            <slot v-if="walkthroughActive" name="walkthrough" />
+            <slot v-if="walkthroughActive" name="walkthrough"></slot>
             <div v-if="!walkthroughActive" class="dialog-footer">
                 <el-button @click="visibleModel = false">{{ settingsTxt.btnClose }}</el-button>
             </div>
@@ -314,10 +351,9 @@ import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
 import 'element-plus/es/components/switch/style/css';
 
-import type { AppearanceMode, InterfaceStyle } from '../../themes/ids';
 import { interfaceStyles } from '../../themes/metadata';
 import JsonResponseCaptureSwitch from '../JsonResponseCaptureSwitch.vue';
-import type { ButtonVisibility, SortMethod, SortOrder } from '../composables/useToolSettings';
+import type { SettingsDialogModel } from '../composables/useToolSettings';
 import type { SettingsTxt } from '../utils/i18n';
 import { getSettingsSectionTxt } from '../utils/i18n/settings';
 
@@ -330,90 +366,46 @@ import './settingsLayout.css';
 interface Props {
     walkthroughActive?: boolean;
     locale?: 'zh' | 'en';
-    interfaceStyle: InterfaceStyle;
-    themeMode: AppearanceMode;
-    visible: boolean;
-    activeName: string | number;
+    settings: SettingsDialogModel;
     settingsTxt: SettingsTxt;
     isDiffMode: boolean;
-    buttonVisibility: ButtonVisibility;
-    fontSize: number;
-    indentSize: number;
-    enableDiagnostics: boolean;
-    wordWrap: boolean;
-    syncScrollEnabled: boolean;
-    stickyScroll: boolean;
-    showMinimap: boolean;
-    encodingMode: boolean;
-    arrayNewLine: boolean;
-    repairOnFormat: boolean;
-    recursiveUnescape: boolean;
-    sortMethod: SortMethod;
-    sortOrder: SortOrder;
-    diffSortArrays: boolean;
 }
 
-type ModelKey = Exclude<keyof Props, 'locale' | 'settingsTxt' | 'isDiffMode'>;
-
 const props = defineProps<Props>();
+const visibleModel = defineModel<boolean>('visible', { required: true });
+const activeNameModel = defineModel<string | number>('activeName', { required: true });
+defineEmits<{ switchLocale: [] }>();
+
+const {
+    buttonVisibility: buttonVisibilityModel,
+    interfaceStyle: interfaceStyleModel,
+    themeMode: themeModeModel,
+    fontSize: fontSizeModel,
+    indentSize: indentSizeModel,
+    enableDiagnostics: enableDiagnosticsModel,
+    wordWrap: wordWrapModel,
+    syncScrollEnabled: syncScrollEnabledModel,
+    stickyScroll: stickyScrollModel,
+    showMinimap: showMinimapModel,
+    encodingMode: encodingModeModel,
+    arrayNewLine: arrayNewLineModel,
+    repairOnFormat: repairOnFormatModel,
+    recursiveUnescape: recursiveUnescapeModel,
+    sortMethod: sortMethodModel,
+    sortOrder: sortOrderModel,
+    diffSortArrays: diffSortArraysModel,
+} = props.settings;
+
 const sectionCopy = computed(() => getSettingsSectionTxt(props.locale));
 const currentThemeSummary = computed(() => {
-    const style = interfaceStyles.find(item => item.id === props.interfaceStyle) ?? interfaceStyles[0];
+    const style = interfaceStyles.find(item => item.id === interfaceStyleModel.value) ?? interfaceStyles[0];
     const english = props.locale === 'en';
-    return `${english ? style.en : style.zh} · ${props.themeMode === 'dark' ? sectionCopy.value.modeDark : sectionCopy.value.modeLight}`;
+    return `${english ? style.en : style.zh} · ${themeModeModel.value === 'dark' ? sectionCopy.value.modeDark : sectionCopy.value.modeLight}`;
 });
 const settingsLabelId = useId();
-const emit = defineEmits<{
-    switchLocale: [];
-    'update:interfaceStyle': [value: InterfaceStyle];
-    'update:themeMode': [value: AppearanceMode];
-    'update:visible': [value: boolean];
-    'update:activeName': [value: string | number];
-    'update:buttonVisibility': [value: ButtonVisibility];
-    'update:fontSize': [value: number];
-    'update:indentSize': [value: number];
-    'update:enableDiagnostics': [value: boolean];
-    'update:wordWrap': [value: boolean];
-    'update:syncScrollEnabled': [value: boolean];
-    'update:stickyScroll': [value: boolean];
-    'update:showMinimap': [value: boolean];
-    'update:encodingMode': [value: boolean];
-    'update:arrayNewLine': [value: boolean];
-    'update:repairOnFormat': [value: boolean];
-    'update:recursiveUnescape': [value: boolean];
-    'update:sortMethod': [value: SortMethod];
-    'update:sortOrder': [value: SortOrder];
-    'update:diffSortArrays': [value: boolean];
-}>();
-
-const createModel = <K extends ModelKey>(key: K) =>
-    computed({
-        get: () => props[key],
-        set: (value) => {
-            emit(`update:${key}` as keyof typeof emit, value as never);
-        },
-    });
-
-const visibleModel = createModel('visible');
-const activeNameModel = createModel('activeName');
-const buttonVisibilityModel = createModel('buttonVisibility');
-const fontSizeModel = createModel('fontSize');
-const indentSizeModel = createModel('indentSize');
-const enableDiagnosticsModel = createModel('enableDiagnostics');
-const wordWrapModel = createModel('wordWrap');
-const syncScrollEnabledModel = createModel('syncScrollEnabled');
-const stickyScrollModel = createModel('stickyScroll');
-const showMinimapModel = createModel('showMinimap');
-const encodingModeModel = createModel('encodingMode');
-const arrayNewLineModel = createModel('arrayNewLine');
-const repairOnFormatModel = createModel('repairOnFormat');
-const recursiveUnescapeModel = createModel('recursiveUnescape');
-const sortMethodModel = createModel('sortMethod');
-const sortOrderModel = createModel('sortOrder');
-const diffSortArraysModel = createModel('diffSortArrays');
 
 const sortMethodDynamicDesc = computed(() => {
-    switch (props.sortMethod) {
+    switch (sortMethodModel.value) {
         case 'length':
             return props.settingsTxt.sortMethodLengthDesc;
         case 'field':

@@ -19,7 +19,7 @@
             </span>
             <span class="el-select__suffix" aria-hidden="true">
                 <i class="el-icon el-select__caret" :class="{ 'is-reverse': isOpen }">
-                    <WorkbenchIcon name="arrow-down" />
+                    <WorkbenchIcon name="arrow-down"></WorkbenchIcon>
                 </i>
             </span>
         </button>
@@ -33,11 +33,7 @@
                 :data-popper-placement="placement">
                 <div class="el-select-dropdown">
                     <ul ref="listRef" class="el-select-dropdown__list" role="listbox" :aria-label="ariaLabel">
-                        <li
-                            v-if="maxLevel === 0"
-                            class="el-select-dropdown__item is-disabled"
-                            role="option"
-                            aria-disabled="true">
+                        <li v-if="maxLevel === 0" class="el-select-dropdown__item is-disabled" role="option" aria-disabled="true">
                             <span>{{ levelLabel(0) }}</span>
                         </li>
                         <li
@@ -60,6 +56,7 @@
                         </li>
                     </ul>
                 </div>
+                <span class="el-popper__arrow" :style="arrowStyle" data-popper-arrow></span>
             </div>
         </Teleport>
     </div>
@@ -105,7 +102,7 @@ const enabledLevels = (): number[] => {
     return list;
 };
 
-const { isOpen, rootRef, triggerRef, popperRef, placement, popperStyle, open, close, toggle } = useFloatingMenu({
+const { isOpen, rootRef, triggerRef, popperRef, placement, popperStyle, arrowStyle, open, close, toggle } = useFloatingMenu({
     disabled: () => Boolean(props.disabled),
     matchTriggerWidth: true,
     minWidth: 88,

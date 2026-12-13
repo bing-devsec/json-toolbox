@@ -471,4 +471,51 @@ test('SettingsDialog sort value cards use single-column layout and prevent title
     assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-head\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
     assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-title\s*\{[\s\S]*?flex:\s*0 0 auto;/);
     assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-radio-group\s*\{[\s\S]*?flex:\s*0 1 auto;[\s\S]*?flex-wrap:\s*wrap;/);
+    assert.match(settingsDialog, /v-model="arrayNewLineModel"[\s\S]*?:inactive-value="true"[\s\S]*?:active-value="false"/);
+});
+
+test('interactive dialog cards consume --dialog-card-* tokens and collapse-control divider stays full-height', () => {
+    const maskingDialog = readFileSync('src/components/dialogs/DataMaskingDialog.vue', 'utf8');
+    const maskingBuiltin = readFileSync('src/components/dialogs/DataMaskingBuiltinPanel.vue', 'utf8');
+    const sortFeature = readFileSync('src/components/dialogs/JsonSortFeature.vue', 'utf8');
+    const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
+    const ideControls = readFileSync('src/themes/ide/controls.css', 'utf8');
+
+    assert.match(maskingDialog, /\.mode-card:hover\s*\{[^}]*border-color:\s*var\(--dialog-card-hover-border,/);
+    assert.match(maskingBuiltin, /\.builtin-field-card:hover\s*\{[^}]*border-color:\s*var\(--dialog-card-hover-border,/);
+    assert.match(maskingBuiltin, /\.builtin-field-card\.is-selected\s*\{[^}]*border-color:\s*var\(--dialog-card-selected-border,/);
+    assert.match(sortFeature, /\.demo-example-button:hover\s*\{[^}]*border-color:\s*var\(--dialog-card-hover-border,/);
+    assert.match(sortFeature, /\.demo-example-button\.is-active\s*\{[^}]*border-color:\s*var\(--dialog-card-selected-border,/);
+    for (const [name, src] of [
+        ['DataMaskingDialog.vue', maskingDialog],
+        ['DataMaskingBuiltinPanel.vue', maskingBuiltin],
+        ['JsonSortFeature.vue', sortFeature],
+    ]) {
+        assert.doesNotMatch(
+            src,
+            /\.(?:mode-card|builtin-field-card|demo-example-button)(?::hover|\.is-selected|\.is-active)[^{]*\{[^}]*border-color:\s*var\(--theme-accent/,
+            `${name} must consume --dialog-card-* tokens instead of hardcoding border-color: var(--theme-accent)`,
+        );
+    }
+
+    assert.equal(ideControls.includes('--json-tool-accent-soft-bg: var(--control-pill-checked-bg);'), true);
+    assert.equal(ideControls.includes('--dialog-card-hover-border: var(--json-tool-border);'), true);
+    assert.equal(ideControls.includes('--dialog-card-selected-bg: var(--ide-button);'), true);
+    assert.equal(ideControls.includes('--dialog-card-selected-border: color-mix(in srgb, var(--ide-control-border) 35%, var(--json-tool-border));'), true);
+    assert.match(maskingDialog, /\.mode-card-tags\s*\{[^}]*background-color:\s*color-mix\(/);
+    assert.match(maskingBuiltin, /\.builtin-hit-badge\s*\{[^}]*background-color:\s*color-mix\(/);
+    assert.match(maskingBuiltin, /\.builtin-field-example code\s*\{[^}]*background-color:\s*color-mix\(/);
+    assert.match(ideControls, /\.archive-item\.is-active\s*\{[^}]*background:\s*var\(--control-pill-checked-bg\)/);
+    assert.match(ideControls, /\.archive-item\.is-active\s*\{[^}]*color:\s*var\(--control-pill-checked-fg\)/);
+
+    assert.equal(controlContract.includes('--collapse-divider-inset: 0;'), true);
+    assert.equal(controlContract.includes('--collapse-divider: var(--collapse-border);'), true);
+    assert.equal(controlContract.includes('--collapse-divider-opacity: 1;'), true);
+    assert.equal(controlContract.includes('--collapse-divider: var(--collapse-disabled-border);'), true);
+    for (const theme of ['ide', 'glass', 'brutal', 'paper']) {
+        const css = readFileSync(`src/themes/${theme}/controls.css`, 'utf8');
+        assert.equal(css.includes('--collapse-divider-inset:'), false, `${theme}/controls.css must keep full-height divider`);
+        assert.equal(css.includes('--collapse-divider-opacity:'), false, `${theme}/controls.css must keep divider opacity 1`);
+        assert.equal(css.includes('--collapse-divider:'), false, `${theme}/controls.css must inherit --collapse-border`);
+    }
 });

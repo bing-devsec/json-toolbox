@@ -236,6 +236,74 @@ test('sampleJsonSchemaForAutocomplete extracts bounded schema preserving total a
     }
 });
 
+test('builtin validators reject integer UIDs passing Luhn, stringified ID keys, LLM token counters, and short/placeholder values', () => {
+    const sample = {
+        ab_uid_list: [1521351545338999, 4406463306930589, 2541698336164616],
+        user_id: '4406463306930589',
+        orderId: '4406463306930589',
+        bankCard: '4406463306930589',
+        card: 4406463306930589,
+        attack_llm_slm_v4_max_token: 'A',
+        max_token: 4096,
+        prompt_token: '512',
+        token_bucket: 'fast',
+        token_limit: 8192,
+        token: 'A',
+        tokenPlaceholder: 'none',
+        tokenZero: 0,
+        passwordPlaceholder: 'ok',
+        secretFlag: 1,
+        access_token: 'tok_real_123456',
+        session_id: 123456789012,
+        secret: 987654,
+        password: 'MySecretPassword',
+        realCard: '6222020000000007',
+    };
+
+    const counts = builtin.scanBuiltinMaskingCounts(JSON.stringify(sample));
+    assert.deepEqual(counts, {
+        phone: 0,
+        email: 0,
+        idCard: 0,
+        bankCard: 3,
+        ip: 0,
+        secret: 2,
+        token: 2,
+        dsn: 0,
+        licensePlate: 0,
+        creditCode: 0,
+    });
+
+    const res = builtin.executeBuiltinJsonMasking(
+        JSON.stringify(sample),
+        DEFAULT_CFG,
+        { defaultMaskedValue: '[MASKED]', indentSize: 2 },
+    );
+    const out = JSON.parse(res.maskedJson);
+
+    assert.deepEqual(out.ab_uid_list, [1521351545338999, 4406463306930589, 2541698336164616]);
+    assert.equal(out.user_id, '4406463306930589');
+    assert.equal(out.orderId, '4406463306930589');
+    assert.equal(out.bankCard, '4406********0589');
+    assert.equal(out.card, '4406********0589');
+    assert.equal(out.attack_llm_slm_v4_max_token, 'A');
+    assert.equal(out.max_token, 4096);
+    assert.equal(out.prompt_token, '512');
+    assert.equal(out.token_bucket, 'fast');
+    assert.equal(out.token_limit, 8192);
+    assert.equal(out.token, 'A');
+    assert.equal(out.tokenPlaceholder, 'none');
+    assert.equal(out.tokenZero, 0);
+    assert.equal(out.passwordPlaceholder, 'ok');
+    assert.equal(out.secretFlag, 1);
+    assert.equal(out.access_token, '******');
+    assert.equal(out.session_id, '******');
+    assert.equal(out.secret, '******');
+    assert.equal(out.password, '******');
+    assert.equal(out.realCard, '6222********0007');
+    assert.equal(res.maskedCount, 7);
+});
+
 test('builtin masking handles 3500-level deep nesting and startBuiltinMaskingTask Worker dispatch', async () => {
     let deep = '{"email":"deep@example.com"}';
     for (let i = 0; i < 3500; i++) deep = `{"n":${deep}}`;

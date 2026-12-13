@@ -10,7 +10,7 @@
         <template #header>
             <div class="dialog-header">
                 <span class="dialog-title">{{ maskTxt.pathHelpDialogTitle }}</span>
-                <DialogCloseButton :aria-label="maskTxt.pathHelpCloseAria" @click="visible = false" />
+                <DialogCloseButton :aria-label="maskTxt.pathHelpCloseAria" @click="visible = false"></DialogCloseButton>
             </div>
         </template>
         <div class="path-help-doc">

@@ -10,7 +10,7 @@
         @close="handleClose">
         <div class="select-rule-dialog">
             <div v-if="savedRulesList.length === 0" class="empty-saved-rules">
-                <el-empty :description="maskTxt.emptySavedRules" :image-size="80" />
+                <el-empty :description="maskTxt.emptySavedRules" :image-size="80"></el-empty>
             </div>
             <div v-else class="saved-rules-list">
                 <div v-for="(savedRule, index) in savedRulesList" :key="`${savedRule.name}-${index}`" class="saved-rule-item-wrapper">
@@ -32,7 +32,7 @@
                     <!-- 内联确认删除提示 -->
                     <div v-if="confirmingDeleteIndex === index" class="delete-confirm">
                         <div class="delete-confirm-content">
-                            <el-icon class="delete-warning-icon"><Warning /></el-icon>
+                            <el-icon class="delete-warning-icon"><Warning></Warning></el-icon>
                             <span class="delete-confirm-text">{{ maskTxt.deleteConfirm(savedRule.name) }}</span>
                         </div>
                         <div class="delete-confirm-actions">

@@ -19,7 +19,8 @@
                     show-word-limit
                     clearable
                     @keyup.enter="handleConfirm"
-                    @input="handleInput" />
+                    @input="handleInput">
+                </el-input>
                 <div v-if="errorMessage" class="field-error">{{ errorMessage }}</div>
             </div>
         </div>

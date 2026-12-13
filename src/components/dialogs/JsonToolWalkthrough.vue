@@ -4,33 +4,97 @@
         <div class="walkthrough-visuals" aria-hidden="true">
             <svg v-if="geometry && visibleRect" class="walkthrough-arrow-layer" :viewBox="`0 0 ${viewport.width} ${viewport.height}`">
                 <defs>
-                    <mask :id="maskId"><rect width="100%" height="100%" fill="white" /><rect v-if="controlRect" :x="controlRect.x - 6" :y="controlRect.y - 6" :width="controlRect.width + 12" :height="controlRect.height + 12" rx="3" fill="black" /><rect :x="visibleRect.x - 5" :y="visibleRect.y - 5" :width="visibleRect.width + 10" :height="visibleRect.height + 10" rx="4" fill="black" /></mask>
-                    <marker :id="markerId" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M3 1 L10 6 L3 11" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></marker>
+                    <mask :id="maskId">
+                        <rect width="100%" height="100%" fill="white"></rect>
+                        <rect
+                            v-if="controlRect"
+                            :x="controlRect.x - 6"
+                            :y="controlRect.y - 6"
+                            :width="controlRect.width + 12"
+                            :height="controlRect.height + 12"
+                            rx="3"
+                            fill="black">
+                        </rect>
+                        <rect
+                            :x="visibleRect.x - 5"
+                            :y="visibleRect.y - 5"
+                            :width="visibleRect.width + 10"
+                            :height="visibleRect.height + 10"
+                            rx="4"
+                            fill="black">
+                        </rect>
+                    </mask>
+                    <marker :id="markerId" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M3 1 L10 6 L3 11" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></marker>
                 </defs>
-                <rect width="100%" height="100%" fill="rgba(9, 16, 28, .62)" :mask="`url(#${maskId})`" />
-                <path :d="arrowPath" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" :marker-end="`url(#${markerId})`" />
+                <rect width="100%" height="100%" fill="rgba(9, 16, 28, .62)" :mask="`url(#${maskId})`"></rect>
+                <path :d="arrowPath" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" :marker-end="`url(#${markerId})`"></path>
             </svg>
-            <div v-if="geometry" ref="note" class="walkthrough-annotation" :style="{ left: geometry.note.x + 'px', top: geometry.note.y + 'px', width: geometry.note.width + 'px' }">
+            <div
+                v-if="geometry"
+                ref="note"
+                class="walkthrough-annotation"
+                :style="{ left: geometry.note.x + 'px', top: geometry.note.y + 'px', width: geometry.note.width + 'px' }">
                 <strong>{{ topic.title }}</strong><p>{{ explanation }}</p>
             </div>
-            <div v-if="pointer?.visible" class="walkthrough-demo-pointer" :class="{ 'is-pressing': pointer.pressing }" :style="{ transform: `translate(${pointer.x}px, ${pointer.y}px)` }">
-                <span class="walkthrough-click-ring" />
-                <svg class="walkthrough-pointer-icon" width="24" height="30" viewBox="0 0 24 30"><path d="M2 2 V23 L7.8 17.8 L12.2 28 L16 26.3 L11.6 16.2 H21 Z" fill="white" stroke="#17202e" stroke-width="1.5" stroke-linejoin="round" /></svg>
+            <div
+                v-if="pointer?.visible"
+                class="walkthrough-demo-pointer"
+                :class="{ 'is-pressing': pointer.pressing }"
+                :style="{ transform: `translate(${pointer.x}px, ${pointer.y}px)` }">
+                <span class="walkthrough-click-ring"></span>
+                <svg class="walkthrough-pointer-icon" width="24" height="30" viewBox="0 0 24 30"><path d="M2 2 V23 L7.8 17.8 L12.2 28 L16 26.3 L11.6 16.2 H21 Z" fill="white" stroke="#17202e" stroke-width="1.5" stroke-linejoin="round"></path></svg>
                 <span class="walkthrough-pointer-label">{{ copy.demoBadge }}</span>
             </div>
         </div>
     </Teleport>
     <Teleport :to="overlayTarget" :disabled="embedded">
-        <div v-if="active" ref="controls" class="walkthrough-controls" :class="{ 'is-embedded': embedded }" role="group" :aria-label="copy.guideAria" :aria-describedby="descriptionId" :aria-busy="busy" :data-walkthrough-topic="topic.id" data-testid="json-tool-walkthrough">
+        <div
+            v-if="active"
+            ref="controls"
+            class="walkthrough-controls"
+            :class="{ 'is-embedded': embedded }"
+            role="group"
+            :aria-label="copy.guideAria"
+            :aria-describedby="descriptionId"
+            :aria-busy="busy"
+            :data-walkthrough-topic="topic.id"
+            data-testid="json-tool-walkthrough">
             <span :id="descriptionId" class="walkthrough-sr-only" role="status">{{ copy.srStatus(topic.title, explanation) }}</span>
             <span class="walkthrough-counter">{{ step + 1 }} / {{ topics.length }}</span>
             <div class="walkthrough-dots">
-                <button v-for="(item, index) in topics" :key="item.id" type="button" :class="{ 'is-current': index === step }" :aria-label="item.title" :aria-current="index === step ? 'step' : undefined" :disabled="busy" :data-guide-step="item.id" @click="emit('select', index)" />
+                <button
+                    v-for="(item, index) in topics"
+                    :key="item.id"
+                    type="button"
+                    :class="{ 'is-current': index === step }"
+                    :aria-label="item.title"
+                    :aria-current="index === step ? 'step' : undefined"
+                    :disabled="busy"
+                    :data-guide-step="item.id"
+                    @click="emit('select', index)">
+                </button>
             </div>
             <button v-if="step > 0" type="button" class="walkthrough-text-button" :disabled="busy" @click="emit('back')">{{ copy.back }}</button>
-            <button v-if="topic.action !== 'settings' && !awaitingContinue" type="button" class="walkthrough-play" :disabled="busy" data-testid="walkthrough-action" @click="emit('action')">{{ busy ? copy.playing : done ? copy.replay : topic.actionLabel }}</button>
-            <button v-if="!isLastStep || !busy" type="button" class="walkthrough-next" :disabled="busy" data-testid="walkthrough-next" @click="awaitingContinue ? emit('action') : emit('next')">{{ awaitingContinue ? (busy ? copy.playing : copy.continueFoldTransfer) : isLastStep ? copy.finish : copy.next }}</button>
-            <button v-if="!isLastStep || busy" type="button" class="walkthrough-text-button walkthrough-exit" :aria-label="copy.closeAria" @click="emit('close')">{{ copy.exit }}</button>
+            <button
+                v-if="topic.action !== 'settings' && !awaitingContinue"
+                type="button"
+                class="walkthrough-play"
+                :disabled="busy"
+                data-testid="walkthrough-action"
+                @click="emit('action')">{{ busy ? copy.playing : done ? copy.replay : topic.actionLabel }}</button>
+            <button
+                v-if="!isLastStep || !busy"
+                type="button"
+                class="walkthrough-next"
+                :disabled="busy"
+                data-testid="walkthrough-next"
+                @click="awaitingContinue ? emit('action') : emit('next')">{{ awaitingContinue ? (busy ? copy.playing : copy.continueFoldTransfer) : isLastStep ? copy.finish : copy.next }}</button>
+            <button
+                v-if="!isLastStep || busy"
+                type="button"
+                class="walkthrough-text-button walkthrough-exit"
+                :aria-label="copy.closeAria"
+                @click="emit('close')">{{ copy.exit }}</button>
             <span v-if="error" class="walkthrough-error" role="alert">{{ error }}</span>
         </div>
     </Teleport>

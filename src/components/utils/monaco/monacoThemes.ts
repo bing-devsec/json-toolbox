@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-import { normalizeInterfaceStyle } from '../../../themes/ids';
+import { normalizeInterfaceStyle, type InterfaceStyle } from '../../../themes/ids';
 import { getInterfacePalette, interfaceStyles } from '../../../themes/metadata';
 
 export const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';
@@ -10,9 +10,148 @@ export const JSON_TOOL_TOML_DARK_THEME = 'json-tool-toml-dark-theme';
 
 export type JsonToolThemeMode = 'light' | 'dark';
 
+type MenuColorPalette = Record<
+    | 'menu.background'
+    | 'menu.foreground'
+    | 'menu.border'
+    | 'menu.selectionBackground'
+    | 'menu.selectionForeground'
+    | 'menu.selectionBorder'
+    | 'menu.separatorBackground'
+    | 'widget.shadow'
+    | 'disabledForeground',
+    string
+>;
+
+const MENU_THEME_COLORS: Record<InterfaceStyle, Record<JsonToolThemeMode, MenuColorPalette>> = {
+    default: {
+        light: {
+            'menu.background': '#FFFFFF',
+            'menu.foreground': '#303133',
+            'menu.border': '#E4E7ED',
+            'menu.selectionBackground': '#ECF5FF',
+            'menu.selectionForeground': '#1A62B5',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#E4E7ED',
+            'widget.shadow': '#1F2D3D1A',
+            'disabledForeground': '#A1A8B2',
+        },
+        dark: {
+            'menu.background': '#1F1F1F',
+            'menu.foreground': '#CCCCCC',
+            'menu.border': '#33363B',
+            'menu.selectionBackground': '#253445',
+            'menu.selectionForeground': '#E8F4FF',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#33363B',
+            'widget.shadow': '#0000004D',
+            'disabledForeground': '#777C85',
+        },
+    },
+    ide: {
+        light: {
+            'menu.background': '#FFFFFF',
+            'menu.foreground': '#3B3B3B',
+            'menu.border': '#D4D4D4',
+            'menu.selectionBackground': '#E8E8E8',
+            'menu.selectionForeground': '#1F1F1F',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#E5E5E5',
+            'widget.shadow': '#0000001A',
+            'disabledForeground': '#767676',
+        },
+        dark: {
+            'menu.background': '#222222',
+            'menu.foreground': '#CCCCCC',
+            'menu.border': '#3C3C3C',
+            'menu.selectionBackground': '#3C3C3C',
+            'menu.selectionForeground': '#FFFFFF',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#333333',
+            'widget.shadow': '#0000004D',
+            'disabledForeground': '#777777',
+        },
+    },
+    glass: {
+        light: {
+            'menu.background': '#F1F6FD',
+            'menu.foreground': '#26364F',
+            'menu.border': '#C6D2E6',
+            'menu.selectionBackground': '#DCE7FA',
+            'menu.selectionForeground': '#24427F',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#C6D2E699',
+            'widget.shadow': '#33496E29',
+            'disabledForeground': '#55677F99',
+        },
+        dark: {
+            'menu.background': '#1E2B41',
+            'menu.foreground': '#E7EFFC',
+            'menu.border': '#3A4D6B',
+            'menu.selectionBackground': '#2B3F5C',
+            'menu.selectionForeground': '#DCE8FF',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#3A4D6B99',
+            'widget.shadow': '#00000066',
+            'disabledForeground': '#B3C3DC88',
+        },
+    },
+    brutal: {
+        light: {
+            'menu.background': '#FBFAF6',
+            'menu.foreground': '#1C1C1A',
+            'menu.border': '#1F1F1D',
+            'menu.selectionBackground': '#F8ECC2',
+            'menu.selectionForeground': '#1C1C1A',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#1F1F1D38',
+            'widget.shadow': '#1F1F1D',
+            'disabledForeground': '#52524C99',
+        },
+        dark: {
+            'menu.background': '#21211E',
+            'menu.foreground': '#F2EFE7',
+            'menu.border': '#787366',
+            'menu.selectionBackground': '#383322',
+            'menu.selectionForeground': '#F6EED8',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#78736666',
+            'widget.shadow': '#5B574D',
+            'disabledForeground': '#B8B3A588',
+        },
+    },
+    paper: {
+        light: {
+            'menu.background': '#FAF7EF',
+            'menu.foreground': '#3D3931',
+            'menu.border': '#D6CDBD',
+            'menu.selectionBackground': '#EEE2CA',
+            'menu.selectionForeground': '#6D482B',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#D6CDBD',
+            'widget.shadow': '#3D393112',
+            'disabledForeground': '#8B8172',
+        },
+        dark: {
+            'menu.background': '#302D27',
+            'menu.foreground': '#E9E0CF',
+            'menu.border': '#5B5447',
+            'menu.selectionBackground': '#514634',
+            'menu.selectionForeground': '#F0D8B7',
+            'menu.selectionBorder': '#00000000',
+            'menu.separatorBackground': '#5B5447',
+            'widget.shadow': '#00000033',
+            'disabledForeground': '#8E8475',
+        },
+    },
+};
+
+export const getMonacoMenuColors = (styleId: InterfaceStyle, mode: JsonToolThemeMode): MenuColorPalette => MENU_THEME_COLORS[styleId][mode];
+
 const currentLineHighlightColors = {
     'editor.lineHighlightBackground': '#EAF8EF',
     'editor.lineHighlightBorder': '#00000000',
+    ...MENU_THEME_COLORS.default.light,
 };
 
 const darkCurrentLineHighlightColors = {
@@ -28,6 +167,7 @@ const darkCurrentLineHighlightColors = {
     'editor.inactiveSelectionBackground': '#3A3D41',
     'editorIndentGuide.background1': '#404040',
     'editorIndentGuide.activeBackground1': '#707070',
+    ...MENU_THEME_COLORS.default.dark,
 };
 
 export const getJsonToolThemeForLanguage = (language: string, mode: JsonToolThemeMode = 'light') => {
@@ -219,6 +359,7 @@ export const defineJsonToolMonacoThemes = (monacoApi: typeof Monaco) => {
                         'editorWidget.background': p.surface, 'editorWidget.border': p.border,
                         'editorHoverWidget.background': p.surface, 'editorHoverWidget.border': p.border,
                         'input.background': p.editor, 'input.foreground': p.text,
+                        ...getMonacoMenuColors(style.id, mode),
                     },
                 });
             }

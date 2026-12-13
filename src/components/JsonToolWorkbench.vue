@@ -9,19 +9,38 @@
         @pointerdown.capture="keyboardNavigation = false">
         <!-- 原有的 JSON 工具容器 -->
         <div class="json-tool-container">
-            <JsonToolToolbar />
+            <JsonToolToolbar></JsonToolToolbar>
 
-            <JsonToolWelcome v-if="shouldShowFirstUseGuide" :visible="shouldShowFirstUseGuide" :locale="props.locale" @start="walkthrough.start" @skip="dismissFirstUseGuide" />
+            <JsonToolWelcome
+                v-if="shouldShowFirstUseGuide"
+                :visible="shouldShowFirstUseGuide"
+                :locale="props.locale"
+                @start="walkthrough.start"
+                @skip="dismissFirstUseGuide">
+            </JsonToolWelcome>
 
             <!-- Diff 模式编辑区域：拆分到 JsonToolDiffPane 子组件 -->
-            <JsonToolDiffPane v-if="diffMode.isDiffMode.value" :settings-txt="settingsTxt" :comparison="comparisonMode" :comparison-kind="comparisonKind" :word-wrap="wordWrap" :enable-diagnostics="enableDiagnostics" />
+            <JsonToolDiffPane
+                v-if="diffMode.isDiffMode.value"
+                :settings-txt="settingsTxt"
+                :comparison="comparisonMode"
+                :comparison-kind="comparisonKind"
+                :word-wrap="wordWrap"
+                :enable-diagnostics="enableDiagnostics">
+            </JsonToolDiffPane>
 
             <!-- 普通编辑区域：拆分到 JsonToolNormalPane 子组件 -->
-            <JsonToolNormalPane v-else />
+            <JsonToolNormalPane v-else></JsonToolNormalPane>
         </div>
 
         <!-- 数据脱敏对话框 -->
-        <DataMaskingDialog v-if="dataMaskingDialogVisible" v-model="dataMaskingDialogVisible" :json-data="maskingDialogInputSnapshot" :locale="props.locale" @apply="handleDataMaskingApply" />
+        <DataMaskingDialog
+            v-if="dataMaskingDialogVisible"
+            v-model="dataMaskingDialogVisible"
+            :json-data="maskingDialogInputSnapshot"
+            :locale="props.locale"
+            @apply="handleDataMaskingApply">
+        </DataMaskingDialog>
 
         <!-- 存档名称输入对话框 -->
         <ArchiveNameDialog
@@ -35,70 +54,71 @@
             :exclude-archive-id="archiveNameDialogExcludeId"
             :locale="props.locale"
             @confirm="handleArchiveNameConfirm"
-            @cancel="handleArchiveNameCancel" />
+            @cancel="handleArchiveNameCancel">
+        </ArchiveNameDialog>
 
-        <JsonToolWalkthrough v-if="walkthrough.active.value && !settingsDialogVisible" :active="walkthrough.active.value" :step="walkthrough.step.value" :busy="walkthrough.busy.value" :done="walkthrough.done.value" :error="walkthrough.error.value" :target="walkthroughLiveTarget || walkthrough.target.value" :pointer="walkthroughPointer" :caption="walkthroughGuideCaption" :awaiting-continue="walkthroughAwaitingFold" :locale="props.locale" :extension="true" @action="walkthrough.action" @select="walkthrough.goTo" @next="walkthrough.next" @back="walkthrough.back" @close="walkthrough.finish()" />
+        <JsonToolWalkthrough
+            v-if="walkthrough.active.value && !settingsDialogVisible"
+            :active="walkthrough.active.value"
+            :step="walkthrough.step.value"
+            :busy="walkthrough.busy.value"
+            :done="walkthrough.done.value"
+            :error="walkthrough.error.value"
+            :target="walkthroughLiveTarget || walkthrough.target.value"
+            :pointer="walkthroughPointer"
+            :caption="walkthroughGuideCaption"
+            :awaiting-continue="walkthroughAwaitingFold"
+            :locale="props.locale"
+            :extension="true"
+            @action="walkthrough.action"
+            @select="walkthrough.goTo"
+            @next="walkthrough.next"
+            @back="walkthrough.back"
+            @close="walkthrough.finish()">
+        </JsonToolWalkthrough>
 
         <SettingsDialog
             v-if="settingsDialogVisible"
             v-model:visible="settingsDialogVisible"
             v-model:active-name="settingsCollapseActiveNames"
-            v-model:button-visibility="buttonVisibility"
-            v-model:interface-style="interfaceStyle"
-            v-model:theme-mode="themeMode"
-            v-model:font-size="fontSize"
-            v-model:indent-size="indentSize"
-            v-model:enable-diagnostics="enableDiagnostics"
-            v-model:word-wrap="wordWrap"
-            v-model:sync-scroll-enabled="syncScrollEnabled"
-            v-model:sticky-scroll="stickyScroll"
-            v-model:show-minimap="showMinimap"
-            v-model:encoding-mode="encodingMode"
-            v-model:array-new-line="arrayNewLine"
-            v-model:repair-on-format="repairOnFormat"
-            v-model:recursive-unescape="recursiveUnescape"
-            v-model:sort-method="sortMethod"
-            v-model:sort-order="sortOrder"
-            v-model:diff-sort-arrays="diffSortArrays"
+            :settings="toolSettings"
             :locale="props.locale"
             :settings-txt="settingsTxt"
             :is-diff-mode="diffMode.isDiffMode.value"
-            @switch-locale="switchJsonToolLocale"
-            :walkthrough-active="walkthrough.active.value">
+            :walkthrough-active="walkthrough.active.value"
+            @switch-locale="switchJsonToolLocale">
             <template v-if="walkthrough.active.value" #walkthrough>
-                <JsonToolWalkthrough embedded :active="walkthrough.active.value" :step="walkthrough.step.value" :busy="walkthrough.busy.value" :done="walkthrough.done.value" :error="walkthrough.error.value" :target="walkthroughLiveTarget || walkthrough.target.value" :pointer="walkthroughPointer" :caption="walkthroughGuideCaption" :awaiting-continue="walkthroughAwaitingFold" :locale="props.locale" :extension="true" @action="walkthrough.action" @select="walkthrough.goTo" @next="walkthrough.next" @back="walkthrough.back" @close="walkthrough.finish()" />
+                <JsonToolWalkthrough
+                    embedded
+                    :active="walkthrough.active.value"
+                    :step="walkthrough.step.value"
+                    :busy="walkthrough.busy.value"
+                    :done="walkthrough.done.value"
+                    :error="walkthrough.error.value"
+                    :target="walkthroughLiveTarget || walkthrough.target.value"
+                    :pointer="walkthroughPointer"
+                    :caption="walkthroughGuideCaption"
+                    :awaiting-continue="walkthroughAwaitingFold"
+                    :locale="props.locale"
+                    :extension="true"
+                    @action="walkthrough.action"
+                    @select="walkthrough.goTo"
+                    @next="walkthrough.next"
+                    @back="walkthrough.back"
+                    @close="walkthrough.finish()">
+                </JsonToolWalkthrough>
             </template>
         </SettingsDialog>
 
-        <JsonSortFeature
-            v-if="fieldSortDialogVisible || demoGuideVisible"
-            v-model:field-sort-dialog-visible="fieldSortDialogVisible"
-            v-model:sort-root-path="sortRootPath"
-            v-model:sort-field-name="sortFieldName"
-            :settings-txt="settingsTxt"
-            v-model:sort-order="sortOrder"
-            :is-demo-mode="isDemoMode"
-            :demo-guide-visible="demoGuideVisible"
-            :current-demo-step-data="currentDemoStepData"
-            :demo-popover-anchor="demoPopoverAnchor"
-            :demo-popover-placement="demoPopoverPlacement"
-            :current-demo-step="currentDemoStep"
-            :query-root-paths="queryRootPaths"
-            :query-field-paths-from-scope="queryFieldPathsFromScope"
-            :get-type-label="getTypeLabel"
-            :show-field-sort-demo="showFieldSortDemo"
-            :execute-field-sort="executeFieldSort"
-            :end-demo-mode="endDemoMode" />
+        <JsonSortFeature v-if="fieldSortDialogVisible || demoGuideVisible" :feature="sortFeature" :settings-txt="settingsTxt"></JsonSortFeature>
 
         <BatchAffixDialog
             v-if="affixDialogVisible"
             v-model:visible="affixDialogVisible"
-            v-model:prefix-mode="affixPrefixMode"
-            v-model:suffix-mode="affixSuffixMode"
-            v-model:prefix-value="affixPrefixValue"
-            v-model:suffix-value="affixSuffixValue"
+            :form="affixForm"
             :settings-txt="settingsTxt"
-            @apply="applyBatchAffix" />
+            @apply="applyBatchAffix">
+        </BatchAffixDialog>
     </div>
 </template>
 
@@ -223,6 +243,12 @@ const affixPrefixMode = ref<AffixMode>('none');
 const affixSuffixMode = ref<AffixMode>('none');
 const affixPrefixValue = ref('');
 const affixSuffixValue = ref('');
+const affixForm = {
+    prefixMode: affixPrefixMode,
+    suffixMode: affixSuffixMode,
+    prefixValue: affixPrefixValue,
+    suffixValue: affixSuffixValue,
+};
 const archiveNameDialogTitle = ref('');
 const archiveNameDialogInputValue = ref('');
 const archiveNameDialogPlaceholder = ref('');
@@ -234,13 +260,14 @@ const editorsInitialized = ref(false);
 const editorRuntimeReady = ref(false);
 const editorRuntimeError = ref(false);
 
+const toolSettings = useToolSettings();
 const {
     indentSize, recursiveUnescape, wordWrap, fontSize, arrayNewLine, repairOnFormat,
     preserveNumberLiterals, showMinimap, enableDiagnostics,
     encodingMode, sortMethod, sortOrder, diffSortArrays, stickyScroll,
     themeMode, interfaceStyle, buttonVisibility, syncScrollEnabled,
     markInitialized: markSettingsInitialized,
-} = useToolSettings();
+} = toolSettings;
 
 const {
     isMonacoLanguageRegistered, ensureMonacoLanguageRegistered,
@@ -630,10 +657,8 @@ provide(WORKBENCH_CONTEXT_KEY, {
 });
 
 const {
-    comparisonMode, comparisonKind, fieldSortDialogVisible, sortRootPath, sortFieldName, isDemoMode, demoGuideVisible,
-    currentDemoStepData, demoPopoverAnchor, demoPopoverPlacement, currentDemoStep, queryRootPaths,
-    queryFieldPathsFromScope, getTypeLabel, showFieldSortDemo, executeFieldSort, endDemoMode,
-    settingsDialogVisible, settingsCollapseActiveNames,
+    comparisonMode, comparisonKind, fieldSortDialogVisible, demoGuideVisible,
+    sortFeature, settingsDialogVisible, settingsCollapseActiveNames,
     switchJsonToolLocale, walkthroughPointer,
     walkthroughLiveTarget, walkthroughGuideCaption, walkthroughAwaitingFold, walkthrough,
     shouldShowFirstUseGuide, dismissFirstUseGuide,

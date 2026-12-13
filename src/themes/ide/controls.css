@@ -42,6 +42,9 @@ body[data-interface-style="ide"] {
     --control-option-hover-fg: var(--json-tool-text);
     --control-option-selected-bg: var(--ide-primary);
     --control-option-selected-fg: var(--ide-on-primary);
+    --json-menu-radius: var(--theme-radius);
+    --json-menu-item-radius: 2px;
+    --json-menu-shadow: var(--ide-popover-shadow);
 
     --control-check-bg: var(--ide-input);
     --control-check-border: var(--ide-control-border);
@@ -55,6 +58,7 @@ body[data-interface-style="ide"] {
     --control-pill-checked-bg: color-mix(in srgb, var(--theme-accent) 12%, var(--json-tool-surface));
     --control-pill-checked-fg: var(--theme-accent);
     --control-pill-checked-border: var(--theme-accent);
+    --json-tool-accent-soft-bg: var(--control-pill-checked-bg);
 
     --collapse-bg: var(--ide-input);
     --collapse-inner-bg: var(--ide-input);
@@ -63,8 +67,6 @@ body[data-interface-style="ide"] {
     --collapse-hover-bg: var(--ide-hover);
     --collapse-active-bg: var(--ide-pressed);
     --collapse-active-shadow: var(--toolbar-active-shadow);
-    --collapse-divider: var(--ide-control-border);
-    --collapse-divider-opacity: .6;
 
     --archive-btn-fg: var(--json-tool-text-muted);
     --archive-btn-hover-bg: var(--ide-hover);
@@ -79,6 +81,8 @@ body[data-interface-style="ide"] {
     --dialog-card-border: var(--json-tool-border);
     --dialog-card-hover-bg: var(--ide-hover);
     --dialog-card-hover-border: var(--json-tool-border);
+    --dialog-card-selected-bg: var(--ide-button);
+    --dialog-card-selected-border: color-mix(in srgb, var(--ide-control-border) 35%, var(--json-tool-border));
     --dialog-code-bg: var(--ide-code);
     --dialog-code-fg: var(--json-tool-text);
     --dialog-delete-bg: var(--ide-danger-background);
@@ -163,6 +167,12 @@ body[data-interface-style="ide"] .el-message .el-message__content { color: var(-
 
 body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):hover { background: var(--ide-primary-hover); }
 body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):active { background: var(--ide-primary-pressed); }
-body[data-interface-style="ide"] .archive-item.is-active { background: var(--ide-primary); color: var(--ide-on-primary); }
-body[data-interface-style="ide"] .archive-item.is-active:hover { background: var(--ide-primary-hover); }
+body[data-interface-style="ide"] .archive-item.is-active {
+    background: var(--control-pill-checked-bg);
+    color: var(--control-pill-checked-fg);
+    font-weight: 500;
+}
+body[data-interface-style="ide"] .archive-item.is-active:hover {
+    background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+}
 }

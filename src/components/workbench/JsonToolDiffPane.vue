@@ -6,7 +6,14 @@
             <div class="diff-cell diff-cell-left diff-header-cell">
                 <span v-if="comparison" class="repair-side-label">{{ comparisonKind === 'masking' ? settingsTxt.maskingOriginal : settingsTxt.repairOriginal }}</span>
                 <div class="panel-actions diff-panel-actions">
-                    <el-button v-if="!comparison" class="diff-format-button" data-action-role="primary" @click="diffMode.diffFormatJSON('left')" size="small" type="primary" plain>
+                    <el-button
+                        v-if="!comparison"
+                        class="diff-format-button"
+                        data-action-role="primary"
+                        @click="diffMode.diffFormatJSON('left')"
+                        size="small"
+                        type="primary"
+                        plain>
                         <span>{{ settingsTxt.diffPanelFormat }}</span>
                     </el-button>
                     <el-button v-if="!comparison" data-action-role="primary" @click="diffMode.diffSortJSON('left')" size="small" type="primary" plain>
@@ -20,7 +27,13 @@
                     </el-button>
                     <div v-if="!comparison" class="upload-json">
                         <div class="json-file-picker">
-                            <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain @click="openDiffFilePicker('left')">
+                            <el-button
+                                class="file-transfer-button"
+                                data-action-role="secondary"
+                                size="small"
+                                type="info"
+                                plain
+                                @click="openDiffFilePicker('left')">
                                 <span>{{ settingsTxt.diffPanelUpload }}</span>
                             </el-button>
                             <input ref="leftFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('left', $event)" />
@@ -35,7 +48,14 @@
             <div class="diff-cell diff-cell-right diff-header-cell">
                 <span v-if="comparison" class="repair-side-label">{{ comparisonKind === 'masking' ? settingsTxt.maskingResult : settingsTxt.repairResult }}</span>
                 <div class="panel-actions diff-panel-actions">
-                    <el-button v-if="!comparison" class="diff-format-button" data-action-role="primary" @click="diffMode.diffFormatJSON('right')" size="small" type="primary" plain>
+                    <el-button
+                        v-if="!comparison"
+                        class="diff-format-button"
+                        data-action-role="primary"
+                        @click="diffMode.diffFormatJSON('right')"
+                        size="small"
+                        type="primary"
+                        plain>
                         <span>{{ settingsTxt.diffPanelFormat }}</span>
                     </el-button>
                     <el-button v-if="!comparison" data-action-role="primary" @click="diffMode.diffSortJSON('right')" size="small" type="primary" plain>
@@ -49,7 +69,13 @@
                     </el-button>
                     <div v-if="!comparison" class="upload-json">
                         <div class="json-file-picker">
-                            <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain @click="openDiffFilePicker('right')">
+                            <el-button
+                                class="file-transfer-button"
+                                data-action-role="secondary"
+                                size="small"
+                                type="info"
+                                plain
+                                @click="openDiffFilePicker('right')">
                                 <span>{{ settingsTxt.diffPanelUpload }}</span>
                             </el-button>
                             <input ref="rightFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('right', $event)" />
@@ -114,7 +140,7 @@
                         {{ settingsTxt.longLineRestorePreview }}
                     </button>
                     <div v-if="leftEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
-                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled /></el-icon>
+                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled></WarningFilled></el-icon>
                         <span class="error-nav-count">{{ leftEditorErrors.length }}</span>
                         <button
                             type="button"
@@ -123,7 +149,7 @@
                             @click="goToPrevDiffError('left')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp /></el-icon>
+                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp></ArrowUp></el-icon>
                         </button>
                         <button
                             type="button"
@@ -132,7 +158,7 @@
                             @click="goToNextDiffError('left')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown /></el-icon>
+                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown></ArrowDown></el-icon>
                         </button>
                     </div>
                 </div>
@@ -153,7 +179,7 @@
                         {{ settingsTxt.longLineRestorePreview }}
                     </button>
                     <div v-if="rightEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
-                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled /></el-icon>
+                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled></WarningFilled></el-icon>
                         <span class="error-nav-count">{{ rightEditorErrors.length }}</span>
                         <button
                             type="button"
@@ -162,7 +188,7 @@
                             @click="goToPrevDiffError('right')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp /></el-icon>
+                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp></ArrowUp></el-icon>
                         </button>
                         <button
                             type="button"
@@ -171,7 +197,7 @@
                             @click="goToNextDiffError('right')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown /></el-icon>
+                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown></ArrowDown></el-icon>
                         </button>
                     </div>
                 </div>

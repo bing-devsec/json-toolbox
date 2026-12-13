@@ -1,9 +1,16 @@
 <template>
-    <el-dialog append-to-body v-model="affixDialogVisible" width="460px" align-center :close-on-click-modal="false" :show-close="false" class="json-tool-dialog affix-dialog">
+    <el-dialog
+        append-to-body
+        v-model="affixDialogVisible"
+        width="460px"
+        align-center
+        :close-on-click-modal="false"
+        :show-close="false"
+        class="json-tool-dialog affix-dialog">
         <template #header>
             <div class="dialog-header-with-close">
                 <span class="dialog-title-with-close">{{ settingsTxt.affixDialogTitle }}</span>
-                <DialogCloseButton :aria-label="settingsTxt.affixCloseAria" @click="affixDialogVisible = false" />
+                <DialogCloseButton :aria-label="settingsTxt.affixCloseAria" @click="affixDialogVisible = false"></DialogCloseButton>
             </div>
         </template>
 
@@ -26,7 +33,8 @@
                     :disabled="affixPrefixMode === 'none'"
                     :placeholder="prefixPlaceholder"
                     clearable
-                    @keydown.enter="handleApply" />
+                    @keydown.enter="handleApply">
+                </el-input>
             </div>
 
             <div class="affix-section">
@@ -47,7 +55,8 @@
                     :disabled="affixSuffixMode === 'none'"
                     :placeholder="suffixPlaceholder"
                     clearable
-                    @keydown.enter="handleApply" />
+                    @keydown.enter="handleApply">
+                </el-input>
             </div>
         </div>
 
@@ -60,7 +69,7 @@
 
 <script setup lang="ts">
 import { ElButton, ElDialog, ElInput, ElRadio, ElRadioGroup } from 'element-plus';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch, type Ref } from 'vue';
 
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
@@ -74,18 +83,27 @@ import DialogCloseButton from './DialogCloseButton.vue';
 
 import '../styles/option-group.css';
 
-const props = defineProps<{ settingsTxt: SettingsTxt }>();
-const emit = defineEmits<{ apply: [] }>();
 type AffixMode = 'none' | 'add' | 'remove';
+interface BatchAffixFormModel {
+    prefixMode: Ref<AffixMode>;
+    suffixMode: Ref<AffixMode>;
+    prefixValue: Ref<string>;
+    suffixValue: Ref<string>;
+}
 interface FocusableInput {
     focus: () => void;
 }
 
+const props = defineProps<{ form: BatchAffixFormModel; settingsTxt: SettingsTxt }>();
+const emit = defineEmits<{ apply: [] }>();
+
 const affixDialogVisible = defineModel<boolean>('visible', { required: true });
-const affixPrefixMode = defineModel<AffixMode>('prefixMode', { required: true });
-const affixSuffixMode = defineModel<AffixMode>('suffixMode', { required: true });
-const affixPrefixValue = defineModel<string>('prefixValue', { required: true });
-const affixSuffixValue = defineModel<string>('suffixValue', { required: true });
+const {
+    prefixMode: affixPrefixMode,
+    suffixMode: affixSuffixMode,
+    prefixValue: affixPrefixValue,
+    suffixValue: affixSuffixValue,
+} = props.form;
 
 const prefixInputRef = ref<FocusableInput | null>(null);
 const suffixInputRef = ref<FocusableInput | null>(null);

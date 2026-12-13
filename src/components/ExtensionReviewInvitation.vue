@@ -1,10 +1,10 @@
 <template>
     <aside v-if="visible" ref="card" class="review-invitation" :aria-labelledby="`${id}-title`" :aria-describedby="`${id}-description`" :aria-busy="busy">
         <button type="button" class="review-close" :aria-label="txt.close" :title="txt.close" :disabled="busy" @click="choose('later')">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"></path></svg>
         </button>
         <div class="review-heading">
-            <svg class="review-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3H3V6a2 2 0 0 1 2-2Z" /><path d="M7 9h10M7 13h7" /></svg>
+            <svg class="review-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3H3V6a2 2 0 0 1 2-2Z"></path><path d="M7 9h10M7 13h7"></path></svg>
             <h2 :id="`${id}-title`">{{ txt.title }}</h2>
         </div>
         <p :id="`${id}-description`" role="status">{{ txt.description }}</p>

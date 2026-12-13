@@ -1,28 +1,48 @@
 <template>
     <main class="extension-shell" :aria-busy="viewportEligible && (loadStatus === 'loading' || loadStatus === 'slow')">
-        <SmallScreenNotice v-if="!viewportEligible" :locale="locale" />
-        <div v-if="viewportEligible && captureId && captureNoticeVisible" class="capture-notice" :class="{ 'is-error': captureState.phase === 'error' }" :role="captureState.phase === 'error' ? 'alert' : 'status'">
+        <SmallScreenNotice v-if="!viewportEligible" :locale="locale"></SmallScreenNotice>
+        <div
+            v-if="viewportEligible && captureId && captureNoticeVisible"
+            class="capture-notice"
+            :class="{ 'is-error': captureState.phase === 'error' }"
+            :role="captureState.phase === 'error' ? 'alert' : 'status'">
             <span class="capture-notice-copy">
                 <span>{{ captureNotice }}</span>
                 <span v-if="captureState.sourceDisplayUrl" class="capture-source" :title="captureState.sourceDisplayUrl">{{ captureState.sourceDisplayUrl }}</span>
             </span>
             <button v-if="captureState.phase === 'error'" type="button" @click="captureSession?.load()">{{ retryLabel }}</button>
             <button v-if="captureState.phase !== 'reading'" type="button" :disabled="returningToSource" @click="viewOriginal">{{ locale === 'en' ? 'Return to response URL' : '返回响应页面' }}</button>
-            <button v-if="captureState.phase === 'imported'" class="capture-notice-close" type="button" :aria-label="locale === 'en' ? 'Dismiss import notice' : '关闭导入提示'" :title="locale === 'en' ? 'Dismiss import notice' : '关闭导入提示'" @click="captureNoticeVisible = false">
-                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+            <button
+                v-if="captureState.phase === 'imported'"
+                class="capture-notice-close"
+                type="button"
+                :aria-label="locale === 'en' ? 'Dismiss import notice' : '关闭导入提示'"
+                :title="locale === 'en' ? 'Dismiss import notice' : '关闭导入提示'"
+                @click="captureNoticeVisible = false">
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8M12 4l-8 8"></path></svg>
             </button>
         </div>
-        <component v-if="workbench && captureReadSettled" v-show="viewportEligible" :is="workbench" class="extension-workbench" :locale="locale" :external-import="captureState.request"
-            @switch-locale="switchLocale" @external-imported="onExternalImported" @external-import-failed="onExternalImportFailed"
-            @successful-use="onSuccessfulUse" @review-blocked="workbenchReviewBlocked = $event" />
+        <component
+            v-if="workbench && captureReadSettled"
+            v-show="viewportEligible"
+            :is="workbench"
+            class="extension-workbench"
+            :locale="locale"
+            :external-import="captureState.request"
+            @switch-locale="switchLocale"
+            @external-imported="onExternalImported"
+            @external-import-failed="onExternalImportFailed"
+            @successful-use="onSuccessfulUse"
+            @review-blocked="workbenchReviewBlocked = $event">
+        </component>
         <template v-else-if="viewportEligible">
-            <JsonToolEditorSkeleton :label="loadingLabel" />
+            <JsonToolEditorSkeleton :label="loadingLabel"></JsonToolEditorSkeleton>
             <div v-if="loadStatus === 'error'" class="extension-load-state is-error" role="alert">
                 <p>{{ errorLabel }}</p>
                 <button type="button" @click="reloadPage">{{ retryLabel }}</button>
             </div>
         </template>
-        <ExtensionReviewInvitation v-if="reviewUsage" :locale="locale" :usage="reviewUsage" :blocked="reviewBlocked" />
+        <ExtensionReviewInvitation v-if="reviewUsage" :locale="locale" :usage="reviewUsage" :blocked="reviewBlocked"></ExtensionReviewInvitation>
     </main>
 </template>
 

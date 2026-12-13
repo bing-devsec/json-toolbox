@@ -267,3 +267,25 @@ export const useToolSettings = (): UseToolSettingsReturn => {
         saveSettings,
     };
 };
+
+export type ToolSettingsState = ReturnType<typeof useToolSettings>;
+export type SettingsDialogModel = Pick<
+    ToolSettingsState,
+    | 'buttonVisibility'
+    | 'interfaceStyle'
+    | 'themeMode'
+    | 'fontSize'
+    | 'indentSize'
+    | 'enableDiagnostics'
+    | 'wordWrap'
+    | 'syncScrollEnabled'
+    | 'stickyScroll'
+    | 'showMinimap'
+    | 'encodingMode'
+    | 'arrayNewLine'
+    | 'repairOnFormat'
+    | 'recursiveUnescape'
+    | 'sortMethod'
+    | 'sortOrder'
+    | 'diffSortArrays'
+>;
