@@ -15,6 +15,7 @@ import { monacoPasteGuardPlugin, patchMonacoPasteGuard } from '../scripts/vite/m
 import { monacoSchemaDocumentationPlugin, pruneMonacoSchemaDocumentation } from '../scripts/vite/monaco-schema-documentation.mjs';
 import { monacoSingleEditorPlugin } from '../scripts/vite/monaco-single-editor.mjs';
 import { monacoSvgPlugin } from '../scripts/vite/monaco-svg.mjs';
+import { monacoTransformScrollPlugin, patchMonacoMarginScroll, patchMonacoTextAreaPosition, patchMonacoViewLinesScroll } from '../scripts/vite/monaco-transform-scroll.mjs';
 
 const root = path.dirname(import.meta.dirname);
 const configRoot = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/common/config');
@@ -73,7 +74,7 @@ test('actual Vite Monaco plugin order validates editor options and JSON lifecycl
         ts.forEachChild(node, visit);
     };
     visit(source);
-    const factories = { monacoPasteGuardPlugin, monacoSchemaDocumentationPlugin, monacoColorDocumentationPlugin, monacoLargeFoldingPlugin, monacoSingleEditorPlugin, monacoSvgPlugin, monacoJsonModeTypesPlugin, monacoJsonDiagnosticsPlugin, monacoJsonFoldingPlugin };
+    const factories = { monacoPasteGuardPlugin, monacoTransformScrollPlugin, monacoSchemaDocumentationPlugin, monacoColorDocumentationPlugin, monacoLargeFoldingPlugin, monacoSingleEditorPlugin, monacoSvgPlugin, monacoJsonModeTypesPlugin, monacoJsonDiagnosticsPlugin, monacoJsonFoldingPlugin };
     assert(pluginNames.indexOf('monacoSchemaDocumentationPlugin') < pluginNames.indexOf('monacoLargeFoldingPlugin'));
     assert.deepEqual(pluginNames.filter(name => ['monacoJsonModeTypesPlugin', 'monacoJsonDiagnosticsPlugin', 'monacoJsonFoldingPlugin'].includes(name)),
         ['monacoJsonModeTypesPlugin', 'monacoJsonDiagnosticsPlugin', 'monacoJsonFoldingPlugin']);
@@ -99,6 +100,15 @@ test('actual Vite Monaco plugin order validates editor options and JSON lifecycl
     const inputFile = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/browser/controller/textAreaInput.js');
     const inputSource = fs.readFileSync(inputFile, 'utf8');
     assert.equal(applyPlugins(inputSource, inputFile), patchMonacoPasteGuard(inputSource));
+    const viewLinesFile = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/browser/viewParts/lines/viewLines.js');
+    const viewLinesSource = fs.readFileSync(viewLinesFile, 'utf8');
+    assert.equal(applyPlugins(viewLinesSource, viewLinesFile), patchMonacoViewLinesScroll(viewLinesSource));
+    const marginFile = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/browser/viewParts/margin/margin.js');
+    const marginSource = fs.readFileSync(marginFile, 'utf8');
+    assert.equal(applyPlugins(marginSource, marginFile), patchMonacoMarginScroll(marginSource));
+    const textAreaFile = path.join(root, 'node_modules/monaco-editor/esm/vs/editor/browser/controller/textAreaHandler.js');
+    const textAreaSource = fs.readFileSync(textAreaFile, 'utf8');
+    assert.equal(applyPlugins(textAreaSource, textAreaFile), patchMonacoTextAreaPosition(textAreaSource));
 });
 
 test('adapter fails closed on unreviewed sources and leaves all other modules untouched', () => {

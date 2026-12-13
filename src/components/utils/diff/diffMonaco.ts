@@ -56,9 +56,11 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
             zone.node = document.createElement('div');
             zone.node.className = `diff-view-zone-spacer diff-view-zone-spacer-${zone.side}`;
             zone.node.style.position = 'absolute';
+            zone.node.style.top = '0px';
+            zone.node.style.left = '0px';
             container.appendChild(zone.node);
         }
-        zone.node.style.top = `${visible.top}px`;
+        zone.node.style.transform = `translate3d(0px, ${visible.top || 0}px, 0px)`;
         zone.node.style.height = `${visible.height}px`;
         // Do not draw a new top border in the middle of a scrolled gap.
         zone.node.style.boxShadow = zone.top !== null && zone.top < scrollTop ? 'none' : '';
@@ -185,7 +187,7 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
         }
     });
     // Monaco's Margin ViewPart only listens to scroll/config changes, not onZonesChanged;
-    // force a redraw so removing/updating huge `afterLineNumber: 0` zones resets `.margin.style.top`.
+    // force a redraw so removing/updating huge `afterLineNumber: 0` zones resets `.margin` scroll transform/offset.
     if (!options?.skipRender && typeof editor.render === 'function') {
         editor.render(true);
     }

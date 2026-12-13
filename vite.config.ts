@@ -6,6 +6,7 @@ import { monacoLargeFoldingPlugin } from './scripts/vite/monaco-large-folding.mj
 import { monacoSingleEditorPlugin } from './scripts/vite/monaco-single-editor.mjs';
 
 import { monacoPasteGuardPlugin } from './scripts/vite/monaco-paste-guard.mjs';
+import { monacoTransformScrollPlugin } from './scripts/vite/monaco-transform-scroll.mjs';
 import { monacoSchemaDocumentationPlugin } from './scripts/vite/monaco-schema-documentation.mjs';
 import { monacoColorDocumentationPlugin } from './scripts/vite/monaco-color-documentation.mjs';
 import { monacoSvgPlugin } from './scripts/vite/monaco-svg.mjs';
@@ -19,7 +20,7 @@ import { cssCascadeLayersPlugin } from './scripts/vite/css-cascade-layers.mjs';
 export default defineConfig({
     base: './',
     // Source verification precedes folding limits; JSON transforms form a checked chain.
-    plugins: [vue(), monacoPasteGuardPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin(), cssCascadeLayersPlugin()],
+    plugins: [vue(), monacoPasteGuardPlugin(), monacoTransformScrollPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin(), cssCascadeLayersPlugin()],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         dedupe: ['vue'],
