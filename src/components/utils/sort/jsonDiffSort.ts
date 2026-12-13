@@ -13,8 +13,8 @@ interface DiffSortOptions {
 }
 
 const compareText = (a: string, b: string, escapeMap?: ReadonlyMap<string, string>): number => {
-    const resolvedA = restoreDisplayEscapeText(a, escapeMap);
-    const resolvedB = restoreDisplayEscapeText(b, escapeMap);
+    const resolvedA = escapeMap?.size ? restoreDisplayEscapeText(a, escapeMap) : a;
+    const resolvedB = escapeMap?.size ? restoreDisplayEscapeText(b, escapeMap) : b;
     if (resolvedA === resolvedB) return 0;
     return resolvedA < resolvedB ? -1 : 1;
 };
@@ -47,7 +47,25 @@ const getNumberLiteralForDiffSort = (value: unknown): string => {
     return getHighPrecisionNumberLiteral(value) ?? (typeof value === 'number' && Number.isFinite(value) ? String(value) : '0');
 };
 
-const compareDiffSortValues = (a: unknown, b: unknown, escapeMap?: ReadonlyMap<string, string>): number => {
+type ComparePairGuard = WeakMap<object, WeakSet<object>>;
+
+const isPairActive = (guard: ComparePairGuard, a: object, b: object): boolean => Boolean(guard.get(a)?.has(b));
+
+const enterPairGuard = (guard: ComparePairGuard, a: object, b: object): void => {
+    let targets = guard.get(a);
+    if (!targets) {
+        targets = new WeakSet<object>();
+        guard.set(a, targets);
+    }
+    targets.add(b);
+};
+
+const leavePairGuard = (guard: ComparePairGuard, a: object, b: object): void => {
+    guard.get(a)?.delete(b);
+};
+
+const compareDiffSortValues = (a: unknown, b: unknown, escapeMap?: ReadonlyMap<string, string>, keyCache?: WeakMap<Record<string, unknown>, string[]>, pairGuard?: ComparePairGuard): number => {
+    if (a === b) return 0;
     const rankA = getDiffSortRank(a);
     const rankB = getDiffSortRank(b);
     if (rankA !== rankB) return rankA - rankB;
@@ -64,37 +82,57 @@ const compareDiffSortValues = (a: unknown, b: unknown, escapeMap?: ReadonlyMap<s
         case 3:
             return compareText(String(a), String(b), escapeMap);
         case 4:
-            return compareDiffSortArrays(a as unknown[], b as unknown[], escapeMap);
+            return compareDiffSortArrays(a as unknown[], b as unknown[], escapeMap, keyCache, pairGuard);
         case 5:
-            return compareDiffSortObjects(a as Record<string, unknown>, b as Record<string, unknown>, escapeMap);
+            return compareDiffSortObjects(a as Record<string, unknown>, b as Record<string, unknown>, escapeMap, keyCache, pairGuard);
         default:
             return 0;
     }
 };
 
-const compareDiffSortArrays = (a: unknown[], b: unknown[], escapeMap?: ReadonlyMap<string, string>): number => {
-    const maxLength = Math.min(a.length, b.length);
-    for (let i = 0; i < maxLength; i++) {
-        const result = compareDiffSortValues(a[i], b[i], escapeMap);
-        if (result !== 0) return result;
+const compareDiffSortArrays = (a: unknown[], b: unknown[], escapeMap?: ReadonlyMap<string, string>, keyCache?: WeakMap<Record<string, unknown>, string[]>, pairGuard: ComparePairGuard = new WeakMap()): number => {
+    if (a === b || isPairActive(pairGuard, a, b)) return 0;
+    enterPairGuard(pairGuard, a, b);
+    try {
+        const maxLength = Math.min(a.length, b.length);
+        for (let i = 0; i < maxLength; i++) {
+            const result = compareDiffSortValues(a[i], b[i], escapeMap, keyCache, pairGuard);
+            if (result !== 0) return result;
+        }
+        return a.length - b.length;
+    } finally {
+        leavePairGuard(pairGuard, a, b);
     }
-    return a.length - b.length;
 };
 
-const compareDiffSortObjects = (a: Record<string, unknown>, b: Record<string, unknown>, escapeMap?: ReadonlyMap<string, string>): number => {
-    const keysA = Object.keys(a).sort((x, y) => compareText(x, y, escapeMap));
-    const keysB = Object.keys(b).sort((x, y) => compareText(x, y, escapeMap));
-    const maxLength = Math.min(keysA.length, keysB.length);
+const getSortedObjectKeys = (obj: Record<string, unknown>, escapeMap?: ReadonlyMap<string, string>, keyCache?: WeakMap<Record<string, unknown>, string[]>): string[] => {
+    const cached = keyCache?.get(obj);
+    if (cached) return cached;
+    const keys = Object.keys(obj).sort((x, y) => compareText(x, y, escapeMap));
+    keyCache?.set(obj, keys);
+    return keys;
+};
 
-    for (let i = 0; i < maxLength; i++) {
-        const keyResult = compareText(keysA[i], keysB[i], escapeMap);
-        if (keyResult !== 0) return keyResult;
+const compareDiffSortObjects = (a: Record<string, unknown>, b: Record<string, unknown>, escapeMap?: ReadonlyMap<string, string>, keyCache?: WeakMap<Record<string, unknown>, string[]>, pairGuard: ComparePairGuard = new WeakMap()): number => {
+    if (a === b || isPairActive(pairGuard, a, b)) return 0;
+    enterPairGuard(pairGuard, a, b);
+    try {
+        const keysA = getSortedObjectKeys(a, escapeMap, keyCache);
+        const keysB = getSortedObjectKeys(b, escapeMap, keyCache);
+        const maxLength = Math.min(keysA.length, keysB.length);
 
-        const valueResult = compareDiffSortValues(a[keysA[i]], b[keysB[i]], escapeMap);
-        if (valueResult !== 0) return valueResult;
+        for (let i = 0; i < maxLength; i++) {
+            const keyResult = compareText(keysA[i], keysB[i], escapeMap);
+            if (keyResult !== 0) return keyResult;
+
+            const valueResult = compareDiffSortValues(a[keysA[i]], b[keysB[i]], escapeMap, keyCache, pairGuard);
+            if (valueResult !== 0) return valueResult;
+        }
+
+        return keysA.length - keysB.length;
+    } finally {
+        leavePairGuard(pairGuard, a, b);
     }
-
-    return keysA.length - keysB.length;
 };
 
 const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen: WeakMap<object, unknown>): unknown => {
@@ -104,6 +142,8 @@ const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen
     const existingRoot = seen.get(value);
     if (existingRoot) return existingRoot;
 
+    const sortedKeysCache = new WeakMap<Record<string, unknown>, string[]>();
+    const pairGuard: ComparePairGuard = new WeakMap();
     const createNormalizedShell = (node: unknown): { resolved: unknown; expand: boolean } => {
         if (node === null || node === undefined || typeof node !== 'object') return { resolved: node, expand: false };
         const cached = seen.get(node);
@@ -122,13 +162,7 @@ const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen
     while (stack.length > 0) {
         const task = stack.pop()!;
         if (task.kind === 'sortArray') {
-            const sortedItems = task.target
-                .map((item, index) => ({ item, index }))
-                .sort((a, b) => {
-                    const result = compareDiffSortValues(a.item, b.item, options.escapeMap);
-                    return result === 0 ? a.index - b.index : applySortOrder(result, options.sortOrder);
-                });
-            for (let i = 0; i < sortedItems.length; i++) task.target[i] = sortedItems[i]!.item;
+            task.target.sort((a, b) => applySortOrder(compareDiffSortValues(a, b, options.escapeMap, sortedKeysCache, pairGuard), options.sortOrder));
             continue;
         }
 

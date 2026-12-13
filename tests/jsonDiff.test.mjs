@@ -253,7 +253,16 @@ test('million-character lines retain precise inline markers for commas and Unico
 });
 
 test('complex inline differences fall back to a bounded changed window', () => {
-    for (const length of [6000, 20000]) {
+    // 60k-char window with sparse edits stays within the 100k limit and highlights exact edits
+    const sparseLeft = 'A' + 'x'.repeat(29_998) + 'A';
+    const sparseRight = 'B' + 'x'.repeat(29_998) + 'B';
+    const sparseInline = engine.computeInlineDiff(sparseLeft, sparseRight);
+    assert.equal(sparseInline.tooLarge, false);
+    assert.equal(sparseInline.leftSegments.length, 2);
+    assert.equal(sparseInline.rightSegments.length, 2);
+
+    // Dense differences exceeding maxEditLength (6000/20000) or 100k window budget highlight the whole changed span safely
+    for (const length of [6000, 20000, 60000]) {
         const left = 'prefix:' + 'a'.repeat(length) + ':suffix', right = 'prefix:' + 'b'.repeat(length) + ':suffix';
         const inline = engine.computeInlineDiff(left, right);
         assert(inline.tooLarge);
@@ -278,6 +287,53 @@ test('large NDJSON uses paired blocks and computes inline markers only in the re
         assert.equal(row.rightSegments.length, 1);
         const segment = row.rightSegments[0];
         assert.equal(right[row.rightLine - 1].slice(segment.startCol - 1, segment.endCol - 1), ',');
+    }
+});
+
+test('large equal-length, anchor-based unequal, and repeating-object diffs avoid O(N^2) stalls', () => {
+    // 1. Large equal-length single-line replacement fast path (20k lines, 500 modified createdAt lines)
+    const eqLeft = [];
+    const eqRight = [];
+    for (let i = 0; i < 4000; i++) {
+        eqLeft.push('  {', `    "id": ${i},`, '    "createdAt": "2024-01-01",', '    "status": "ok"', '  },');
+        const nextCreatedAt = i % 8 === 0 ? '    "createdAt": "***",' : '    "createdAt": "2024-01-01",';
+        eqRight.push('  {', `    "id": ${i},`, nextCreatedAt, '    "status": "ok"', '  },');
+    }
+    const eqChanges = engine.computeLineDiff(eqLeft, eqRight, { exact: true });
+    assert.equal(eqChanges.length, 500);
+    assert.equal(eqChanges[0].originalStartLineNumber, 3);
+    assert.equal(eqChanges[0].originalEndLineNumber, 3);
+
+    // 2. Large unequal-length diff with unique anchors (Patience LIS path, 500 deleted lines)
+    const unLeft = [];
+    const unRight = [];
+    for (let i = 0; i < 4000; i++) {
+        unLeft.push('  {', `    "id": ${i},`, '    "createdAt": "2024-01-01",', '    "status": "ok"', '  },');
+        unRight.push('  {', `    "id": ${i},`);
+        if (i % 8 !== 0) unRight.push('    "createdAt": "2024-01-01",');
+        unRight.push('    "status": "ok"', '  },');
+    }
+    const unChanges = engine.computeLineDiff(unLeft, unRight, { exact: true });
+    assert.equal(unChanges.length, 500);
+    for (const c of unChanges) {
+        assert.equal(c.originalEndLineNumber, c.originalStartLineNumber);
+        assert.equal(c.modifiedEndLineNumber, c.modifiedStartLineNumber - 1);
+    }
+
+    // 3. Large repeating-object diff with ZERO unique lines + deletions (greedy lookahead sync fallback)
+    const repLeft = [];
+    const repRight = [];
+    for (let i = 0; i < 5000; i++) {
+        repLeft.push('  {', '    "same": true,', '    "drop": "yes",', '    "tail": 1', '  },');
+        repRight.push('  {', '    "same": true,');
+        if (i % 10 !== 0) repRight.push('    "drop": "yes",');
+        repRight.push('    "tail": 1', '  },');
+    }
+    const repChanges = engine.computeLineDiff(repLeft, repRight, { exact: true });
+    assert.equal(repChanges.length, 500);
+    for (const c of repChanges) {
+        assert.equal(c.originalEndLineNumber, c.originalStartLineNumber);
+        assert.equal(c.modifiedEndLineNumber, c.modifiedStartLineNumber - 1);
     }
 });
 

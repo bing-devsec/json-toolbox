@@ -74,6 +74,18 @@ test('toolbar avoids overlay scrollbars interference and keeps diff-nav font siz
     const diffActionBlock = toolbarCss.match(/\.diff-nav-action\s*\{[^}]*\}/)?.[0] ?? '';
     assert.match(diffActionBlock, /font-size:\s*12px;/);
     assert.equal(/\bfont:\s*inherit;/.test(diffActionBlock), false);
+    assert.match(toolbarCss, /\.diff-jump-control\s*\{[^}]*height:\s*32px;/);
+    assert.match(toolbarCss, /\.diff-jump-input\s*\{/);
+    assert.match(toolbarCss, /\.diff-jump-action\s*\{/);
+    assert.match(toolbarCss, /:global\(body\[data-interface-style="default"\] \.json-tool-root \.diff-nav-action\)[\s\S]*background:\s*var\(--el-color-primary,\s*#409eff\)/);
+    assert.match(toolbarCss, /:global\(body\[data-interface-style="default"\]\.json-tool-theme-dark \.json-tool-root \.diff-nav-action\)[\s\S]*background:\s*#1d4f73/);
+
+    const toolbarVue = readText('src/components/workbench/JsonToolToolbar.vue');
+    assert.match(toolbarVue, /class="diff-nav-cluster"\s+:class="/);
+    assert.match(toolbarVue, /class="diff-jump-control"/);
+    assert.match(toolbarVue, /class="diff-jump-input"/);
+    assert.match(toolbarVue, /class="diff-jump-action"/);
+    assert.match(toolbarVue, /diffMode\.goToDiff\(/);
 });
 
 test('normal pane keeps fixed 22px status bar symmetry, container-query actions, and dark-safe drag overlay', () => {
@@ -83,6 +95,7 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     const normalPaneVue = readText('src/components/workbench/JsonToolNormalPane.vue');
     assert.equal(normalPaneVue.includes('showInputActions'), false);
     assert.equal(normalPaneVue.includes('showOutputActions'), false);
+    assert.match(normalPaneVue, /class="editor-container" :class="\{ 'is-resizing': isResizing \}"/);
     assert.match(normalPaneVue, /role="separator"[\s\S]*aria-orientation="vertical"[\s\S]*@dblclick\.self="resetSplitRatio"/);
     assert.match(normalPaneVue, /:title="settingsTxt\.transferToInput"/);
     assert.match(normalPaneVue, /:inert="!editorsInitialized \|\| isOutputMaximized"/);
@@ -102,6 +115,12 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
 
     const normalPaneCss = readText('src/components/workbench/styles/normalPane.css');
     assert.equal(normalPaneCss.includes('width 0.1s ease'), false);
+    assert.equal(normalPaneCss.includes('.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor)'), false);
+    assert.match(normalPaneCss, /\.editor-panel :deep\(\.monaco-editor-instance > \.monaco-editor\)/);
+    assert.match(normalPaneCss, /\.editor-panel :deep\(\.monaco-editor-instance > \.monaco-editor > \.overflow-guard > \.editor-scrollable\)\s*\{[\s\S]*right:\s*0;[\s\S]*width:\s*auto !important;/);
+    assert.match(normalPaneCss, /\.editor-panel :deep\(\.monaco-editor-instance > \.monaco-editor > \.overflow-guard > \.minimap\)\s*\{[\s\S]*left:\s*auto !important;[\s\S]*right:\s*12px;/);
+    assert.match(normalPaneCss, /\.editor-panel :deep\(\.monaco-editor-instance > \.monaco-editor > \.overflow-guard > \.overlayWidgets > \.sticky-widget\)\s*\{[\s\S]*width:\s*calc\(100% - 12px\) !important;/);
+    assert.match(normalPaneCss, /\.editor-container\.is-resizing \.editor-panel :deep\(\.editor-scrollable > \.decorationsOverviewRuler\)\s*\{[\s\S]*z-index:\s*10;[\s\S]*background-color:\s*var\(--json-tool-editor-bg\);/);
     assert.match(normalPaneCss, /\.panel-header\s*\{[\s\S]*user-select:\s*none;/);
     assert.match(normalPaneCss, /\.panel-header\.panel-header--locked\s*\{[\s\S]*cursor:\s*not-allowed;/);
     assert.match(normalPaneCss, /\.resizer\s*\{[\s\S]*box-sizing:\s*border-box;[\s\S]*flex-shrink:\s*0;[\s\S]*width:\s*22px;/);
@@ -235,8 +254,11 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
         assert.equal(isResizing.value, true);
 
         const moveListener = windowListeners.get('pointermove');
+        moveListener({ clientX: 700, pointerId: 1, cancelable: true, preventDefault() {} });
         moveListener({ clientX: 789, pointerId: 1, cancelable: true, preventDefault() {} });
         assert.equal(Math.round(leftPanelWidth.value), 75);
+        assert.equal(layoutCalls.length, 0, 'pointermove coalesces Monaco layout into rAF');
+        await flushRaf();
         assert.deepEqual(layoutCalls.slice(-2).map((c) => ({ ...c })), [
             { side: 'input', width: 600, height: 500 },
             { side: 'output', width: 200, height: 500 },
@@ -290,5 +312,255 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
         layoutVmContext.document = prevDocument;
         layoutVmContext.requestAnimationFrame = prevRaf;
         layoutVmContext.cancelAnimationFrame = prevCancelRaf;
+    }
+});
+test('split resizer defers wrapped large editor layout until pointerup while non-wrapped side tracks live', async () => {
+    const ref = (value) => ({ value });
+    const leftPanelWidth = ref(50);
+    const isResizing = ref(false);
+    const inputLayoutCalls = [];
+    const outputLayoutCalls = [];
+    const scrollPositions = [];
+    const rafQueue = [];
+
+    const largeModel = {
+        isDisposed: () => false,
+        getLineCount: () => 50,
+        getValueLength: () => 300 * 1024,
+    };
+    const inputEditor = {
+        getRawOptions: () => ({ wordWrap: 'on' }),
+        getModel: () => largeModel,
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout: (dims) => inputLayoutCalls.push(dims),
+    };
+    const outputEditor = {
+        getRawOptions: () => ({ wordWrap: 'off' }),
+        getModel: () => largeModel,
+        getScrollLeft: () => 24,
+        getScrollTop: () => 180,
+        setScrollPosition: (pos) => scrollPositions.push(pos),
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout: (dims) => outputLayoutCalls.push(dims),
+    };
+
+    const windowListeners = new Map();
+    const prevWindow = layoutVmContext.window;
+    const prevDocument = layoutVmContext.document;
+    const prevRaf = layoutVmContext.requestAnimationFrame;
+    const prevCancelRaf = layoutVmContext.cancelAnimationFrame;
+
+    layoutVmContext.window = {
+        addEventListener: (type, fn) => windowListeners.set(type, fn),
+        removeEventListener: (type) => windowListeners.delete(type),
+        matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    };
+    layoutVmContext.document = { body: { style: {} } };
+    layoutVmContext.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+    layoutVmContext.cancelAnimationFrame = () => {};
+    const flushRaf = async () => {
+        await new Promise((r) => setTimeout(r, 0));
+        while (rafQueue.length > 0) rafQueue.shift()(0);
+        await new Promise((r) => setTimeout(r, 0));
+    };
+
+    try {
+        const resizerEl = {
+            offsetWidth: 22,
+            setPointerCapture() {},
+            releasePointerCapture() {},
+            closest(selector) { return selector === '.editor-container' ? containerEl : null; },
+        };
+        const containerEl = {
+            isConnected: true,
+            getBoundingClientRect: () => ({ left: 0, right: 822, width: 822 }),
+            querySelector: (selector) => (selector === '.resizer' ? resizerEl : null),
+            querySelectorAll: (selector) => (selector === '.editor-panel' ? [{ clientWidth: 600 }, { clientWidth: 200 }] : []),
+        };
+
+        const layout = useWorkbenchLayoutAndTabs({
+            core: {
+                runtime: { inputEditor, outputEditor, normalEditorsDisposed: false, applyingFormatResult: false, isFoldOperationLocked: false, restoringLocaleDiff: false, restoringLocaleNormal: false },
+                settingsTxt: ref({}),
+                isFullscreen: ref(false),
+                diffMode: { isDiffMode: ref(false), captureDiffDraftFromEditors() {}, saveDiffDraft: async () => {}, loadDiffDraftSnapshot: async () => {} },
+            },
+            settings: { indentSize: ref(2) },
+            document: { outputType: ref('json'), inputContentLanguage: ref('json') },
+            layoutDom: {
+                leftPanelWidth,
+                isResizing,
+                mainEditorContainer: ref(containerEl),
+                inputEditorContainer: ref(null),
+                outputEditorContainer: ref(null),
+                toolBarRef: ref(null),
+                canScrollLeft: ref(false),
+                canScrollRight: ref(false),
+            },
+            getArchives: () => ({ archives: ref([]), archiveSidebarWidth: ref(150), loadArchives: async () => {}, saveArchives: async () => true }),
+            callbacks: {
+                isComparisonMode: () => false,
+                getIsDemoMode: () => false,
+                isWalkthroughActive: () => false,
+                onExitComparisonMode: async () => {},
+                onHandleResize() {},
+                onUpdateEditorLayout() {},
+                onSetInputEditorValue: () => true,
+                onSetOutputEditorValue() {},
+                onRefreshEditorStatus() {},
+                inputEditorStatus: ref(''),
+                onClearOutputFoldingInfo() {},
+            },
+        });
+
+        layout.startResize({ clientX: 411, pointerId: 1, currentTarget: resizerEl, preventDefault() {}, stopPropagation() {} });
+        windowListeners.get('pointermove')({ clientX: 611, pointerId: 1, cancelable: true, preventDefault() {} });
+        assert.equal(Math.round(leftPanelWidth.value), 75);
+        await flushRaf();
+
+        assert.equal(inputLayoutCalls.length, 0, 'wrapped large input editor skips mid-drag layout');
+        assert.deepEqual(outputLayoutCalls.map((c) => ({ ...c })), [{ width: 200, height: 500 }]);
+
+        windowListeners.get('pointerup')();
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 1, 'wrapped large input editor performs single final layout on pointerup');
+        assert.deepEqual(scrollPositions.map((p) => ({ ...p })), [{ scrollLeft: 24, scrollTop: 180 }]);
+    } finally {
+        layoutVmContext.window = prevWindow;
+        layoutVmContext.document = prevDocument;
+        layoutVmContext.requestAnimationFrame = prevRaf;
+        layoutVmContext.cancelAnimationFrame = prevCancelRaf;
+    }
+});
+
+test('split resizer self-calibrates on slow wrapped layout and resets when model version changes', async () => {
+    const ref = (value) => ({ value });
+    const leftPanelWidth = ref(50);
+    const isResizing = ref(false);
+    const inputLayoutCalls = [];
+    const rafQueue = [];
+    let modelVersion = 1;
+    let fakeNow = 0;
+
+    const smallModel = {
+        isDisposed: () => false,
+        getVersionId: () => modelVersion,
+        getLineCount: () => 50,
+        getValueLength: () => 4 * 1024,
+        getLanguageId: () => 'json',
+    };
+    const inputEditor = {
+        getRawOptions: () => ({ wordWrap: 'on' }),
+        getModel: () => smallModel,
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout: (dims) => {
+            inputLayoutCalls.push(dims);
+            if (isResizing.value) fakeNow += 30;
+        },
+    };
+    const outputEditor = {
+        getRawOptions: () => ({ wordWrap: 'off' }),
+        getModel: () => null,
+        getScrollLeft: () => 0,
+        getScrollTop: () => 0,
+        setScrollPosition() {},
+        getContainerDomNode: () => ({ clientHeight: 500 }),
+        layout() {},
+    };
+
+    const windowListeners = new Map();
+    const prevWindow = layoutVmContext.window;
+    const prevDocument = layoutVmContext.document;
+    const prevRaf = layoutVmContext.requestAnimationFrame;
+    const prevCancelRaf = layoutVmContext.cancelAnimationFrame;
+    const prevPerformance = layoutVmContext.performance;
+
+    layoutVmContext.window = {
+        addEventListener: (type, fn) => windowListeners.set(type, fn),
+        removeEventListener: (type) => windowListeners.delete(type),
+        matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    };
+    layoutVmContext.document = { body: { style: {} } };
+    layoutVmContext.performance = { now: () => fakeNow };
+    layoutVmContext.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+    layoutVmContext.cancelAnimationFrame = () => {};
+    const flushRaf = async () => {
+        await new Promise((r) => setTimeout(r, 0));
+        while (rafQueue.length > 0) rafQueue.shift()(0);
+        await new Promise((r) => setTimeout(r, 0));
+    };
+
+    try {
+        const resizerEl = {
+            offsetWidth: 22,
+            setPointerCapture() {},
+            releasePointerCapture() {},
+            closest: (selector) => (selector === '.editor-container' ? containerEl : null),
+        };
+        const containerEl = {
+            isConnected: true,
+            getBoundingClientRect: () => ({ left: 0, right: 822, width: 822 }),
+            querySelector: (selector) => (selector === '.resizer' ? resizerEl : null),
+            querySelectorAll: (selector) => (selector === '.editor-panel' ? [{ clientWidth: 600 }, { clientWidth: 200 }] : []),
+        };
+
+        const layout = useWorkbenchLayoutAndTabs({
+            core: {
+                runtime: { inputEditor, outputEditor, normalEditorsDisposed: false, applyingFormatResult: false, isFoldOperationLocked: false, restoringLocaleDiff: false, restoringLocaleNormal: false },
+                settingsTxt: ref({}),
+                isFullscreen: ref(false),
+                diffMode: { isDiffMode: ref(false), captureDiffDraftFromEditors() {}, saveDiffDraft: async () => {}, loadDiffDraftSnapshot: async () => {} },
+            },
+            settings: { indentSize: ref(2) },
+            document: { outputType: ref('json'), inputContentLanguage: ref('json'), maxLevel: ref(6) },
+            layoutDom: {
+                leftPanelWidth, isResizing, mainEditorContainer: ref(containerEl),
+                inputEditorContainer: ref(null), outputEditorContainer: ref(null),
+                toolBarRef: ref(null), canScrollLeft: ref(false), canScrollRight: ref(false),
+            },
+            getArchives: () => ({ archives: ref([]), archiveSidebarWidth: ref(150), loadArchives: async () => {}, saveArchives: async () => true }),
+            callbacks: {
+                isComparisonMode: () => false, getIsDemoMode: () => false, isWalkthroughActive: () => false,
+                onExitComparisonMode: async () => {}, onHandleResize() {}, onUpdateEditorLayout() {},
+                onSetInputEditorValue: () => true, onSetOutputEditorValue() {}, onRefreshEditorStatus() {},
+                inputEditorStatus: ref(''), onClearOutputFoldingInfo() {},
+            },
+        });
+
+        // First drag: small wrapped editor lays out once (30ms >= 24ms), then latches deferral for subsequent moves.
+        layout.startResize({ clientX: 411, pointerId: 1, currentTarget: resizerEl, preventDefault() {}, stopPropagation() {} });
+        windowListeners.get('pointermove')({ clientX: 500, pointerId: 1, cancelable: true, preventDefault() {} });
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 1);
+        windowListeners.get('pointermove')({ clientX: 560, pointerId: 1, cancelable: true, preventDefault() {} });
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 1, 'slow layout latches deferral for remainder of drag');
+        windowListeners.get('pointerup')();
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 2, 'pointerup performs final layout');
+
+        // Second drag on unchanged model version stays deferred immediately without incurring another slow frame.
+        layout.startResize({ clientX: 560, pointerId: 1, currentTarget: resizerEl, preventDefault() {}, stopPropagation() {} });
+        windowListeners.get('pointermove')({ clientX: 600, pointerId: 1, cancelable: true, preventDefault() {} });
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 2, 'same model version remains deferred during next drag');
+        windowListeners.get('pointerup')();
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 3);
+
+        // Once model version increments, live wrapped layout resumes.
+        modelVersion = 2;
+        layout.startResize({ clientX: 600, pointerId: 1, currentTarget: resizerEl, preventDefault() {}, stopPropagation() {} });
+        windowListeners.get('pointermove')({ clientX: 450, pointerId: 1, cancelable: true, preventDefault() {} });
+        await flushRaf();
+        assert.equal(inputLayoutCalls.length, 4, 'new model version clears cached slow-layout flag');
+        windowListeners.get('pointerup')();
+        await flushRaf();
+    } finally {
+        layoutVmContext.window = prevWindow;
+        layoutVmContext.document = prevDocument;
+        layoutVmContext.requestAnimationFrame = prevRaf;
+        layoutVmContext.cancelAnimationFrame = prevCancelRaf;
+        layoutVmContext.performance = prevPerformance;
     }
 });

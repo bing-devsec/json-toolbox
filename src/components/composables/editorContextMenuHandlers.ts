@@ -5,7 +5,7 @@ import { getErrorMessage } from '../utils/common';
 import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { buildJwtDecodeResult, resolveJwtReplacementSpan } from '../utils/monaco/editorJwt';
-import { captureEditorSnapshot, LARGE_JSON_PATH_LIMIT } from '../utils/monaco/editorSnapshot';
+import { captureEditorSnapshot, MAX_JSON_PATH_SCAN_LIMIT } from '../utils/monaco/editorSnapshot';
 
 import type { EditorContextMenuCtx, PreprocessJsonResult } from './useEditorContextMenu';
 
@@ -383,7 +383,7 @@ export const runCopyJsonPath = async (ctx: EditorContextMenuCtx, editor: monaco.
     }
 
     const offset = typeof model.getOffsetAt === 'function' ? model.getOffsetAt(position) : 0;
-    if (offset > LARGE_JSON_PATH_LIMIT) {
+    if (offset > MAX_JSON_PATH_SCAN_LIMIT) {
         ctx.showMessageWarning(ctx.settingsTxt.value.msgCopyPathTooLarge);
         return;
     }

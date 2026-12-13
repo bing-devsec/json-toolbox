@@ -3,6 +3,8 @@ import { ESCAPE_PLACEHOLDER_LENGTH, ESCAPE_PLACEHOLDER_START } from '../jsonEngi
 import { tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 import { parseJsonInput, stringifyJsonValue } from '../jsonEngine/service';
 
+export type ArraySourceIndexMap = WeakMap<readonly unknown[], readonly number[]>;
+
 const decodeJson5EscapeSequence = (escape: string): string => {
     if (escape.length < 2 || escape[0] !== '\\') return escape;
     const tag = escape[1]!;
@@ -31,8 +33,11 @@ export const extractMarkedNumber = (value: string): string => {
     return literal;
 };
 
+const createEmptyContainer = (sample: unknown): unknown[] | Record<string, unknown> =>
+    Array.isArray(sample) ? new Array<unknown>(sample.length) : Object.create(null);
+
 /** Masking operates on semantic strings, never the formatter's multi-character tokens. */
-export const parseMaskingInput = (input: string, indentSize = 2): { data: unknown; stringify: (value: unknown) => string } => {
+export const parseMaskingInput = (input: string, indentSize = 2): { data: unknown; stringify: (value: unknown, arraySourceIndices?: ArraySourceIndexMap) => string } => {
     const options = { indentSize, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
     const parsed = parseJsonInput(input, options);
     const decodedEscapes = new Map<string, string>();
@@ -85,44 +90,110 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
     };
     const mapStrings = (value: unknown, transform: (text: string) => string): unknown => {
         if (typeof value === 'string') return isMarkedNumberString(value) ? value : transform(value);
-        if (Array.isArray(value)) return value.map(item => mapStrings(item, transform));
-        if (value && typeof value === 'object') {
-            const record = value as Record<string, unknown>;
-            const result = Object.create(null) as Record<string, unknown>;
-            for (const key of Object.keys(record)) {
-                defineOwnJsonProperty(result, transform(key), mapStrings(record[key], transform));
+        if (!value || typeof value !== 'object') return value;
+
+        const root = createEmptyContainer(value);
+        const stack: Array<{ source: unknown; target: unknown[] | Record<string, unknown> }> = [{ source: value, target: root }];
+        while (stack.length > 0) {
+            const frame = stack.pop()!;
+            if (Array.isArray(frame.source)) {
+                const targetArr = frame.target as unknown[];
+                for (let i = 0; i < frame.source.length; i++) {
+                    const item = frame.source[i];
+                    if (typeof item === 'string') {
+                        targetArr[i] = isMarkedNumberString(item) ? item : transform(item);
+                    } else if (item && typeof item === 'object') {
+                        const child = createEmptyContainer(item);
+                        targetArr[i] = child;
+                        stack.push({ source: item, target: child });
+                    } else {
+                        targetArr[i] = item;
+                    }
+                }
+            } else {
+                const record = frame.source as Record<string, unknown>;
+                const targetObj = frame.target as Record<string, unknown>;
+                for (const key of Object.keys(record)) {
+                    const propVal = record[key];
+                    const nextKey = transform(key);
+                    if (typeof propVal === 'string') {
+                        defineOwnJsonProperty(targetObj, nextKey, isMarkedNumberString(propVal) ? propVal : transform(propVal));
+                    } else if (propVal && typeof propVal === 'object') {
+                        const child = createEmptyContainer(propVal);
+                        defineOwnJsonProperty(targetObj, nextKey, child);
+                        stack.push({ source: propVal, target: child });
+                    } else {
+                        defineOwnJsonProperty(targetObj, nextKey, propVal);
+                    }
+                }
             }
-            return result;
         }
-        return value;
+        return root;
     };
-    const restoreSpellings = (value: unknown, original: unknown): unknown => {
+    const restoreSpellings = (value: unknown, original: unknown, arraySourceIndices?: ArraySourceIndexMap): unknown => {
         if (typeof value === 'string') return isMarkedNumberString(value) ? value : encodeString(value, original);
-        if (Array.isArray(value)) return value.map((item, index) => restoreSpellings(item, Array.isArray(original) ? original[index] : undefined));
-        if (value && typeof value === 'object') {
-            const record = value as Record<string, unknown>;
-            const originalRecord = original && typeof original === 'object' && !Array.isArray(original)
-                ? (original as Record<string, unknown>)
-                : null;
-            const sourceKeys = new Map<string, string>();
-            if (originalRecord) {
-                for (const key of Object.keys(originalRecord)) sourceKeys.set(decodeString(key), key);
+        if (!value || typeof value !== 'object') return value;
+
+        const root = createEmptyContainer(value);
+        const stack: Array<{ value: unknown; original: unknown; target: unknown[] | Record<string, unknown> }> = [
+            { value, original, target: root },
+        ];
+        while (stack.length > 0) {
+            const frame = stack.pop()!;
+            if (Array.isArray(frame.value)) {
+                const arr = frame.value as unknown[];
+                const origArr = Array.isArray(frame.original) ? frame.original : null;
+                const indexMap = origArr && arraySourceIndices ? arraySourceIndices.get(arr) : undefined;
+                const targetArr = frame.target as unknown[];
+                for (let i = 0; i < arr.length; i++) {
+                    const item = arr[i];
+                    const origIdx = indexMap ? indexMap[i] : i;
+                    const origItem = origArr && origIdx !== undefined ? origArr[origIdx] : undefined;
+                    if (typeof item === 'string') {
+                        targetArr[i] = isMarkedNumberString(item) ? item : encodeString(item, origItem);
+                    } else if (item && typeof item === 'object') {
+                        const child = createEmptyContainer(item);
+                        targetArr[i] = child;
+                        stack.push({ value: item, original: origItem, target: child });
+                    } else {
+                        targetArr[i] = item;
+                    }
+                }
+            } else {
+                const record = frame.value as Record<string, unknown>;
+                const originalRecord = frame.original && typeof frame.original === 'object' && !Array.isArray(frame.original)
+                    ? (frame.original as Record<string, unknown>)
+                    : null;
+                const sourceKeys = new Map<string, string>();
+                if (originalRecord) {
+                    for (const key of Object.keys(originalRecord)) sourceKeys.set(decodeString(key), key);
+                }
+                const targetObj = frame.target as Record<string, unknown>;
+                for (const key of Object.keys(record)) {
+                    const propVal = record[key];
+                    const sourceKey = sourceKeys.get(key);
+                    const nextKey = encodeString(key, sourceKey);
+                    const origChild = sourceKey === undefined || !originalRecord ? undefined : originalRecord[sourceKey];
+                    if (typeof propVal === 'string') {
+                        defineOwnJsonProperty(targetObj, nextKey, isMarkedNumberString(propVal) ? propVal : encodeString(propVal, origChild));
+                    } else if (propVal && typeof propVal === 'object') {
+                        const child = createEmptyContainer(propVal);
+                        defineOwnJsonProperty(targetObj, nextKey, child);
+                        stack.push({ value: propVal, original: origChild, target: child });
+                    } else {
+                        defineOwnJsonProperty(targetObj, nextKey, propVal);
+                    }
+                }
             }
-            const result = Object.create(null) as Record<string, unknown>;
-            for (const key of Object.keys(record)) {
-                const sourceKey = sourceKeys.get(key);
-                defineOwnJsonProperty(
-                    result,
-                    encodeString(key, sourceKey),
-                    restoreSpellings(record[key], sourceKey === undefined || !originalRecord ? undefined : originalRecord[sourceKey]),
-                );
-            }
-            return result;
         }
-        return value;
+        return root;
     };
     return {
         data: mapStrings(parsed.data, decodeString),
-        stringify: value => stringifyJsonValue(restoreSpellings(value, parsed.data), outputEscapes, options),
+        stringify: (value, arraySourceIndices) => stringifyJsonValue(
+            outputEscapes.size === 0 ? value : restoreSpellings(value, parsed.data, arraySourceIndices),
+            outputEscapes,
+            options,
+        ),
     };
 };

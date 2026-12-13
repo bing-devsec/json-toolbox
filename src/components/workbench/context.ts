@@ -138,6 +138,7 @@ export interface WorkbenchContext {
     maxLevel: Ref<number>;
     selectedLevel: Ref<number>;
     leftPanelWidth: Ref<number>;
+    isResizing: Ref<boolean>;
     isInputMaximized: ComputedRef<boolean>;
     isOutputMaximized: ComputedRef<boolean>;
     isInputDragActive: Ref<boolean>;

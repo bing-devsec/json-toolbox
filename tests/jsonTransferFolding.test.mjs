@@ -8,6 +8,7 @@ import { monacoLargeFoldingPlugin, patchMonacoFoldingRanges } from '../scripts/v
 import { assertMonacoTransferFoldingSource, verifyMonacoTransferFoldingContract } from '../scripts/vite/monaco-transfer-folding-contract.mjs';
 import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
 import { getErrorMessage } from '../src/components/utils/common.ts';
+import { getEffectiveLargeCharThreshold } from '../src/components/utils/jsonComplexity.ts';
 import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
 import { reformatJsonIndentation } from '../src/components/utils/monaco/indentUtils.ts';
 
@@ -289,7 +290,7 @@ function handlerFixture() {
         isDemoMode: { value: false }, isRepairBusy: () => false, viewRestoreGuardCalls: 0,
         runWithoutSyncScroll(fn) { ctx.viewRestoreGuardCalls++; return fn(); },
         getCachedModelIndentSize: () => null,
-        captureEditorSnapshot, createLatestOperationGuard,
+        captureEditorSnapshot, createLatestOperationGuard, getEffectiveLargeCharThreshold,
         reformatJsonIndentation(...args) { reformatCalls++; return reformatJsonIndentation(...args); },
         ...api, getErrorMessage, detectInputLanguage: () => 'yaml',
         nextTick: fn => ticks.push(fn), onBeforeUnmount: fn => unmount.push(fn),
@@ -343,7 +344,7 @@ test('first-use optional language may still be loading after committed text with
 });
 
 test('large transfer releases preview editor before writing input editor and restores preview if input write fails', () => {
-    const huge = '[' + '0,'.repeat(4_200_000) + '1]';
+    const huge = '[' + '0,'.repeat(6_300_000) + '1]';
     const order = [];
     const f = handlerFixture();
     f.ctx.outputEditor.value = huge;
@@ -418,7 +419,7 @@ test('transferToInput preserves non-JSON languages, resets outputType, uses inde
     assert.equal(cachedSame.getReformatCalls(), 0);
     assert.equal(cachedSame.ctx.inputEditor.value, text);
 
-    const hugeDiffIndent = '[' + '0,'.repeat(4_200_000) + '1]';
+    const hugeDiffIndent = '[' + '0,'.repeat(6_300_000) + '1]';
     const order = [];
     const deferredLarge = handlerFixture();
     deferredLarge.ctx.indentSize.value = 4;

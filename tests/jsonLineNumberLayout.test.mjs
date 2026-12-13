@@ -215,4 +215,17 @@ test('large-editor threshold uses strict greater-than for 3,000,000 lines and 60
     syncEditorLargeFileOptions({ editor: editorMock, enableLargeFileFolding: true, singleLineDisplay: true, showMinimap: true, stickyScroll: true, thresholds });
     assert.deepEqual(updates.at(-1).minimap, { enabled: false });
     assert.deepEqual(updates.at(-1).stickyScroll, { enabled: false });
+
+    // Targeted depth degradation disables stickyScroll at >= 48 and bracket guides at >= 80 without disabling minimap.
+    modelState.lineCount = 200;
+    modelState.length = 20 * 1024;
+    syncEditorLargeFileOptions({ editor: editorMock, enableLargeFileFolding: true, singleLineDisplay: true, showMinimap: true, stickyScroll: true, nestingDepth: 48, thresholds });
+    assert.deepEqual(updates.at(-1).minimap, { enabled: true });
+    assert.deepEqual(updates.at(-1).stickyScroll, { enabled: false });
+    assert.equal(updates.at(-1).bracketPairColorization.enabled, true);
+
+    syncEditorLargeFileOptions({ editor: editorMock, enableLargeFileFolding: true, singleLineDisplay: true, showMinimap: true, stickyScroll: true, nestingDepth: 80, thresholds });
+    assert.deepEqual(updates.at(-1).minimap, { enabled: true });
+    assert.deepEqual(updates.at(-1).stickyScroll, { enabled: false });
+    assert.equal(updates.at(-1).bracketPairColorization.enabled, false);
 });

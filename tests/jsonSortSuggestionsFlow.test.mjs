@@ -49,17 +49,14 @@ function createEditor(initialValue) {
     };
 }
 
-function fixture(t, initialValue, diffValues = {}) {
+function fixture(t, initialValue) {
     const scope = effectScope();
     t.after(() => scope.stop());
     let inputEditor = createEditor(initialValue);
     const outputEditor = createEditor('previous output');
-    const diffEditors = {
-        left: createEditor(diffValues.left ?? ''),
-        right: createEditor(diffValues.right ?? ''),
-    };
     const errors = [], successes = [], parsedInputs = [], parsedResults = [];
     const sortOrder = ref('asc');
+    const sortMethod = ref('field');
     const engine = useJsonEngine({
         indentSize: ref(2), arrayNewLine: ref(true),
         preserveNumberLiterals: ref(true), encodingMode: ref(false),
@@ -68,6 +65,7 @@ function fixture(t, initialValue, diffValues = {}) {
         settingsTxt: ref({
             msgSortDataRequired: 'input required',
             msgNoAvailableEditor: 'missing editor',
+            msgJsonLevelTooDeep: 'too deep',
             msgSortFail: reason => `sort failed: ${reason}`,
             msgFieldSortPathNotSortable: path => `not sortable: ${path}`,
             msgFieldSortInvalidPath: path => `invalid scope: ${path}`,
@@ -76,11 +74,9 @@ function fixture(t, initialValue, diffValues = {}) {
             fieldSortRootData: 'root',
             msgFieldSortSuccess: (field, path) => `sorted ${path} by ${field}`,
         }),
-        sortMethod: ref('field'), sortOrder,
+        sortMethod, sortOrder,
         getInputEditor: () => inputEditor,
         getOutputEditor: () => outputEditor,
-        getDiffSideEditor: side => diffEditors[side],
-        isDiffMode: ref(false), enterDiffMode() {}, exitDiffMode: async () => {},
         ensureProcessingFeatureAvailable: () => true,
         showMessageError: message => errors.push(message),
         showMessageSuccess: message => successes.push(message),
@@ -97,7 +93,7 @@ function fixture(t, initialValue, diffValues = {}) {
         updateEditorHeight() {}, updateLineNumberWidth() {},
     }));
     return {
-        sort, errors, successes, parsedInputs, parsedResults, sortOrder, outputEditor, diffEditors,
+        sort, errors, successes, parsedInputs, parsedResults, sortOrder, sortMethod, outputEditor,
         get inputEditor() { return inputEditor; },
         replaceInput(value) { inputEditor = value === null ? null : createEditor(value); },
         queryRoot: query => querySuggestions(sort.queryRootPaths, query),
@@ -237,35 +233,58 @@ test('empty input does not open a dialog and failed execution preserves existing
     assert.equal(f.successes.length, 0);
 });
 
-// This composable API currently has no Diff UI caller. Keep its existing target
-// contract covered without adding or implying a new field-sort UI capability.
-test('latent Diff field-sort API uses the selected side for both suggestions and execution', async t => {
-    const f = fixture(t, '{"normal":[{"normalField":0}]}', {
-        left: '{leftRows:[{leftId:2},{leftId:1}]}',
-        right: '{rightRows:[{rightId:4},{rightId:3}]}',
-    });
-    for (const [side, root, field, expected] of [
-        ['left', 'leftRows', 'leftId', [1, 2]],
-        ['right', 'rightRows', 'rightId', [3, 4]],
-    ]) {
-        const opposite = side === 'left' ? 'right' : 'left';
-        const oppositeBefore = f.diffEditors[opposite].getValue();
-        const source = f.diffEditors[side].getValue();
-        f.parsedInputs.length = 0;
-        f.sort.openFieldSortDialogForDiff(side);
-        assert.deepEqual(await f.queryRoot(''), [root, `${root}[*]`]);
-        f.sort.sortRootPath.value = root;
-        assert.deepEqual(await f.queryField(''), [field]);
-        f.sort.sortFieldName.value = field;
-        f.sort.executeFieldSort();
-        assert.deepEqual(JSON.parse(f.diffEditors[side].getValue())[root].map(item => item[field]), expected);
-        assert.equal(f.diffEditors[opposite].getValue(), oppositeBefore);
-        assert(f.parsedInputs.length > 0);
-        assert(f.parsedInputs.every(raw => raw === source), 'suggestions and execution parse only the selected side');
-    }
-    assert.equal(f.inputEditor.getValue(), '{"normal":[{"normalField":0}]}');
+test('queryPaths caches parsed AST within an open dialog version and clears cache on close', async t => {
+    const f = fixture(t, '{"groups":[{"users":[{"id":2},{"id":1}]}]}');
+    f.sort.applySort();
+    assert.equal(f.sort.fieldSortDialogVisible.value, true);
+    assert.equal(f.parsedInputs.length, 0);
+    await f.queryRoot('g');
+    await f.queryRoot('gr');
+    f.sort.sortRootPath.value = 'groups[*].users';
+    await f.queryField('i');
+    assert.equal(f.parsedInputs.length, 1, 'repeated keystrokes on unchanged model version reuse cached parse');
+
+    // Editing increments versionId and invalidates cache cleanly
+    f.inputEditor.setValue('{"groups":[{"users":[{"score":2},{"score":1}]}]}');
+    await f.queryField('s');
+    assert.equal(f.parsedInputs.length, 2);
+
+    // Closing dialog clears cache so reopening re-parses when queried
+    f.sort.fieldSortDialogVisible.value = false;
+    await nextTick();
+    f.sort.fieldSortDialogVisible.value = true;
+    await f.queryField('s');
+    assert.equal(f.parsedInputs.length, 3);
+});
+
+test('applySort and executeFieldSort reject JSON exceeding 99 nesting levels and avoid full-tree stringify deep clones', async t => {
+    const deep = '{"a":'.repeat(100) + '1' + '}'.repeat(100);
+    const f = fixture(t, deep);
+    f.sortMethod.value = 'dictionary';
+    f.sort.applySort();
+    assert.deepEqual(f.errors, ['too deep']);
     assert.equal(f.outputEditor.getValue(), 'previous output');
-    assert.deepEqual(f.errors, []);
+
+    f.sortMethod.value = 'field';
+    f.sort.applySort();
+    assert.equal(f.sort.fieldSortDialogVisible.value, true);
+    f.sort.executeFieldSort();
+    assert.deepEqual(f.errors, ['too deep', 'too deep']);
+
+    // Verify executeFieldSort does not call JSON.stringify before formatJsonResult
+    const f2 = fixture(t, '[{"id":2},{"id":1}]');
+    const origStringify = JSON.stringify;
+    let cloneStringifyCalls = 0;
+    JSON.stringify = (...args) => { cloneStringifyCalls++; return origStringify(...args); };
+    try {
+        f2.sort.applySort();
+        f2.sort.sortFieldName.value = 'id';
+        f2.sort.executeFieldSort();
+    } finally {
+        JSON.stringify = origStringify;
+    }
+    assert.equal(cloneStringifyCalls, 0);
+    assert.deepEqual(origStringify ? JSON.parse(f2.outputEditor.getValue()).map(x => x.id) : [], [1, 2]);
 });
 
 
@@ -632,3 +651,63 @@ for (const nested of [false, true]) {
         });
     }
 }
+
+test('useJsonSort applySort and executeFieldSort force multiline arrays and preserve encoding regardless of Settings toggles', t => {
+    const scope = effectScope();
+    t.after(() => scope.stop());
+    const source = '{\n  "z": [3, 1, 2],\n  "a": "中文",\n  "esc": "\\u4e2d",\n  "rows": [\n    { "id": 2, "tags": ["x", "y"] },\n    { "id": 1, "tags": ["m", "n"] }\n  ]\n}';
+    const inputEditor = createEditor(source);
+    const outputEditor = createEditor('');
+    const arrayNewLineSetting = ref(false);
+    const encodingModeSetting = ref(true);
+    const sortMethod = ref('dictionary');
+    const sortOrder = ref('asc');
+    const engine = useJsonEngine({
+        indentSize: ref(2),
+        arrayNewLine: arrayNewLineSetting,
+        preserveNumberLiterals: ref(true),
+        encodingMode: encodingModeSetting,
+    });
+    const sort = scope.run(() => useJsonSort({
+        settingsTxt: ref({
+            sortFormatJson: 'JSON',
+            msgSortFormatSuccess: () => 'sorted',
+            msgSortFail: reason => `fail: ${reason}`,
+            fieldSortRootData: 'root',
+            fieldSortPathData: path => path,
+            msgFieldSortSuccess: () => 'field sorted',
+        }),
+        sortMethod,
+        sortOrder,
+        getInputEditor: () => inputEditor,
+        getOutputEditor: () => outputEditor,
+        ensureProcessingFeatureAvailable: () => true,
+        showMessageError: msg => assert.fail(`Unexpected error: ${msg}`),
+        showMessageSuccess() {},
+        preprocessJSON: (raw, options) => engine.parse(raw, options),
+        formatJsonResult: (data, escapeMap) => engine.stringify(data, escapeMap, {
+            arrayNewLine: true,
+            encodingMode: false,
+        }),
+        formatDemoResult: data => engine.stringify(data),
+        writeOutputJson: value => outputEditor.setValue(value),
+        setOutputTypeJson() {},
+        clearOutputEditor: () => outputEditor.setValue(''),
+        layoutEditorToContainer() {},
+        updateLineNumberWidth() {},
+    }));
+
+    sort.applySort();
+    assert.equal(
+        outputEditor.getValue(),
+        '{\n  "a": "中文",\n  "esc": "\\u4e2d",\n  "rows": [\n    {\n      "id": 2,\n      "tags": [\n        "x",\n        "y"\n      ]\n    },\n    {\n      "id": 1,\n      "tags": [\n        "m",\n        "n"\n      ]\n    }\n  ],\n  "z": [\n    3,\n    1,\n    2\n  ]\n}',
+    );
+
+    sort.sortRootPath.value = 'rows';
+    sort.sortFieldName.value = 'id';
+    sort.executeFieldSort();
+    assert.equal(
+        outputEditor.getValue(),
+        '{\n  "z": [\n    3,\n    1,\n    2\n  ],\n  "a": "中文",\n  "esc": "\\u4e2d",\n  "rows": [\n    {\n      "id": 1,\n      "tags": [\n        "m",\n        "n"\n      ]\n    },\n    {\n      "id": 2,\n      "tags": [\n        "x",\n        "y"\n      ]\n    }\n  ]\n}',
+    );
+});

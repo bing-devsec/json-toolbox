@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
@@ -234,6 +235,106 @@ test('context menu formatting ignores arrayNewLine and encodingMode settings and
         '{\n  "items": [\n    1,\n    2,\n    3\n  ],\n  "text": "中"\n}',
     );
     assert.equal(customActual.formatJsonValueForContextAction(sample, new Map(), true), '{"items":[1,2,3],"text":"中"}');
+});
+
+test('context menu actions (array sort, extract by key, jwt decode) force multiline arrays and preserve encoding', async () => {
+    const handlersBundle = await build({
+        stdin: {
+            contents: `export * from './src/components/composables/editorContextMenuHandlers';
+                       export { extractValuesByKey } from './src/components/workbench/editorTextTransforms';`,
+            resolveDir: process.cwd(),
+            loader: 'ts',
+        },
+        bundle: true, write: false, platform: 'node', format: 'cjs',
+        plugins: [{ name: 'handler-fixtures', setup(builder) {
+            builder.onResolve({ filter: /(?:loadJsonToolMessageBox|overlayTarget|jsonDiffSort|jsonSort|monacoRuntime)$|^(?:monaco-editor(?:\/|$)|jsonc-parser$|vue$)/ }, args => ({ path: args.path, namespace: 'fixture' }));
+            builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents:
+                path.endsWith('loadJsonToolMessageBox') ? 'export const loadJsonToolMessageBox = () => fixture.loadMessageBox();' :
+                path.endsWith('overlayTarget') ? 'export const getJsonToolOverlayTarget = () => undefined;' :
+                path.endsWith('jsonDiffSort') ? 'export const sortJsonArrayByCanonicalKey = (arr, order) => [...arr].sort((a, b) => (order === "desc" ? -1 : 1) * String(a).localeCompare(String(b)));' :
+                path.endsWith('jsonSort') ? 'export const sortStringLines = text => text;' :
+                path === 'jsonc-parser' ? 'export const findNodeAtOffset = () => null; export const getLocation = () => ({}); export const getNodePath = () => []; export const parseTree = () => null; export const visit = () => {};' :
+                path === 'vue' ? 'export const onBeforeUnmount = () => {}; export const nextTick = fn => Promise.resolve().then(fn);' :
+                'export const monacoApi = { Range: class {} };' }));
+        } }],
+    });
+    const handlerMod = { exports: {} };
+    const handlerFixture = { loadMessageBox: async () => ({ prompt: async () => ({ value: 'tag' }) }) };
+    runInNewContext(handlersBundle.outputFiles[0].text, {
+        require: createRequire(import.meta.url),
+        module: handlerMod,
+        exports: handlerMod.exports,
+        fixture: handlerFixture,
+        console,
+        AbortController,
+        Buffer,
+        process,
+        atob,
+        TextDecoder,
+        Uint8Array,
+    });
+
+    const createCtxForSource = (sourceText, selectionText = null) => {
+        const outputs = [];
+        const errors = [];
+        const model = {
+            version: 1,
+            isDisposed: () => false,
+            getVersionId: () => 1,
+            getValue: () => sourceText,
+            getValueInRange: () => selectionText ?? sourceText,
+            getOffsetAt: (pos) => pos.offset,
+        };
+        const editor = {
+            getModel: () => model,
+            getSelection: () => selectionText ? { isEmpty: () => false, getStartPosition: () => ({ offset: sourceText.indexOf(selectionText) }), getEndPosition: () => ({ offset: sourceText.indexOf(selectionText) + selectionText.length }) } : null,
+        };
+        const ctx = {
+            settingsTxt: { value: new Proxy({}, { get: (_, k) => k === 'msgArraySortSuccess' || k === 'msgExtractValuesByKeySuccess' ? () => 'ok' : String(k) }) },
+            sortMethod: { value: 'dictionary' },
+            sortOrder: { value: 'asc' },
+            getInputEditor: () => editor,
+            getOutputEditor: () => editor,
+            getEditorSelectedOrFullSource: () => ({ text: selectionText ?? sourceText, isSelection: Boolean(selectionText) }),
+            preprocessJSON: actual.parse,
+            formatJsonValueForContextAction: customActual.formatJsonValueForContextAction,
+            extractValuesByKey: handlerMod.exports.extractValuesByKey,
+            writeProcessingResultToOutput: (text) => { outputs.push(text); return true; },
+            showMessageSuccess: () => {},
+            showMessageWarning: () => {},
+            showMessageError: (e) => errors.push(e),
+        };
+        return { ctx, editor, model, outputs, errors };
+    };
+
+    // 1. Array sort forces multiline arrays even on single-line input and preserves encoding
+    const inlineArr = createCtxForSource('["\\u4e2d", "中文", "a"]');
+    await handlerMod.exports.runArraySort(inlineArr.ctx, inlineArr.editor);
+    assert.deepEqual(inlineArr.errors, []);
+    assert.equal(inlineArr.outputs[0], '[\n  "a",\n  "中文",\n  "\\u4e2d"\n]');
+
+    // 2. Extract values by key forces multiline arrays even when source has inline arrays
+    const extractInline = createCtxForSource('{\n  "existing": [1, 2],\n  "items": [\n    { "tag": "b" },\n    { "tag": "a" }\n  ]\n}');
+    await handlerMod.exports.runExtractValuesByKey(extractInline.ctx, extractInline.editor, { controller: new AbortController(), isRequestCurrent: () => true });
+    assert.deepEqual(extractInline.errors, []);
+    assert.equal(extractInline.outputs[0], '[\n  "b",\n  "a"\n]');
+
+    // 3. JWT decode forces multiline arrays and preserves existing encodings in surrounding JSON document
+    const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: 'u1', roles: ['admin', 'user'] })).toString('base64url');
+    const jwtToken = `${header}.${payload}.sig`;
+    const jwtDoc = `{\n  "tags": [1, 2, 3],\n  "cn": "中文",\n  "esc": "\\u4e2d",\n  "token": "${jwtToken}"\n}`;
+    const jwtCtx = createCtxForSource(jwtDoc, jwtToken);
+    handlerMod.exports.runDecodeJwt(jwtCtx.ctx, jwtCtx.editor, {
+        model: jwtCtx.model,
+        version: 1,
+        selection: jwtCtx.editor.getSelection(),
+    });
+    assert.deepEqual(jwtCtx.errors, []);
+    assert(jwtCtx.outputs[0].includes('"tags": [\n    1,\n    2,\n    3\n  ]'));
+    assert(jwtCtx.outputs[0].includes('"roles": [\n        "admin",\n        "user"\n      ]'));
+    assert(jwtCtx.outputs[0].includes('"cn": "中文"'));
+    assert(jwtCtx.outputs[0].includes('"esc": "\\u4e2d"'));
 });
 
 test('sort formatters isolate arrayNewLine=true and keep encodingMode=false for sorting', async () => {

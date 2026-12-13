@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { detectIllegalEscapes } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
+const { detectIllegalEscapes, detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
 const jsonCheck = source => detectIllegalEscapes(source, 'json');
 
 const comments = [
@@ -73,4 +73,48 @@ test('failFast returns on the first illegal escape while preserving default full
         hasIllegal: true,
         details: [String.raw`非法转义序列: \q`],
     });
+});
+
+test('trailing lone backslash is rejected while escaped trailing backslash stays valid', () => {
+    assert.deepEqual(detectIllegalEscapes('abc\\', 'text'), {
+        hasIllegal: true,
+        details: ['非法转义序列: \\'],
+    });
+    assert.deepEqual(detectIllegalEscapes('{"a":"abc\\', 'json'), {
+        hasIllegal: true,
+        details: ['非法转义序列: \\'],
+    });
+    assert.deepEqual(detectIllegalEscapes('abc\\\\', 'text'), {
+        hasIllegal: false,
+        details: [],
+    });
+    assert.deepEqual(detectIllegalEscapes('{"a":"abc\\\\"}', 'json'), {
+        hasIllegal: false,
+        details: [],
+    });
+});
+
+test('strings with heavy slash and hash delimiters scan cleanly and still catch illegal escapes', () => {
+    const valid = JSON.stringify({
+        url: 'https://example.com/a/b/c/#section/1//2/*ok*/\\u4e2d',
+        color: '#ff00aa/#112233',
+    });
+    assert.deepEqual(jsonCheck(valid), { hasIllegal: false, details: [] });
+
+    const invalid = '{"url":"https://example.com/a/b/c/#tag/\\q","ok":"1/2#3"}';
+    assert.deepEqual(jsonCheck(invalid), {
+        hasIllegal: true,
+        details: [String.raw`非法转义序列: \q`],
+    });
+});
+
+test('inconsistent escape detector skips non-JSON strings with escaped quotes and \\u without false positives', () => {
+    const nonJson = JSON.stringify({
+        note: 'plain text \\"quoted\\": not json \\u0041',
+        nested: String.raw`  not a container \"key\": \"\\u0041\" `,
+    });
+    assert.equal(detectInconsistentEscapeLevels(nonJson), false);
+
+    const inconsistentJson = String.raw`{"payload":"  {\\\"key\\\":\\\"\u0041\\\"}"}`;
+    assert.equal(detectInconsistentEscapeLevels(inconsistentJson), true);
 });

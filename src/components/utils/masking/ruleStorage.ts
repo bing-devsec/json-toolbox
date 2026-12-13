@@ -97,56 +97,16 @@ export const loadSavedRules = (storage?: Storage): SavedRule[] => {
         const parsed = JSON.parse(stored);
         if (!Array.isArray(parsed) || parsed.length === 0) return [];
 
-        // 兼容旧的规则集格式（包含 rules 数组）
-        if (parsed[0] && typeof parsed[0] === 'object' && 'rules' in parsed[0]) {
-            const migratedRules: SavedRule[] = [];
-            for (const ruleSet of parsed) {
-                if (ruleSet && Array.isArray(ruleSet.rules)) {
-                    for (const rule of ruleSet.rules) {
-                        if (!rule || typeof rule !== 'object') continue;
-                        const fieldPaths = Array.isArray(rule.fieldPaths)
-                            ? rule.fieldPaths
-                            : [sanitizeFieldPathConfig(rule, false)];
-                        migratedRules.push({
-                            name: typeof rule.name === 'string' ? rule.name : '',
-                            fieldPaths: (fieldPaths as unknown[]).slice(0, MAX_FIELD_PATHS).map((fp) => sanitizeFieldPathConfig(fp, false)),
-                            saveTime: typeof ruleSet.saveTime === 'string' ? ruleSet.saveTime : new Date().toISOString(),
-                        });
-                    }
-                }
-            }
-            const trimmed = migratedRules.slice(-MAX_SAVED_RULES);
-            saveSavedRules(trimmed, target);
-            return trimmed;
-        }
-
-        let needsMigration = false;
-        const migratedRules: SavedRule[] = parsed
-            .filter((rule): rule is Record<string, unknown> => Boolean(rule && typeof rule === 'object'))
-            .map((rule) => {
-                if (rule.fieldPath && !rule.fieldPaths) {
-                    needsMigration = true;
-                    return {
-                        name: typeof rule.name === 'string' ? rule.name : '',
-                        fieldPaths: [sanitizeFieldPathConfig(rule, false)],
-                        saveTime: typeof rule.saveTime === 'string' ? rule.saveTime : '',
-                    };
-                }
-                return {
-                    name: typeof rule.name === 'string' ? rule.name : '',
-                    fieldPaths: Array.isArray(rule.fieldPaths) && rule.fieldPaths.length > 0
-                        ? rule.fieldPaths.slice(0, MAX_FIELD_PATHS).map((fp) => sanitizeFieldPathConfig(fp, false))
-                        : [createBlankFieldPath(false)],
-                    saveTime: typeof rule.saveTime === 'string' ? rule.saveTime : '',
-                };
-            })
+        return parsed
+            .filter((rule): rule is Record<string, unknown> => Boolean(rule && typeof rule === 'object' && !Array.isArray(rule)))
+            .map((rule) => ({
+                name: typeof rule.name === 'string' ? rule.name : '',
+                fieldPaths: Array.isArray(rule.fieldPaths) && rule.fieldPaths.length > 0
+                    ? rule.fieldPaths.slice(0, MAX_FIELD_PATHS).map((fp) => sanitizeFieldPathConfig(fp, false))
+                    : [createBlankFieldPath(false)],
+                saveTime: typeof rule.saveTime === 'string' ? rule.saveTime : '',
+            }))
             .slice(-MAX_SAVED_RULES);
-
-        if (needsMigration) {
-            saveSavedRules(migratedRules, target);
-        }
-
-        return migratedRules;
     } catch {
         return [];
     }

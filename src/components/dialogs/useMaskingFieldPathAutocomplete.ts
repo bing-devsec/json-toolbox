@@ -1,9 +1,14 @@
-import { nextTick, ref, watch, type Ref } from 'vue';
+import { nextTick, watch, type Ref } from 'vue';
 
-import type { MaskingRule } from '../utils/masking/maskingEngine';
+import { JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
+import { MAX_UNION_BRANCHES, type MaskingRule } from '../utils/masking/maskingEngine';
+import { startAutocompleteSchemaTask, type MaskingAuxTask } from '../utils/masking/maskingWorkerClient';
 import { parseJsonForAutocomplete, resolvePathSuggestions, type PathSuggestion } from '../utils/masking/pathAutocomplete';
 
 import { composeSelectedFieldPath } from './dataMaskingDialogHelpers';
+
+export const AUTOCOMPLETE_MAX_SOURCE_CHARS = 10 * 1024 * 1024;
+export const AUTOCOMPLETE_HARD_MAX_SOURCE_CHARS = JSON_MAX_FILE_SIZE;
 
 export interface AutocompleteInstanceLike {
     $el?: HTMLElement | null;
@@ -14,28 +19,63 @@ export interface AutocompleteInstanceLike {
 }
 
 export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentRule: Ref<MaskingRule>) {
-    const fieldPathAutocompleteRef = ref<AutocompleteInstanceLike | AutocompleteInstanceLike[] | null>(null);
-    const fieldPathBeforeSelect = ref<Map<number, string>>(new Map());
-    const fieldPathLastDotValue = ref<Map<number, string>>(new Map());
-    const isHandlingSelect = ref<Map<number, boolean>>(new Map());
+    const autocompleteInstances = new Map<string, AutocompleteInstanceLike>();
+    const fieldPathBeforeSelect = new Map<number, string>();
+    const fieldPathLastDotValue = new Map<number, string>();
+    const isHandlingSelect = new Map<number, boolean>();
 
     let cachedSuggestionSource: string | null = null;
     let cachedSuggestionTree: unknown = undefined;
+    let activeSchemaTask: MaskingAuxTask<unknown> | null = null;
+    let pendingSchemaSource: string | null = null;
+    let pendingSchemaPromise: Promise<unknown> | null = null;
+
+    const cancelActiveSchemaTask = () => {
+        if (activeSchemaTask) {
+            activeSchemaTask.cancel();
+            activeSchemaTask = null;
+        }
+        pendingSchemaSource = null;
+        pendingSchemaPromise = null;
+    };
 
     watch(jsonData, () => {
+        cancelActiveSchemaTask();
         cachedSuggestionSource = null;
         cachedSuggestionTree = undefined;
     });
 
+    const setFieldPathAutocompleteRef = (id: string, instance: unknown) => {
+        if (instance && typeof instance === 'object') {
+            autocompleteInstances.set(id, instance as AutocompleteInstanceLike);
+        } else {
+            autocompleteInstances.delete(id);
+        }
+    };
+
+    const getAutocompleteInstanceByIndex = (pathIndex?: number): AutocompleteInstanceLike | undefined => {
+        if (pathIndex === undefined || pathIndex < 0 || pathIndex >= currentRule.value.fieldPaths.length) return undefined;
+        const fieldPathConfig = currentRule.value.fieldPaths[pathIndex];
+        return autocompleteInstances.get(fieldPathConfig.id || String(pathIndex));
+    };
+
     const clearFieldPathInputCaches = () => {
-        fieldPathBeforeSelect.value.clear();
-        fieldPathLastDotValue.value.clear();
-        isHandlingSelect.value.clear();
+        fieldPathBeforeSelect.clear();
+        fieldPathLastDotValue.clear();
+        isHandlingSelect.clear();
+    };
+
+    const disposeAutocompleteCache = () => {
+        cancelActiveSchemaTask();
+        cachedSuggestionSource = null;
+        cachedSuggestionTree = undefined;
+        clearFieldPathInputCaches();
+        autocompleteInstances.clear();
     };
 
     const getSuggestionTree = (): unknown => {
         const source = jsonData();
-        if (!source || !source.trim()) {
+        if (!source || !source.trim() || source.length > AUTOCOMPLETE_MAX_SOURCE_CHARS) {
             cachedSuggestionSource = '';
             cachedSuggestionTree = undefined;
             return undefined;
@@ -47,17 +87,79 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
         return cachedSuggestionTree;
     };
 
+    const startOrReuseLargeSchemaTask = (source: string): Promise<unknown> => {
+        if (pendingSchemaSource === source && pendingSchemaPromise) return pendingSchemaPromise;
+        cancelActiveSchemaTask();
+        const task = startAutocompleteSchemaTask(source);
+        activeSchemaTask = task;
+        pendingSchemaSource = source;
+        const nextPromise = task.promise
+            .then((schema) => {
+                if (activeSchemaTask === task) {
+                    activeSchemaTask = null;
+                    pendingSchemaSource = null;
+                    pendingSchemaPromise = null;
+                }
+                if (jsonData() === source) {
+                    cachedSuggestionSource = source;
+                    cachedSuggestionTree = schema;
+                }
+                return schema;
+            })
+            .catch(() => {
+                if (activeSchemaTask === task) {
+                    activeSchemaTask = null;
+                    pendingSchemaSource = null;
+                    pendingSchemaPromise = null;
+                }
+                return undefined;
+            });
+        pendingSchemaPromise = nextPromise;
+        return nextPromise;
+    };
+
+    const prefetchAutocompleteSchema = () => {
+        const source = jsonData();
+        if (!source || !source.trim() || source.length <= AUTOCOMPLETE_MAX_SOURCE_CHARS || source.length > AUTOCOMPLETE_HARD_MAX_SOURCE_CHARS) {
+            return;
+        }
+        if (cachedSuggestionSource === source) return;
+        void startOrReuseLargeSchemaTask(source);
+    };
+
     const queryFieldPaths = (queryString: string, cb: (suggestions: PathSuggestion[]) => void) => {
         const source = jsonData();
-        if (!source || !source.trim()) {
+        if (!source || !source.trim() || source.length > AUTOCOMPLETE_HARD_MAX_SOURCE_CHARS) {
             cb([]);
             return;
         }
-        try {
-            cb(resolvePathSuggestions(getSuggestionTree(), queryString));
-        } catch {
-            cb([]);
+        if (source.length <= AUTOCOMPLETE_MAX_SOURCE_CHARS) {
+            try {
+                cb(resolvePathSuggestions(getSuggestionTree(), queryString));
+            } catch {
+                cb([]);
+            }
+            return;
         }
+        if (cachedSuggestionSource === source) {
+            try {
+                cb(resolvePathSuggestions(cachedSuggestionTree, queryString));
+            } catch {
+                cb([]);
+            }
+            return;
+        }
+        void startOrReuseLargeSchemaTask(source).then((schema) => {
+            if (jsonData() !== source) {
+                cb([]);
+                return;
+            }
+            try {
+                cb(resolvePathSuggestions(schema, queryString));
+            } catch {
+                cb([]);
+            }
+        });
     };
 
     const applySuggestionsToInstance = (instance: AutocompleteInstanceLike | undefined, expectedValue: string, suggestions: PathSuggestion[]) => {
@@ -76,18 +178,18 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
     };
 
     const handleFieldPathInput = (value: string, pathIndex?: number) => {
-        if (pathIndex !== undefined && isHandlingSelect.value.get(pathIndex)) {
+        if (pathIndex !== undefined && isHandlingSelect.get(pathIndex)) {
             return;
         }
 
         if (pathIndex !== undefined) {
             if (!value || !value.trim()) {
-                fieldPathBeforeSelect.value.delete(pathIndex);
-                fieldPathLastDotValue.value.delete(pathIndex);
+                fieldPathBeforeSelect.delete(pathIndex);
+                fieldPathLastDotValue.delete(pathIndex);
                 return;
             }
 
-            const previousValue = fieldPathBeforeSelect.value.get(pathIndex);
+            const previousValue = fieldPathBeforeSelect.get(pathIndex);
             if (!value.includes('|')) {
                 const prevHasOr = previousValue && previousValue.includes('|');
                 const prevHasPathPrefix =
@@ -106,7 +208,7 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
                         if (prevHasPathPrefix && valueIsBareKey) {
                             return;
                         }
-                        fieldPathBeforeSelect.value.delete(pathIndex);
+                        fieldPathBeforeSelect.delete(pathIndex);
                     }
                 }
             }
@@ -114,9 +216,8 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
             if (value.includes('|')) {
                 const orMatches = value.match(/\s*\|\s*/g) || [];
                 const orCount = orMatches.length;
-                const endsWithOr = /\s*\|\s*$/.test(value);
 
-                if ((orCount >= 4 && !endsWithOr) || orCount > 4) {
+                if (orCount > MAX_UNION_BRANCHES - 1) {
                     if (previousValue) {
                         nextTick(() => {
                             const fieldPathConfig = currentRule.value.fieldPaths[pathIndex];
@@ -141,7 +242,7 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
                 }
 
                 if (isManualDeletion) {
-                    fieldPathBeforeSelect.value.set(pathIndex, value);
+                    fieldPathBeforeSelect.set(pathIndex, value);
                     return;
                 }
 
@@ -157,32 +258,16 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
                 }
             }
 
-            fieldPathBeforeSelect.value.set(pathIndex, value);
+            fieldPathBeforeSelect.set(pathIndex, value);
             if (value.endsWith('.')) {
-                fieldPathLastDotValue.value.set(pathIndex, value);
+                fieldPathLastDotValue.set(pathIndex, value);
             }
         }
 
-        if (value && value.endsWith('.')) {
+        if (value && (value.endsWith('.') || /\s*\|\s*$/.test(value)) && pathIndex !== undefined) {
             nextTick(() => {
                 queryFieldPaths(value, (suggestions: PathSuggestion[]) => {
-                    if (!fieldPathAutocompleteRef.value) return;
-                    const refs = Array.isArray(fieldPathAutocompleteRef.value)
-                        ? fieldPathAutocompleteRef.value
-                        : [fieldPathAutocompleteRef.value];
-                    refs.forEach((autocompleteInstance) => applySuggestionsToInstance(autocompleteInstance, value, suggestions));
-                });
-            });
-        }
-
-        if (value && /\s*\|\s*$/.test(value)) {
-            nextTick(() => {
-                queryFieldPaths(value, (suggestions: PathSuggestion[]) => {
-                    if (!fieldPathAutocompleteRef.value || pathIndex === undefined) return;
-                    const refs = Array.isArray(fieldPathAutocompleteRef.value)
-                        ? fieldPathAutocompleteRef.value
-                        : [fieldPathAutocompleteRef.value];
-                    applySuggestionsToInstance(refs[pathIndex], value, suggestions);
+                    applySuggestionsToInstance(getAutocompleteInstanceByIndex(pathIndex), value, suggestions);
                 });
             });
         }
@@ -193,19 +278,19 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
         if (!selectedValue) return;
         if (pathIndex === undefined || pathIndex < 0 || pathIndex >= currentRule.value.fieldPaths.length) return;
 
-        isHandlingSelect.value.set(pathIndex, true);
+        isHandlingSelect.set(pathIndex, true);
 
         const fieldPathConfig = currentRule.value.fieldPaths[pathIndex];
-        const savedValue = fieldPathBeforeSelect.value.get(pathIndex);
+        const savedValue = fieldPathBeforeSelect.get(pathIndex);
         const currentValue = fieldPathConfig.fieldPath || '';
 
         const newPath = composeSelectedFieldPath(
             savedValue ? savedValue : !currentValue || !currentValue.trim() ? '' : currentValue,
-            fieldPathLastDotValue.value.get(pathIndex),
+            fieldPathLastDotValue.get(pathIndex),
             selectedValue,
         );
         if (newPath === null) {
-            isHandlingSelect.value.delete(pathIndex);
+            isHandlingSelect.delete(pathIndex);
             return;
         }
         fieldPathConfig.fieldPath = newPath;
@@ -214,21 +299,15 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
             if (fieldPathConfig.fieldPath !== newPath) {
                 fieldPathConfig.fieldPath = newPath;
             }
-            isHandlingSelect.value.delete(pathIndex);
+            isHandlingSelect.delete(pathIndex);
         });
 
-        fieldPathBeforeSelect.value.delete(pathIndex);
+        fieldPathBeforeSelect.delete(pathIndex);
     };
 
     const handleFieldPathEnter = (event: KeyboardEvent, pathIndex?: number) => {
         if (pathIndex === undefined || pathIndex < 0 || pathIndex >= currentRule.value.fieldPaths.length) return;
-        if (!fieldPathAutocompleteRef.value) return;
-
-        const refs = Array.isArray(fieldPathAutocompleteRef.value)
-            ? fieldPathAutocompleteRef.value
-            : [fieldPathAutocompleteRef.value];
-
-        const autocompleteInstance = refs[pathIndex];
+        const autocompleteInstance = getAutocompleteInstanceByIndex(pathIndex);
         if (!autocompleteInstance) return;
 
         const suggestions = autocompleteInstance.suggestions || [];
@@ -244,9 +323,9 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
                 event.preventDefault();
                 event.stopPropagation();
 
-                isHandlingSelect.value.set(pathIndex, true);
+                isHandlingSelect.set(pathIndex, true);
 
-                const savedValue = fieldPathBeforeSelect.value.get(pathIndex);
+                const savedValue = fieldPathBeforeSelect.get(pathIndex);
                 if (!savedValue) {
                     const inputEl: HTMLInputElement | null = autocompleteInstance.$el?.querySelector
                         ? autocompleteInstance.$el.querySelector('input')
@@ -254,9 +333,9 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
 
                     const currentInputValue = inputEl ? inputEl.value || '' : currentRule.value.fieldPaths[pathIndex]?.fieldPath || '';
                     if (currentInputValue) {
-                        fieldPathBeforeSelect.value.set(pathIndex, currentInputValue);
+                        fieldPathBeforeSelect.set(pathIndex, currentInputValue);
                         if (currentInputValue.endsWith('.')) {
-                            fieldPathLastDotValue.value.set(pathIndex, currentInputValue);
+                            fieldPathLastDotValue.set(pathIndex, currentInputValue);
                         }
                     }
                 }
@@ -268,8 +347,10 @@ export function useMaskingFieldPathAutocomplete(jsonData: () => string, currentR
     };
 
     return {
-        fieldPathAutocompleteRef,
+        setFieldPathAutocompleteRef,
         clearFieldPathInputCaches,
+        disposeAutocompleteCache,
+        prefetchAutocompleteSchema,
         queryFieldPaths,
         handleFieldPathInput,
         handleFieldPathSelect,

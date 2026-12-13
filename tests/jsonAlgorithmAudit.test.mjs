@@ -85,6 +85,20 @@ test('large minified undefined lists preserve every value without repeated prefi
 test('field sorting preserves empty paths, nested array branches and non-array siblings', () => {
     assert.deepEqual(sort.sortJsonByField([3, 0, 1], ''), [0, 1, 3]);
     assert.deepEqual(sort.sortJsonByField([[{n:2},{n:1}], {keep:true}], 'n'), [[{n:1},{n:2}], {keep:true}]);
+    assert.deepEqual(sort.sortJsonByField([null, [{n:2},{n:1}]], 'n'), [null, [{n:1},{n:2}]]);
+    assert.deepEqual(sort.sortJsonByField({}, 'n'), {});
     assert.deepEqual(sort.sortJsonByField({list:[{n:2},{n:1}], keep:'same'}, 'n'), {list:[{n:1},{n:2}], keep:'same'});
     assert.deepEqual(sort.sortJsonObject({list:[{n:1},{n:2}], nested:{list:[{n:0},{n:3}]}}, 'field', 'desc', 'n'), {list:[{n:2},{n:1}], nested:{list:[{n:3},{n:0}]}});
+});
+
+test('sortStringLines mixed mode compares large integers beyond 2^53 and huge exponents accurately', () => {
+    const input = ['zeta', '9007199254740993', '1e1000', '9007199254740992', '-1e1000', 'alpha'].join('\r\n');
+    assert.equal(
+        sort.sortStringLines(input, 'mixed', 'asc'),
+        ['-1e1000', '9007199254740992', '9007199254740993', '1e1000', 'alpha', 'zeta'].join('\n'),
+    );
+    assert.equal(
+        sort.sortStringLines(input, 'mixed', 'desc'),
+        ['zeta', 'alpha', '1e1000', '9007199254740993', '9007199254740992', '-1e1000'].join('\n'),
+    );
 });

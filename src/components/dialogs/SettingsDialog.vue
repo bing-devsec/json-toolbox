@@ -544,6 +544,14 @@ const sortMethodDynamicDesc = computed(() => {
     gap: 10px;
 }
 
+.settings-switch-grid.settings-switch-grid--values {
+    grid-template-columns: 1fr;
+}
+
+.settings-switch-grid--values .switch-card-desc {
+    min-height: auto;
+}
+
 /* 抽屉较窄时回退到单列，避免文字与开关挤在一起 */
 @media (max-width: 560px) {
     .settings-switch-grid {
@@ -608,11 +616,23 @@ const sortMethodDynamicDesc = computed(() => {
     min-height: calc(12px * 1.55 * 2);
 }
 
-/* 排序卡片的 radio 文案较长（如"按字段值"、"正序（升序）"），
-   允许 wrap 防止挤压；该选择器仅作用于带有 .switch-card--wide 的卡片内的 radio 组 */
-.switch-card--wide .switch-card-radio-group {
+/* 排序卡片的选项文案较长：窄屏或双列（Diff 模式）下优先换行而非把标题挤成省略号 */
+.switch-card--wide .switch-card-head {
     flex-wrap: wrap;
-    justify-content: flex-end;
+    row-gap: 8px;
+}
+
+.switch-card--wide .switch-card-title {
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.switch-card--wide .switch-card-radio-group {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
 }
 
 .button-visibility-list {

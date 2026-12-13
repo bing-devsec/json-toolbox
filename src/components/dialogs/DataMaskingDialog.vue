@@ -18,8 +18,60 @@
                 </div>
             </template>
             <div class="data-masking-dialog">
-                <!-- 使用说明 -->
-                <el-alert class="path-help-alert" type="info" :closable="false" style="margin-bottom: 20px">
+                <!-- 模式选择页（无默认进入模式） -->
+                <div v-if="viewMode === 'select'" class="mode-selector-view">
+                    <p class="mode-selector-subtitle">{{ maskTxt.modeSelectSubtitle }}</p>
+                    <div class="mode-cards-grid">
+                        <button type="button" class="mode-card" @click="enterBuiltinMode">
+                            <div class="mode-card-header">
+                                <span class="mode-card-icon"><Hide /></span>
+                                <span class="mode-card-title">{{ maskTxt.modeBuiltinTitle }}</span>
+                            </div>
+                            <p class="mode-card-desc">{{ maskTxt.modeBuiltinDesc }}</p>
+                            <div class="mode-card-tags">{{ maskTxt.modeBuiltinTags }}</div>
+                            <span class="mode-card-action">
+                                {{ maskTxt.modeBuiltinAction }}
+                                <el-icon><ArrowRight /></el-icon>
+                            </span>
+                        </button>
+
+                        <button type="button" class="mode-card" @click="enterCustomMode">
+                            <div class="mode-card-header">
+                                <span class="mode-card-icon"><Operation /></span>
+                                <span class="mode-card-title">{{ maskTxt.modeCustomTitle }}</span>
+                            </div>
+                            <p class="mode-card-desc">{{ maskTxt.modeCustomDesc }}</p>
+                            <div class="mode-card-tags">{{ maskTxt.modeCustomTags }}</div>
+                            <span class="mode-card-action">
+                                {{ maskTxt.modeCustomAction }}
+                                <el-icon><ArrowRight /></el-icon>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 路径 1 & 2 公共返回栏 -->
+                <div v-if="viewMode !== 'select'" class="mode-subview-nav">
+                    <el-button size="small" :disabled="applying" @click="backToModeSelector">
+                        <el-icon class="header-action-icon"><ArrowLeft /></el-icon>
+                        {{ maskTxt.btnBackToModes }}
+                    </el-button>
+                </div>
+
+                <!-- 路径 1：内置脱敏 -->
+                <DataMaskingBuiltinPanel
+                    v-if="viewMode === 'builtin'"
+                    :model-value="builtinConfig"
+                    :scan-counts="builtinScanCounts"
+                    :is-large-input="isLargeBuiltinScanSkipped"
+                    :is-scanning="builtinScanLoading"
+                    :mask-txt="maskTxt"
+                    @update:model-value="handleBuiltinConfigUpdate" />
+
+                <!-- 路径 2：自定义规则脱敏 -->
+                <template v-else-if="viewMode === 'custom'">
+                    <!-- 使用说明 -->
+                    <el-alert class="path-help-alert" type="info" :closable="false" style="margin-bottom: 20px">
                     <template #title>
                         <div class="path-help-intro">
                             <p class="path-help-intro-text">
@@ -146,7 +198,7 @@
                                             <!-- 字段路径输入（带智能提示） -->
                                             <div class="rule-field">
                                                 <el-autocomplete
-                                                    ref="fieldPathAutocompleteRef"
+                                                    :ref="(el: unknown) => setFieldPathAutocompleteRef(fieldPathConfig.id || String(pathIndex), el)"
                                                     :id="`mask-field-path-${pathIndex}`"
                                                     :aria-label="maskTxt.fieldPathLabel(pathIndex + 1)"
                                                     v-model="fieldPathConfig.fieldPath"
@@ -174,22 +226,21 @@
 
                                             <!-- 脱敏策略 -->
                                             <div class="rule-field">
-                                                <!-- 当策略为 fixed 时，策略和固定值并排显示 -->
-                                                <div v-if="fieldPathConfig.strategy === 'fixed'" class="strategy-row">
+                                                <div :class="fieldPathConfig.strategy === 'fixed' ? 'strategy-row' : 'strategy-single'">
                                                     <div class="strategy-item">
                                                         <label class="field-label" :for="'strategy-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
                                                         <el-select
                                                             :id="'strategy-' + pathIndex"
                                                             v-model="fieldPathConfig.strategy"
                                                             style="width: 100%"
-                                                            @change="handleStrategyChange(fieldPathConfig, pathIndex)">
+                                                            @change="handleStrategyChange(fieldPathConfig)">
                                                             <el-option :label="maskTxt.strategyRemove" value="remove" />
                                                             <el-option :label="maskTxt.strategyNull" value="null" />
                                                             <el-option :label="maskTxt.strategyFixed" value="fixed" />
                                                             <el-option :label="maskTxt.strategyPartial" value="partial" />
                                                         </el-select>
                                                     </div>
-                                                    <div class="strategy-item">
+                                                    <div v-if="fieldPathConfig.strategy === 'fixed'" class="strategy-item">
                                                         <label class="field-label" :for="'fixed-value-' + pathIndex">{{ maskTxt.fixedValueLabel }}</label>
                                                         <el-input
                                                             :id="'fixed-value-' + pathIndex"
@@ -201,67 +252,36 @@
                                                     </div>
                                                 </div>
 
-                                                <!-- 当策略为 partial 时，策略单独一行，参数配置在下一行 -->
-                                                <template v-else-if="fieldPathConfig.strategy === 'partial'">
-                                                    <div class="strategy-single">
-                                                        <label class="field-label" :for="'strategy-single-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
-                                                        <el-select
-                                                            :id="'strategy-single-' + pathIndex"
-                                                            v-model="fieldPathConfig.strategy"
-                                                            style="width: 100%"
-                                                            @change="handleStrategyChange(fieldPathConfig, pathIndex)">
-                                                            <el-option :label="maskTxt.strategyRemove" value="remove" />
-                                                            <el-option :label="maskTxt.strategyNull" value="null" />
-                                                            <el-option :label="maskTxt.strategyFixed" value="fixed" />
-                                                            <el-option :label="maskTxt.strategyPartial" value="partial" />
-                                                        </el-select>
+                                                <div v-if="fieldPathConfig.strategy === 'partial'" class="partial-config">
+                                                    <div class="partial-item">
+                                                        <label class="field-label" :for="'prefix-length-' + pathIndex">{{ maskTxt.prefixLengthLabel }}</label>
+                                                        <el-input-number
+                                                            :id="'prefix-length-' + pathIndex"
+                                                            v-model="fieldPathConfig.prefixLength"
+                                                            :min="0"
+                                                            :max="10"
+                                                            :precision="0"
+                                                            style="width: 100%" />
                                                     </div>
-                                                    <div class="partial-config">
-                                                        <div class="partial-item">
-                                                            <label class="field-label" :for="'prefix-length-' + pathIndex">{{ maskTxt.prefixLengthLabel }}</label>
-                                                            <el-input-number
-                                                                :id="'prefix-length-' + pathIndex"
-                                                                v-model="fieldPathConfig.prefixLength"
-                                                                :min="0"
-                                                                :max="10"
-                                                                :precision="0"
-                                                                style="width: 100%" />
-                                                        </div>
-                                                        <div class="partial-item">
-                                                            <label class="field-label" :for="'suffix-length-' + pathIndex">{{ maskTxt.suffixLengthLabel }}</label>
-                                                            <el-input-number
-                                                                :id="'suffix-length-' + pathIndex"
-                                                                v-model="fieldPathConfig.suffixLength"
-                                                                :min="0"
-                                                                :max="10"
-                                                                :precision="0"
-                                                                style="width: 100%" />
-                                                        </div>
-                                                        <div class="partial-item">
-                                                            <label class="field-label" :for="'mask-char-' + pathIndex">{{ maskTxt.maskCharLabel }}</label>
-                                                            <el-input
-                                                                :id="'mask-char-' + pathIndex"
-                                                                v-model="fieldPathConfig.maskChar"
-                                                                :placeholder="maskTxt.maskCharPlaceholder"
-                                                                maxlength="1"
-                                                                style="width: 100%" />
-                                                        </div>
+                                                    <div class="partial-item">
+                                                        <label class="field-label" :for="'suffix-length-' + pathIndex">{{ maskTxt.suffixLengthLabel }}</label>
+                                                        <el-input-number
+                                                            :id="'suffix-length-' + pathIndex"
+                                                            v-model="fieldPathConfig.suffixLength"
+                                                            :min="0"
+                                                            :max="10"
+                                                            :precision="0"
+                                                            style="width: 100%" />
                                                     </div>
-                                                </template>
-
-                                                <!-- 其他策略（remove、null）时，只显示策略选择框 -->
-                                                <div v-else class="strategy-single">
-                                                    <label class="field-label" :for="'strategy-else-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
-                                                    <el-select
-                                                        :id="'strategy-else-' + pathIndex"
-                                                        v-model="fieldPathConfig.strategy"
-                                                        style="width: 100%"
-                                                        @change="handleStrategyChange(fieldPathConfig, pathIndex)">
-                                                        <el-option :label="maskTxt.strategyRemove" value="remove" />
-                                                        <el-option :label="maskTxt.strategyNull" value="null" />
-                                                        <el-option :label="maskTxt.strategyFixed" value="fixed" />
-                                                        <el-option :label="maskTxt.strategyPartial" value="partial" />
-                                                    </el-select>
+                                                    <div class="partial-item">
+                                                        <label class="field-label" :for="'mask-char-' + pathIndex">{{ maskTxt.maskCharLabel }}</label>
+                                                        <el-input
+                                                            :id="'mask-char-' + pathIndex"
+                                                            v-model="fieldPathConfig.maskChar"
+                                                            :placeholder="maskTxt.maskCharPlaceholder"
+                                                            maxlength="1"
+                                                            style="width: 100%" />
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
@@ -283,12 +303,17 @@
                         </div>
                     </div>
                 </div>
+                </template>
             </div>
 
             <template #footer>
                 <div class="dialog-footer">
                     <el-button @click="handleDialogClose">{{ maskTxt.btnCancel }}</el-button>
-                    <el-button type="primary" @click="confirmApply" :loading="applying">
+                    <el-button
+                        v-if="viewMode !== 'select'"
+                        type="primary"
+                        :loading="applying"
+                        @click="viewMode === 'builtin' ? confirmBuiltinApply() : confirmApply()">
                         {{ applying ? maskTxt.btnApplying : maskTxt.btnApply }}
                     </el-button>
                 </div>
@@ -309,8 +334,8 @@
 </template>
 
 <script setup lang="ts">
-import { Delete, DocumentAdd, FolderOpened, Plus, QuestionFilled, Rank, RefreshLeft } from '@element-plus/icons-vue';
-import { ElAlert, ElAutocomplete, ElButton, ElDialog, ElIcon, ElInput, ElInputNumber, ElMessageBox, ElOption, ElSelect } from 'element-plus';
+import { ArrowLeft, ArrowRight, Delete, DocumentAdd, FolderOpened, Hide, Operation, Plus, QuestionFilled, Rank, RefreshLeft } from '@element-plus/icons-vue';
+import { ElAlert, ElAutocomplete, ElButton, ElDialog, ElIcon, ElInput, ElInputNumber, ElOption, ElSelect } from 'element-plus';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import 'element-plus/es/components/alert/style/css';
@@ -320,7 +345,6 @@ import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/icon/style/css';
 import 'element-plus/es/components/input/style/css';
 import 'element-plus/es/components/input-number/style/css';
-import 'element-plus/es/components/message-box/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 
@@ -328,10 +352,14 @@ import { showMessageError, showMessageSuccess, showMessageWarning } from '@/util
 
 import { getErrorMessage } from '../utils/common';
 import { getMaskTxt, type MaskTxt } from '../utils/i18n/dataMasking';
+import { JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
+import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
+import { BUILTIN_FIELD_TYPES, BUILTIN_SCAN_SYNC_MAX_CHARS, scanBuiltinMaskingCounts, type BuiltinMaskingConfig, type BuiltinScanCounts } from '../utils/masking/builtinMasking';
 import { compareRuleContent, MaskingInvalidJsonError, validateMaskingRule, type FieldPathConfig, type MaskingRule, type SavedRule } from '../utils/masking/maskingEngine';
-import { startMaskingTask, type MaskingTask } from '../utils/masking/maskingWorkerClient';
+import { startBuiltinMaskingTask, startBuiltinScanTask, startMaskingTask, type MaskingAuxTask, type MaskingTask } from '../utils/masking/maskingWorkerClient';
 import { clearLastMaskingRule, cloneRuleWithIds, createBlankFieldPath, createBlankMaskingRule, isBlankMaskingRule, loadLastMaskingRule, loadSavedRules, MAX_FIELD_PATHS, MAX_SAVED_RULES, saveLastMaskingRule, saveSavedRules, stripRuleRuntimeFields } from '../utils/masking/ruleStorage';
 
+import DataMaskingBuiltinPanel from './DataMaskingBuiltinPanel.vue';
 import DataMaskingManageRulesDialog from './DataMaskingManageRulesDialog.vue';
 import DataMaskingPathHelpDialog from './DataMaskingPathHelpDialog.vue';
 import DialogCloseButton from './DialogCloseButton.vue';
@@ -349,7 +377,7 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
     'update:modelValue': [value: boolean];
-    apply: [maskedJson: string, meta: { originalJson: string; maskedCount: number }];
+    apply: [maskedJson: string, meta: { originalJson: string; maskedCount: number; comparisonId?: string }];
 }>();
 
 const maskTxt = computed<MaskTxt>(() => getMaskTxt(props.locale));
@@ -359,6 +387,22 @@ const dialogVisible = computed({
     set: (value) => emit('update:modelValue', value),
 });
 
+type MaskingDialogViewMode = 'select' | 'builtin' | 'custom';
+
+const viewMode = ref<MaskingDialogViewMode>('select');
+const builtinConfig = ref<BuiltinMaskingConfig>({
+    fields: [...BUILTIN_FIELD_TYPES],
+    stringStrategy: 'smart',
+    stringFixedValue: '***',
+    integerStrategy: 'maskString',
+});
+const builtinScanCounts = ref<BuiltinScanCounts | null>(null);
+const builtinScanLoading = ref(false);
+const isLargeBuiltinScanSkipped = computed(() => props.jsonData.length > JSON_MAX_FILE_SIZE);
+let scannedBuiltinSource: string | null = null;
+let activeBuiltinScanTask: MaskingAuxTask<BuiltinScanCounts | null> | null = null;
+let userEditedBuiltinFields = false;
+
 const suppressDirtyTracking = ref(false);
 const currentRule = ref<MaskingRule>(loadLastMaskingRule());
 const applying = ref(false);
@@ -367,10 +411,13 @@ const savedRulesList = ref<SavedRule[]>([]);
 const manageRulesDialogVisible = ref(false);
 
 let activeMaskingTask: MaskingTask | null = null;
+let isUnmounted = false;
 
 const {
-    fieldPathAutocompleteRef,
+    setFieldPathAutocompleteRef,
     clearFieldPathInputCaches,
+    disposeAutocompleteCache,
+    prefetchAutocompleteSchema,
     queryFieldPaths,
     handleFieldPathInput,
     handleFieldPathSelect,
@@ -470,10 +517,18 @@ const saveCurrentRule = async () => {
         return;
     }
 
+    let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>> | null = null;
+    const ensureMessageBox = async () => {
+        if (!messageBox) messageBox = await loadJsonToolMessageBox();
+        return messageBox;
+    };
+
     let ruleName = currentRule.value.name?.trim() || '';
     if (!ruleName) {
         try {
-            const promptResult: unknown = await ElMessageBox.prompt('', maskTxt.value.promptRuleNameTitle, {
+            const box = await ensureMessageBox();
+            if (isUnmounted) return;
+            const promptResult: unknown = await box.prompt('', maskTxt.value.promptRuleNameTitle, {
                 confirmButtonText: maskTxt.value.btnConfirm,
                 cancelButtonText: maskTxt.value.btnCancel,
                 inputPlaceholder: maskTxt.value.promptRuleNameMessage,
@@ -487,6 +542,7 @@ const saveCurrentRule = async () => {
                     return true;
                 },
             });
+            if (isUnmounted) return;
             const inputName = extractPromptInputValue(promptResult);
             if (inputName && inputName.trim()) {
                 ruleName = inputName.trim();
@@ -510,23 +566,27 @@ const saveCurrentRule = async () => {
         name: ruleName,
     };
 
+    const defaultMaskedValue = maskTxt.value.defaultMaskedValue;
     const existingSameNameIndex = savedRulesList.value.findIndex((r) => r.name === ruleName);
-    const existingSameContentIndex = savedRulesList.value.findIndex((r) => compareRuleContent(r, newRuleContent));
+    const existingSameContentIndex = savedRulesList.value.findIndex((r) => compareRuleContent(r, newRuleContent, defaultMaskedValue));
     const existingSameContentRule = existingSameContentIndex !== -1 ? savedRulesList.value[existingSameContentIndex] : null;
 
     if (existingSameNameIndex !== -1) {
         const existingRule = savedRulesList.value[existingSameNameIndex];
-        if (compareRuleContent(existingRule, newRuleContent)) {
+        if (compareRuleContent(existingRule, newRuleContent, defaultMaskedValue)) {
             showMessageSuccess(maskTxt.value.msgRuleSavedSame(ruleName));
             markRuleAsSaved(ruleName);
             return;
         }
 
         try {
-            await ElMessageBox.confirm(maskTxt.value.overwriteMessage(ruleName), maskTxt.value.overwriteTitle, {
+            const box = await ensureMessageBox();
+            if (isUnmounted) return;
+            await box.confirm(maskTxt.value.overwriteMessage(ruleName), maskTxt.value.overwriteTitle, {
                 confirmButtonText: maskTxt.value.btnOverwrite,
                 cancelButtonText: maskTxt.value.btnCancel,
             });
+            if (isUnmounted) return;
 
             savedRulesList.value[existingSameNameIndex] = {
                 ...newRuleContent,
@@ -543,10 +603,13 @@ const saveCurrentRule = async () => {
 
     if (existingSameContentIndex !== -1 && existingSameContentRule) {
         try {
-            await ElMessageBox.confirm(maskTxt.value.duplicateMessage(existingSameContentRule.name), maskTxt.value.duplicateTitle, {
+            const box = await ensureMessageBox();
+            if (isUnmounted) return;
+            await box.confirm(maskTxt.value.duplicateMessage(existingSameContentRule.name), maskTxt.value.duplicateTitle, {
                 confirmButtonText: maskTxt.value.btnSaveAndDeleteOld,
                 cancelButtonText: maskTxt.value.btnCancel,
             });
+            if (isUnmounted) return;
 
             savedRulesList.value.splice(existingSameContentIndex, 1);
             savedRulesList.value.push({
@@ -589,7 +652,7 @@ const loadRule = (index: number) => {
 
     const savedRule = savedRulesList.value[index];
     suppressDirtyTracking.value = true;
-    currentRule.value = cloneRuleWithIds(savedRule, { isSaved: false });
+    currentRule.value = cloneRuleWithIds(savedRule, { isSaved: true });
     clearFieldPathInputCaches();
     clearDragState();
     saveLastMaskingRule(currentRule.value);
@@ -643,7 +706,96 @@ const removeFieldPath = (pathIndex: number) => {
     }
 };
 
-const handleStrategyChange = (fieldPathConfig: FieldPathConfig, _pathIndex: number) => {
+const cancelActiveBuiltinScanTask = () => {
+    if (activeBuiltinScanTask) {
+        activeBuiltinScanTask.cancel();
+        activeBuiltinScanTask = null;
+    }
+    builtinScanLoading.value = false;
+};
+
+const handleBuiltinConfigUpdate = (nextConfig: BuiltinMaskingConfig) => {
+    if (
+        nextConfig.fields.length !== builtinConfig.value.fields.length ||
+        nextConfig.fields.some((field, idx) => field !== builtinConfig.value.fields[idx])
+    ) {
+        userEditedBuiltinFields = true;
+    }
+    builtinConfig.value = nextConfig;
+};
+
+const applyBuiltinScanCounts = (counts: BuiltinScanCounts | null) => {
+    if (counts) {
+        const hitFields = BUILTIN_FIELD_TYPES.filter((type) => counts[type] > 0);
+        builtinConfig.value = {
+            ...builtinConfig.value,
+            fields: hitFields.length > 0 ? hitFields : [...BUILTIN_FIELD_TYPES],
+        };
+    } else {
+        builtinConfig.value = {
+            ...builtinConfig.value,
+            fields: [...BUILTIN_FIELD_TYPES],
+        };
+    }
+};
+
+const backToModeSelector = () => {
+    cancelActiveBuiltinScanTask();
+    viewMode.value = 'select';
+};
+
+const enterCustomMode = () => {
+    cancelActiveBuiltinScanTask();
+    viewMode.value = 'custom';
+    prefetchAutocompleteSchema();
+};
+
+const enterBuiltinMode = () => {
+    viewMode.value = 'builtin';
+    const source = props.jsonData;
+    if (scannedBuiltinSource === source) return;
+
+    cancelActiveBuiltinScanTask();
+    scannedBuiltinSource = source;
+    userEditedBuiltinFields = false;
+
+    if (!source || !source.trim() || source.length > JSON_MAX_FILE_SIZE) {
+        builtinScanCounts.value = null;
+        applyBuiltinScanCounts(null);
+        return;
+    }
+
+    if (source.length <= BUILTIN_SCAN_SYNC_MAX_CHARS) {
+        const counts = scanBuiltinMaskingCounts(source, JSON_MAX_FILE_SIZE);
+        builtinScanCounts.value = counts;
+        applyBuiltinScanCounts(counts);
+        return;
+    }
+
+    builtinScanCounts.value = null;
+    applyBuiltinScanCounts(null);
+    builtinScanLoading.value = true;
+    const task = startBuiltinScanTask(source);
+    activeBuiltinScanTask = task;
+    void task.promise
+        .then((counts) => {
+            if (activeBuiltinScanTask !== task || isUnmounted || props.jsonData !== source) return;
+            activeBuiltinScanTask = null;
+            builtinScanLoading.value = false;
+            builtinScanCounts.value = counts;
+            if (!userEditedBuiltinFields) {
+                applyBuiltinScanCounts(counts);
+            }
+        })
+        .catch(() => {
+            if (activeBuiltinScanTask === task) {
+                activeBuiltinScanTask = null;
+                builtinScanLoading.value = false;
+            }
+        });
+};
+
+const handleStrategyChange = (fieldPathConfig: FieldPathConfig) => {
     if (fieldPathConfig.strategy === 'partial') {
         if (fieldPathConfig.prefixLength === undefined) fieldPathConfig.prefixLength = 3;
         if (fieldPathConfig.suffixLength === undefined) fieldPathConfig.suffixLength = 4;
@@ -657,6 +809,61 @@ const cancelActiveMaskingTask = () => {
     if (activeMaskingTask) {
         activeMaskingTask.cancel();
         activeMaskingTask = null;
+    }
+};
+
+const confirmBuiltinApply = async () => {
+    if (!props.jsonData || !props.jsonData.trim()) {
+        showMessageWarning(maskTxt.value.msgJsonEmpty);
+        return;
+    }
+    if (builtinConfig.value.fields.length === 0) {
+        showMessageWarning(maskTxt.value.msgBuiltinFieldRequired);
+        return;
+    }
+    if (
+        (builtinConfig.value.stringStrategy === 'fixed' || builtinConfig.value.integerStrategy === 'maskString') &&
+        (builtinConfig.value.stringFixedValue?.length ?? 0) > 10
+    ) {
+        showMessageWarning(maskTxt.value.msgBuiltinFixedValueTooLong);
+        return;
+    }
+
+    cancelActiveBuiltinScanTask();
+    cancelActiveMaskingTask();
+    applying.value = true;
+
+    const task = startBuiltinMaskingTask(props.jsonData, builtinConfig.value, {
+        defaultMaskedValue: maskTxt.value.defaultMaskedValue,
+    });
+    activeMaskingTask = task;
+
+    try {
+        const { maskedJson, originalJson, maskedCount, comparisonId } = await task.promise;
+        if (activeMaskingTask !== task) return;
+        activeMaskingTask = null;
+
+        emit('apply', maskedJson, { originalJson, maskedCount, comparisonId });
+        handleDialogClose();
+    } catch (error: unknown) {
+        const errorName = error instanceof Error
+            ? error.name
+            : typeof error === 'object' && error !== null && 'name' in error
+                ? String((error as { name?: unknown }).name)
+                : '';
+        if (errorName === 'AbortError') return;
+        if (activeMaskingTask === task) {
+            activeMaskingTask = null;
+        }
+        if (error instanceof MaskingInvalidJsonError || errorName === 'MaskingInvalidJsonError') {
+            showMessageError(maskTxt.value.msgInvalidJson);
+        } else {
+            showMessageError(maskTxt.value.msgMaskFail(getErrorMessage(error, maskTxt.value.msgUnknownError)));
+        }
+    } finally {
+        if (activeMaskingTask === null || activeMaskingTask === task) {
+            applying.value = false;
+        }
     }
 };
 
@@ -682,11 +889,11 @@ const confirmApply = async () => {
     activeMaskingTask = task;
 
     try {
-        const { maskedJson, originalJson, maskedCount } = await task.promise;
+        const { maskedJson, originalJson, maskedCount, comparisonId } = await task.promise;
         if (activeMaskingTask !== task) return;
         activeMaskingTask = null;
 
-        emit('apply', maskedJson, { originalJson, maskedCount });
+        emit('apply', maskedJson, { originalJson, maskedCount, comparisonId });
         handleDialogClose();
     } catch (error: unknown) {
         const errorName = error instanceof Error
@@ -711,18 +918,29 @@ const confirmApply = async () => {
 };
 
 const handleDialogClose = () => {
+    cancelActiveBuiltinScanTask();
     cancelActiveMaskingTask();
     applying.value = false;
+    viewMode.value = 'select';
+    scannedBuiltinSource = null;
+    builtinScanCounts.value = null;
+    userEditedBuiltinFields = false;
     pathHelpDialogVisible.value = false;
     manageRulesDialogVisible.value = false;
     clearDragState();
+    disposeAutocompleteCache();
     saveLastMaskingRule(currentRule.value);
     dialogVisible.value = false;
 };
 
 onBeforeUnmount(() => {
+    isUnmounted = true;
+    cancelActiveBuiltinScanTask();
     cancelActiveMaskingTask();
     clearDragReadyListeners();
+    disposeAutocompleteCache();
+    scannedBuiltinSource = null;
+    builtinScanCounts.value = null;
 });
 </script>
 
@@ -762,6 +980,117 @@ onBeforeUnmount(() => {
 
 .data-masking-dialog {
     padding: 0;
+}
+
+.mode-selector-view {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mode-selector-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--json-tool-text-muted);
+    line-height: 1.5;
+}
+
+.mode-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.mode-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--json-tool-border);
+    background-color: var(--json-tool-surface-soft);
+    color: var(--json-tool-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+    border-color: var(--theme-accent);
+    background-color: var(--json-tool-accent-soft-bg);
+    outline: none;
+}
+
+.mode-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mode-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background-color: var(--json-tool-accent-soft-bg);
+    color: var(--json-tool-accent-soft-fg);
+    border: 1px solid var(--json-tool-accent-soft-border, var(--json-tool-border));
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.mode-card-icon :deep(svg) {
+    width: 18px;
+    height: 18px;
+}
+
+.mode-card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--json-tool-text);
+}
+
+.mode-card-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--json-tool-text-muted);
+}
+
+.mode-card-tags {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background-color: var(--json-tool-surface-raised);
+    border: 1px solid var(--json-tool-border);
+    color: var(--json-tool-text);
+}
+
+.mode-card-action {
+    margin-top: auto;
+    padding-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-accent);
+}
+
+.mode-subview-nav {
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+@media (max-width: 640px) {
+    .mode-cards-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .section-header {

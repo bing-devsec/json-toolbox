@@ -337,7 +337,7 @@ export function repairJsonWithContext(input: string, overrides: Partial<RepairLi
                 if (!budget()) return false;
             }
             const token = input.slice(start, index);
-            if (!completeNumber.test(token) || /^[+-]?0\d/.test(token) || (index === input.length && token.endsWith('.'))) {
+            if (!completeNumber.test(token) || (index === input.length && token.endsWith('.'))) {
                 return fail('unsafe', 'Incomplete or ambiguous number must not be guessed');
             }
             finishValue(index);

@@ -19,28 +19,23 @@ const stopVisit = Symbol('stop JSON string hit test');
 const maxPrefixLength = 256 * 1024;
 const maxSingleLineScanLength = 256 * 1024;
 const minifiedLineWindowRadius = 64 * 1024;
+const chunkScanSize = 256 * 1024;
 
-const isEscapedAt = (text: string, index: number): boolean => {
-    let backslashCount = 0;
-    for (let i = index - 1; i >= 0 && text.charCodeAt(i) === 92; i--) {
-        backslashCount++;
+type LinePrefixScanResult =
+    | { status: 'found'; offset: number; length: number }
+    | { status: 'unterminated'; startOffset: number }
+    | { status: 'none' };
+
+const scanLinePrefixForString = (lineContent: string, targetIndex: number): LinePrefixScanResult => {
+    if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > lineContent.length) {
+        return { status: 'none' };
     }
-    return backslashCount % 2 === 1;
-};
-
-/**
- * Single-pass left-to-right JSON lexical scan on one formatted line.
- * Accurately tracks string escapes and inline comments so numbers/punctuation
- * between adjacent strings (e.g. `"id": 123, "name": "ok"`) never match.
- */
-export const findJsonStringRangeOnLine = (lineContent: string, targetIndex: number): JsonStringOffsets | null => {
-    if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > lineContent.length) return null;
 
     for (let i = 0; i < lineContent.length; i++) {
         const ch = lineContent.charCodeAt(i);
         if (ch === 34) {
             const start = i;
-            if (targetIndex < start) return null;
+            if (targetIndex < start) return { status: 'none' };
 
             let end = -1;
             for (i++; i < lineContent.length; i++) {
@@ -52,9 +47,9 @@ export const findJsonStringRangeOnLine = (lineContent: string, targetIndex: numb
                     break;
                 }
             }
-            if (end === -1) return null;
+            if (end === -1) return { status: 'unterminated', startOffset: start };
             if (targetIndex <= end + 1) {
-                return { offset: start, length: end - start + 1 };
+                return { status: 'found', offset: start, length: end - start + 1 };
             }
         } else if (ch === 47) {
             const next = lineContent.charCodeAt(i + 1);
@@ -67,48 +62,115 @@ export const findJsonStringRangeOnLine = (lineContent: string, targetIndex: numb
         }
     }
 
-    return null;
+    return { status: 'none' };
 };
 
-const findLocalUnescapedStringInWindow = (windowText: string, localIndex: number): JsonStringOffsets | null => {
-    if (localIndex < 0 || localIndex > windowText.length) return null;
-    if (localIndex < windowText.length && windowText.charCodeAt(localIndex) === 34 && !isEscapedAt(windowText, localIndex)) {
-        for (let i = localIndex + 1; i < windowText.length; i++) {
-            if (windowText.charCodeAt(i) === 34 && !isEscapedAt(windowText, i)) {
-                return { offset: localIndex, length: i - localIndex + 1 };
-            }
-        }
-        for (let i = localIndex - 1; i >= 0; i--) {
-            if (windowText.charCodeAt(i) === 34 && !isEscapedAt(windowText, i)) {
-                return { offset: i, length: localIndex - i + 1 };
-            }
-        }
-        return null;
-    }
+/**
+ * Single-pass left-to-right JSON lexical scan on one formatted line.
+ * Accurately tracks string escapes and inline comments so numbers/punctuation
+ * between adjacent strings (e.g. `"id": 123, "name": "ok"`) never match.
+ */
+export const findJsonStringRangeOnLine = (lineContent: string, targetIndex: number): JsonStringOffsets | null => {
+    const result = scanLinePrefixForString(lineContent, targetIndex);
+    return result.status === 'found' ? { offset: result.offset, length: result.length } : null;
+};
 
-    let start = -1;
-    for (let i = Math.min(localIndex, windowText.length - 1); i >= 0; i--) {
-        if (windowText.charCodeAt(i) === 34 && !isEscapedAt(windowText, i)) {
-            start = i;
-            break;
-        }
+const isEscapedInChunk = (model: monaco.editor.ITextModel, lineNumber: number, chunkStartCol: number, chunk: string, index: number): boolean => {
+    let backslashCount = 0;
+    let i = index - 1;
+    for (; i >= 0 && chunk.charCodeAt(i) === 92; i--) {
+        backslashCount++;
     }
-    if (start === -1) return null;
-    for (let i = start + 1; i < windowText.length; i++) {
-        if (windowText.charCodeAt(i) === 34 && !isEscapedAt(windowText, i)) {
-            if (localIndex <= i + 1) {
-                return { offset: start, length: i - start + 1 };
+    if (i < 0 && chunkStartCol > 1) {
+        let cursorCol = chunkStartCol;
+        let lookback = 64;
+        while (cursorCol > 1) {
+            const startCol = Math.max(1, cursorCol - lookback);
+            const slice = model.getValueInRange({
+                startLineNumber: lineNumber,
+                startColumn: startCol,
+                endLineNumber: lineNumber,
+                endColumn: cursorCol,
+            });
+            let j = slice.length - 1;
+            for (; j >= 0 && slice.charCodeAt(j) === 92; j--) {
+                backslashCount++;
             }
-            break;
+            if (j >= 0 || startCol === 1) break;
+            cursorCol = startCol;
+            lookback = Math.min(chunkScanSize, lookback * 4);
         }
     }
-    return null;
+    return backslashCount % 2 === 1;
+};
+
+const findUnescapedQuoteInChunkLeft = (model: monaco.editor.ITextModel, lineNumber: number, chunkStartCol: number, chunk: string, fromIndex: number): number => {
+    let cursor = fromIndex;
+    while (cursor >= 0) {
+        const idx = chunk.lastIndexOf('"', cursor);
+        if (idx === -1) return -1;
+        if (!isEscapedInChunk(model, lineNumber, chunkStartCol, chunk, idx)) {
+            return chunkStartCol + idx;
+        }
+        cursor = idx - 1;
+    }
+    return -1;
+};
+
+const findUnescapedQuoteInChunkRight = (model: monaco.editor.ITextModel, lineNumber: number, chunkStartCol: number, chunk: string, fromIndex: number): number => {
+    let cursor = Math.max(0, fromIndex);
+    while (cursor < chunk.length) {
+        const idx = chunk.indexOf('"', cursor);
+        if (idx === -1) return -1;
+        if (!isEscapedInChunk(model, lineNumber, chunkStartCol, chunk, idx)) {
+            return chunkStartCol + idx;
+        }
+        cursor = idx + 1;
+    }
+    return -1;
+};
+
+const findUnescapedQuoteLeft = (model: monaco.editor.ITextModel, lineNumber: number, fromCol: number): number => {
+    let endColExclusive = fromCol + 1;
+    while (endColExclusive > 1) {
+        const startCol = Math.max(1, endColExclusive - chunkScanSize);
+        const chunk = model.getValueInRange({
+            startLineNumber: lineNumber,
+            startColumn: startCol,
+            endLineNumber: lineNumber,
+            endColumn: endColExclusive,
+        });
+        if (!chunk) return -1;
+        const hitCol = findUnescapedQuoteInChunkLeft(model, lineNumber, startCol, chunk, chunk.length - 1);
+        if (hitCol !== -1) return hitCol;
+        endColExclusive = startCol;
+    }
+    return -1;
+};
+
+const findUnescapedQuoteRight = (model: monaco.editor.ITextModel, lineNumber: number, fromCol: number, lineLength: number): number => {
+    let startCol = fromCol;
+    while (startCol <= lineLength) {
+        const endColExclusive = Math.min(lineLength + 1, startCol + chunkScanSize);
+        const chunk = model.getValueInRange({
+            startLineNumber: lineNumber,
+            startColumn: startCol,
+            endLineNumber: lineNumber,
+            endColumn: endColExclusive,
+        });
+        if (!chunk) return -1;
+        const hitCol = findUnescapedQuoteInChunkRight(model, lineNumber, startCol, chunk, 0);
+        if (hitCol !== -1) return hitCol;
+        startCol = endColExclusive;
+    }
+    return -1;
 };
 
 /**
  * O(lineLength) zero-document-copy JSON string lookup for large models.
- * Avoids `model.getValue()` and whole-document `parseTree()`, bounding very long
- * minified lines with a local range read around the cursor.
+ * Avoids `model.getValue()` and whole-document `parseTree()`, serving short
+ * strings on minified lines from a `±64 KiB` window while chunk-expanding
+ * outward when a single string spans megabytes.
  */
 export const findJsonStringRangeOnModelLine = (model: monaco.editor.ITextModel, position: monaco.Position): JsonLineStringRange | null => {
     const lineNumber = position.lineNumber;
@@ -140,17 +202,110 @@ export const findJsonStringRangeOnModelLine = (model: monaco.editor.ITextModel, 
         endColumn: windowEndCol,
     });
 
-    const match = windowStartCol === 1
-        ? findJsonStringRangeOnLine(windowText, targetIndex)
-        : findLocalUnescapedStringInWindow(windowText, position.column - windowStartCol);
+    if (windowStartCol === 1) {
+        const result = scanLinePrefixForString(windowText, targetIndex);
+        if (result.status === 'found') {
+            return {
+                startLineNumber: lineNumber,
+                startColumn: 1 + result.offset,
+                endLineNumber: lineNumber,
+                endColumn: 1 + result.offset + result.length,
+            };
+        }
+        if (result.status === 'none') return null;
+        const endQuoteCol = findUnescapedQuoteRight(model, lineNumber, windowEndCol, lineLength);
+        if (endQuoteCol === -1) return null;
+        return {
+            startLineNumber: lineNumber,
+            startColumn: 1 + result.startOffset,
+            endLineNumber: lineNumber,
+            endColumn: endQuoteCol + 1,
+        };
+    }
 
-    if (!match) return null;
-    return {
-        startLineNumber: lineNumber,
-        startColumn: windowStartCol + match.offset,
-        endLineNumber: lineNumber,
-        endColumn: windowStartCol + match.offset + match.length,
-    };
+    const localIndex = position.column - windowStartCol;
+    if (
+        localIndex < windowText.length
+        && windowText.charCodeAt(localIndex) === 34
+        && !isEscapedInChunk(model, lineNumber, windowStartCol, windowText, localIndex)
+    ) {
+        let rightQuoteCol = findUnescapedQuoteInChunkRight(model, lineNumber, windowStartCol, windowText, localIndex + 1);
+        if (rightQuoteCol === -1) rightQuoteCol = findUnescapedQuoteRight(model, lineNumber, windowEndCol, lineLength);
+        if (rightQuoteCol !== -1) {
+            return {
+                startLineNumber: lineNumber,
+                startColumn: position.column,
+                endLineNumber: lineNumber,
+                endColumn: rightQuoteCol + 1,
+            };
+        }
+
+        let leftQuoteCol = findUnescapedQuoteInChunkLeft(model, lineNumber, windowStartCol, windowText, localIndex - 1);
+        if (leftQuoteCol === -1) leftQuoteCol = findUnescapedQuoteLeft(model, lineNumber, windowStartCol - 1);
+        if (leftQuoteCol !== -1) {
+            return {
+                startLineNumber: lineNumber,
+                startColumn: leftQuoteCol,
+                endLineNumber: lineNumber,
+                endColumn: position.column + 1,
+            };
+        }
+        return null;
+    }
+
+    let leftQuoteCol = findUnescapedQuoteInChunkLeft(
+        model,
+        lineNumber,
+        windowStartCol,
+        windowText,
+        Math.min(localIndex, windowText.length - 1),
+    );
+    if (leftQuoteCol === -1) leftQuoteCol = findUnescapedQuoteLeft(model, lineNumber, windowStartCol - 1);
+    if (leftQuoteCol === -1) return null;
+
+    let rightQuoteCol = findUnescapedQuoteInChunkRight(
+        model,
+        lineNumber,
+        windowStartCol,
+        windowText,
+        Math.max(0, localIndex),
+    );
+    if (rightQuoteCol === -1) rightQuoteCol = findUnescapedQuoteRight(model, lineNumber, windowEndCol, lineLength);
+
+    if (rightQuoteCol !== -1 && position.column <= rightQuoteCol + 1) {
+        return {
+            startLineNumber: lineNumber,
+            startColumn: leftQuoteCol,
+            endLineNumber: lineNumber,
+            endColumn: rightQuoteCol + 1,
+        };
+    }
+
+    if (rightQuoteCol === -1 && position.column === leftQuoteCol + 1) {
+        let openingQuoteCol = -1;
+        if (leftQuoteCol - 1 >= windowStartCol) {
+            openingQuoteCol = findUnescapedQuoteInChunkLeft(
+                model,
+                lineNumber,
+                windowStartCol,
+                windowText,
+                leftQuoteCol - 1 - windowStartCol,
+            );
+        }
+        if (openingQuoteCol === -1) {
+            openingQuoteCol = findUnescapedQuoteLeft(model, lineNumber, Math.min(leftQuoteCol - 1, windowStartCol - 1));
+        }
+        if (openingQuoteCol !== -1) {
+            return {
+                startLineNumber: lineNumber,
+                startColumn: openingQuoteCol,
+                endLineNumber: lineNumber,
+                endColumn: leftQuoteCol + 1,
+            };
+        }
+    }
+
+    return null;
 };
 
 // Only opt into a prefix parse when a short, local line scan suggests a string.

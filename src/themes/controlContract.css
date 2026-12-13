@@ -186,46 +186,52 @@ body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-n
     flex-shrink: 0;
     margin-left: 10px;
 }
-body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-cluster {
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-cluster,
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-jump-control {
     --json-tool-diff-nav-divider: var(--diff-nav-divider);
     --json-tool-diff-nav-action-hover: var(--control-neutral-hover-bg);
     --json-tool-diff-nav-action-active: var(--control-neutral-active-bg);
     --json-tool-diff-nav-action-disabled: var(--control-disabled-fg);
-    min-width: 0;
-    grid-template-columns: 1fr auto 1fr;
     border-radius: var(--diff-nav-radius);
     box-shadow: var(--diff-nav-shadow);
 }
-body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-action {
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-cluster {
+    min-width: 0;
+    grid-template-columns: 1fr auto 1fr;
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) :is(.diff-nav-action, .diff-jump-action) {
     padding-inline: 10px;
     font-weight: 500;
 }
-body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action {
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) :is(.diff-nav-action, .diff-jump-action) {
     background: var(--diff-nav-action-bg, var(--control-neutral-bg));
     color: var(--control-neutral-fg);
     box-shadow: var(--control-shadow);
     filter: none;
     font-weight: var(--control-weight);
 }
-body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:hover:not(:disabled):not(.is-disabled) {
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) :is(.diff-nav-action, .diff-jump-action):hover:not(:disabled):not(.is-disabled) {
     background: var(--control-neutral-hover-bg);
     color: var(--control-neutral-hover-fg, var(--control-neutral-fg));
 }
-body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:active:not(:disabled):not(.is-disabled) {
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) :is(.diff-nav-action, .diff-jump-action):active:not(:disabled):not(.is-disabled) {
     background: var(--control-neutral-active-bg);
     color: var(--control-neutral-active-fg, var(--control-neutral-hover-fg, var(--control-neutral-fg)));
     box-shadow: var(--control-active-shadow);
 }
-body:is([data-interface-style="ide"], [data-interface-style="paper"]) .diff-nav-action:disabled {
+body:is([data-interface-style="ide"], [data-interface-style="paper"]) :is(.diff-nav-action, .diff-jump-action):disabled {
     background: var(--control-disabled-bg);
     color: var(--control-disabled-fg);
     box-shadow: var(--control-disabled-shadow);
     opacity: 1;
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .diff-nav-action:focus-visible { outline-offset: -3px; }
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.diff-nav-action, .diff-jump-action):focus-visible { outline-offset: -3px; }
 body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-status {
     min-width: 100px;
     font-variant-numeric: tabular-nums;
+    box-shadow: var(--diff-nav-status-shadow);
+}
+body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-jump-input {
     box-shadow: var(--diff-nav-status-shadow);
 }
 body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.error-warning-icon, .error-nav-count) {

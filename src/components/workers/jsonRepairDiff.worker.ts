@@ -104,10 +104,13 @@ self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayl
             for (let changeIndex = firstIndex; changeIndex < changes.length; changeIndex++) {
                 const c = changes[changeIndex];
                 if (c.modifiedStartLineNumber > data.end) break;
-                if (c.originalEndLineNumber < c.originalStartLineNumber || c.modifiedEndLineNumber < c.modifiedStartLineNumber) continue;
-                if (c.originalEndLineNumber - c.originalStartLineNumber !== c.modifiedEndLineNumber - c.modifiedStartLineNumber) continue;
+                const leftLen = c.originalEndLineNumber - c.originalStartLineNumber + 1;
+                const rightLen = c.modifiedEndLineNumber - c.modifiedStartLineNumber + 1;
+                const pairedLen = Math.min(leftLen, rightLen);
+                if (pairedLen <= 0) continue;
+                const pairedRightEnd = c.modifiedStartLineNumber + pairedLen - 1;
                 const start = Math.max(c.modifiedStartLineNumber, data.start);
-                const end = Math.min(c.modifiedEndLineNumber, data.end);
+                const end = Math.min(pairedRightEnd, data.end);
                 for (let line = start; line <= end; line++) {
                     const leftLine = c.originalStartLineNumber + line - c.modifiedStartLineNumber;
                     const result = computeInlineDiff(left[leftLine - 1] || '', right[line - 1] || '');

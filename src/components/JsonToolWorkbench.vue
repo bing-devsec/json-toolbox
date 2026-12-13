@@ -21,7 +21,7 @@
         </div>
 
         <!-- 数据脱敏对话框 -->
-        <DataMaskingDialog v-if="dataMaskingDialogVisible" v-model="dataMaskingDialogVisible" :json-data="getInputEditorValue()" :locale="props.locale" @apply="handleDataMaskingApply" />
+        <DataMaskingDialog v-if="dataMaskingDialogVisible" v-model="dataMaskingDialogVisible" :json-data="maskingDialogInputSnapshot" :locale="props.locale" @apply="handleDataMaskingApply" />
 
         <!-- 存档名称输入对话框 -->
         <ArchiveNameDialog
@@ -126,7 +126,9 @@ import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegist
 import { useToolSettings } from './composables/useToolSettings';
 import type { EditorContentLanguage } from './utils/common';
 import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
+import { startDiffSortTask, startFormatTask } from './utils/formatWorkerClient';
 import { getLoadedWorkbenchTxt, loadWorkbenchTxt, type SettingsTxt } from './utils/i18n';
+import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from './utils/jsonComplexity';
 import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
 import type { JsonToolOutputType } from './utils/jsonToolLocaleTransition';
 import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
@@ -199,11 +201,12 @@ const settingsTxt = computed<SettingsTxt>(() => getLoadedWorkbenchTxt(props.loca
 const appendErrorDetail = (base: string, detail?: string): string => (detail ? `${base}: ${detail}` : base);
 
 // ==================== 常量与共享状态 ====================
-const MAX_FILE_SIZE = 100 * 1024 * 1024;
-const LARGE_EDITOR_LINE_THRESHOLD = 3000000;
-const LARGE_EDITOR_CHAR_THRESHOLD = 60 * 1024 * 1024;
-const JSON_PREVIEW_TOKENIZATION_MAX_LINES = 50000;
-const JSON_PREVIEW_TOKENIZATION_MAX_CHARS = 8 * 1024 * 1024;
+const complexityThresholds = getRuntimeJsonComplexityThresholds();
+const MAX_FILE_SIZE = JSON_MAX_FILE_SIZE;
+const LARGE_EDITOR_LINE_THRESHOLD = complexityThresholds.hugeLines;
+const LARGE_EDITOR_CHAR_THRESHOLD = complexityThresholds.hugeChars;
+const JSON_PREVIEW_TOKENIZATION_MAX_LINES = complexityThresholds.largeLines;
+const JSON_PREVIEW_TOKENIZATION_MAX_CHARS = complexityThresholds.largeChars;
 const JSON_FOLDING_MAXIMUM_REGIONS = 10000000;
 
 const outputType = ref<JsonToolOutputType>('json');
@@ -308,7 +311,7 @@ const tabId = ref('');
 const diffMode = useDiffMode({
     exactComparison: computed(() => shellFeaturesApi?.comparisonMode.value ?? false),
     onComparisonMounted: () => { void shellFeaturesApi.loadComparison(); },
-    settingsTxt, locale: computed(() => props.locale), tabId,
+    settingsTxt, tabId,
     isTabPageClosing: computed(() => layoutApi?.isTabPageClosing.value ?? false),
     fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
     showMessageSuccess, showMessageWarning, showMessageError,
@@ -326,8 +329,16 @@ const diffMode = useDiffMode({
     detectIndentSize: (content) => editorsApi.detectEditorIndentSize(content),
     getBuiltinIndentFallback: () => indentSize.value,
     onBeforeDisposeEditor: (editor) => editorsApi.clearLastFocusedEditor(editor),
-    formatJsonValue: (value: string) => jsonEngine.formatText(value),
+    formatJsonValue: async (value: string) => {
+        if (value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined') {
+            return (await startFormatTask(value, jsonEngine.resolveOptions(), false, () => {}).promise).formatted;
+        }
+        return jsonEngine.formatText(value);
+    },
     sortJsonForDiffValue: async (value: string, sortArrays: boolean, order) => {
+        if (value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined') {
+            return (await startDiffSortTask(value, jsonEngine.resolveOptions(), sortArrays, order).promise).formatted;
+        }
         const [{ sortJsonForDiff }, result] = await Promise.all([
             loadJsonDiffSortModule(),
             Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false })),
@@ -577,7 +588,7 @@ watch(reviewUiBlocked, blocked => emit('review-blocked', blocked), { immediate: 
 
 provide(WORKBENCH_CONTEXT_KEY, {
     settingsTxt, repair, diffMode, buttonVisibility, editorsInitialized,
-    editorRuntimeReady, maxLevel, selectedLevel, leftPanelWidth,
+    editorRuntimeReady, maxLevel, selectedLevel, leftPanelWidth, isResizing,
     isInputMaximized: layoutApi.isInputMaximized, isOutputMaximized: layoutApi.isOutputMaximized,
     isInputDragActive, inputEditorErrors,
     inputEditorStatus: editorsApi.inputEditorStatus, outputEditorStatus: editorsApi.outputEditorStatus,
@@ -629,7 +640,8 @@ const {
 } = shellFeaturesApi;
 const { archives } = archivesApi;
 const {
-    getInputEditorValue, handleDataMaskingApply, handleArchiveNameConfirm, handleArchiveNameCancel,
+    maskingDialogInputSnapshot,
+    handleDataMaskingApply, handleArchiveNameConfirm, handleArchiveNameCancel,
 } = actionsApi;
 const { applyBatchAffix } = editorsApi;
 

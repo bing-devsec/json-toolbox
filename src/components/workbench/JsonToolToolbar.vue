@@ -24,7 +24,7 @@
                         <i class="el-icon" aria-hidden="true"><WorkbenchIcon name="setting" /></i>
                     </button>
                     <div class="diff-nav-group">
-                        <div class="diff-nav-cluster">
+                        <div class="diff-nav-cluster" :class="{ 'is-disabled': diffMode.comparisonBusy.value || diffMode.diffCount.value === 0 }">
                             <button
                                 type="button"
                                 class="diff-nav-action diff-nav-action-prev"
@@ -33,7 +33,11 @@
                                 <i class="el-icon" aria-hidden="true"><WorkbenchIcon name="arrow-left" /></i>
                                 <span>{{ settingsTxt.diffPrev }}</span>
                             </button>
-                            <span class="diff-nav-status">
+                            <span
+                                class="diff-nav-status"
+                                :class="{ 'is-jumpable': !diffJumpDisabled }"
+                                :title="diffJumpDisabled ? undefined : settingsTxt.diffJumpHint"
+                                @click="focusDiffJumpInput">
                                 <template v-if="comparisonMode && comparisonLoading">{{ comparisonKind === 'masking' ? settingsTxt.maskingCompareLoading : settingsTxt.repairCompareLoading }}</template>
                                 <template v-else-if="diffMode.comparisonBusy.value">{{ settingsTxt.repairDiffWorking }}</template>
                                 <template v-else>{{ settingsTxt.diffCountSummary(diffMode.activeDiffIndex.value, diffMode.diffCount.value) }}</template>
@@ -45,6 +49,33 @@
                                 @click="diffMode.goToNextDiff">
                                 <span>{{ settingsTxt.diffNext }}</span>
                                 <i class="el-icon" aria-hidden="true"><WorkbenchIcon name="arrow-right" /></i>
+                            </button>
+                        </div>
+                        <div
+                            class="diff-jump-control"
+                            :class="{ 'is-disabled': diffJumpDisabled }"
+                            role="group"
+                            :aria-label="settingsTxt.diffJumpAria">
+                            <input
+                                ref="diffJumpInputRef"
+                                :value="diffJumpInput"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                spellcheck="false"
+                                class="diff-jump-input"
+                                :disabled="diffJumpDisabled"
+                                :placeholder="diffJumpPlaceholder"
+                                :aria-label="settingsTxt.diffJumpInputAria"
+                                @input="handleDiffJumpInput"
+                                @keydown.enter.prevent="submitDiffJump"
+                                @keydown.escape.stop="cancelDiffJump" />
+                            <button
+                                type="button"
+                                class="diff-jump-action"
+                                :disabled="diffJumpDisabled"
+                                @click="submitDiffJump">
+                                {{ settingsTxt.diffJumpGo }}
                             </button>
                         </div>
                     </div>
@@ -208,6 +239,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+
 import WorkbenchDropdown from './WorkbenchDropdown.vue';
 import WorkbenchDropdownItem from './WorkbenchDropdownItem.vue';
 import WorkbenchIcon from './WorkbenchIcon.vue';
@@ -247,6 +280,58 @@ const {
     isSelectedFoldLevelDisabled,
     handleLevelAction,
 } = useWorkbenchContext();
+
+const diffJumpInputRef = ref<HTMLInputElement | null>(null);
+const diffJumpInput = ref('');
+const diffJumpDisabled = computed(
+    () => (comparisonMode.value && comparisonLoading.value) || diffMode.comparisonBusy.value || diffMode.diffCount.value <= 1,
+);
+const diffJumpPlaceholder = computed(
+    () => (diffMode.diffCount.value > 1 ? `1 ~ ${diffMode.diffCount.value}` : settingsTxt.value.diffJumpPlaceholder),
+);
+
+watch([() => diffMode.isDiffMode.value, () => diffMode.diffCount.value], () => {
+    diffJumpInput.value = '';
+});
+
+const focusDiffJumpInput = () => {
+    if (diffJumpDisabled.value) return;
+    diffJumpInputRef.value?.focus();
+    diffJumpInputRef.value?.select();
+};
+
+const handleDiffJumpInput = (event: Event) => {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) return;
+    const digitsOnly = input.value.replace(/\D+/g, '');
+    const maxLen = Math.max(1, String(diffMode.diffCount.value).length + 1);
+    const bounded = digitsOnly.slice(0, maxLen);
+    diffJumpInput.value = bounded;
+    if (input.value !== bounded) input.value = bounded;
+};
+
+const cancelDiffJump = () => {
+    diffJumpInput.value = '';
+    diffJumpInputRef.value?.blur();
+};
+
+const submitDiffJump = () => {
+    if (diffJumpDisabled.value) return;
+    const raw = diffJumpInput.value.trim();
+    if (!raw) {
+        diffJumpInputRef.value?.focus();
+        return;
+    }
+    const target = Number.parseInt(raw, 10);
+    if (!Number.isFinite(target)) {
+        diffJumpInput.value = '';
+        return;
+    }
+    const clamped = Math.max(1, Math.min(diffMode.diffCount.value, target));
+    diffMode.goToDiff(clamped - 1);
+    diffJumpInput.value = '';
+    diffJumpInputRef.value?.blur();
+};
 </script>
 
 <style scoped src="./styles/toolbar.css"></style>

@@ -4,11 +4,19 @@ import { isKeyValueSeparatorAt } from './repairLexicon';
 
 // Only rewrite complete value tokens, outside strings/comments. Never coerce keys or string contents.
 export function normalizeRepairValues(input: string): string {
-    if (!/(?:\b(?:NaN|nan|Infinity|Inf|inf|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE)\b|0[xX][\da-fA-F]|\+(?:\d|\.\d))/.test(input)) return input;
+    if (!/(?:\b(?:NaN|nan|Infinity|Inf|inf|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE)\b|0[xX][\da-fA-F]|\+(?:\d|\.\d)|[+-]?0\d)/.test(input)) return input;
     const parts: string[] = [];
     let start = 0, i = 0;
     let previousTokenStart = 0, previousTokenEnd = 0;
-    const valueToken = /(?:[+-]?(?:Infinity|Inf|inf|NaN|nan)|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE|[+-]?0[xX][\da-fA-F]+|\+(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/y;
+    const valueToken = /(?:[+-]?(?:Infinity|Inf|inf|NaN|nan)|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE|[+-]?0[xX][\da-fA-F]+|\+(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|-?0\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/y;
+    const normalizeUnsignedNumberToken = (raw: string): string => {
+        const unsigned = raw[0] === '+' || raw[0] === '-' ? raw.slice(1) : raw;
+        if (unsigned[0] !== '0') return unsigned;
+        const dotOrExp = unsigned.search(/[.eE]/);
+        const intPart = dotOrExp === -1 ? unsigned : unsigned.slice(0, dotOrExp);
+        const rest = dotOrExp === -1 ? '' : unsigned.slice(dotOrExp);
+        return (intPart.replace(/^0+(?=\d)/, '') || '0') + rest;
+    };
     const keywordValues: Record<string, 'true' | 'false' | 'null'> = {
         True: 'true',
         TRUE: 'true',
@@ -65,8 +73,10 @@ export function normalizeRepairValues(input: string): string {
             valueToken.lastIndex = i;
             const token = valueToken.exec(input)?.[0];
             const isPositiveNumber = token !== undefined && /^\+(?:\d|\.)/.test(token);
+            const isLeadingZeroNumber = token !== undefined && /^-?0\d/.test(token);
+            const isPlainNumber = isPositiveNumber || isLeadingZeroNumber;
             const hasAllowedSign = token !== undefined && (token[0] === '+' || token[0] === '-' || (input[i - 1] !== '+' && input[i - 1] !== '-'));
-            if (token && hasAllowedSign && !/[\w$.]/.test(input[i + token.length] || '') && (!isPositiveNumber || canStartPositiveNumber())) {
+            if (token && hasAllowedSign && !/[\w$.]/.test(input[i + token.length] || '') && (!isLeadingZeroNumber || !/[-/]/.test(input[i + token.length] || '')) && (!isPlainNumber || canStartPositiveNumber())) {
                 const end = skipTrivia(i + token.length);
                 const isKey = isKeyValueSeparatorAt(input, end);
                 if (isKey) {
@@ -77,10 +87,10 @@ export function normalizeRepairValues(input: string): string {
                         start = i; continue;
                     }
                 } else {
-                    // Strip a JSON5 leading plus without passing through Number, which loses precision.
+                    // Strip a JSON5 leading plus and leading zeros without passing through Number, which loses precision.
                     const value = token.includes('0x') || token.includes('0X')
                         ? BigInt(token.replace(/^\+/, '').replace(/^-/, '')).toString()
-                        : isPositiveNumber ? token.slice(1) : (keywordValues[token] ?? 'null');
+                        : isPlainNumber ? normalizeUnsignedNumberToken(token) : (keywordValues[token] ?? 'null');
                     const replacement = token.startsWith('-') && value !== 'null' ? '-' + value : value;
                     parts.push(input.slice(start, i), replacement);
                     previousTokenStart = i; i += token.length; previousTokenEnd = i;

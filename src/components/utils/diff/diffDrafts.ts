@@ -3,6 +3,7 @@ import type { Ref } from 'vue';
 
 import { calculateByteSize } from '../byteUtils';
 import { getErrorMessage, getErrorName } from '../common';
+import type { SettingsTxt } from '../i18n';
 import type { DiffLocaleState } from '../jsonToolLocaleTransition';
 import { IDB_STORE_DIFF_DRAFTS, idbCount, idbGet, idbPut, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT } from '../storage/idb';
 
@@ -16,6 +17,7 @@ interface DiffDraftRecord {
     version: number;
 }
 
+type DiffDraftMessages = Pick<SettingsTxt, 'msgDiffDraftTooLarge' | 'msgDiffDraftTabLimit' | 'msgDiffDraftSaveFail' | 'msgDiffDraftLoadFail'>;
 type Editor = monaco.editor.IStandaloneCodeEditor;
 interface Options {
     tabId: Ref<string>;
@@ -23,6 +25,7 @@ interface Options {
     localeState?: DiffLocaleState;
     onError: (message: string) => void;
     getEditors: () => readonly [Editor | null, Editor | null];
+    getMessages?: () => DiffDraftMessages | undefined;
 }
 
 /** Draft IO remains available in normal mode without downloading Diff rendering. */
@@ -40,6 +43,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
     // A user edit (including typing then clearing/undoing) advances that version.
     const isEmptyPlaceholder = (editor: Editor, text: string) => text === '' && editor.getModel()?.getVersionId() === 1;
     const captureDiffDraftFromEditors = (): boolean => {
+        if (!enabled()) return false;
         const [left, right] = opts.getEditors();
         if (!left || !right) return false;
         const leftText = left.getValue() ?? '', rightText = right.getValue() ?? '';
@@ -54,8 +58,8 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         }
         return captureLeft || captureRight;
     };
-    const saveDiffDraft = async (reason: string) => {
-        if (!enabled()) return;
+    const saveDiffDraft = async (reason: string): Promise<boolean> => {
+        if (!enabled()) return true;
         const request = ++writeRequest;
         const currentGeneration = generation;
         const captured = captureDiffDraftFromEditors();
@@ -65,7 +69,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         // Do not persist an unread default empty state during navigation.
         leftReady ||= left !== '';
         rightReady ||= right !== '';
-        if (!leftReady && !rightReady) return;
+        if (!leftReady && !rightReady) return true;
         const [leftEditor, rightEditor] = opts.getEditors();
         const leftModel = leftEditor?.getModel(), rightModel = rightEditor?.getModel();
         const leftVersion = leftModel?.getVersionId(), rightVersion = rightModel?.getVersionId();
@@ -80,20 +84,31 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 && !leftModel?.isDisposed() && !rightModel?.isDisposed()
                 && leftModel?.getVersionId() === leftVersion && rightModel?.getVersionId() === rightVersion;
         };
+        const msgs = opts.getMessages?.();
         const leftSize = calculateByteSize(left), rightSize = calculateByteSize(right);
         if (leftSize > MAX_DIFF_SIDE_SIZE || rightSize > MAX_DIFF_SIDE_SIZE) {
-            opts.onError(`diff 草稿保存失败：左右任一侧内容大小不能超过 50MB（当前左 ${Math.round(leftSize / (1024 * 1024))}MB，右 ${Math.round(rightSize / (1024 * 1024))}MB）`);
-            return;
+            const leftMb = Math.round(leftSize / (1024 * 1024));
+            const rightMb = Math.round(rightSize / (1024 * 1024));
+            opts.onError(
+                msgs?.msgDiffDraftTooLarge
+                    ? msgs.msgDiffDraftTooLarge(leftMb, rightMb)
+                    : `diff 草稿保存失败：左右任一侧内容大小不能超过 50MB（当前左 ${leftMb}MB，右 ${rightMb}MB）`,
+            );
+            return false;
         }
         try {
             const existing = await idbGet<DiffDraftRecord>(IDB_STORE_DIFF_DRAFTS, tabId);
-            if (!current()) return;
+            if (!current()) return true;
             if (!existing) {
                 const count = await idbCount(IDB_STORE_DIFF_DRAFTS);
-                if (!current()) return;
+                if (!current()) return true;
                 if (count >= MAX_DIFF_TAB_COUNT) {
-                    opts.onError(`diff 草稿保存失败：已达到标签页数量上限（${MAX_DIFF_TAB_COUNT}个）`);
-                    return;
+                    opts.onError(
+                        msgs?.msgDiffDraftTabLimit
+                            ? msgs.msgDiffDraftTabLimit(MAX_DIFF_TAB_COUNT)
+                            : `diff 草稿保存失败：已达到标签页数量上限（${MAX_DIFF_TAB_COUNT}个）`,
+                    );
+                    return false;
                 }
             }
             // The other editor may still be a placeholder while its first restore is in flight.
@@ -104,12 +119,20 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 updatedAt: Date.now(),
                 version: 1,
             });
+            return true;
         } catch (error) {
             const errorName = getErrorName(error);
             const errorMessage = getErrorMessage(error, String(error));
-            if (current() && errorName !== 'AbortError' && errorName !== 'IndexedDbUnavailableError') {
-                opts.onError(`diff 草稿保存失败（${reason}）：${errorMessage}`);
+            if (errorName === 'AbortError' || errorName === 'IndexedDbUnavailableError') return true;
+            if (current()) {
+                opts.onError(
+                    msgs?.msgDiffDraftSaveFail
+                        ? msgs.msgDiffDraftSaveFail(reason, errorMessage)
+                        : `diff 草稿保存失败（${reason}）：${errorMessage}`,
+                );
+                return false;
             }
+            return true;
         }
     };
     const readSnapshot = async (restore: boolean, onlyIfMissing = false) => {
@@ -149,8 +172,12 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 leftReady = rightReady = true;
                 return;
             }
+            const msgs = opts.getMessages?.();
+            const errorMessage = getErrorMessage(error, String(error));
             opts.onError(
-                `diff 草稿${restore ? '恢复' : '加载'}失败：${getErrorMessage(error, String(error))}`,
+                msgs?.msgDiffDraftLoadFail
+                    ? msgs.msgDiffDraftLoadFail(restore, errorMessage)
+                    : `diff 草稿${restore ? '恢复' : '加载'}失败：${errorMessage}`,
             );
         }
     };

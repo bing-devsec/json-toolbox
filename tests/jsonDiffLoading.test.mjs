@@ -345,6 +345,40 @@ test('unavailable IndexedDB degrades Diff draft load and save silently without e
     api.io.read = async () => { throw unavailable; };
     const drafts = api.createDiffDrafts(state, options({ onError: msg => errors.push(msg), getEditors: () => [editor('left'), editor('right')] }));
     await drafts.loadDiffDraftSnapshot();
-    await drafts.saveDiffDraft('edit');
+    const saved = await drafts.saveDiffDraft('edit');
+    assert.equal(saved, true);
     assert.deepEqual(errors, []);
+});
+
+test('captureDiffDraftFromEditors is a no-op during exactComparison and saveDiffDraft returns false on limit errors', async () => {
+    const api = fixture(), state = api.createDiffEditorState(), errors = [];
+    const exactComparison = { value: true };
+    let reads = 0;
+    const leftEd = { ...editor('sensitive'), getValue() { reads++; return 'sensitive'; } };
+    const rightEd = { ...editor('masked'), getValue() { reads++; return 'masked'; } };
+    const exactDrafts = api.createDiffDrafts(state, options({
+        exactComparison,
+        onError: (msg) => errors.push(msg),
+        getEditors: () => [leftEd, rightEd],
+    }));
+    assert.equal(exactDrafts.captureDiffDraftFromEditors(), false);
+    assert.equal(reads, 0, 'exactComparison must never copy comparison content into Diff drafts');
+    assert.equal(state.diffDraftLeftText.value, '');
+    assert.equal(state.diffDraftRightText.value, '');
+
+    // Exceeding MAX_DIFF_TAB_COUNT returns false from saveDiffDraft.
+    const normalState = api.createDiffEditorState();
+    api.io.read = async () => undefined;
+    api.io.count = 10;
+    const limitEditors = [editor('left'), editor('right')];
+    const limitDrafts = api.createDiffDrafts(normalState, options({
+        onError: (msg) => errors.push(msg),
+        getEditors: () => limitEditors,
+    }));
+    assert.equal(await limitDrafts.saveDiffDraft('tab limit'), false);
+    assert.equal(errors.length, 1);
+
+    // Succeeding save returns true.
+    api.io.count = 0;
+    assert.equal(await limitDrafts.saveDiffDraft('ok'), true);
 });

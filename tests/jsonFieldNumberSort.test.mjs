@@ -175,4 +175,6 @@ test('safe array projections preserve comma-separated ordering instead of deep n
     assert.deepEqual(JSON.parse(sortText(input, 'threshold', 'asc')).map((item) => item.name), ['ten', 'two']);
     assert.deepEqual(JSON.parse(sortText(input, 'threshold', 'desc')).map((item) => item.name), ['two', 'ten']);
     assert.equal(api.compareFieldValues([null, [1, null, 2]], ['', '1,,2']), 0);
+    const wrap = api.createHighPrecisionNumberWrapper;
+    assert.equal(api.compareFieldValues([wrap('10.000000000000000001')], ['10.000000000000000001']), 0);
 });

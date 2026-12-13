@@ -1,5 +1,5 @@
 import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate, type FormatWorkerMode } from '../utils/formatWorkerClient';
-import { compressJsonText } from '../utils/jsonEngine/service';
+import { compressJsonText, parseJsonInput, stringifyJsonValue } from '../utils/jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../utils/jsonEngine/types';
 import { formatWithOptionalRepair } from '../utils/repair/jsonRepair';
 import { saveRepairSnapshot } from '../utils/repair/repairSnapshots';
@@ -12,6 +12,11 @@ interface FormatWorkerRequest {
     repairEnabled: boolean;
     mode?: FormatWorkerMode;
     recursive?: boolean;
+    sortMethod?: 'dictionary' | 'length';
+    rootPath?: string;
+    fieldName?: string;
+    sortArrays?: boolean;
+    sortOrder?: 'asc' | 'desc';
 }
 
 function takeWorkerInput(data: FormatWorkerRequest): string {
@@ -87,6 +92,61 @@ self.onmessage = async ({ data }: MessageEvent<FormatWorkerRequest>) => {
             return;
         }
 
+        if (mode === 'sort') {
+            let input = takeWorkerInput(data);
+            const { sortJsonObject } = await import('../utils/sort/jsonSort');
+            let parsed: ReturnType<typeof parseJsonInput> | null = parseJsonInput(input, { ...options, preserveNumberLiterals: true, encodingMode: false });
+            input = '';
+            const escapeMap = parsed.escapeMap;
+            let sorted = sortJsonObject(parsed.data, data.sortMethod === 'length' ? 'length' : 'dictionary', data.sortOrder === 'desc' ? 'desc' : 'asc', '', escapeMap);
+            parsed = null;
+            const outputBox = { formatted: stringifyJsonValue(sorted, escapeMap, { ...options, arrayNewLine: true, encodingMode: false }) };
+            sorted = null;
+            postFormattedResult(outputBox);
+            return;
+        }
+
+        if (mode === 'field-sort') {
+            let input = takeWorkerInput(data);
+            const { applyFieldSortToData } = await import('../utils/sort/jsonSort');
+            let parsed: ReturnType<typeof parseJsonInput> | null = parseJsonInput(input, { ...options, preserveNumberLiterals: true, encodingMode: false });
+            input = '';
+            const escapeMap = parsed.escapeMap;
+            let sorted = applyFieldSortToData(parsed.data, data.rootPath ?? '', data.fieldName ?? '', data.sortOrder === 'desc' ? 'desc' : 'asc', escapeMap);
+            parsed = null;
+            const outputBox = { formatted: stringifyJsonValue(sorted, escapeMap, { ...options, arrayNewLine: true, encodingMode: false }) };
+            sorted = null;
+            postFormattedResult(outputBox);
+            return;
+        }
+
+        if (mode === 'diff-sort') {
+            let input = takeWorkerInput(data);
+            const { sortJsonForDiff } = await import('../utils/sort/jsonDiffSort');
+            let parsed: ReturnType<typeof parseJsonInput> | null = parseJsonInput(input, { ...options, preserveNumberLiterals: true, encodingMode: false });
+            input = '';
+            const escapeMap = parsed.escapeMap;
+            let sorted = sortJsonForDiff(parsed.data, {
+                sortArrays: Boolean(data.sortArrays),
+                sortOrder: data.sortOrder === 'desc' ? 'desc' : 'asc',
+                escapeMap,
+            });
+            parsed = null;
+            const outputBox = { formatted: stringifyJsonValue(sorted, escapeMap, { ...options, arrayNewLine: true, encodingMode: false }) };
+            sorted = null;
+            postFormattedResult(outputBox);
+            return;
+        }
+
+        if (mode === 'schema-sample') {
+            let input = takeWorkerInput(data);
+            const { sampleJsonSchemaForAutocomplete } = await import('../utils/masking/pathAutocomplete');
+            const schema = sampleJsonSchemaForAutocomplete(input);
+            input = '';
+            self.postMessage({ type: 'success', schema });
+            return;
+        }
+
         const repairEnabled = data.repairEnabled;
         let inputForRepair = repairEnabled ? takeWorkerInput(data) : '';
 
@@ -114,6 +174,14 @@ self.onmessage = async ({ data }: MessageEvent<FormatWorkerRequest>) => {
         const parseDetail = error instanceof JsonInputParseError && error.parseCode
             ? { code: error.parseCode, token: error.parseToken }
             : undefined;
-        self.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error), location, parseDetail });
+        const typedError = error as Error & { code?: string; path?: string };
+        self.postMessage({
+            type: 'error',
+            code: typeof typedError.code === 'string' ? typedError.code : undefined,
+            path: typeof typedError.path === 'string' ? typedError.path : undefined,
+            message: error instanceof Error ? error.message : String(error),
+            location,
+            parseDetail,
+        });
     }
 };

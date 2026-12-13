@@ -268,3 +268,89 @@ test('masking falls back to success toast when snapshot persistence or message b
     assert.deepEqual(ctx.successes, ['msgMaskingSuccess:3']);
     assert.deepEqual(ctx.errors, []);
 });
+
+test('handleDataMaskingApply reuses pre-saved Worker comparisonId without double-writing IndexedDB', async () => {
+    let localSaveCalls = 0;
+    const ctx = createApplyContext({
+        loadMaskingSnapshots: async () => ({
+            saveMaskingSnapshot: async () => {
+                localSaveCalls++;
+                return 'unexpected-local-id';
+            },
+        }),
+    });
+    const run = await createMaskingApplyHandler(ctx);
+    await run(masked, { originalJson: '', maskedCount: 2, comparisonId: 'worker-saved-id' });
+
+    assert.equal(localSaveCalls, 0);
+    assert.equal(ctx.confirmCalls.length, 1);
+    const [, , options] = ctx.confirmCalls[0];
+    options.beforeClose('confirm', null, () => {});
+    assert.deepEqual(ctx.openedComparisons, ['worker-saved-id']);
+});
+
+test('saveMaskingSnapshot prunes snapshots beyond MAX_MASKING_SNAPSHOTS (5)', async t => {
+    const records = new Map();
+    const deletedKeys = [];
+    const req = (result) => {
+        const r = { result };
+        queueMicrotask(() => r.onsuccess?.());
+        return r;
+    };
+    const db = {
+        transaction() {
+            const tx = {
+                objectStore: () => ({
+                    index: () => ({
+                        openKeyCursor() {
+                            const entries = Array.from(records.values())
+                                .sort((a, b) => a.createdAt - b.createdAt)
+                                .map(v => ({ key: v.createdAt, primaryKey: v.id }));
+                            let pos = 0;
+                            const cursorReq = { result: null };
+                            const emitNext = () => {
+                                if (pos < entries.length) {
+                                    const current = entries[pos++];
+                                    cursorReq.result = {
+                                        key: current.key,
+                                        primaryKey: current.primaryKey,
+                                        continue: () => queueMicrotask(emitNext),
+                                    };
+                                } else {
+                                    cursorReq.result = null;
+                                }
+                                cursorReq.onsuccess?.();
+                            };
+                            queueMicrotask(emitNext);
+                            return cursorReq;
+                        },
+                    }),
+                    delete(id) {
+                        deletedKeys.push(id);
+                        records.delete(id);
+                    },
+                    put(record) {
+                        records.set(record.id, record);
+                        queueMicrotask(() => tx.oncomplete?.());
+                    },
+                    get: (id) => req(records.get(id)),
+                }),
+            };
+            return tx;
+        },
+        close() {},
+    };
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    t.after(() => {
+        if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+        else delete globalThis.indexedDB;
+    });
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open: () => req(db) } });
+
+    const createdIds = [];
+    for (let i = 0; i < 7; i++) {
+        createdIds.push(await saveMaskingSnapshot(`{"i":${i}}`, `{"i":"*"}`));
+    }
+    assert.equal(records.size, 5);
+    assert.deepEqual(deletedKeys, createdIds.slice(0, 2));
+});

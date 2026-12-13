@@ -32,7 +32,11 @@ export interface InlineDiffResult {
 }
 
 /** 前后缀裁剪后中间差异窗口超过这个阈值，放弃 diffChars，整段标记 */
-const INLINE_DIFF_WINDOW_LIMIT = 20_000;
+const INLINE_DIFF_WINDOW_LIMIT = 100_000;
+const FAST_DIFF_MIN_WINDOW_LINES = 2_000;
+const HISTOGRAM_SUBGAP_MAX_LINES = 20_000;
+const GREEDY_SYNC_LOOKAHEAD = 64;
+const GREEDY_SYNC_MIN_MATCH = 3;
 
 /**
  * 字符串外沿用连续空白压缩和首尾空白忽略，字符串内保持原文。
@@ -135,14 +139,26 @@ const mapHistogramRegionsToLineChanges = (leftNorm: string[], rightNorm: string[
         }));
 };
 
-const offsetLineChanges = (changes: DiffLineChange[], lineOffset: number): DiffLineChange[] => {
-    if (lineOffset === 0) return changes;
+const offsetLineChangesSplit = (changes: DiffLineChange[], leftOffset: number, rightOffset: number): DiffLineChange[] => {
+    if (leftOffset === 0 && rightOffset === 0) return changes;
     return changes.map((change) => ({
-        originalStartLineNumber: change.originalStartLineNumber + lineOffset,
-        originalEndLineNumber: change.originalEndLineNumber + lineOffset,
-        modifiedStartLineNumber: change.modifiedStartLineNumber + lineOffset,
-        modifiedEndLineNumber: change.modifiedEndLineNumber + lineOffset,
+        originalStartLineNumber: change.originalStartLineNumber + leftOffset,
+        originalEndLineNumber: change.originalEndLineNumber + leftOffset,
+        modifiedStartLineNumber: change.modifiedStartLineNumber + rightOffset,
+        modifiedEndLineNumber: change.modifiedEndLineNumber + rightOffset,
     }));
+};
+
+const mapHistogramRegionsToSubGap = (leftSub: string[], rightSub: string[], regions: HistogramRegion[], leftOffset: number, rightOffset: number): DiffLineChange[] => {
+    return regions
+        .map((region) => trimHistogramRegion(leftSub, rightSub, region))
+        .filter((region): region is HistogramRegion => region !== null)
+        .map(([aLo, aHi, bLo, bHi]) => ({
+            originalStartLineNumber: leftOffset + aLo + 1,
+            originalEndLineNumber: leftOffset + aHi,
+            modifiedStartLineNumber: rightOffset + bLo + 1,
+            modifiedEndLineNumber: rightOffset + bHi,
+        }));
 };
 
 // Only reached if histogram fails. Bound the recovery matrix before allocating rows.
@@ -244,11 +260,272 @@ const computeLineDiffWithLcsFallback = (leftNorm: string[], rightNorm: string[])
 };
 
 /**
+ * Fast path for large equal-line-count edits (e.g. masking a field across millions of rows):
+ * returns exact 1x1 hunks in one linear pass with zero Map allocations, or null to fall back.
+ */
+const tryAlignedSingleLineDiff = (leftLines: string[], rightLines: string[], lineOffset: number): DiffLineChange[] | null => {
+    const n = leftLines.length;
+    if (n !== rightLines.length || n <= FAST_DIFF_MIN_WINDOW_LINES) return null;
+
+    const changes: DiffLineChange[] = [];
+    let mismatchRun = 0;
+    for (let i = 0; i < n; i++) {
+        if (leftLines[i] === rightLines[i]) {
+            mismatchRun = 0;
+            continue;
+        }
+        mismatchRun++;
+        if (mismatchRun > 1) return null;
+        const lineNum = lineOffset + i + 1;
+        changes.push({
+            originalStartLineNumber: lineNum,
+            originalEndLineNumber: lineNum,
+            modifiedStartLineNumber: lineNum,
+            modifiedEndLineNumber: lineNum,
+        });
+    }
+    return changes;
+};
+
+const hasConsecutiveSyncMatch = (leftLines: string[], rightLines: string[], a: number, b: number, aEnd: number, bEnd: number): boolean => {
+    const maxCheck = Math.min(GREEDY_SYNC_MIN_MATCH, aEnd - a, bEnd - b);
+    if (maxCheck <= 0) return false;
+    // Allow shorter match only when both sides simultaneously reach EOF cleanly.
+    if (maxCheck < GREEDY_SYNC_MIN_MATCH && (aEnd - a !== maxCheck || bEnd - b !== maxCheck)) return false;
+    for (let k = 0; k < maxCheck; k++) {
+        if (leftLines[a + k] !== rightLines[b + k]) return false;
+    }
+    return true;
+};
+
+const findNextGreedySyncPair = (leftLines: string[], rightLines: string[], aStart: number, bStart: number, aEnd: number, bEnd: number): [number, number] | null => {
+    const maxA = Math.min(GREEDY_SYNC_LOOKAHEAD, aEnd - aStart);
+    const maxB = Math.min(GREEDY_SYNC_LOOKAHEAD, bEnd - bStart);
+
+    for (let dist = 1; dist <= GREEDY_SYNC_LOOKAHEAD; dist++) {
+        // 1. Small equal-height multi-line edit (dist = 2*k, up to 4 lines)
+        if (dist <= 4 && dist <= maxA && dist <= maxB && hasConsecutiveSyncMatch(leftLines, rightLines, aStart + dist, bStart + dist, aEnd, bEnd)) {
+            return [aStart + dist, bStart + dist];
+        }
+        // 2. Pure deletion (skip dist lines on left)
+        if (dist <= maxA && hasConsecutiveSyncMatch(leftLines, rightLines, aStart + dist, bStart, aEnd, bEnd)) {
+            return [aStart + dist, bStart];
+        }
+        // 3. Pure insertion (skip dist lines on right)
+        if (dist <= maxB && hasConsecutiveSyncMatch(leftLines, rightLines, aStart, bStart + dist, aEnd, bEnd)) {
+            return [aStart, bStart + dist];
+        }
+        // 4. Small mixed replacement
+        if (dist <= 8) {
+            const daMax = Math.min(dist - 1, maxA);
+            for (let da = 1; da <= daMax; da++) {
+                const db = dist - da;
+                if (db > 0 && db <= maxB && hasConsecutiveSyncMatch(leftLines, rightLines, aStart + da, bStart + db, aEnd, bEnd)) {
+                    return [aStart + da, bStart + db];
+                }
+            }
+        }
+    }
+    return null;
+};
+
+const computeBoundedGreedySyncDiff = (leftLines: string[], rightLines: string[], aStart: number, aEnd: number, bStart: number, bEnd: number, lineOffset: number): DiffLineChange[] => {
+    const changes: DiffLineChange[] = [];
+    let a = aStart;
+    let b = bStart;
+    let hunkA = -1;
+    let hunkB = -1;
+
+    const flushHunk = (nextA: number, nextB: number) => {
+        if (hunkA === -1) return;
+        changes.push({
+            originalStartLineNumber: lineOffset + hunkA + 1,
+            originalEndLineNumber: lineOffset + nextA,
+            modifiedStartLineNumber: lineOffset + hunkB + 1,
+            modifiedEndLineNumber: lineOffset + nextB,
+        });
+        hunkA = -1;
+        hunkB = -1;
+    };
+
+    while (a < aEnd && b < bEnd) {
+        if (leftLines[a] === rightLines[b]) {
+            flushHunk(a, b);
+            a++;
+            b++;
+            continue;
+        }
+        if (hunkA === -1) {
+            hunkA = a;
+            hunkB = b;
+        }
+        const sync = findNextGreedySyncPair(leftLines, rightLines, a, b, aEnd, bEnd);
+        if (sync) {
+            flushHunk(sync[0], sync[1]);
+            a = sync[0];
+            b = sync[1];
+        } else {
+            a++;
+            b++;
+        }
+    }
+
+    if (hunkA !== -1 || a < aEnd || b < bEnd) {
+        const startA = hunkA !== -1 ? hunkA : a;
+        const startB = hunkB !== -1 ? hunkB : b;
+        changes.push({
+            originalStartLineNumber: lineOffset + startA + 1,
+            originalEndLineNumber: lineOffset + aEnd,
+            modifiedStartLineNumber: lineOffset + startB + 1,
+            modifiedEndLineNumber: lineOffset + bEnd,
+        });
+    }
+    return changes;
+};
+
+const solveDiffGap = (leftLines: string[], rightLines: string[], aLo: number, aHi: number, bLo: number, bHi: number, lineOffset: number): DiffLineChange[] => {
+    if (aLo === aHi && bLo === bHi) return [];
+    if (aLo === aHi || bLo === bHi || (aHi - aLo === 1 && bHi - bLo === 1)) {
+        return [{
+            originalStartLineNumber: lineOffset + aLo + 1,
+            originalEndLineNumber: lineOffset + aHi,
+            modifiedStartLineNumber: lineOffset + bLo + 1,
+            modifiedEndLineNumber: lineOffset + bHi,
+        }];
+    }
+    if ((aHi - aLo) + (bHi - bLo) <= HISTOGRAM_SUBGAP_MAX_LINES) {
+        const subLeft = leftLines.slice(aLo, aHi);
+        const subRight = rightLines.slice(bLo, bHi);
+        try {
+            return mapHistogramRegionsToSubGap(subLeft, subRight, histogramDiff(subLeft, subRight), lineOffset + aLo, lineOffset + bLo);
+        } catch {
+            return offsetLineChangesSplit(computeLineDiffWithLcsFallback(subLeft, subRight), lineOffset + aLo, lineOffset + bLo);
+        }
+    }
+    return computeBoundedGreedySyncDiff(leftLines, rightLines, aLo, aHi, bLo, bHi, lineOffset);
+};
+
+const findUniqueCommonAnchors = (leftLines: string[], rightLines: string[]): Array<[number, number]> => {
+    const aPos = new Map<string, number>();
+    for (let i = 0; i < leftLines.length; i++) {
+        const line = leftLines[i];
+        const prev = aPos.get(line);
+        if (prev === undefined) aPos.set(line, i);
+        else if (prev !== -1) aPos.set(line, -1);
+    }
+
+    const bPos = new Map<string, number>();
+    for (let j = 0; j < rightLines.length; j++) {
+        const line = rightLines[j];
+        const aIdx = aPos.get(line);
+        if (aIdx === undefined || aIdx === -1) continue;
+        const prev = bPos.get(line);
+        if (prev === undefined) bPos.set(line, j);
+        else if (prev !== -1) bPos.set(line, -1);
+    }
+
+    const pairs: Array<[number, number]> = [];
+    for (const [line, bIdx] of bPos) {
+        if (bIdx < 0) continue;
+        const aIdx = aPos.get(line);
+        if (aIdx !== undefined && aIdx >= 0) pairs.push([aIdx, bIdx]);
+    }
+    if (pairs.length <= 1) return pairs;
+    pairs.sort((x, y) => x[0] - y[0]);
+
+    // Patience LIS on right indices in O(U log U)
+    const tails: number[] = [];
+    const prevIdx = new Int32Array(pairs.length).fill(-1);
+    for (let i = 0; i < pairs.length; i++) {
+        const bVal = pairs[i][1];
+        let lo = 0;
+        let hi = tails.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            if (pairs[tails[mid]][1] < bVal) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0) prevIdx[i] = tails[lo - 1];
+        tails[lo] = i;
+    }
+
+    const lis: Array<[number, number]> = [];
+    let cur = tails[tails.length - 1] ?? -1;
+    while (cur !== -1) {
+        lis.push(pairs[cur]);
+        cur = prevIdx[cur];
+    }
+    lis.reverse();
+    return lis;
+};
+
+const computePatienceAnchorDiff = (leftLines: string[], rightLines: string[], lineOffset: number): DiffLineChange[] => {
+    const anchors = findUniqueCommonAnchors(leftLines, rightLines);
+    if (anchors.length === 0) {
+        return solveDiffGap(leftLines, rightLines, 0, leftLines.length, 0, rightLines.length, lineOffset);
+    }
+
+    const changes: DiffLineChange[] = [];
+    let aCur = 0;
+    let bCur = 0;
+
+    for (let k = 0; k <= anchors.length; k++) {
+        let aMatchStart: number;
+        let bMatchStart: number;
+        let aMatchEnd: number;
+        let bMatchEnd: number;
+
+        if (k < anchors.length) {
+            [aMatchStart, bMatchStart] = anchors[k];
+            if (aMatchStart < aCur || bMatchStart < bCur) continue;
+            aMatchEnd = aMatchStart + 1;
+            bMatchEnd = bMatchStart + 1;
+            while (aMatchStart > aCur && bMatchStart > bCur && leftLines[aMatchStart - 1] === rightLines[bMatchStart - 1]) {
+                aMatchStart--;
+                bMatchStart--;
+            }
+            while (aMatchEnd < leftLines.length && bMatchEnd < rightLines.length && leftLines[aMatchEnd] === rightLines[bMatchEnd]) {
+                aMatchEnd++;
+                bMatchEnd++;
+            }
+        } else {
+            aMatchStart = leftLines.length;
+            bMatchStart = rightLines.length;
+            aMatchEnd = leftLines.length;
+            bMatchEnd = rightLines.length;
+        }
+
+        let aLo = aCur;
+        let aHi = aMatchStart;
+        let bLo = bCur;
+        let bHi = bMatchStart;
+        while (aLo < aHi && bLo < bHi && leftLines[aLo] === rightLines[bLo]) {
+            aLo++;
+            bLo++;
+        }
+        while (aLo < aHi && bLo < bHi && leftLines[aHi - 1] === rightLines[bHi - 1]) {
+            aHi--;
+            bHi--;
+        }
+
+        if (aLo < aHi || bLo < bHi) {
+            const subChanges = solveDiffGap(leftLines, rightLines, aLo, aHi, bLo, bHi, lineOffset);
+            for (let s = 0; s < subChanges.length; s++) changes.push(subChanges[s]);
+        }
+
+        aCur = aMatchEnd;
+        bCur = bMatchEnd;
+    }
+
+    return changes;
+};
+
+/**
  * 计算两组字符串数组之间的行级差异，返回与 Monaco IDiffEditor.getLineChanges()
  * 结构兼容的 DiffLineChange 数组。
  *
- * 主路径使用 histogram diff（更适合重复行较多的大 JSON / 数组场景），
- * 并先线性裁掉公共前后缀以避免超大相同文件误报成整段 diff。
+ * 先线性裁掉公共前后缀；小中文件直接走 histogram diff + LCS 兜底，
+ * 大文件先走单行原地替换快路径与 Patience 锚点切分，避免 O(N²) 退化。
  */
 export const computeLineDiff = (leftLines: string[], rightLines: string[], options: { exact?: boolean } = {}): DiffLineChange[] => {
     const m = leftLines.length;
@@ -294,10 +571,16 @@ export const computeLineDiff = (leftLines: string[], rightLines: string[], optio
     rightNorm = [];
     if (leftWindow.length === 0 && rightWindow.length === 0) return [];
 
+    if (leftWindow.length + rightWindow.length > FAST_DIFF_MIN_WINDOW_LINES) {
+        const singleLineFast = tryAlignedSingleLineDiff(leftWindow, rightWindow, prefixLen);
+        if (singleLineFast !== null) return singleLineFast;
+        return computePatienceAnchorDiff(leftWindow, rightWindow, prefixLen);
+    }
+
     try {
         return mapHistogramRegionsToLineChanges(leftWindow, rightWindow, histogramDiff(leftWindow, rightWindow), prefixLen);
     } catch {
-        return offsetLineChanges(computeLineDiffWithLcsFallback(leftWindow, rightWindow), prefixLen);
+        return offsetLineChangesSplit(computeLineDiffWithLcsFallback(leftWindow, rightWindow), prefixLen, prefixLen);
     }
 };
 

@@ -25,12 +25,16 @@ test('analysis scheduling covers medium byte counts and many short lines before 
         [512 * 1024, 1, true, 800, 'compatible'],
         [100, 10000, true, 800, 'compatible'],
         [7620443, 172057, true, 800, 'compatible'],
-        [10 * 1024 * 1024, 300000, true, 800, 'compatible'],
-        [10 * 1024 * 1024 + 1, 300000, true, 800, 'structural'],
+        [12 * 1024 * 1024, 300000, true, 800, 'compatible'],
+        [12 * 1024 * 1024 + 1, 300000, true, 800, 'structural'],
     ]) {
         const plan = api.getJsonLevelAnalysisPlan(chars, lines);
         assert.equal(plan.useWorker, worker); assert.equal(plan.delay, delay); assert.equal(plan.mode, mode);
     }
+
+    // Heap pressure lowers structural scan threshold to 2 MiB while preserving normal scheduling below it.
+    assert.equal(api.getJsonLevelAnalysisPlan(2 * 1024 * 1024, 1000, undefined, true).mode, 'compatible');
+    assert.equal(api.getJsonLevelAnalysisPlan(2 * 1024 * 1024 + 1, 1000, undefined, true).mode, 'structural');
 });
 
 test('background compatible analysis matches existing parser options, recursive JSON strings and extensions', () => {
@@ -351,7 +355,7 @@ test('analyzeJsonLevelBytes matches string scanner in both structural and compat
     assert.equal(w.messages[0].input, undefined);
     assert.ok(w.messages[0].inputBuffer instanceof ArrayBuffer);
     assert.equal(w.transfers[0].length, 1);
-    assert.equal(w.messages[0].mode, 'compatible');
+    assert.equal(w.messages[0].mode, 'structural');
 
     const responses = [];
     const self = { postMessage: (value) => responses.push(value) };

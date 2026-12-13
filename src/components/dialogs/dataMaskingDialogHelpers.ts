@@ -23,6 +23,8 @@ export const resolveMaskingValidationErrorMessage = (error: RuleValidationError,
             return maskTxt.msgFieldPathEmpty(num);
         case 'fieldPathTooLong':
             return maskTxt.msgFieldPathTooLong(num);
+        case 'fieldPathTooManyBranches':
+            return maskTxt.msgFieldPathTooManyBranches(num);
         case 'fieldPathInvalidArrayIndex':
             return maskTxt.msgFieldPathInvalidArrayIndex(num);
         case 'fixedValueTooLong':

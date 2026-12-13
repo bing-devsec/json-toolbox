@@ -175,7 +175,7 @@ const replaceEscapePlaceholdersInValue = (value: unknown, placeholderMap: Map<st
     if (typeof value === 'string') return replaceEscapePlaceholdersInString(value, placeholderMap);
     if (!value || typeof value !== 'object') return value;
 
-    const root: unknown = Array.isArray(value) ? new Array<unknown>(value.length) : Object.create(null);
+    const root: unknown = Array.isArray(value) ? new Array<unknown>(value.length) : {};
     const stack: Array<{ source: unknown; target: unknown }> = [{ source: value, target: root }];
     while (stack.length > 0) {
         const { source, target } = stack.pop()!;
@@ -186,7 +186,7 @@ const replaceEscapePlaceholdersInValue = (value: unknown, placeholderMap: Map<st
                 if (typeof item === 'string') {
                     targetArr[i] = replaceEscapePlaceholdersInString(item, placeholderMap);
                 } else if (item && typeof item === 'object') {
-                    const child: unknown = Array.isArray(item) ? new Array<unknown>(item.length) : Object.create(null);
+                    const child: unknown = Array.isArray(item) ? new Array<unknown>(item.length) : {};
                     targetArr[i] = child;
                     stack.push({ source: item, target: child });
                 } else {
@@ -200,13 +200,13 @@ const replaceEscapePlaceholdersInValue = (value: unknown, placeholderMap: Map<st
                 const nextKey = replaceEscapePlaceholdersInString(key, placeholderMap);
                 const childVal = record[key];
                 if (typeof childVal === 'string') {
-                    targetRecord[nextKey] = replaceEscapePlaceholdersInString(childVal, placeholderMap);
+                    defineOwnJsonProperty(targetRecord, nextKey, replaceEscapePlaceholdersInString(childVal, placeholderMap));
                 } else if (childVal && typeof childVal === 'object') {
-                    const child: unknown = Array.isArray(childVal) ? new Array<unknown>(childVal.length) : Object.create(null);
-                    targetRecord[nextKey] = child;
+                    const child: unknown = Array.isArray(childVal) ? new Array<unknown>(childVal.length) : {};
+                    defineOwnJsonProperty(targetRecord, nextKey, child);
                     stack.push({ source: childVal, target: child });
                 } else {
-                    targetRecord[nextKey] = childVal;
+                    defineOwnJsonProperty(targetRecord, nextKey, childVal);
                 }
             }
         }
@@ -284,11 +284,28 @@ const looksLikeEscapedJsonContainer = (value: string): boolean => value.includes
 
 const isHighPrecisionValue = (value: unknown): boolean => typeof value === 'string' && tryParseHighPrecisionWrapper(value) !== null;
 
+const isTrimWhitespaceChar = (str: string, index: number): boolean => {
+    const code = str.charCodeAt(index);
+    return code === 32 || code === 9 || code === 10 || code === 13 || code === 0x0b || code === 0x0c || code === 0xa0 || code === 0xfeff || (code > 127 && /\s/.test(str[index]!));
+};
+
 const tryExpandStringOnce = (ctx: JsonUnescapeContext, source: string, maxTransportDecodes: number): StringExpandResult => {
-    const trimmed = source.trim();
-    if (!trimmed || isHighPrecisionValue(source)) {
+    let start = 0;
+    const len = source.length;
+    while (start < len && isTrimWhitespaceChar(source, start)) start++;
+    if (start >= len || isHighPrecisionValue(source)) {
         return { expanded: false };
     }
+
+    const firstCode = source.charCodeAt(start);
+    const mayBeDirectJson = firstCode === 123 || firstCode === 91 || firstCode === 34 || firstCode === 47 || firstCode === 35;
+    if (!mayBeDirectJson && !looksLikeEscapedJsonContainer(source)) {
+        return { expanded: false };
+    }
+
+    let end = len;
+    while (end > start && isTrimWhitespaceChar(source, end - 1)) end--;
+    const trimmed = start === 0 && end === len ? source : source.slice(start, end);
 
     if (isExpandableJsonDocument(trimmed)) {
         const direct = parseJsonLayerRaw(ctx, trimmed, true);

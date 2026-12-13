@@ -222,7 +222,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const fieldSortDialogVisible = ref(false);
     const sortRootPath = ref('');
     const sortFieldName = ref('');
-    const fieldSortTarget = ref<'input' | 'diff-left' | 'diff-right'>('input');
     const isDemoMode = ref(false);
     const demoGuideVisible = ref(false);
     const currentDemoStepData = ref<SortDemoStep | null>(null);
@@ -250,10 +249,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             sortOrder,
             getInputEditor: () => runtime.inputEditor,
             getOutputEditor: () => runtime.outputEditor,
-            getDiffSideEditor: (side: 'left' | 'right') => diffMode.getDiffSideEditor(side),
-            isDiffMode: diffMode.isDiffMode,
-            enterDiffMode: () => diffMode.enterDiffMode(),
-            exitDiffMode: () => diffMode.exitDiffMode(),
             ensureProcessingFeatureAvailable: () => ensureProcessingFeatureAvailable(),
             showMessageSuccess: (msg: string) => showMessageSuccess(msg),
             showMessageError: (msg: string) => showMessageError(msg),
@@ -261,10 +256,10 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             formatJsonResult: (data: unknown, escapeMap: Map<string, string>) => {
                 return jsonEngine.stringify(data, escapeMap, { arrayNewLine: true, encodingMode: false });
             },
-            formatDemoResult: (data: unknown, _originalData: unknown) => {
-                const formatted = jsonEngine.stringify(data, new Map<string, string>(), { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false });
-                return formatted.replace(/\\u([0-9a-fA-F]{4})/g, '\\\\u$1');
+            formatDemoResult: (data: unknown) => {
+                return jsonEngine.stringify(data, new Map<string, string>(), { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false });
             },
+            getFormatterOptions: () => jsonEngine.resolveOptions(),
             writeOutputJson: (content: string) => {
                 setOutputEditorValue(content, 'json', true);
                 if (shouldPrecomputeFoldingInfo(content.length)) {
@@ -288,7 +283,6 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
                 fieldSortDialogVisible,
                 sortRootPath,
                 sortFieldName,
-                fieldSortTarget,
                 isDemoMode,
                 demoGuideVisible,
                 currentDemoStepData,
@@ -324,18 +318,41 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         jsonSort.queryFieldPathsFromScope(query, cb);
     };
     const getTypeLabel = (type?: string) => jsonSort?.getTypeLabel(type ?? '') ?? '';
+    const reportLazySortLoadError = (error: unknown) => {
+        if (!jsonSortOwnerDisposed) {
+            showMessageError(settingsTxt.value.msgSortFail(error instanceof Error ? error.message : String(error)));
+        }
+    };
     const showFieldSortDemo = () => {
-        void ensureJsonSort().then((sort) => sort.showFieldSortDemo());
+        void ensureJsonSort()
+            .then((sort) => {
+                if (!jsonSortOwnerDisposed && !diffMode.isDiffMode.value) sort.showFieldSortDemo();
+            })
+            .catch(reportLazySortLoadError);
     };
     const executeFieldSort = () => {
-        void ensureJsonSort().then((sort) => sort.executeFieldSort());
+        void ensureJsonSort()
+            .then((sort) => {
+                if (!jsonSortOwnerDisposed && !diffMode.isDiffMode.value) return sort.executeFieldSort();
+            })
+            .catch(reportLazySortLoadError);
     };
     const endDemoMode = () => {
-        void ensureJsonSort().then((sort) => sort.endDemoMode());
+        void ensureJsonSort()
+            .then((sort) => {
+                if (!jsonSortOwnerDisposed) sort.endDemoMode();
+            })
+            .catch(reportLazySortLoadError);
     };
     const applySort = async () => {
-        const sort = await ensureJsonSort();
-        sort.applySort();
+        try {
+            const sort = await ensureJsonSort();
+            if (!jsonSortOwnerDisposed && !diffMode.isDiffMode.value) {
+                await sort.applySort();
+            }
+        } catch (error) {
+            reportLazySortLoadError(error);
+        }
     };
 
     const jsonToolSettingsDialog = useJsonToolSettingsDialog({
@@ -353,6 +370,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         getInputEditor: () => runtime.inputEditor,
         getOutputEditor: () => runtime.outputEditor,
         isLargeEditor: (editor) => isLargeEditor(editor),
+        getNestingDepth: () => maxLevel.value,
         syncEmptyEditorsIndentSize: () => syncEmptyEditorsIndentSize(),
         isDiffMode: diffMode.isDiffMode,
         updateDiffEditorOptions: (options) => diffMode.updateDiffEditorOptions(options),

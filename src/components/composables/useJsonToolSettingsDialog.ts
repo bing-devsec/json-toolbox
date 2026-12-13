@@ -1,6 +1,7 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { nextTick, ref, watch, type Ref } from 'vue';
 
+import { BASE_JSON_COMPLEXITY_THRESHOLDS } from '../utils/jsonComplexity';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
@@ -23,6 +24,7 @@ export interface UseJsonToolSettingsDialogCtx {
     getInputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
     getOutputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
     isLargeEditor?: (editor: monaco.editor.IStandaloneCodeEditor | null) => boolean;
+    getNestingDepth?: () => number;
     syncEmptyEditorsIndentSize?: () => void;
     isDiffMode: Ref<boolean>;
     updateDiffEditorOptions: (options: monaco.editor.IEditorOptions) => void;
@@ -105,10 +107,13 @@ export const useJsonToolSettingsDialog = (ctx: UseJsonToolSettingsDialogCtx) => 
 
     const updateStickyScroll = () => {
         const isLarge = ctx.isLargeEditor ?? (() => false);
+        const depth = ctx.getNestingDepth?.() ?? 0;
         const inputEditor = ctx.getInputEditor();
         const outputEditor = ctx.getOutputEditor();
-        inputEditor?.updateOptions({ stickyScroll: { enabled: !isLarge(inputEditor) && ctx.stickyScroll.value } });
-        outputEditor?.updateOptions({ stickyScroll: { enabled: !isLarge(outputEditor) && ctx.stickyScroll.value } });
+        const shouldDisable = (editor: monaco.editor.IStandaloneCodeEditor | null) =>
+            isLarge(editor) || (editor?.getModel?.()?.getLanguageId?.() === 'json' && depth >= BASE_JSON_COMPLEXITY_THRESHOLDS.largeDepth);
+        inputEditor?.updateOptions({ stickyScroll: { enabled: !shouldDisable(inputEditor) && ctx.stickyScroll.value } });
+        outputEditor?.updateOptions({ stickyScroll: { enabled: !shouldDisable(outputEditor) && ctx.stickyScroll.value } });
     };
 
     /** 打开设置；从 Diff 进入时收起不适用于 Diff 的展开项。 */

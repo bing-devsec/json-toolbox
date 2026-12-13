@@ -1,3 +1,5 @@
+import { hasLoneSurrogate } from '../formatWorkerClient';
+import { BASE_JSON_COMPLEXITY_THRESHOLDS, getEffectiveLargeCharThreshold, getRuntimeJsonComplexityThresholds, isHeapUnderPressure, type JsonComplexityThresholds } from '../jsonComplexity';
 import { parseJsonInput } from '../jsonEngine/service';
 import type { JsonFormatterOptions } from '../jsonEngine/types';
 
@@ -5,10 +7,7 @@ import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from './jsonStructure';
 
 export { JSON_MAX_NESTING_LEVEL };
 
-const WORKER_MIN_CHARS = 512 * 1024;
-const WORKER_MIN_LINES = 10000;
-const STRUCTURAL_SCAN_MIN_CHARS = 10 * 1024 * 1024;
-export const LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS = 8 * 1024 * 1024;
+export const LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS = BASE_JSON_COMPLEXITY_THRESHOLDS.largeChars;
 
 type JsonLevelAnalysisMode = 'compatible' | 'structural';
 
@@ -26,11 +25,15 @@ export interface JsonLevelAnalysisResponse {
     error?: string;
 }
 
-export const getJsonLevelAnalysisPlan = (chars: number, lines: number) => ({
-    useWorker: chars >= WORKER_MIN_CHARS || lines >= WORKER_MIN_LINES,
-    mode: (chars > STRUCTURAL_SCAN_MIN_CHARS ? 'structural' : 'compatible') as JsonLevelAnalysisMode,
-    delay: chars >= WORKER_MIN_CHARS || lines >= WORKER_MIN_LINES ? 800 : 150,
-});
+export const getJsonLevelAnalysisPlan = (chars: number, lines: number, thresholds: JsonComplexityThresholds = getRuntimeJsonComplexityThresholds(), heapPressure: boolean = isHeapUnderPressure(undefined, thresholds.heapPressureRatio)) => {
+    const effectiveLargeChars = getEffectiveLargeCharThreshold(thresholds, heapPressure);
+    const useWorker = chars >= thresholds.mediumChars || lines >= thresholds.mediumLines;
+    return {
+        useWorker,
+        mode: (chars > effectiveLargeChars ? 'structural' : 'compatible') as JsonLevelAnalysisMode,
+        delay: useWorker ? 800 : 150,
+    };
+};
 
 export const cleanJsonLevelAnalysisInput = (input: string) => input.replace(/[\u0000-\u0008\u000B-\u000C\u000E-\u0019]+/g, '');
 
@@ -137,13 +140,67 @@ export const analyzeJsonLevelBytes = (buffer: ArrayBuffer, mode: JsonLevelAnalys
     return level;
 };
 
+const hasNonWhitespace = (text: string): boolean => {
+    for (let i = 0; i < text.length; i++) {
+        if (text.charCodeAt(i) > 32) return true;
+    }
+    return false;
+};
+
 export const exceedsJsonNestingLimit = (input: string, options?: JsonFormatterOptions): boolean => {
-    const trimmed = input.trim();
-    if (!trimmed) return false;
+    if (!hasNonWhitespace(input)) return false;
     try {
-        const mode: JsonLevelAnalysisMode = trimmed.length > STRUCTURAL_SCAN_MIN_CHARS ? 'structural' : 'compatible';
-        return analyzeJsonLevelInput(trimmed, mode, options) > JSON_MAX_NESTING_LEVEL;
+        const mode: JsonLevelAnalysisMode = input.length > getEffectiveLargeCharThreshold() ? 'structural' : 'compatible';
+        return analyzeJsonLevelInput(input, mode, options) > JSON_MAX_NESTING_LEVEL;
     } catch {
         return false;
     }
+};
+
+export const exceedsJsonNestingLimitAsync = (input: string, options?: JsonFormatterOptions, createWorker: () => Worker = () => new Worker(new URL('../../workers/jsonLevelAnalysis.worker.ts', import.meta.url), { type: 'module' })): Promise<boolean> => {
+    if (!hasNonWhitespace(input)) return Promise.resolve(false);
+    const thresholds = getRuntimeJsonComplexityThresholds();
+    if (input.length < thresholds.mediumChars || typeof Worker === 'undefined') {
+        return Promise.resolve(exceedsJsonNestingLimit(input, options));
+    }
+    const largeThreshold = getEffectiveLargeCharThreshold(thresholds);
+    const mode: JsonLevelAnalysisMode = input.length > largeThreshold ? 'structural' : 'compatible';
+    const requestId = Date.now() + Math.random();
+    return new Promise<boolean>((resolve) => {
+        let worker: Worker | undefined;
+        let settled = false;
+        const finish = (result: boolean) => {
+            if (settled) return;
+            settled = true;
+            if (worker) {
+                worker.onmessage = null;
+                worker.onerror = null;
+                worker.onmessageerror = null;
+                worker.terminate();
+                worker = undefined;
+            }
+            resolve(result);
+        };
+        try {
+            worker = createWorker();
+            worker.onmessage = ({ data }: MessageEvent<JsonLevelAnalysisResponse>) => {
+                if (data?.id !== requestId) return;
+                const exceeded = Boolean(!data.error && typeof data.level === 'number' && Number.isInteger(data.level) && data.level > JSON_MAX_NESTING_LEVEL);
+                finish(exceeded);
+            };
+            worker.onerror = () => finish(false);
+            worker.onmessageerror = () => finish(false);
+            if (input.length >= largeThreshold && typeof TextEncoder !== 'undefined' && (mode === 'structural' || !hasLoneSurrogate(input))) {
+                const bytes = new TextEncoder().encode(input);
+                input = '';
+                worker.postMessage({ id: requestId, inputBuffer: bytes.buffer, mode, options } satisfies JsonLevelAnalysisRequest, [bytes.buffer]);
+            } else {
+                const payload: JsonLevelAnalysisRequest = { id: requestId, input, mode, options };
+                input = '';
+                worker.postMessage(payload);
+            }
+        } catch {
+            finish(exceedsJsonNestingLimit(input, options));
+        }
+    });
 };

@@ -1,18 +1,18 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { getCurrentScope, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue';
 
-import { defineOwnJsonProperty, getErrorMessage } from '../utils/common';
-import { replaceEditorValuePreservingUndo } from '../utils/diff/diffMonaco';
+import { getErrorMessage } from '../utils/common';
+import { startFieldSortTask, startSortSchemaSampleTask, startSortTask, type FormatTask, type SortSchemaSampleTask } from '../utils/formatWorkerClient';
 import type { SettingsTxt } from '../utils/i18n';
-import { isValidJsonPath } from '../utils/sort/jsonPath';
-import { sortJsonByField, sortJsonObject, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
-import { resolveFieldSortTargets } from '../utils/sort/jsonSortScope';
-import { getFieldPathSuggestions, getRootPathSuggestions, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
+import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
+import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
+import { exceedsJsonNestingLimit, exceedsJsonNestingLimitAsync } from '../utils/sort/jsonLevelAnalysis';
+import { applyFieldSortToData, sortJsonObject, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
+import { containsEscapeToken, getFieldPathSuggestions, getRootPathSuggestions, unwrapSampledSchemaForSort, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
 
 export type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 
-export type FieldSortTarget = 'input' | 'diff-left' | 'diff-right';
 export type DemoPopoverPlacement = 'right-start' | 'left-start' | 'bottom-start' | 'top-start';
 
 export interface SortDemoStep {
@@ -30,7 +30,6 @@ export interface UseJsonSortSharedState {
     fieldSortDialogVisible: Ref<boolean>;
     sortRootPath: Ref<string>;
     sortFieldName: Ref<string>;
-    fieldSortTarget: Ref<FieldSortTarget>;
     isDemoMode: Ref<boolean>;
     demoGuideVisible: Ref<boolean>;
     currentDemoStepData: Ref<SortDemoStep | null>;
@@ -44,6 +43,53 @@ interface PreprocessResult {
     escapeMap: Map<string, string>;
 }
 
+interface SuggestionCacheSnapshot {
+    editor: monaco.editor.IStandaloneCodeEditor;
+    model: monaco.editor.ITextModel | null;
+    versionId: number | undefined;
+    rawLength: number;
+    rawFallback: string | null;
+    data: unknown;
+    escapeMap?: ReadonlyMap<string, string>;
+}
+
+const SCHEMA_SAMPLE_WORKER_MIN_CHARS = 2 * 1024 * 1024;
+
+const DEMO_DATA = [
+    {
+        id: 3,
+        name: 'Emma Davis',
+        education: [
+            { university: 'Stanford University', graduationYear: 2010 },
+            { university: 'Columbia University', graduationYear: 2015 },
+        ],
+    },
+    {
+        id: 1,
+        name: 'Dylan Mullins',
+        education: [
+            { university: 'MIT', graduationYear: 2003 },
+            { university: 'Harvard University', graduationYear: 1983 },
+        ],
+    },
+    {
+        id: 2,
+        name: 'Logan Boyle',
+        education: [
+            { university: 'Yale University', graduationYear: 2000 },
+            { university: 'University of Pennsylvania', graduationYear: 2020 },
+        ],
+    },
+] as const;
+
+const DEMO_MAP_DATA = {
+    B: { id: 102, key: 'task-B', value: { score: 100 } },
+    A: { id: 101, key: 'task-A', value: { score: 70 } },
+    C: { id: 103, key: 'task-C', value: { score: 80 } },
+    E: { id: 105, key: 'task-E', value: { score: 60 } },
+    D: { id: 104, key: 'task-D', value: { score: null } },
+} as const;
+
 export interface UseJsonSortCtx {
     settingsTxt: Ref<SettingsTxt>;
     sortMethod: Ref<SortMethod>;
@@ -51,10 +97,6 @@ export interface UseJsonSortCtx {
 
     getInputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
     getOutputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
-    getDiffSideEditor: (side: 'left' | 'right') => monaco.editor.IStandaloneCodeEditor | null;
-    isDiffMode: Ref<boolean>;
-    enterDiffMode: () => void;
-    exitDiffMode: () => Promise<void>;
 
     ensureProcessingFeatureAvailable: () => boolean;
     showMessageSuccess: (msg: string) => void;
@@ -62,12 +104,13 @@ export interface UseJsonSortCtx {
 
     preprocessJSON: (input: string, options?: { preserveNumberLiterals?: boolean; encodingMode?: boolean }) => PreprocessResult;
     formatJsonResult: (data: unknown, escapeMap: Map<string, string>) => string;
-    formatDemoResult: (data: unknown, originalData: unknown) => string;
+    formatDemoResult: (data: unknown) => string;
     writeOutputJson: (content: string) => void;
     setOutputTypeJson: () => void;
     clearOutputEditor: () => void;
     layoutEditorToContainer: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
+    getFormatterOptions?: () => JsonFormatterOptions;
     onDemoSessionStart?: () => void;
     onDemoSessionRestore?: () => void;
     state?: Partial<UseJsonSortSharedState>;
@@ -82,40 +125,87 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
     const fieldSortDialogVisible = ctx.state?.fieldSortDialogVisible ?? ref(false);
     const sortRootPath = ctx.state?.sortRootPath ?? ref<string>('');
     const sortFieldName = ctx.state?.sortFieldName ?? ref<string>('');
-    const fieldSortTarget = ctx.state?.fieldSortTarget ?? ref<FieldSortTarget>('input');
 
     // 字段排序演示相关状态
     const isDemoMode = ctx.state?.isDemoMode ?? ref(false);
     const demoGuideVisible = ctx.state?.demoGuideVisible ?? ref(false);
     const currentDemoStepData = ctx.state?.currentDemoStepData ?? ref<SortDemoStep | null>(null);
     const currentDemoStep = ctx.state?.currentDemoStep ?? ref(0);
-    const demoStartedFromDiff = ref(false);
     let demoGeneration = 0;
     let demoStarting = false;
     let demoResultVisible = false;
     let disposed = false;
     let hasExternalDemoSnapshot = false;
-    let savedSortState: { root: string; field: string; order: SortOrder; method: SortMethod; target: FieldSortTarget } | null = null;
+    let savedSortState: { root: string; field: string; order: SortOrder; method: SortMethod } | null = null;
+    let cachedSuggestionSnapshot: SuggestionCacheSnapshot | null = null;
+    let activeSchemaSampleTask: SortSchemaSampleTask | null = null;
+    let schemaSampleToken = 0;
+    let activeSortTask: FormatTask | null = null;
+    let sortRunToken = 0;
+
     const editorDemoSession = createEditorDemoSession({
         getInputEditor: ctx.getInputEditor,
         getOutputEditor: ctx.getOutputEditor,
         createModel: (value, language) => monaco.editor.createModel(value, language),
     });
-    const demoData = ref(
-        JSON.parse(
-            '[{"id":3,"name":"Emma Davis","education":[{"university":"Stanford University","graduationYear":2010},{"university":"Columbia University","graduationYear":2015}]},{"id":1,"name":"Dylan Mullins","education":[{"university":"MIT","graduationYear":2003},{"university":"Harvard University","graduationYear":1983}]},{"id":2,"name":"Logan Boyle","education":[{"university":"Yale University","graduationYear":2000},{"university":"University of Pennsylvania","graduationYear":2020}]}]',
-        ),
-    );
-    const demoMapData = ref(
-        JSON.parse(
-            '{"B":{"id":102,"key":"task-B","value":{"score":100}},"A":{"id":101,"key":"task-A","value":{"score":70}},"C":{"id":103,"key":"task-C","value":{"score":80}},"E":{"id":105,"key":"task-E","value":{"score":60}},"D":{"id":104,"key":"task-D","value":{"score":null}}}',
-        ),
-    );
 
     // 演示 Popover 锚点与定位相关状态
     const demoPopoverAnchor = ctx.state?.demoPopoverAnchor ?? ref<HTMLElement | null>(null);
     const demoPopoverPlacement = ctx.state?.demoPopoverPlacement ?? ref<DemoPopoverPlacement>('right-start');
     const demoHighlightedEl = ref<HTMLElement | null>(null);
+
+    const cancelActiveSchemaSampleTask = () => {
+        schemaSampleToken++;
+        if (activeSchemaSampleTask) {
+            activeSchemaSampleTask.cancel();
+            activeSchemaSampleTask = null;
+        }
+    };
+
+    const clearSuggestionCache = () => {
+        cancelActiveSchemaSampleTask();
+        cachedSuggestionSnapshot = null;
+    };
+
+    const cancelActiveSortTask = () => {
+        sortRunToken++;
+        if (activeSortTask) {
+            activeSortTask.cancel();
+            activeSortTask = null;
+        }
+    };
+
+    const getFieldSortMessages = () => ({
+        invalidPath: (path: string) => ctx.settingsTxt.value.msgFieldSortInvalidPath(path),
+        invalidField: (field: string) => ctx.settingsTxt.value.msgFieldSortInvalidField(field),
+        notSortable: (path: string) => ctx.settingsTxt.value.msgFieldSortPathNotSortable(path),
+    });
+
+    const formatFieldSortError = (error: unknown): string => {
+        const typed = error as Error & { code?: string; path?: string };
+        if (typed?.code === 'field-sort-invalid-path') return ctx.settingsTxt.value.msgFieldSortInvalidPath(typed.path ?? '');
+        if (typed?.code === 'field-sort-invalid-field') return ctx.settingsTxt.value.msgFieldSortInvalidField(typed.path ?? '');
+        if (typed?.code === 'field-sort-not-sortable') return ctx.settingsTxt.value.msgFieldSortPathNotSortable(typed.path ?? '');
+        return getErrorMessage(error);
+    };
+
+    const resolveFormatterOptions = (): JsonFormatterOptions =>
+        ctx.getFormatterOptions?.() ?? { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
+
+    const isEditorSnapshotCurrent = (editor: monaco.editor.IStandaloneCodeEditor | null, model: monaco.editor.ITextModel | null, versionId: number | undefined): boolean => {
+        if (!editor || ctx.getInputEditor() !== editor) return false;
+        const currentModel = editor.getModel?.() ?? null;
+        if (model && currentModel !== model) return false;
+        if (currentModel?.isDisposed?.()) return false;
+        return currentModel?.getVersionId?.() === versionId;
+    };
+
+    const isCancellationError = (error: unknown): boolean =>
+        error instanceof Error && (error.name === 'AbortError' || error.message === 'Cancelled');
+
+    watch(fieldSortDialogVisible, (visible) => {
+        if (!visible) clearSuggestionCache();
+    });
 
     const resolveDemoAnchor = (selector: string | null): HTMLElement | null => {
         if (typeof window === 'undefined') return null;
@@ -180,28 +270,104 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         ctx.layoutEditorToContainer(editor);
     };
 
-    // Suggestions and execution must read the same editor and compatible JSON parser.
-    const getSortSourceEditor = () => fieldSortTarget.value === 'diff-left'
-        ? ctx.getDiffSideEditor('left')
-        : fieldSortTarget.value === 'diff-right' ? ctx.getDiffSideEditor('right') : ctx.getInputEditor();
+    const resolveSuggestionsFromData = (kind: 'root' | 'field', data: unknown, query: string, escapeMap?: ReadonlyMap<string, string>): PathSuggestion[] => {
+        const suggestions = kind === 'root'
+            ? getRootPathSuggestions(data, query)
+            : getFieldPathSuggestions(data, sortRootPath.value, query);
+        // Protected escape placeholders are internal and change on each parse.
+        // Never offer them as user-editable paths; keep the sort/escape contract intact.
+        return escapeMap?.size ? suggestions.filter((item) => !containsEscapeToken(item.value, escapeMap)) : suggestions;
+    };
 
-    /** 从当前排序源解析路径建议；转义占位符不会暴露给用户。无效 JSON 返回空建议。 */
+    const getMatchingSuggestionCache = (editor: monaco.editor.IStandaloneCodeEditor, model: monaco.editor.ITextModel | null, versionId: number | undefined, raw: string): SuggestionCacheSnapshot | null => {
+        if (!cachedSuggestionSnapshot) return null;
+        if (cachedSuggestionSnapshot.editor !== editor || cachedSuggestionSnapshot.model !== model) return null;
+        if (versionId !== undefined) {
+            return cachedSuggestionSnapshot.versionId === versionId && cachedSuggestionSnapshot.rawLength === raw.length
+                ? cachedSuggestionSnapshot
+                : null;
+        }
+        return cachedSuggestionSnapshot.rawFallback === raw ? cachedSuggestionSnapshot : null;
+    };
+
+    /** 从当前排序源解析路径建议（弹窗开启期间按版本缓存；超大文件走 Worker 采样）。无效 JSON 返回空建议。 */
     const queryPaths = (kind: 'root' | 'field', query: string, cb: (suggestions: PathSuggestion[]) => void) => {
+        const editor = ctx.getInputEditor();
+        if (!editor) {
+            clearSuggestionCache();
+            cb([]);
+            return;
+        }
+        const model = editor.getModel?.() ?? null;
+        const versionId = model?.getVersionId?.();
+        const raw = editor.getValue() || '';
+        if (!raw.trim() || raw.length > JSON_MAX_FILE_SIZE) {
+            clearSuggestionCache();
+            cb([]);
+            return;
+        }
+
+        const cached = getMatchingSuggestionCache(editor, model, versionId, raw);
+        if (cached) {
+            try {
+                cb(resolveSuggestionsFromData(kind, cached.data, query, cached.escapeMap));
+            } catch {
+                cb([]);
+            }
+            return;
+        }
+
+        if (raw.length > SCHEMA_SAMPLE_WORKER_MIN_CHARS && typeof Worker !== 'undefined') {
+            cancelActiveSchemaSampleTask();
+            const token = schemaSampleToken;
+            const task = startSortSchemaSampleTask(raw);
+            activeSchemaSampleTask = task;
+            void task.promise
+                .then((schema) => {
+                    if (activeSchemaSampleTask === task) activeSchemaSampleTask = null;
+                    if (disposed || token !== schemaSampleToken || !fieldSortDialogVisible.value || !isEditorSnapshotCurrent(editor, model, versionId)) {
+                        cb([]);
+                        return;
+                    }
+                    const unwrapped = unwrapSampledSchemaForSort(schema);
+                    if (unwrapped === undefined) {
+                        cb([]);
+                        return;
+                    }
+                    cachedSuggestionSnapshot = {
+                        editor,
+                        model,
+                        versionId,
+                        rawLength: raw.length,
+                        rawFallback: versionId === undefined ? raw : null,
+                        data: unwrapped,
+                    };
+                    cb(resolveSuggestionsFromData(kind, unwrapped, query));
+                })
+                .catch(() => {
+                    if (activeSchemaSampleTask === task) activeSchemaSampleTask = null;
+                    cb([]);
+                });
+            return;
+        }
+
         let suggestions: PathSuggestion[] = [];
         try {
-            const raw = getSortSourceEditor()?.getValue() || '';
-            if (raw.trim()) {
-                const { data, escapeMap } = ctx.preprocessJSON(raw, { preserveNumberLiterals: true, encodingMode: false });
-                suggestions = kind === 'root'
-                    ? getRootPathSuggestions(data, query)
-                    : getFieldPathSuggestions(data, sortRootPath.value, query);
-                // Protected escape placeholders are internal and change on each parse.
-                // Never offer them as user-editable paths; keep the sort/escape contract intact.
-                const tokens = Array.from(escapeMap.keys()) as string[];
-                if (tokens.length) suggestions = suggestions.filter(item => !tokens.some(token => item.value.includes(token)));
+            const { data, escapeMap } = ctx.preprocessJSON(raw, { preserveNumberLiterals: true, encodingMode: false });
+            if (fieldSortDialogVisible.value) {
+                cachedSuggestionSnapshot = {
+                    editor,
+                    model,
+                    versionId,
+                    rawLength: raw.length,
+                    rawFallback: versionId === undefined ? raw : null,
+                    data,
+                    escapeMap,
+                };
             }
+            suggestions = resolveSuggestionsFromData(kind, data, query, escapeMap);
         } catch {
-            // Invalid/incomplete JSON has no suggestions. Execution reports parse errors.
+            cachedSuggestionSnapshot = null;
         }
         cb(suggestions);
     };
@@ -214,45 +380,21 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             exact: ctx.settingsTxt.value.sortTypeExact,
             'array-wildcard': ctx.settingsTxt.value.sortTypeArrayWildcard,
             'array-index': ctx.settingsTxt.value.sortTypeArrayIndex,
-            wildcard: ctx.settingsTxt.value.sortTypeWildcard,
             key: ctx.settingsTxt.value.sortTypeKey,
         };
         return typeMap[type] || type;
     };
 
-    /** 在深拷贝上按根路径重排匹配字段；不修改输入对象。 */
-    const performFieldSort = (data: unknown, rootPath: string, fieldName: string, escapeMap?: ReadonlyMap<string, string>) => {
-        const path = rootPath.trim();
-        const field = fieldName.trim();
-        if (!isValidJsonPath(path)) throw new Error(ctx.settingsTxt.value.msgFieldSortInvalidPath(path));
-        if (!isValidJsonPath(field)) throw new Error(ctx.settingsTxt.value.msgFieldSortInvalidField(field));
-        let result = JSON.parse(JSON.stringify(data));
-        const targets = [...resolveFieldSortTargets(result, path)];
-        if (path && !path.includes('[*]') && targets.length === 0) {
-            throw new Error(ctx.settingsTxt.value.msgFieldSortPathNotSortable(path));
-        }
-        for (const target of targets) {
-            const sorted = sortJsonByField(target.value, field, ctx.sortOrder.value, escapeMap);
-            if (target.parent === null) result = sorted;
-            else defineOwnJsonProperty(target.parent, target.key!, sorted);
-        }
-        return result;
-    };
-
-    const showFieldSortDemo = async () => {
+    const showFieldSortDemo = () => {
         if (disposed || demoStarting || isDemoMode.value || !ctx.ensureProcessingFeatureAvailable()) return;
         demoStarting = true;
-        const generation = ++demoGeneration;
+        cancelActiveSortTask();
         fieldSortDialogVisible.value = false;
         savedSortState = {
             root: sortRootPath.value, field: sortFieldName.value,
-            order: ctx.sortOrder.value, method: ctx.sortMethod.value, target: fieldSortTarget.value,
+            order: ctx.sortOrder.value, method: ctx.sortMethod.value,
         };
-        demoStartedFromDiff.value = ctx.isDiffMode.value;
         try {
-            if (ctx.isDiffMode.value) await ctx.exitDiffMode();
-            if (disposed || generation !== demoGeneration) return;
-            fieldSortTarget.value = 'input';
             hasExternalDemoSnapshot = true;
             ctx.onDemoSessionStart?.();
             if (!editorDemoSession.begin({ language: 'json' })) {
@@ -262,9 +404,9 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             }
             startDemoMode();
         } catch (error) {
-            if (!disposed && generation === demoGeneration) {
+            if (!disposed) {
                 endDemoMode();
-                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(error instanceof Error ? error.message : String(error)));
+                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
             }
         } finally {
             demoStarting = false;
@@ -288,25 +430,25 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             {
                 text: txt.demoTabArrayId,
                 goal: txt.demoArrayIdGoal, reason: txt.demoArrayIdReason, transferHint: txt.demoArrayIdTransferHint,
-                root: '', field: 'id', data: demoData.value,
+                root: '', field: 'id', data: DEMO_DATA,
             },
             {
                 text: txt.demoTabArrayNested,
                 goal: txt.demoArrayEducationGoal, reason: txt.demoArrayEducationReason, transferHint: txt.demoArrayEducationTransferHint,
-                root: '[*].education', field: 'graduationYear', data: demoData.value,
+                root: '[*].education', field: 'graduationYear', data: DEMO_DATA,
             },
             {
                 text: txt.demoTabMapId,
                 goal: txt.demoMapIdGoal, reason: txt.demoMapIdReason, transferHint: txt.demoMapIdTransferHint,
-                root: '', field: 'id', data: demoMapData.value,
+                root: '', field: 'id', data: DEMO_MAP_DATA,
             },
             {
                 text: txt.demoTabMapNested,
                 goal: txt.demoMapScoreGoal, reason: txt.demoMapScoreReason, transferHint: txt.demoMapScoreTransferHint,
-                root: '', field: 'value.score', data: demoMapData.value,
+                root: '', field: 'value.score', data: DEMO_MAP_DATA,
             },
         ];
-        const selected = examples[example];
+        const selected = examples[example]!;
         sortRootPath.value = selected.root;
         sortFieldName.value = selected.field;
         const inputEditor = ctx.getInputEditor();
@@ -316,10 +458,10 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             refreshEditorAfterDemoContentChange(inputEditor);
         }
         if (completed) {
-            const result = performFieldSort(selected.data, selected.root, selected.field);
+            const result = applyFieldSortToData(selected.data, selected.root, selected.field, ctx.sortOrder.value, undefined, { clone: true, messages: getFieldSortMessages() });
             const outputEditor = ctx.getOutputEditor();
             if (outputEditor) {
-                const content = ctx.formatDemoResult(result, selected.data);
+                const content = ctx.formatDemoResult(result);
                 if (outputEditor.getValue() !== content) outputEditor.setValue(content);
                 refreshEditorAfterDemoContentChange(outputEditor);
             }
@@ -347,10 +489,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         });
     };
 
-    const finishDemo = (returnToDiff: boolean) => {
+    const endDemoMode = () => {
         ++demoGeneration;
-        const shouldReturnToDiff = returnToDiff && demoStartedFromDiff.value;
-        demoStartedFromDiff.value = false;
         isDemoMode.value = false;
         demoGuideVisible.value = false;
         currentDemoStepData.value = null;
@@ -366,82 +506,100 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             sortFieldName.value = savedSortState.field;
             ctx.sortOrder.value = savedSortState.order;
             ctx.sortMethod.value = savedSortState.method;
-            fieldSortTarget.value = savedSortState.target;
             savedSortState = null;
         }
         if (!disposed) {
             for (const editor of [ctx.getInputEditor(), ctx.getOutputEditor()]) {
                 if (editor) refreshEditorAfterDemoContentChange(editor);
             }
-            if (shouldReturnToDiff) ctx.enterDiffMode();
         }
     };
 
-    const endDemoMode = () => finishDemo(true);
     const stopDemoTextWatch = watch([ctx.settingsTxt, ctx.sortOrder], () => {
         if (isDemoMode.value) showDemoStep(currentDemoStep.value, demoResultVisible);
     });
     const dispose = () => {
         if (disposed) return;
         disposed = true;
+        cancelActiveSortTask();
+        clearSuggestionCache();
         stopDemoTextWatch();
-        finishDemo(false);
+        endDemoMode();
     };
     // The workbench lazy-loads this composable after setup; it also calls dispose
     // explicitly. Scope cleanup covers synchronous consumers and test fixtures.
     if (getCurrentScope()) onScopeDispose(dispose);
 
-    /** 执行字段排序并写回目标编辑器；普通模式写预览，Diff 模式保留撤销历史。 */
+    /** 执行字段排序并写回预览编辑器。小数据同步直排，中/大数据自动卸载到 Worker。 */
     const executeFieldSort = () => {
         if (!ctx.ensureProcessingFeatureAvailable()) return;
         fieldSortDialogVisible.value = false;
 
-        const target = fieldSortTarget.value;
-        const sourceEditor = getSortSourceEditor();
-
+        const sourceEditor = ctx.getInputEditor();
         if (!sourceEditor) {
             ctx.showMessageError(ctx.settingsTxt.value.msgNoAvailableEditor);
             return;
         }
 
-        const writeResult = (finalOutput: string) => {
-            if (target === 'input') {
-                ctx.writeOutputJson(finalOutput);
-            } else {
-                const side = target === 'diff-left' ? 'left' : 'right';
-                replaceEditorValuePreservingUndo(sourceEditor, finalOutput, `diff-field-sort-${side}`);
-            }
-        };
+        const model = sourceEditor.getModel?.() ?? null;
+        const versionId = model?.getVersionId?.();
+        const value = sourceEditor.getValue() || '';
+        const rootPathTrim = sortRootPath.value.trim();
+        const fieldTrim = sortFieldName.value.trim();
+        const order = ctx.sortOrder.value;
+        const rootDesc = rootPathTrim ? ctx.settingsTxt.value.fieldSortPathData(rootPathTrim) : ctx.settingsTxt.value.fieldSortRootData;
+        const useWorker = value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined';
 
-        try {
-            const value = sourceEditor.getValue() || '';
-            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
-
-            const rootPathTrim = sortRootPath.value.trim();
-            const fieldTrim = sortFieldName.value.trim();
-
-            let finalResult;
-            try {
-                finalResult = performFieldSort(result.data, rootPathTrim, fieldTrim, result.escapeMap);
-            } catch (error: unknown) {
-                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
+        if (!useWorker) {
+            if (exceedsJsonNestingLimit(value)) {
+                ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
                 return;
             }
-
-            const finalOutput = ctx.formatJsonResult(finalResult, result.escapeMap);
-            writeResult(finalOutput);
-
-            const rootDesc = rootPathTrim ? ctx.settingsTxt.value.fieldSortPathData(rootPathTrim) : ctx.settingsTxt.value.fieldSortRootData;
-            ctx.showMessageSuccess(ctx.settingsTxt.value.msgFieldSortSuccess(fieldTrim, rootDesc));
-        } catch (error: unknown) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
+            try {
+                const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
+                const finalResult = applyFieldSortToData(result.data, rootPathTrim, fieldTrim, order, result.escapeMap, { messages: getFieldSortMessages() });
+                const finalOutput = ctx.formatJsonResult(finalResult, result.escapeMap);
+                ctx.writeOutputJson(finalOutput);
+                ctx.showMessageSuccess(ctx.settingsTxt.value.msgFieldSortSuccess(fieldTrim, rootDesc));
+            } catch (error: unknown) {
+                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(formatFieldSortError(error)));
+            }
+            return;
         }
+
+        cancelActiveSortTask();
+        const token = sortRunToken;
+        const canApplyResult = () => !disposed && token === sortRunToken && !isDemoMode.value && isEditorSnapshotCurrent(sourceEditor, model, versionId);
+        return (async () => {
+            try {
+                if (await exceedsJsonNestingLimitAsync(value)) {
+                    if (canApplyResult()) ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                    return;
+                }
+                if (!canApplyResult()) return;
+                const task = startFieldSortTask(value, resolveFormatterOptions(), rootPathTrim, fieldTrim, order);
+                activeSortTask = task;
+                const { formatted } = await task.promise;
+                if (activeSortTask === task) activeSortTask = null;
+                if (!canApplyResult()) return;
+                ctx.setOutputTypeJson();
+                ctx.writeOutputJson(formatted);
+                ctx.showMessageSuccess(ctx.settingsTxt.value.msgFieldSortSuccess(fieldTrim, rootDesc));
+            } catch (error: unknown) {
+                activeSortTask = null;
+                if (isCancellationError(error) || !canApplyResult()) return;
+                ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(formatFieldSortError(error)));
+            }
+        })();
     };
 
     const applySort = () => {
         if (!ctx.ensureProcessingFeatureAvailable()) return;
         try {
-            const value = ctx.getInputEditor()?.getValue() || '';
+            const inputEditor = ctx.getInputEditor();
+            const model = inputEditor?.getModel?.() ?? null;
+            const versionId = model?.getVersionId?.();
+            const value = inputEditor?.getValue() || '';
 
             if (!value.trim()) {
                 ctx.showMessageError(ctx.settingsTxt.value.msgSortDataRequired);
@@ -449,37 +607,63 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             }
 
             if (ctx.sortMethod.value === 'field') {
-                fieldSortTarget.value = 'input';
                 sortRootPath.value = '';
                 sortFieldName.value = '';
                 fieldSortDialogVisible.value = true;
                 return;
             }
 
-            ctx.setOutputTypeJson();
-            const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
-            const sorted = sortJsonObject(result.data, ctx.sortMethod.value, ctx.sortOrder.value, '', result.escapeMap);
-            const outputResult = ctx.formatJsonResult(sorted, result.escapeMap);
-            ctx.writeOutputJson(outputResult);
+            const method = ctx.sortMethod.value;
+            const order = ctx.sortOrder.value;
+            const useWorker = value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined';
 
-            ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortFormatSuccess(ctx.settingsTxt.value.sortFormatJson));
+            if (!useWorker) {
+                if (exceedsJsonNestingLimit(value)) {
+                    ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                    return;
+                }
+                ctx.setOutputTypeJson();
+                const result = ctx.preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
+                const sorted = sortJsonObject(result.data, method, order, '', result.escapeMap);
+                const outputResult = ctx.formatJsonResult(sorted, result.escapeMap);
+                ctx.writeOutputJson(outputResult);
+                ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortFormatSuccess(ctx.settingsTxt.value.sortFormatJson));
+                return;
+            }
+
+            cancelActiveSortTask();
+            const token = sortRunToken;
+            const canApplyResult = () => !disposed && token === sortRunToken && !isDemoMode.value && isEditorSnapshotCurrent(inputEditor, model, versionId);
+            return (async () => {
+                try {
+                    if (await exceedsJsonNestingLimitAsync(value)) {
+                        if (canApplyResult()) ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                        return;
+                    }
+                    if (!canApplyResult()) return;
+                    const task = startSortTask(value, resolveFormatterOptions(), method === 'length' ? 'length' : 'dictionary', order);
+                    activeSortTask = task;
+                    const { formatted } = await task.promise;
+                    if (activeSortTask === task) activeSortTask = null;
+                    if (!canApplyResult()) return;
+                    ctx.setOutputTypeJson();
+                    ctx.writeOutputJson(formatted);
+                    ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortFormatSuccess(ctx.settingsTxt.value.sortFormatJson));
+                } catch (error: unknown) {
+                    activeSortTask = null;
+                    if (isCancellationError(error) || !canApplyResult()) return;
+                    ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
+                }
+            })();
         } catch (error: unknown) {
             ctx.showMessageError(ctx.settingsTxt.value.msgSortFail(getErrorMessage(error)));
         }
-    };
-
-    const openFieldSortDialogForDiff = (side: 'left' | 'right') => {
-        fieldSortTarget.value = side === 'left' ? 'diff-left' : 'diff-right';
-        sortRootPath.value = '';
-        sortFieldName.value = '';
-        fieldSortDialogVisible.value = true;
     };
 
     return {
         fieldSortDialogVisible,
         sortRootPath,
         sortFieldName,
-        fieldSortTarget,
         isDemoMode,
         demoGuideVisible,
         currentDemoStepData,
@@ -493,7 +677,6 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         executeFieldSort,
         endDemoMode,
         applySort,
-        openFieldSortDialogForDiff,
         dispose,
     };
 };

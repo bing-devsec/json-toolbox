@@ -1,3 +1,5 @@
+import { JSON_UNSAFE_LONG_LINE_CHARS } from '../jsonComplexity';
+
 type JsonToolWordWrapMode = 'off' | 'on';
 
 export interface JsonToolWordWrapOptions {
@@ -7,7 +9,7 @@ export interface JsonToolWordWrapOptions {
 }
 
 export const JSON_TOOL_LONG_LINE_RENDER_PREVIEW_CHARS = 10000;
-export const JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD = 200000;
+export const JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD = JSON_UNSAFE_LONG_LINE_CHARS;
 
 export const getJsonToolWordWrapOptions = (singleLineDisplay: boolean): JsonToolWordWrapOptions => {
     const mode: JsonToolWordWrapMode = singleLineDisplay ? 'off' : 'on';

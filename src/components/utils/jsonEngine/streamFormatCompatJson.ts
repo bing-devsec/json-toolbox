@@ -291,6 +291,11 @@ export const tryStreamFormatCompatJson = (input: string, options: JsonFormatterO
     };
 
     const stack: StreamFrame[] = [];
+    const seenKeySetPool: Set<string>[] = [];
+    const releaseObjectFrame = (frame: Extract<StreamFrame, { kind: 'object' }>): void => {
+        frame.seenKeys.clear();
+        seenKeySetPool.push(frame.seenKeys);
+    };
     let hasRoot = false;
 
     const flushInlineArrayToMultiLine = (arrayFrame: Extract<StreamFrame, { kind: 'array' }>): void => {
@@ -419,7 +424,7 @@ export const tryStreamFormatCompatJson = (input: string, options: JsonFormatterO
                 phase: 'keyOrEnd',
                 count: 0,
                 indent: childIndent,
-                seenKeys: new Set<string>(),
+                seenKeys: seenKeySetPool.pop() ?? new Set<string>(),
                 lastArrayIndex: -1,
                 hasNonIndexKey: false,
             });
@@ -517,6 +522,7 @@ export const tryStreamFormatCompatJson = (input: string, options: JsonFormatterO
             if (ch === '}') {
                 pos++;
                 stack.pop();
+                releaseObjectFrame(top);
                 out.append(compressed ? '}' : '\n' + getIndent(top.indent) + '}');
                 continue;
             }
@@ -573,6 +579,7 @@ export const tryStreamFormatCompatJson = (input: string, options: JsonFormatterO
         if (ch === '}') {
             pos++;
             stack.pop();
+            releaseObjectFrame(top);
             out.append(compressed ? '}' : '\n' + getIndent(top.indent) + '}');
             continue;
         }

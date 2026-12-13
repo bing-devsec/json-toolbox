@@ -13,7 +13,7 @@ const bundled = await build({
     plugins: [{ name: 'runtime-fixtures', setup(build) {
         build.onResolve({ filter: /(?:monacoRuntime|monacoThemes|monacoTextareaAttrs|diffMonaco|diffEngine)$/ }, args => ({ path: args.path, namespace: 'fixture' }));
         build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents:
-            path.endsWith('monacoRuntime') ? 'export const monacoApi = fixture.monaco;' :
+            path.endsWith('monacoRuntime') ? 'export const monacoApi = fixture.monaco; export const optimizeLargeEditorLineMapping = (e) => { fixture.optimizedEditors = (fixture.optimizedEditors || 0) + (e ? 1 : 0); };' :
             path.endsWith('monacoThemes') ? "export const getJsonToolThemeForLanguage = () => 'theme';" :
             path.endsWith('monacoTextareaAttrs') ? 'export const ensureMonacoTextareaAttrs = () => ({ disconnect() { fixture.disconnections++; } });' :
             path.endsWith('diffEngine') ? 'fixture.engineLoads++; export const computeLineDiff = () => fixture.changes; export const computeInlineDiff = () => null;' : `
@@ -169,7 +169,7 @@ test('built-in Diff detection preserves real-model option updates, fallback chan
         assert.equal(left.valueReads, 2, 'only Monaco reads the EOL event payload');
         left.applyEdits([{ range: new api.Range(1, 1, 1, 3), text: '      ' }]);
         assert.equal(left.valueReads, 3);
-        assert.deepEqual(sizes(fixture.editors[0]), [[2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [6, 6]]);
+        assert.deepEqual(sizes(fixture.editors[0]), [[2, 2], [6, 6]]);
         fallback = 7;
         right.applyEdits([{ range: new api.Range(1, 12, 1, 13), text: 'x' }]);
         assert.equal(right.valueReads, 1, 'the latest fallback applies without rescanning unchanged prefixes');
@@ -256,5 +256,52 @@ test('Diff editors disable minimap and stickyScroll and align initial long-line 
         } finally {
             runtime.destroyDiffEditor();
         }
+    }
+});
+
+test('createDiffEditor cleans up models and left editor if right editor creation throws', () => {
+    const { runtime, fixture } = setup();
+    const origCreate = fixture.monaco.editor.create;
+    let calls = 0;
+    fixture.monaco.editor.create = (container, options) => {
+        if (++calls === 2) throw new Error('Simulated right editor creation failure');
+        return origCreate(container, options);
+    };
+    assert.throws(() => runtime.createDiffEditor(), /Simulated right editor creation failure/);
+    assert.equal(fixture.editors.length, 1);
+    assert.equal(fixture.editors[0].disposed, true);
+    assert.equal(fixture.models.length, 2);
+    assert.ok(fixture.models.every((m) => m.disposed));
+    assert.equal(runtime.isDiffEditorReady(), false);
+});
+
+test('Diff editors apply line-mapping optimization and toggle huge-file visual degradation cleanly', () => {
+    const { runtime, fixture } = setup(undefined, { realModels: true });
+    runtime.createDiffEditor();
+    try {
+        assert.equal(fixture.optimizedEditors, 2);
+        const hugeModel = fixture.models[0];
+        const origGetLineCount = hugeModel.getLineCount.bind(hugeModel);
+        let simulatedLines = 1;
+        hugeModel.getLineCount = () => simulatedLines;
+
+        simulatedLines = 3_000_005;
+        hugeModel.setValue('{"huge":true}');
+        const degraded = fixture.editors[0].optionUpdates.at(-1);
+        assert.equal(degraded.smoothScrolling, false);
+        assert.equal(degraded.bracketPairColorization?.enabled, false);
+        assert.equal(degraded.selectionHighlight, false);
+
+        const countAfterDegrade = fixture.editors[0].optionUpdates.length;
+        hugeModel.setValue('{"stillHuge":true}');
+        assert.equal(fixture.editors[0].optionUpdates.length, countAfterDegrade, 'staying in huge band avoids duplicate option updates');
+
+        simulatedLines = origGetLineCount();
+        hugeModel.setValue('{"small":true}');
+        const restored = fixture.editors[0].optionUpdates.at(-1);
+        assert.equal(restored.smoothScrolling, true);
+        assert.equal(restored.bracketPairColorization?.enabled, true);
+    } finally {
+        runtime.destroyDiffEditor();
     }
 });

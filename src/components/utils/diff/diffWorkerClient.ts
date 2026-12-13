@@ -1,3 +1,5 @@
+import { hasLoneSurrogate } from '../formatWorkerClient';
+
 import type { DiffLineChange, InlineDiffSegment } from './diffEngine';
 
 export const DIFF_WORKER_TRANSFERABLE_MIN_CHARS = 2 * 1024 * 1024;
@@ -11,6 +13,7 @@ export interface DiffWorkerCompareResult {
 export interface DiffWorkerCompareOptions {
     exact: boolean;
     keepText?: boolean;
+    totalCharsHint?: number;
 }
 
 export interface DiffWorkerInlineRow {
@@ -38,6 +41,9 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
 
     const terminateWorker = () => {
         if (worker) {
+            worker.onmessage = null;
+            worker.onerror = null;
+            worker.onmessageerror = null;
             worker.terminate();
             worker = null;
         }
@@ -75,10 +81,11 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
         return true;
     };
 
-    const compare = (leftText: string, rightText: string, options: DiffWorkerCompareOptions): Promise<DiffWorkerCompareResult> => {
+    const compare = (leftInput: string | (() => string), rightInput: string | (() => string), options: DiffWorkerCompareOptions): Promise<DiffWorkerCompareResult> => {
         const keepText = options.keepText ?? options.exact;
-        const totalChars = leftText.length + rightText.length;
-        const isLarge = totalChars >= DIFF_WORKER_TERMINATE_MIN_CHARS;
+        const estimatedChars = typeof leftInput === 'string' && typeof rightInput === 'string'
+            ? leftInput.length + rightInput.length
+            : (options.totalCharsHint ?? 0);
         const requestId = ++activeRequestId;
 
         if (busy) {
@@ -94,7 +101,7 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
             pendingReject = reject;
             busy = true;
             pendingKeepText = keepText;
-            pendingIsLarge = isLarge;
+            pendingIsLarge = estimatedChars >= DIFF_WORKER_TERMINATE_MIN_CHARS;
 
             try {
                 if (!worker) {
@@ -143,34 +150,56 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
                     else onRuntimeError?.(message);
                 };
 
-                if (totalChars >= DIFF_WORKER_TRANSFERABLE_MIN_CHARS && typeof TextEncoder !== 'undefined') {
-                    const encoder = new TextEncoder();
-                    const leftBytes = encoder.encode(leftText);
-                    leftText = '';
-                    const rightBytes = encoder.encode(rightText);
-                    rightText = '';
-                    currentWorker.postMessage(
-                        {
-                            type: 'compare',
-                            requestId,
-                            exact: options.exact,
-                            keepText,
-                            leftBuffer: leftBytes.buffer,
-                            rightBuffer: rightBytes.buffer,
-                        },
-                        [leftBytes.buffer, rightBytes.buffer],
-                    );
+                // Read and encode left before reading right so huge strings do not peak simultaneously.
+                let leftStr = typeof leftInput === 'function' ? leftInput() : leftInput;
+                let totalChars = Math.max(estimatedChars, leftStr.length);
+                const canEncode = typeof TextEncoder !== 'undefined';
+                let leftBuffer: ArrayBuffer | undefined;
+                if (canEncode && totalChars >= DIFF_WORKER_TRANSFERABLE_MIN_CHARS && !hasLoneSurrogate(leftStr)) {
+                    const leftBytes = new TextEncoder().encode(leftStr);
+                    leftStr = '';
+                    leftBuffer = leftBytes.buffer;
+                }
+
+                let rightStr = typeof rightInput === 'function' ? rightInput() : rightInput;
+                if (typeof rightInput === 'function' || typeof leftInput === 'function') {
+                    totalChars = Math.max(totalChars, (leftBuffer ? totalChars : leftStr.length) + rightStr.length);
+                }
+                pendingIsLarge = totalChars >= DIFF_WORKER_TERMINATE_MIN_CHARS;
+
+                if (canEncode && !leftBuffer && totalChars >= DIFF_WORKER_TRANSFERABLE_MIN_CHARS && leftStr && !hasLoneSurrogate(leftStr)) {
+                    const leftBytes = new TextEncoder().encode(leftStr);
+                    leftStr = '';
+                    leftBuffer = leftBytes.buffer;
+                }
+
+                let rightBuffer: ArrayBuffer | undefined;
+                if (canEncode && totalChars >= DIFF_WORKER_TRANSFERABLE_MIN_CHARS && !hasLoneSurrogate(rightStr)) {
+                    const rightBytes = new TextEncoder().encode(rightStr);
+                    rightStr = '';
+                    rightBuffer = rightBytes.buffer;
+                }
+
+                const transfer: Transferable[] = [];
+                if (leftBuffer) transfer.push(leftBuffer);
+                if (rightBuffer) transfer.push(rightBuffer);
+
+                const payload: Record<string, unknown> = {
+                    type: 'compare',
+                    requestId,
+                    exact: options.exact,
+                    keepText,
+                };
+                if (leftBuffer) payload.leftBuffer = leftBuffer;
+                else payload.leftText = leftStr;
+                if (rightBuffer) payload.rightBuffer = rightBuffer;
+                else payload.rightText = rightStr;
+
+                leftStr = '';
+                rightStr = '';
+                if (transfer.length > 0) {
+                    currentWorker.postMessage(payload, transfer);
                 } else {
-                    const payload = {
-                        type: 'compare',
-                        requestId,
-                        exact: options.exact,
-                        keepText,
-                        leftText,
-                        rightText,
-                    };
-                    leftText = '';
-                    rightText = '';
                     currentWorker.postMessage(payload);
                 }
             } catch (error) {

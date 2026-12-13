@@ -1,4 +1,5 @@
-export const LARGE_JSON_PATH_LIMIT = 2 * 1024 * 1024;
+export const LARGE_JSON_PATH_LIMIT = 10 * 1024 * 1024;
+export const MAX_JSON_PATH_SCAN_LIMIT = 100 * 1024 * 1024;
 
 export const HIDDEN_CONTEXT_MENU_COMMAND_IDS = [
     'editor.action.changeAll',

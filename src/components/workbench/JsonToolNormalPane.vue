@@ -1,5 +1,5 @@
 <template>
-            <div ref="mainEditorContainer" class="editor-container">
+            <div ref="mainEditorContainer" class="editor-container" :class="{ 'is-resizing': isResizing }">
                 <JsonToolArchiveSidebar v-if="archives.length" />
 
                 <div class="editor-panel editor-panel-input" :inert="!editorsInitialized || isOutputMaximized" :style="{ width: `${leftPanelWidth}%` }">
@@ -239,6 +239,7 @@ const {
     inputEditorErrors,
     inputEditorStatus,
     outputEditorStatus,
+    isResizing,
     inputLongLineWrapRequested,
     outputLongLineWrapRequested,
     inputEditorContainer,

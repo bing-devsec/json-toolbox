@@ -58,9 +58,10 @@ const diffModeBundle = await build({
                         scheduleDiffRecompute: () => {},
                         goToNextDiff: () => {},
                         goToPrevDiff: () => {},
+                        revealDiffChange: () => {},
                         handleDiffSync: () => {},
-                        captureDiffDraftFromEditors: () => {},
-                        saveDiffDraft: async () => {},
+                        captureDiffDraftFromEditors: () => false,
+                        saveDiffDraft: async () => true,
                         loadDiffDraftSnapshot: async () => {},
                         restoreDiffDraftIntoEditors: async () => {},
                         updateDiffEditorOptions: () => {},
@@ -302,10 +303,10 @@ test('useDiffMode format, sort, upload and sendContentToDiff reject >99 levels a
             diffSideLeft: '左',
             diffSideRight: '右',
             msgSendToDiffTargetNotEmpty: (s) => s,
-            msgSendToDiffSuccess: (s) => s,
+            msgSendToDiffSuccess: (s) => `success:${s}`,
             msgInputContentRequired: 'input req',
+            msgDiffEngineLoadFail: (e) => e,
         }),
-        locale: vue.ref('zh'),
         tabId: vue.ref('tab-1'),
         isFullscreen: vue.ref(false),
         isTabPageClosing: vue.ref(false),
@@ -391,8 +392,15 @@ test('diffHandleUpload allows 60 MB files and rejects files over 100 MB', async 
             msgFileReadError: 'read err',
             msgFileUploadSuccess: 'uploaded',
             msgJsonLevelTooDeep: 'too-deep-99',
+            diffSideLeft: '左',
+            diffSideRight: '右',
+            msgSendToDiffTargetNotEmpty: (s) => s,
+            msgSendToDiffSuccess: (s) => `success:${s}`,
+            msgInputContentRequired: 'input req',
+            msgFormatSuccess: 'formatted',
+            msgFormatFail: (e) => e,
+            msgDiffEngineLoadFail: (e) => e,
         }),
-        locale: vue.ref('zh'),
         tabId: vue.ref('tab-1'),
         isFullscreen: vue.ref(false),
         isTabPageClosing: vue.ref(false),
@@ -431,4 +439,147 @@ test('diffHandleUpload allows 60 MB files and rejects files over 100 MB', async 
 
     handler({ raw: { name: 'huge101.json', size: 101 * 1024 * 1024, text: async () => '{"ok":true}' } });
     assert.deepEqual(errors, ['file-over-100mb']);
+});
+
+test('sendContentToDiff rolls back draft when saveDiffDraft fails, diffHandleUpload drops stale concurrent uploads, and async format guards stale models', async () => {
+    const errors = [];
+    const successes = [];
+    let draftSaveShouldFail = true;
+    const makeEditor = () => {
+        const model = { version: 1, disposed: false, isDisposed() { return this.disposed; }, getVersionId() { return this.version; } };
+        return { value: '{"a":1}', __replaced: [], getModel: () => model, getValue() { return this.value; } };
+    };
+    const leftEditor = makeEditor();
+    const rightEditor = makeEditor();
+    let resolveSlowUpload;
+    let resolveSlowFormat;
+
+    // Bundle with controllable saveDiffDraft mock
+    const customBundle = await build({
+        stdin: { contents: `export { useDiffMode } from './src/components/composables/useDiffMode';`, resolveDir: process.cwd() },
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        write: false,
+        external: ['vue', './useDiffEditors', '../utils/monaco/editorEdits'],
+        plugins: [{
+            name: 'custom-diff-stubs',
+            setup(pb) {
+                pb.onResolve({ filter: /\/utils\/byteUtils$/ }, () => ({ path: 'byteUtils', namespace: 'stub' }));
+                pb.onLoad({ filter: /^byteUtils$/, namespace: 'stub' }, () => ({ contents: 'export const calculateHash = async () => "hash";', loader: 'js' }));
+                pb.onResolve({ filter: /\/useDiffEditors$/ }, () => ({ path: 'diffEditors', namespace: 'stub' }));
+                pb.onLoad({ filter: /^diffEditors$/, namespace: 'stub' }, () => ({
+                    contents: `
+                        const { ref } = require('vue');
+                        export const useDiffEditors = () => ({
+                            comparisonBusy: ref(false), diffCount: ref(0), activeDiffIndex: ref(-1),
+                            diffSyncButtons: ref([]), diffDraftLeftText: ref(''), diffDraftRightText: ref(''),
+                            getDiffLeftEditor: () => globalThis.__leftEd,
+                            getDiffRightEditor: () => globalThis.__rightEd,
+                            getDiffSideEditor: (side) => side === 'left' ? globalThis.__leftEd : globalThis.__rightEd,
+                            createDiffEditor: async () => {}, destroyDiffEditor: () => {},
+                            scheduleDiffEditorLayout: () => {}, scheduleDiffRecompute: () => {},
+                            goToNextDiff: () => {}, goToPrevDiff: () => {},
+                            revealDiffChange: (idx) => globalThis.__revealed?.push(idx),
+                            handleDiffSync: () => {},
+                            captureDiffDraftFromEditors: () => false,
+                            saveDiffDraft: async () => !globalThis.__draftFail(),
+                            loadDiffDraftSnapshot: async () => {}, restoreDiffDraftIntoEditors: async () => {},
+                            updateDiffEditorOptions: () => {}, layoutDiffEditors: () => {},
+                            isDiffEditorReady: () => true, cancelComparison: () => {},
+                        });
+                    `,
+                    loader: 'js',
+                }));
+                pb.onResolve({ filter: /\/editorEdits$/ }, () => ({ path: 'editorEdits', namespace: 'stub' }));
+                pb.onLoad({ filter: /^editorEdits$/, namespace: 'stub' }, () => ({
+                    contents: `export const replaceEditorValuePreservingUndo = (editor, value) => { editor.__replaced.push(value); };`,
+                    loader: 'js',
+                }));
+            },
+        }],
+    });
+    const mod = { exports: {} };
+    const revealed = [];
+    runInNewContext(customBundle.outputFiles[0].text, {
+        module: mod,
+        exports: mod.exports,
+        TextDecoder,
+        TextEncoder,
+        __leftEd: leftEditor,
+        __rightEd: rightEditor,
+        __draftFail: () => draftSaveShouldFail,
+        __revealed: revealed,
+        require: (name) => {
+            if (name === 'vue') return vue;
+            throw new Error(`Unexpected require: ${name}`);
+        },
+    });
+
+    const diffMode = mod.exports.useDiffMode({
+        settingsTxt: vue.ref({
+            diffSideLeft: '左', diffSideRight: '右',
+            msgSendToDiffTargetNotEmpty: (s) => s, msgSendToDiffSuccess: (s) => `success:${s}`,
+            msgInputContentRequired: 'req', msgInputJsonRequired: 'req', msgNoSortableContent: 'req',
+            msgJsonLevelTooDeep: 'deep', msgFormatSuccess: 'formatted', msgFormatFail: (e) => e,
+            msgFileGetFail: 'fail', msgFileOnlyJson: 'only-json', msgFileTooLarge: 'too-large',
+            msgFileReadError: 'read-err', msgFileUploadSuccess: 'uploaded', msgDiffEngineLoadFail: (e) => e,
+        }),
+        tabId: vue.ref('tab-1'),
+        isFullscreen: vue.ref(false),
+        isTabPageClosing: vue.ref(false),
+        fontSize: vue.ref(12),
+        wordWrap: vue.ref(true),
+        themeMode: vue.ref('light'),
+        diffSortArrays: vue.ref(false),
+        sortOrder: vue.ref('asc'),
+        showMessageSuccess: (msg) => successes.push(msg),
+        showMessageWarning: () => {},
+        showMessageError: (msg) => errors.push(msg),
+        getInputEditor: () => null,
+        cacheNormalEditorsState: () => {}, destroyNormalEditors: () => {}, restoreNormalEditors: async () => {},
+        trackEditorFocus: () => {}, setupDoubleClickSelectString: () => {},
+        registerClipboardActions: () => {}, registerEncodingActions: () => {},
+        filterBuiltinContextMenuActions: () => {}, setupSelectionListener: () => [],
+        updateLineNumberWidth: () => {}, detectIndentSize: () => 2,
+        formatJsonValue: () => new Promise((resolve) => { resolveSlowFormat = resolve; }),
+        sortJsonForDiffValue: async (v) => v,
+    });
+    diffMode.enterDiffMode();
+
+    // 1. Failing saveDiffDraft rolls back draft and does not emit success toast.
+    await diffMode.sendContentToDiff('left', '{"huge":true}');
+    assert.equal(diffMode.diffDraftLeftText.value, '');
+    assert.equal(successes.length, 0);
+    draftSaveShouldFail = false;
+
+    // 2. Concurrent uploads: slow first upload must be discarded after faster second upload finishes.
+    const handler = diffMode.diffHandleUpload('left');
+    handler({ name: 'slow.json', size: 20, text: () => new Promise((resolve) => { resolveSlowUpload = resolve; }) });
+    handler({ name: 'fast.json', size: 12, text: async () => '{"fast":1}' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    resolveSlowUpload('{"slow":1}');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(leftEditor.__replaced, ['{"fast":1}']);
+
+    // 3. Async format discards result if model version advances while awaiting worker.
+    leftEditor.__replaced.length = 0;
+    const formatting = diffMode.diffFormatJSON('left');
+    leftEditor.getModel().version++;
+    resolveSlowFormat('{"a": 1}');
+    await formatting;
+    assert.equal(leftEditor.__replaced.length, 0);
+
+    // 4. goToDiff no-ops when diffCount === 0 or NaN, and clamps valid jumps into [0, diffCount - 1].
+    diffMode.diffCount.value = 0;
+    diffMode.goToDiff(5);
+    assert.deepEqual(revealed, []);
+
+    diffMode.diffCount.value = 74258;
+    diffMode.goToDiff(Number.NaN);
+    assert.deepEqual(revealed, []);
+    diffMode.goToDiff(-3);
+    diffMode.goToDiff(49999.9);
+    diffMode.goToDiff(999999);
+    assert.deepEqual(revealed, [0, 49999, 74257]);
 });

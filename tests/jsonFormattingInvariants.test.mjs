@@ -63,6 +63,7 @@ const DETERMINISTIC_CORPUS = [
     '{"a": .5, "b": -.5, "c": +.5, "d": 1., "e": -1., "f": 1.e5}',
     '{"hex": 0x1fffffffffffff, "bigHex": 0x20000000000000, "negBigHex": -0x20000000000000, "negZeroHex": -0x0}',
     '{"inf": Infinity, "ninf": -Infinity, "pinf": +Infinity, "nan": NaN, "nnan": -NaN}',
+    '{"lz1": 01001, "lz2": 005, "lz3": 000, "lz4": -005, "lz5": -000, "lz6": +005, "lz7": 00.5, "lz8": 00.50, "lz9": 005e2, "lzBig": 000900719925474099312345, "lzStr": "01001"}',
     '{"u":undefined,"n":None,"g":nil,"c":NULL,"p":nullptr,"t":True,"f":False,"T":TRUE,"F":FALSE,"i":inf,"ni":-inf,"pi":+inf,"I":Inf,"na":nan}',
     '{None: 1, True: 2, nil: 3, $id: 4, _key: 5, 中文: 6, a\\u0062: 7}',
     '{"a":"\\u0041","b":"\\\\u0041","c":"\\uD83D\\uDE00","d":"\\uD800","e":"\\uDC00","f":"\uD800","g":"\u0080"}',
@@ -173,8 +174,8 @@ test('Law 5: differential oracle against JSON5 and repair-on-valid parity', asyn
 test('Law 6: soundness — invalid JSON/JSON5 mutations are strictly rejected', () => {
     const invalidInputs = [
         '', '   ', '// only comment', '/* unclosed', '{"a": 1} /*/',
-        '{"a": 1} trailing', '{"a": 01}', '{"a": 00.5}', '{"a": -01}', '{"a": +01}', '{"a": 01e2}',
-        '{"a": 009007199254740993}', '{"a": .}', '{"a": +}', '{"a": -}', '{"a": ++1}', '{"a": --1}',
+        '{"a": 1} trailing',
+        '{"a": .}', '{"a": +}', '{"a": -}', '{"a": ++1}', '{"a": --1}',
         '{"a": --inf}', '{"a": -None}', '{"a": +True}', '{"a": -nil}', '{"a": +NULL}', '{"a": -FALSE}',
         '{"a": }', '{"a" 1}', '{"a": 1 "b": 2}', '[1,,2]', '{"a": 1,, "b": 2}', '{"a":: 1}',
         '{"a": "unclosed', '{"a": "raw\nnewline"}', '{"a": "raw\rreturn"}', '{"a": "trailing\\',
@@ -266,6 +267,7 @@ test('Property-based grammar fuzzing (1,500 random documents x 4 option combinat
     ];
     const numPool = [
         '0', '-0', '+0', '1', '-1', '+1', '42', '0.0', '-0.0', '+0.0', '1.0', '1.2300',
+        '01001', '005', '000', '-005', '-000', '+005', '00.50', '005e2', '0009007199254740993',
         '.5', '-.5', '+.5', '1.', '-1.', '1.e5', '.5e+2', '1e0', '0e0', '-0e0', '1e+05', '1e-30', '1e9999',
         '9007199254740991', '9007199254740992', '-9007199254740993', '+9007199254740993',
         '0x0', '-0x0', '+0x0', '0x1f', '0x1fffffffffffff', '0x20000000000000', '-0x20000000000000', '+0x20000000000000',
@@ -369,7 +371,7 @@ test('Zero-AST streaming fast path handles deep nesting & inline arrays and fall
 
 test('JsonInputParseError reports accurate 1-based lineNumber, columnNumber, and offset across line terminators', () => {
     for (const [input, expectedLine, expectedCol] of [
-        ['{\n  "a": 01\n}', 2, 8],
+        ['{\n  "a": 0b1\n}', 2, 8],
         ['{\r\n  "a": true,\r\n  "b": }\r\n', 3, 8],
         ['{\r"a": 1,\u2028"b": 2,\u2029"c": @}', 4, 6],
     ]) {

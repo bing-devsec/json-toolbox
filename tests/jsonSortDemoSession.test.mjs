@@ -40,7 +40,7 @@ function node() {
         scrollIntoView() {}, getBoundingClientRect: () => ({ left: 0, right: 600, top: 0, bottom: 500 }),
     };
 }
-function fixture(t, { diff = false, exitDiffMode } = {}) {
+function fixture(t) {
     const createdModels = [], inputNode = node(), outputNode = node();
     const module = { exports: {} };
     new Function('require', 'module', 'exports', 'createDemoModel', 'window', 'document', bundled.outputFiles[0].text)(
@@ -51,14 +51,11 @@ function fixture(t, { diff = false, exitDiffMode } = {}) {
     );
     const scope = effectScope();
     const input = editor('{"original":"input"}', 'json'), output = editor('original: output', 'yaml', true);
-    const sortOrder = ref('desc'), sortMethod = ref('field'), isDiffMode = ref(diff);
+    const sortOrder = ref('desc'), sortMethod = ref('field');
     const errors = [], events = [];
     const settingsTxt = ref(SETTINGS_TXT_ZH);
     const sort = scope.run(() => module.exports.useJsonSort({
         settingsTxt, sortOrder, sortMethod, getInputEditor: () => input, getOutputEditor: () => output,
-        getDiffSideEditor: () => null, isDiffMode,
-        enterDiffMode() { events.push('enter diff'); isDiffMode.value = true; },
-        async exitDiffMode() { events.push('exit diff'); await exitDiffMode?.(); isDiffMode.value = false; },
         ensureProcessingFeatureAvailable: () => true,
         showMessageSuccess() {}, showMessageError: value => errors.push(value),
         preprocessJSON: value => ({ data: JSON.parse(value), escapeMap: new Map() }),
@@ -68,7 +65,7 @@ function fixture(t, { diff = false, exitDiffMode } = {}) {
         onDemoSessionStart: () => events.push('start session'), onDemoSessionRestore: () => events.push('restore session'),
     }));
     t.after(() => scope.stop());
-    return { sort, input, output, sortOrder, sortMethod, settingsTxt, isDiffMode, errors, events, createdModels, inputNode, outputNode, scope,
+    return { sort, input, output, sortOrder, sortMethod, settingsTxt, errors, events, createdModels, inputNode, outputNode, scope,
         sessionFactory: module.exports.createEditorDemoSession,
         next() { sort.currentDemoStepData.value.buttons.at(-1).action(); },
         select(index) { sort.currentDemoStepData.value.examples[index].action(); },
@@ -173,24 +170,6 @@ test('close and scope disposal remove highlights and pending nextTick cannot res
     assert(!f.inputNode.classes.has('demo-highlight-target')); assert(!f.outputNode.classes.has('demo-highlight-target'));
     assert.equal(f.sort.demoGuideVisible.value, false); assert.equal(f.sort.demoPopoverAnchor.value, null);
     assert(f.createdModels.every(item => item.isDisposed()));
-});
-
-test('Diff demo returns to Diff only after the original normal-pane models and target are restored', async t => {
-    const f = fixture(t, { diff: true }), original = f.output.getModel();
-    f.sort.fieldSortTarget.value = 'diff-right'; await f.sort.showFieldSortDemo();
-    assert.equal(f.isDiffMode.value, false); assert.equal(f.sort.fieldSortTarget.value, 'input');
-    f.sort.endDemoMode();
-    assert.equal(f.output.getModel(), original); assert.equal(f.sort.fieldSortTarget.value, 'diff-right');
-    assert.equal(f.isDiffMode.value, true);
-    assert.deepEqual(f.events, ['exit diff', 'start session', 'restore session', 'enter diff']);
-});
-
-test('disposing while exiting Diff prevents late demo startup or navigation', async t => {
-    let resume; const exit = new Promise(resolve => { resume = resolve; });
-    const f = fixture(t, { diff: true, exitDiffMode: () => exit });
-    const pending = f.sort.showFieldSortDemo(); f.sort.dispose(); resume(); await pending; await nextTick();
-    assert.equal(f.sort.isDemoMode.value, false); assert.equal(f.createdModels.length, 0);
-    assert.deepEqual(f.events, ['exit diff']);
 });
 
 test('demo session disposes replacement models without disposing either retained user model', t => {

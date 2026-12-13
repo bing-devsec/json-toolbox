@@ -3,6 +3,7 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import type { JsonToolThemeMode } from '../composables/useToolSettings';
 import type { EditorContentLanguage } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
+import { BASE_JSON_COMPLEXITY_THRESHOLDS, computeDepthAmplifier } from '../utils/jsonComplexity';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
@@ -23,6 +24,8 @@ export interface EditorLargeContentThresholds {
     foldingMaximumRegions: number;
     largeEditorLineThreshold: number;
     largeEditorCharThreshold: number;
+    largeDepthThreshold?: number;
+    hugeDepthThreshold?: number;
 }
 
 export interface BuildWorkbenchEditorOptionsParams {
@@ -32,6 +35,7 @@ export interface BuildWorkbenchEditorOptionsParams {
     enableLargeFileFolding: boolean;
     lineCount: number;
     contentLength: number;
+    nestingDepth?: number;
     isFocused: boolean;
     singleLineDisplay: boolean;
     themeMode: JsonToolThemeMode;
@@ -90,14 +94,25 @@ export const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaxi
           }
         : {};
 
-export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number) => lineCount > lineThreshold || contentLength > charThreshold;
+export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number, depth: number = 0) => Math.round(lineCount * computeDepthAmplifier(depth)) > lineThreshold || contentLength > charThreshold;
 
-export const isEditorLargeContent = (editor: monaco.editor.IStandaloneCodeEditor | null, thresholds: EditorLargeContentThresholds): boolean => {
+export const getEditorDegradationFlags = (lineCount: number, contentLength: number, thresholds: EditorLargeContentThresholds, depth: number = 0) => {
+    const isLargeEditor = isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold, depth);
+    const largeDepthThreshold = thresholds.largeDepthThreshold ?? BASE_JSON_COMPLEXITY_THRESHOLDS.largeDepth;
+    const hugeDepthThreshold = thresholds.hugeDepthThreshold ?? BASE_JSON_COMPLEXITY_THRESHOLDS.hugeDepth;
+    return {
+        isLargeEditor,
+        disableStickyScroll: isLargeEditor || depth >= largeDepthThreshold,
+        disableBracketGuides: isLargeEditor || depth >= hugeDepthThreshold,
+    };
+};
+
+export const isEditorLargeContent = (editor: monaco.editor.IStandaloneCodeEditor | null, thresholds: EditorLargeContentThresholds, depth: number = 0): boolean => {
     if (!editor) return false;
     const model = editor.getModel();
     const lineCount = model?.getLineCount() || 1;
     const contentLength = model?.getValueLength() ?? 0;
-    return isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold);
+    return isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold, depth);
 };
 
 export const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean): monaco.editor.IGuidesOptions => ({
@@ -135,6 +150,7 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         enableLargeFileFolding,
         lineCount,
         contentLength,
+        nestingDepth = 0,
         isFocused,
         singleLineDisplay,
         themeMode,
@@ -145,11 +161,11 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         fontSize,
         thresholds,
     } = params;
-    const isLargeEditor = isLargeEditorContent(
+    const { isLargeEditor, disableStickyScroll, disableBracketGuides } = getEditorDegradationFlags(
         lineCount,
         contentLength,
-        thresholds.largeEditorLineThreshold,
-        thresholds.largeEditorCharThreshold,
+        thresholds,
+        nestingDepth,
     );
 
     return {
@@ -174,7 +190,7 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         scrollBeyondLastLine: false,
         smoothScrolling: !isLargeEditor,
         fixedOverflowWidgets: true,
-        stickyScroll: { enabled: !isLargeEditor && stickyScroll },
+        stickyScroll: { enabled: !disableStickyScroll && stickyScroll },
         padding: { bottom: 0 },
         scrollbar: {
             horizontal: 'auto' as const,
@@ -203,10 +219,10 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         selectionHighlight: !isLargeEditor,
         occurrencesHighlight: isLargeEditor ? ('off' as const) : ('singleFile' as const),
         renderValidationDecorations: isLargeEditor && isReadOnly ? ('off' as const) : ('on' as const),
-        matchBrackets: isLargeEditor ? ('near' as const) : ('always' as const),
-        guides: getEditorGuideOptions(!isLargeEditor, isFocused),
+        matchBrackets: disableStickyScroll ? ('near' as const) : ('always' as const),
+        guides: getEditorGuideOptions(!disableBracketGuides, isFocused),
         bracketPairColorization: {
-            enabled: !isLargeEditor,
+            enabled: !disableBracketGuides,
         },
         quickSuggestions: false,
         find: {
@@ -225,29 +241,36 @@ export interface SyncEditorLargeFileOptionsParams {
     singleLineDisplay: boolean;
     showMinimap: boolean;
     stickyScroll: boolean;
+    nestingDepth?: number;
     thresholds: EditorLargeContentThresholds;
 }
 
 export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsParams) => {
-    const { editor, enableLargeFileFolding, singleLineDisplay, showMinimap, stickyScroll, thresholds } = params;
+    const { editor, enableLargeFileFolding, singleLineDisplay, showMinimap, stickyScroll, nestingDepth = 0, thresholds } = params;
     if (!editor) return;
-    const isLargeEditor = isEditorLargeContent(editor, thresholds);
+    const model = editor.getModel();
+    const { isLargeEditor, disableStickyScroll, disableBracketGuides } = getEditorDegradationFlags(
+        model?.getLineCount() || 1,
+        model?.getValueLength() ?? 0,
+        thresholds,
+        nestingDepth,
+    );
     editor.updateOptions({
         ...getLargeFileOptions(enableLargeFileFolding, thresholds.foldingMaximumRegions),
         renderLineHighlight: 'line' as const,
         minimap: { enabled: !isLargeEditor && showMinimap },
         smoothScrolling: !isLargeEditor,
-        stickyScroll: { enabled: !isLargeEditor && stickyScroll },
+        stickyScroll: { enabled: !disableStickyScroll && stickyScroll },
         // Viewport HTTP/HTTPS links are handled by editorHttpLinkController without spawning editor.worker.
         links: false,
         ...getJsonToolLongLineViewOptions(singleLineDisplay),
         maxTokenizationLineLength: isLargeEditor ? 200000 : 20000000,
         selectionHighlight: !isLargeEditor,
         occurrencesHighlight: isLargeEditor ? ('off' as const) : ('singleFile' as const),
-        matchBrackets: isLargeEditor ? ('near' as const) : ('always' as const),
-        guides: getEditorGuideOptions(!isLargeEditor, editor.hasWidgetFocus()),
+        matchBrackets: disableStickyScroll ? ('near' as const) : ('always' as const),
+        guides: getEditorGuideOptions(!disableBracketGuides, editor.hasWidgetFocus()),
         bracketPairColorization: {
-            enabled: !isLargeEditor,
+            enabled: !disableBracketGuides,
         },
     });
 };

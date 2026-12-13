@@ -1,8 +1,23 @@
 import { isValidJsonPath, parsePathToParts } from './jsonPath';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    value !== null && typeof value === 'object' && !Array.isArray(value);
-const isObjectMap = (value: Record<string, unknown>): boolean => Object.values(value).every(isRecord);
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isObjectMap = (value: Record<string, unknown>): boolean => {
+    const values = Object.values(value);
+    return values.length > 0 && values.every(isRecord);
+};
+
+export const isArrayOfArrays = (array: readonly unknown[]): boolean => {
+    if (array.length === 0) return false;
+    if (Array.isArray(array[0])) return true;
+    let hasArray = false;
+    for (let i = 0; i < array.length; i++) {
+        const item = array[i];
+        if (Array.isArray(item)) hasArray = true;
+        else if (item !== null && item !== undefined) return false;
+    }
+    return hasArray;
+};
 
 export interface FieldSortTarget {
     value: Record<string, unknown> | unknown[];
@@ -50,7 +65,7 @@ export function* resolveFieldSortTargets(data: unknown, scope: string): Generato
 
 function* arrayComparisonValues(array: unknown[]): Generator<unknown> {
     // Preserve the established array-of-arrays sort branch.
-    if (Array.isArray(array[0])) {
+    if (isArrayOfArrays(array)) {
         for (const item of array) if (Array.isArray(item)) yield* item;
     } else yield* array;
 }

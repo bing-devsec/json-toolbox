@@ -2,6 +2,7 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { formatFileSize } from '../utils/byteUtils';
 import type { SettingsTxt } from '../utils/i18n';
+import { getRuntimeJsonComplexityThresholds } from '../utils/jsonComplexity';
 import { getModelUtf8ByteLength } from '../utils/monaco/modelUtf8ByteLength';
 import { countSelectionMatches } from '../utils/monaco/selectionMatchCount';
 
@@ -118,8 +119,6 @@ export const updateEditorStatus = (editor: monaco.editor.IStandaloneCodeEditor |
         : settingsTxt.statusSelectedLines(selectedLines, selectedChars);
 };
 
-const LARGE_SELECTION_COALESCE_LIMIT = 512 * 1024;
-
 export interface SetupEditorSelectionListenerOptions {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     statusRef: { value: string };
@@ -152,7 +151,7 @@ export const setupEditorSelectionListener = (options: SetupEditorSelectionListen
     });
     const selectionDisposable = editor.onDidChangeCursorSelection(() => {
         const model = editor.getModel();
-        if (model && !model.isDisposed() && model.getValueLength() > LARGE_SELECTION_COALESCE_LIMIT) {
+        if (model && !model.isDisposed() && model.getValueLength() > getRuntimeJsonComplexityThresholds().mediumChars) {
             scheduleLargeSelectionUpdate();
             return;
         }

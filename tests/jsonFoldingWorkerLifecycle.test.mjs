@@ -34,7 +34,7 @@ function setup(model = null, globals = {}) {
     });
     return { fixture, timers, controller, flush() { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } } };
 }
-const large = ' '.repeat(10 * 1024 * 1024);
+const large = ' '.repeat(12 * 1024 * 1024 + 1024);
 
 test('unmount clears delayed work, resolves its promise and never creates a late Worker', async () => {
     const { fixture, controller, timers, flush } = setup();

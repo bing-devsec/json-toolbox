@@ -218,9 +218,6 @@ export const scanNumberOrSignedKeyword = (input: string, start: number): Scanned
 
     if (pos < len && isAsciiDigitCode(input.charCodeAt(pos))) {
         hasIntegerDigits = true;
-        if (input.charCodeAt(pos) === 48 && pos + 1 < len && isAsciiDigitCode(input.charCodeAt(pos + 1))) {
-            throw createCompatSyntaxError(input, 'LEADING_ZERO_NUMBER', start);
-        }
         while (pos < len && isAsciiDigitCode(input.charCodeAt(pos))) pos++;
     }
 

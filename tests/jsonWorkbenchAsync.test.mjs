@@ -5,7 +5,8 @@ import test from 'node:test';
 import { build, transform } from 'esbuild';
 
 import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
-import { getErrorMessage } from '../src/components/utils/common.ts';
+import { getErrorMessage, getErrorName } from '../src/components/utils/common.ts';
+import { getEffectiveLargeCharThreshold } from '../src/components/utils/jsonComplexity.ts';
 import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
 
 const source = await readFile('src/components/workbench/useWorkbenchActions.ts','utf8');
@@ -19,14 +20,15 @@ async function handlerFrom(moduleSource,start,end,name,ctx) {
 const handler = (start,end,name,ctx) => handlerFrom(source,start,end,name,ctx);
 function context() {
  const writes=[],errors=[];
- const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},captureEditorSnapshot,createLatestOperationGuard,outputType:{value:'json'},
-  ensureProcessingFeatureAvailable:()=>true,getErrorMessage,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
+ const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},captureEditorSnapshot,createLatestOperationGuard,getEffectiveLargeCharThreshold,outputType:{value:'json'},
+  ensureProcessingFeatureAvailable:()=>true,getErrorMessage,getErrorName,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
   preprocessJSON:()=>({data:{},escapeMap:new Map()}),prepareHighPrecisionConversion:data=>({data,restoreOutput:s=>s}),
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},
   showMessageError:m=>errors.push(m),showMessageSuccess:()=>{},localizeConvertError:e=>e.message,
   loadMonacoLanguageContribution:async()=>{},MAX_FILE_SIZE:100000,clearOutputFoldingInfo:()=>{},clearParseErrorMarker:()=>{},
   maxLevel:{value:0},selectedLevel:{value:0},maxFoldableLevel:{value:null},
   setInputEditorValue(text){writes.push(text);this.inputEditor.text=text;this.inputEditor.model.version++;},
+  shallowRef: v => ({ value: v }), watch: () => {}, dataMaskingDialogVisible: { value: false },
  };
  ctx.runtime = ctx;
  return ctx;
@@ -419,4 +421,122 @@ test('whole-document replacement helper distinguishes Ctrl+A full replace from i
  assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 3, rangeLength: 10 }] }, 10), false);
  assert.equal(isWholeDocumentContentReplacement({ isFlush: true, changes: [{ rangeOffset: 0, rangeLength: 10 }] }, 10), false);
  assert.equal(isWholeDocumentContentReplacement({ isFlush: false, changes: [{ rangeOffset: 0, rangeLength: 0 }] }, 0), false);
+});
+
+test('compressJSON and compressAndEscapeJSON share guarded pipeline, disable folding, verify outputEditor, and clear preview on illegal-escape', async () => {
+ const txt = {
+  msgCompressSuccess: 'msgCompressSuccess',
+  msgEscapeSuccess: 'msgEscapeSuccess',
+  msgNoAvailableEditor: 'msgNoAvailableEditor',
+  msgEscapeIllegalRejected: 'msgEscapeIllegalRejected',
+  msgCompressFail: e => `compressFail:${e}`,
+  msgEscapeFail: e => `escapeFail:${e}`,
+ };
+ {
+  const ctx = context();
+  ctx.settingsTxt = { value: txt };
+  const successes = [], setCalls = [], clearMarkerCalls = [], foldingClearCalls = [];
+  ctx.indentSize = { value: 2 };
+  ctx.outputType.value = 'yaml';
+  ctx.clearParseErrorMarker = () => clearMarkerCalls.push(true);
+  ctx.clearOutputFoldingInfo = () => foldingClearCalls.push(true);
+  ctx.showMessageSuccess = m => successes.push(m);
+  ctx.setOutputEditorValue = (text, lang, folding) => { setCalls.push([text, lang, folding]); return true; };
+  const payloadObj = { formatted: '{"a":1}' };
+  const compressCalls = [];
+  ctx.repair = {
+   busy: { value: false },
+   compress: async (_value, opts, escapeOutput) => {
+    compressCalls.push({ opts, escapeOutput });
+    return payloadObj;
+   },
+  };
+  ctx.inputEditor.text = '{\n  "a": 1\n}';
+
+  const { compressJSON, compressAndEscapeJSON } = await handler('// 压缩 JSON', '// 收缩只改变编辑器折叠状态', '{ compressJSON, compressAndEscapeJSON }', ctx);
+
+  await compressJSON();
+  assert.deepEqual(setCalls, [['{"a":1}', 'json', false]]);
+  assert.equal(payloadObj.formatted, '');
+  assert.equal(ctx.outputType.value, 'json');
+  assert.equal(clearMarkerCalls.length, 1);
+  assert.equal(foldingClearCalls.length, 1);
+  assert.deepEqual(successes, ['msgCompressSuccess']);
+
+  setCalls.length = 0; successes.length = 0;
+  const escapedPayload = { formatted: '"{\\"a\\":1}"' };
+  ctx.repair.compress = async (_value, opts, escapeOutput) => {
+   compressCalls.push({ opts, escapeOutput });
+   return escapedPayload;
+  };
+  await compressAndEscapeJSON();
+  assert.deepEqual(setCalls, [['"{\\"a\\":1}"', 'json', false]]);
+  assert.equal(escapedPayload.formatted, '');
+  assert.deepEqual(successes, ['msgEscapeSuccess']);
+  assert.deepEqual(compressCalls.map(c => c.escapeOutput), [false, true]);
+ }
+
+ {
+  const ctx = context();
+  ctx.settingsTxt = { value: txt };
+  const successes = [], revealCalls = [];
+  ctx.indentSize = { value: 2 };
+  ctx.outputType.value = 'yaml';
+  ctx.outputEditor = null;
+  ctx.showMessageSuccess = m => successes.push(m);
+  ctx.revealParseErrorInInputEditor = err => revealCalls.push(err);
+  const payloadObj = { formatted: '{"a":1}' };
+  ctx.repair = { busy: { value: false }, compress: async () => payloadObj };
+  ctx.inputEditor.text = '{"a":1}';
+  const compressJSON = await handler('// 压缩 JSON', '// 收缩只改变编辑器折叠状态', 'compressJSON', ctx);
+  await compressJSON();
+  assert.equal(payloadObj.formatted, '');
+  assert.deepEqual(successes, []);
+  assert.equal(ctx.outputType.value, 'yaml');
+  assert.deepEqual(ctx.errors, ['msgNoAvailableEditor']);
+  assert.equal(revealCalls.length, 0);
+ }
+
+ {
+  const ctx = context();
+  ctx.settingsTxt = { value: txt };
+  const setCalls = [], revealCalls = [], foldingClearCalls = [];
+  ctx.indentSize = { value: 2 };
+  ctx.outputType.value = 'yaml';
+  ctx.clearOutputFoldingInfo = () => foldingClearCalls.push(true);
+  ctx.revealParseErrorInInputEditor = err => revealCalls.push(err);
+  ctx.setOutputEditorValue = (text, lang, folding) => { setCalls.push([text, lang, folding]); return true; };
+  ctx.repair = {
+   busy: { value: false },
+   compress: async () => { throw Object.assign(new Error('illegal'), { code: 'illegal-escape' }); },
+  };
+  ctx.inputEditor.text = '{"a":"\\q"}';
+  const compressAndEscapeJSON = await handler('// 压缩 JSON', '// 收缩只改变编辑器折叠状态', 'compressAndEscapeJSON', ctx);
+  await compressAndEscapeJSON();
+  assert.deepEqual(setCalls, [['', 'json', false]]);
+  assert.equal(ctx.outputType.value, 'json');
+  assert.equal(foldingClearCalls.length, 1);
+  assert.equal(revealCalls.length, 0);
+  assert.deepEqual(ctx.errors, ['msgEscapeIllegalRejected']);
+ }
+
+ {
+  const ctx = context();
+  const setCalls = [];
+  ctx.indentSize = { value: 2 };
+  ctx.setOutputEditorValue = (text, lang, folding) => { setCalls.push([text, lang, folding]); return true; };
+  ctx.repair = {
+   busy: { value: false },
+   compress: async () => {
+    const err = new Error('Cancelled');
+    err.name = 'AbortError';
+    throw err;
+   },
+  };
+  ctx.inputEditor.text = '{"a":1}';
+  const compressAndEscapeJSON = await handler('// 压缩 JSON', '// 收缩只改变编辑器折叠状态', 'compressAndEscapeJSON', ctx);
+  await compressAndEscapeJSON();
+  assert.deepEqual(setCalls, []);
+  assert.deepEqual(ctx.errors, []);
+ }
 });

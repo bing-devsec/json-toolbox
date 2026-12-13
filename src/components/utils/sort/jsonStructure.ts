@@ -75,74 +75,103 @@ export const calculateMaxLevel = (obj: unknown, currentLevel: number = 1): numbe
     return calculateJsonStructure(obj, 'level', currentLevel);
 };
 
+const isLineTerminatorCode = (code: number): boolean => code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
+const isHexDigitCode = (code: number): boolean => (code >= 48 && code <= 57) || (code >= 65 && code <= 70) || (code >= 97 && code <= 102);
+const isValidSimpleEscapeCode = (code: number): boolean => code === 34 || code === 92 || code === 47 || code === 98 || code === 102 || code === 110 || code === 114 || code === 116;
+const isWhitespaceCode = (str: string, index: number): boolean => {
+    const code = str.charCodeAt(index);
+    return code === 32 || code === 9 || code === 10 || code === 13 || code === 0x0b || code === 0x0c || code === 0xa0 || code === 0xfeff || (code > 127 && /\s/.test(str[index]!));
+};
+const segmentStartsLikeJsonContainer = (str: string, start: number, end: number): boolean => {
+    let p = start;
+    while (p < end && isWhitespaceCode(str, p)) p++;
+    if (p >= end) return false;
+    const code = str.charCodeAt(p);
+    return code === 123 || code === 91;
+};
+
 // JSON documents have comments and quoted strings; raw string content does not.
 // Keep the original text scope as the default for existing callers.
 export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'text', failFast: boolean = false): { hasIllegal: boolean; details: string[] } => {
     const details: string[] = [];
+    const len = str.length;
     const resolveLineContinuationEnd = (index: number): number => {
         let lookahead = index + 1;
-        while (lookahead < str.length && (str[lookahead] === ' ' || str[lookahead] === '\t')) lookahead++;
-        const ch = str[lookahead];
-        if (!ch || !isLineTerminator(ch)) return -1;
-        return lookahead + (ch === '\r' && str[lookahead + 1] === '\n' ? 2 : 1);
+        while (lookahead < len) {
+            const c = str.charCodeAt(lookahead);
+            if (c !== 32 && c !== 9) break;
+            lookahead++;
+        }
+        if (lookahead >= len) return -1;
+        const term = str.charCodeAt(lookahead);
+        if (!isLineTerminatorCode(term)) return -1;
+        return lookahead + (term === 13 && lookahead + 1 < len && str.charCodeAt(lookahead + 1) === 10 ? 2 : 1);
     };
     const checkEscapeAt = (index: number): number => {
         const continuationEnd = resolveLineContinuationEnd(index);
         if (continuationEnd !== -1) return continuationEnd;
-        const char = str[index + 1];
-        if (!char) return index + 1;
-        const escapeSeq = str.slice(index, index + 2);
-        if (char === 'u') {
-            const remaining = str.slice(index + 2, index + 6);
-            if (remaining.length < 4 || !/^[0-9a-fA-F]{4}$/.test(remaining)) {
-                details.push(`非法Unicode转义: ${escapeSeq}${remaining}`);
+        if (index + 1 >= len) {
+            details.push('非法转义序列: \\');
+            return index + 1;
+        }
+        const code = str.charCodeAt(index + 1);
+        if (code === 117) {
+            if (index + 5 >= len
+                || !isHexDigitCode(str.charCodeAt(index + 2))
+                || !isHexDigitCode(str.charCodeAt(index + 3))
+                || !isHexDigitCode(str.charCodeAt(index + 4))
+                || !isHexDigitCode(str.charCodeAt(index + 5))) {
+                details.push(`非法Unicode转义: \\u${str.slice(index + 2, index + 6)}`);
             }
-        } else if (char === 'x') {
-            const remaining = str.slice(index + 2, index + 4);
-            if (remaining.length < 2 || !/^[0-9a-fA-F]{2}$/.test(remaining)) {
-                details.push(`非法十六进制转义: ${escapeSeq}${remaining}`);
+        } else if (code === 120) {
+            if (index + 3 >= len
+                || !isHexDigitCode(str.charCodeAt(index + 2))
+                || !isHexDigitCode(str.charCodeAt(index + 3))) {
+                details.push(`非法十六进制转义: \\x${str.slice(index + 2, index + 4)}`);
             }
-        } else if (!['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].includes(char)) {
-            details.push(`非法转义序列: ${escapeSeq}`);
+        } else if (!isValidSimpleEscapeCode(code)) {
+            details.push(`非法转义序列: \\${str[index + 1]}`);
         }
         return index + 2;
     };
 
     if (context === 'text') {
-        if (str.includes('\\')) {
-            for (let i = 0; i < str.length; i++) {
-                if (str[i] === '\\') {
-                    i = checkEscapeAt(i) - 1;
-                    if (failFast && details.length > 0) return { hasIllegal: true, details };
-                }
-            }
+        let i = str.indexOf('\\');
+        while (i !== -1) {
+            const nextPos = checkEscapeAt(i);
+            if (failFast && details.length > 0) return { hasIllegal: true, details };
+            i = str.indexOf('\\', nextPos);
         }
     } else if (str.includes('\\')) {
-        // Jump between syntax characters rather than copying or formatting the document.
-        const syntaxRegex = /["'\\/#]/g;
-        let quote = '';
-        let match;
-        while ((match = syntaxRegex.exec(str)) !== null) {
-            const char = match[0];
-            const index = match.index;
-            if (quote) {
-                if (char === '\\') {
-                    syntaxRegex.lastIndex = checkEscapeAt(index);
+        // Linear charCodeAt scan avoids per-delimiter RegExpExecArray allocations inside strings.
+        let quoteCode = 0;
+        let i = 0;
+        while (i < len) {
+            const code = str.charCodeAt(i);
+            if (quoteCode !== 0) {
+                if (code === 92) {
+                    i = checkEscapeAt(i);
                     if (failFast && details.length > 0) return { hasIllegal: true, details };
-                } else if (char === quote) {
-                    quote = '';
+                    continue;
                 }
+                if (code === quoteCode) {
+                    quoteCode = 0;
+                }
+                i++;
                 continue;
             }
-            if (char === '"' || char === "'") {
-                quote = char;
-            } else if (char === '#' || (char === '/' && str[index + 1] === '/')) {
-                let end = index + (char === '#' ? 1 : 2);
-                while (end < str.length && !isLineTerminator(str[end]!)) end++;
-                syntaxRegex.lastIndex = end < str.length ? end + 1 : str.length;
-            } else if (char === '/' && str[index + 1] === '*') {
-                const end = str.indexOf('*/', index + 2);
-                syntaxRegex.lastIndex = end < 0 ? str.length : end + 2;
+            if (code === 34 || code === 39) {
+                quoteCode = code;
+                i++;
+            } else if (code === 35 || (code === 47 && i + 1 < len && str.charCodeAt(i + 1) === 47)) {
+                let end = i + (code === 35 ? 1 : 2);
+                while (end < len && !isLineTerminatorCode(str.charCodeAt(end))) end++;
+                i = end < len ? end + 1 : len;
+            } else if (code === 47 && i + 1 < len && str.charCodeAt(i + 1) === 42) {
+                const end = str.indexOf('*/', i + 2);
+                i = end < 0 ? len : end + 2;
+            } else {
+                i++;
             }
         }
     }
@@ -265,7 +294,8 @@ export const detectInconsistentEscapeLevels = (str: string): boolean => {
                         continue;
                     }
                     hasAnyStringSegment = true;
-                    if (sawEscapedQuote && sawUnicodeOrHex && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
+                    if (sawEscapedQuote && sawUnicodeOrHex && segmentStartsLikeJsonContainer(str, contentStart, i)
+                        && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
                         return true;
                     }
                     i++;
@@ -283,7 +313,8 @@ export const detectInconsistentEscapeLevels = (str: string): boolean => {
             }
             if (cur === quote) {
                 hasAnyStringSegment = true;
-                if (sawEscapedQuote && sawUnicodeOrHex && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
+                if (sawEscapedQuote && sawUnicodeOrHex && segmentStartsLikeJsonContainer(str, contentStart, i)
+                    && detectInconsistentEscapeLevelsInSegment(str.slice(contentStart, i))) {
                     return true;
                 }
                 i++;

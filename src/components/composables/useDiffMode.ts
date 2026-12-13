@@ -13,22 +13,20 @@
 //     普通编辑器生命周期、字段排序对话框入口、jsonEngine 包装回调
 //   - 子组件 JsonToolDiffPane 通过 inject 拿到本 composable 的返回值，自行渲染模板
 
-import type { UploadFile } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { onBeforeUnmount, ref, watch, type InjectionKey, type Ref } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
 import { getErrorMessage } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
+import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
 import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
 import type { JsonToolThemeMode } from '../utils/monaco/monacoThemes';
-import { exceedsJsonNestingLimit } from '../utils/sort/jsonLevelAnalysis';
+import { exceedsJsonNestingLimit, exceedsJsonNestingLimitAsync } from '../utils/sort/jsonLevelAnalysis';
 import type { SortOrder } from '../utils/sort/jsonSort';
 
 import { useDiffEditors, type UseDiffEditorsReturn } from './useDiffEditors';
-
-const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 
 interface InputContextKeyHandle {
     set: (value: boolean) => void;
@@ -40,7 +38,6 @@ export interface UseDiffModeCtx {
     onComparisonMounted?: () => void;
     // i18n
     settingsTxt: Ref<SettingsTxt>;
-    locale: Ref<'zh' | 'en' | undefined>;
 
     // 标签页 / 关闭状态
     tabId: Ref<string>;
@@ -78,7 +75,7 @@ export interface UseDiffModeCtx {
 
     // JSON 操作回调（封装 jsonEngine / diff 专用排序细节，避免把它们下沉）
     /** 把 value 解析并按当前 encoding/indent/arrayNewLine/preserveNumberLiterals 重新格式化。失败抛错。 */
-    formatJsonValue: (value: string) => string;
+    formatJsonValue: (value: string) => string | Promise<string>;
     /** Diff 专用规范排序：对象固定按 key 排，数组是否排序由 diffSortArrays 控制。失败抛错。 */
     sortJsonForDiffValue: (value: string, sortArrays: boolean, order: SortOrder) => string | Promise<string>;
 }
@@ -111,7 +108,7 @@ export interface UseDiffModeReturn {
     getDiffSideEditor: (side: 'left' | 'right') => monaco.editor.IStandaloneCodeEditor | null;
 
     // 子组件 onMounted / onBeforeUnmount 钩子
-    handleDiffPaneMounted: () => void;
+    handleDiffPaneMounted: () => Promise<boolean>;
 
     // 选项 / 布局 / 销毁
     updateDiffEditorOptions: (options: monaco.editor.IEditorOptions) => void;
@@ -123,19 +120,20 @@ export interface UseDiffModeReturn {
     // 草稿
     loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     captureDiffDraftFromEditors: () => void;
-    saveDiffDraft: (reason: string) => Promise<void>;
+    saveDiffDraft: (reason: string) => Promise<boolean>;
 
     // 跳转 / 同步
+    goToDiff: (index: number) => void;
     goToNextDiff: () => void;
     goToPrevDiff: () => void;
     handleDiffSync: (changeIndex: number, direction: 'left' | 'right') => void;
 
     // 工具栏六大动作（左右双份）
-    diffFormatJSON: (side: 'left' | 'right') => void;
+    diffFormatJSON: (side: 'left' | 'right') => void | Promise<void>;
     diffSortJSON: (side: 'left' | 'right') => Promise<void>;
     diffCopy: (side: 'left' | 'right') => Promise<void>;
     diffClear: (side: 'left' | 'right') => void;
-    diffHandleUpload: (side: 'left' | 'right') => (uploadFile: UploadFile) => void;
+    diffHandleUpload: (side: 'left' | 'right') => (input: File | { raw?: File }) => void;
     diffDownload: (side: 'left' | 'right') => Promise<void>;
 
     // 普通模式 → diff 草稿
@@ -155,8 +153,38 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     const diffLeftEditorStatus = ref('');
     const diffRightEditorStatus = ref('');
     let paneRequestId = 0;
-    onBeforeUnmount(() => { paneRequestId++; });
+    const formatTokens: Record<'left' | 'right', number> = { left: 0, right: 0 };
+    const sortTokens: Record<'left' | 'right', number> = { left: 0, right: 0 };
+    const uploadTokens: Record<'left' | 'right', number> = { left: 0, right: 0 };
+    const invalidateActionTokens = () => {
+        formatTokens.left++;
+        formatTokens.right++;
+        sortTokens.left++;
+        sortTokens.right++;
+        uploadTokens.left++;
+        uploadTokens.right++;
+    };
+    onBeforeUnmount(() => {
+        paneRequestId++;
+        invalidateActionTokens();
+    });
     let sendToDiffContextKeyPairs: Array<{ left: InputContextKeyHandle; right: InputContextKeyHandle }> = [];
+
+    const hasNonWhitespace = (text: string): boolean => {
+        for (let i = 0; i < text.length; i++) {
+            if (text.charCodeAt(i) > 32) return true;
+        }
+        return false;
+    };
+
+    const isFileLike = (value: unknown): value is File => Boolean(
+        value && ((typeof File !== 'undefined' && value instanceof File)
+            || (typeof (value as File).name === 'string' && typeof (value as File).size === 'number' && typeof (value as File).text === 'function')),
+    );
+
+    const isPromiseLike = <T>(value: unknown): value is Promise<T> => Boolean(
+        value && typeof (value as Promise<T>).then === 'function',
+    );
 
     // ==================== 包裹 useDiffEditors ====================
     const diffEditors = useDiffEditors({
@@ -168,6 +196,8 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         rightStatusRef: diffRightEditorStatus,
         tabId: ctx.tabId,
         onError: ctx.showMessageError,
+        getDraftMessages: () => ctx.settingsTxt.value,
+        formatEngineLoadError: (err) => ctx.settingsTxt.value.msgDiffEngineLoadFail(err),
         fontSize: ctx.fontSize,
         wordWrap: ctx.wordWrap,
         themeMode: ctx.themeMode,
@@ -199,6 +229,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         scheduleDiffRecompute,
         goToNextDiff,
         goToPrevDiff,
+        revealDiffChange,
         handleDiffSync,
         captureDiffDraftFromEditors,
         saveDiffDraft,
@@ -218,6 +249,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
 
     const exitDiffMode = async () => {
         paneRequestId++;
+        invalidateActionTokens();
         captureDiffDraftFromEditors();
         destroyDiffEditor();
         // Store the captured snapshot after disposal advances the editor generation.
@@ -234,24 +266,29 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     });
 
     // 子组件 onMounted：v-if 渲染了 .diff-editor-instance 后再创建 Monaco
-    const handleDiffPaneMounted = () => {
+    /** 面板挂载后创建 Diff 编辑器，再恢复草稿；request id 丢弃过期挂载。 */
+    const handleDiffPaneMounted = (): Promise<boolean> => {
         const request = ++paneRequestId;
-        void (async () => {
+        return (async () => {
             await createDiffEditor();
-            if (request !== paneRequestId || !isDiffMode.value || ctx.isTabPageClosing.value || !diffEditors.isDiffEditorReady()) return;
+            if (request !== paneRequestId || !isDiffMode.value || ctx.isTabPageClosing.value || !diffEditors.isDiffEditorReady()) {
+                return false;
+            }
             if (ctx.exactComparison?.value) ctx.onComparisonMounted?.();
-            else await restoreDiffDraftIntoEditors();
+            else void restoreDiffDraftIntoEditors();
+            return true;
         })().catch(async (error: unknown) => {
-            if (request !== paneRequestId || !isDiffMode.value || ctx.isTabPageClosing.value) return;
+            if (request !== paneRequestId || !isDiffMode.value || ctx.isTabPageClosing.value) return false;
             ctx.showMessageError(error instanceof Error ? error.message : String(error));
             await exitDiffMode();
+            return false;
         });
     };
 
     // ==================== 输入区 → Diff 草稿 ====================
     const refreshInputSendToDiffContextKey = () => {
-        const canSendLeft = !isDiffMode.value && !diffDraftLeftText.value.trim();
-        const canSendRight = !isDiffMode.value && !diffDraftRightText.value.trim();
+        const canSendLeft = !isDiffMode.value && !hasNonWhitespace(diffDraftLeftText.value);
+        const canSendRight = !isDiffMode.value && !hasNonWhitespace(diffDraftRightText.value);
         sendToDiffContextKeyPairs.forEach(({ left, right }) => {
             left.set(canSendLeft);
             right.set(canSendRight);
@@ -265,28 +302,34 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     const sendContentToDiff = async (side: 'left' | 'right', content: string, emptyMessage?: string) => {
         const sideLabel = side === 'left' ? ctx.settingsTxt.value.diffSideLeft : ctx.settingsTxt.value.diffSideRight;
         const targetDraftText = side === 'left' ? diffDraftLeftText.value : diffDraftRightText.value;
-        if (targetDraftText.trim()) {
+        if (hasNonWhitespace(targetDraftText)) {
             ctx.showMessageWarning(ctx.settingsTxt.value.msgSendToDiffTargetNotEmpty(sideLabel));
             refreshInputSendToDiffContextKey();
             return;
         }
 
-        if (!content.trim()) {
+        if (!hasNonWhitespace(content)) {
             ctx.showMessageWarning(emptyMessage ?? ctx.settingsTxt.value.msgInputContentRequired);
             return;
         }
-        if (exceedsJsonNestingLimit(content)) {
+        const exceedsDepth = content.length >= getRuntimeJsonComplexityThresholds().mediumChars
+            ? await exceedsJsonNestingLimitAsync(content)
+            : exceedsJsonNestingLimit(content);
+        if (exceedsDepth) {
             ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
             return;
         }
 
-        if (side === 'left') {
-            diffDraftLeftText.value = content;
-        } else {
-            diffDraftRightText.value = content;
-        }
+        const targetRef = side === 'left' ? diffDraftLeftText : diffDraftRightText;
+        const prevDraft = targetRef.value;
+        targetRef.value = content;
 
-        await saveDiffDraft(`发送到 diff ${side}`);
+        const saved = await saveDiffDraft(`发送到 diff ${side}`);
+        if (saved === false) {
+            if (targetRef.value === content) targetRef.value = prevDraft;
+            refreshInputSendToDiffContextKey();
+            return;
+        }
         ctx.showMessageSuccess(ctx.settingsTxt.value.msgSendToDiffSuccess(sideLabel));
     };
 
@@ -314,27 +357,63 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
     };
 
     // ==================== 6 个 diff 操作 ====================
-    const diffFormatJSON = (side: 'left' | 'right') => {
+    const diffFormatJSON = (side: 'left' | 'right'): void | Promise<void> => {
         const editor = getDiffSideEditor(side);
         if (!editor) return;
+        const model = editor.getModel();
+        const versionId = model?.getVersionId();
         const value = editor.getValue();
-        if (!value.trim()) {
+        if (!hasNonWhitespace(value)) {
             ctx.showMessageError(ctx.settingsTxt.value.msgInputJsonRequired);
             return;
         }
-        if (exceedsJsonNestingLimit(value)) {
-            ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
-            return;
+        const token = ++formatTokens[side];
+        const isCurrentModel = () =>
+            token === formatTokens[side] && !ctx.isTabPageClosing.value && isDiffMode.value && getDiffSideEditor(side) === editor
+            && editor.getModel() === model && !model?.isDisposed() && model?.getVersionId() === versionId;
+
+        if (value.length < getRuntimeJsonComplexityThresholds().mediumChars) {
+            if (exceedsJsonNestingLimit(value)) {
+                ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                return;
+            }
+            try {
+                const formatted = ctx.formatJsonValue(value);
+                if (!isPromiseLike<string>(formatted)) {
+                    replaceEditorValuePreservingUndo(editor, formatted, `diff-format-${side}`);
+                    ctx.showMessageSuccess(ctx.settingsTxt.value.msgFormatSuccess);
+                    return;
+                }
+                return formatted.then((resolved) => {
+                    if (!isCurrentModel()) return;
+                    replaceEditorValuePreservingUndo(editor, resolved, `diff-format-${side}`);
+                    ctx.showMessageSuccess(ctx.settingsTxt.value.msgFormatSuccess);
+                }).catch((error: unknown) => {
+                    if (!isCurrentModel()) return;
+                    ctx.showMessageError(ctx.settingsTxt.value.msgFormatFail(getErrorMessage(error, String(error))));
+                });
+            } catch (error) {
+                ctx.showMessageError(ctx.settingsTxt.value.msgFormatFail(getErrorMessage(error, String(error))));
+                return;
+            }
         }
-        try {
-            const formatted = ctx.formatJsonValue(value);
-            replaceEditorValuePreservingUndo(editor, formatted, `diff-format-${side}`);
-            ctx.showMessageSuccess(ctx.settingsTxt.value.msgFormatSuccess);
-        } catch (error) {
-            ctx.showMessageError(
-                ctx.settingsTxt.value.msgFormatFail(getErrorMessage(error, String(error))),
-            );
-        }
+
+        return (async () => {
+            if (await exceedsJsonNestingLimitAsync(value)) {
+                if (isCurrentModel()) ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
+                return;
+            }
+            if (!isCurrentModel()) return;
+            try {
+                const formatted = await ctx.formatJsonValue(value);
+                if (!isCurrentModel()) return;
+                replaceEditorValuePreservingUndo(editor, formatted, `diff-format-${side}`);
+                ctx.showMessageSuccess(ctx.settingsTxt.value.msgFormatSuccess);
+            } catch (error) {
+                if (!isCurrentModel()) return;
+                ctx.showMessageError(ctx.settingsTxt.value.msgFormatFail(getErrorMessage(error, String(error))));
+            }
+        })();
     };
 
     const diffSortJSON = async (side: 'left' | 'right') => {
@@ -343,23 +422,29 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         const model = editor.getModel();
         const versionId = model?.getVersionId();
         const value = editor.getValue();
-        if (!value.trim()) {
+        if (!hasNonWhitespace(value)) {
             ctx.showMessageError(ctx.settingsTxt.value.msgNoSortableContent);
             return;
         }
-        if (exceedsJsonNestingLimit(value)) {
+        const token = ++sortTokens[side];
+        const isCurrentModel = () =>
+            token === sortTokens[side] && !ctx.isTabPageClosing.value && isDiffMode.value && getDiffSideEditor(side) === editor
+            && editor.getModel() === model && !model?.isDisposed() && model?.getVersionId() === versionId;
+        const exceedsDepth = value.length >= getRuntimeJsonComplexityThresholds().mediumChars
+            ? await exceedsJsonNestingLimitAsync(value)
+            : exceedsJsonNestingLimit(value);
+        if (!isCurrentModel()) return;
+        if (exceedsDepth) {
             ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
             return;
         }
         try {
             const sorted = await ctx.sortJsonForDiffValue(value, ctx.diffSortArrays.value, ctx.sortOrder.value);
-            if (ctx.isTabPageClosing.value || !isDiffMode.value || getDiffSideEditor(side) !== editor
-                || editor.getModel() !== model || model?.isDisposed() || model?.getVersionId() !== versionId) {
-                return;
-            }
+            if (!isCurrentModel()) return;
             replaceEditorValuePreservingUndo(editor, sorted, `diff-sort-${side}`);
             ctx.showMessageSuccess(ctx.settingsTxt.value.msgSortSuccess);
         } catch (error) {
+            if (!isCurrentModel()) return;
             ctx.showMessageError(
                 ctx.settingsTxt.value.msgSortFail(getErrorMessage(error, String(error))),
             );
@@ -389,8 +474,9 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         ctx.showMessageSuccess(ctx.settingsTxt.value.msgCleared);
     };
 
-    const diffHandleUpload = (side: 'left' | 'right') => (uploadFile: UploadFile) => {
-        const file = uploadFile.raw as File;
+    /** 读取本地 JSON 到指定 Diff 侧；大小/后缀校验通过后保留撤销历史替换内容。 */
+    const diffHandleUpload = (side: 'left' | 'right') => (input: File | { raw?: File }) => {
+        const file = isFileLike(input) ? input : input?.raw;
         if (!file) {
             ctx.showMessageError(ctx.settingsTxt.value.msgFileGetFail);
             return;
@@ -399,10 +485,12 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
             ctx.showMessageError(ctx.settingsTxt.value.msgFileOnlyJson);
             return;
         }
-        if (file.size > MAX_FILE_SIZE) {
+        if (file.size > JSON_MAX_FILE_SIZE) {
             ctx.showMessageError(ctx.settingsTxt.value.msgFileTooLarge);
             return;
         }
+        const token = ++uploadTokens[side];
+        const isCurrentUpload = () => token === uploadTokens[side] && !ctx.isTabPageClosing.value && isDiffMode.value;
         void (async () => {
             try {
                 let content = '';
@@ -420,8 +508,12 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
                 } else {
                     throw new Error(ctx.settingsTxt.value.msgFileReadError);
                 }
-                if (ctx.isTabPageClosing.value || !isDiffMode.value || !content) return;
-                if (exceedsJsonNestingLimit(content)) {
+                if (!isCurrentUpload() || !content) return;
+                const exceedsDepth = content.length >= getRuntimeJsonComplexityThresholds().mediumChars
+                    ? await exceedsJsonNestingLimitAsync(content)
+                    : exceedsJsonNestingLimit(content);
+                if (!isCurrentUpload()) return;
+                if (exceedsDepth) {
                     ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
                     return;
                 }
@@ -431,7 +523,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
                     ctx.showMessageSuccess(ctx.settingsTxt.value.msgFileUploadSuccess);
                 }
             } catch {
-                if (!ctx.isTabPageClosing.value && isDiffMode.value) {
+                if (isCurrentUpload()) {
                     ctx.showMessageError(ctx.settingsTxt.value.msgFileReadError);
                 }
             }
@@ -462,6 +554,13 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         } catch {
             ctx.showMessageError(ctx.settingsTxt.value.msgDownloadFail);
         }
+    };
+
+    const goToDiff = (index: number) => {
+        const total = diffCount.value;
+        if (total <= 0 || !Number.isFinite(index)) return;
+        const clamped = Math.max(0, Math.min(total - 1, Math.trunc(index)));
+        revealDiffChange(clamped);
     };
 
     return {
@@ -499,6 +598,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         captureDiffDraftFromEditors,
         saveDiffDraft,
 
+        goToDiff,
         goToNextDiff,
         goToPrevDiff,
         handleDiffSync,

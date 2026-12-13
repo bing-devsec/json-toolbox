@@ -315,3 +315,74 @@ test('large JSON models (> 512 KiB) resolve string bounds per-line without getVa
         '"huge_value_here"',
     );
 });
+
+test('multi-megabyte single-line JSON strings expand across chunks from any cursor position and handle boundary escapes', async () => {
+    const lineLookup = await vueDeclarations(textTransformsModule, names, {
+        ...globals,
+        parseTree: () => assert.fail('oversized JSON models must not invoke parseTree'),
+    });
+
+    const body = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_abcdefg_'.repeat(46599);
+    const tailSuffix = '\\\\n\\"quoted\\"\\u4F60\\xE4\\xBD\\xA0_';
+    const longLine = `  "payload": "${body}${tailSuffix}",`;
+    const valueStartOffset = longLine.indexOf('"', longLine.indexOf(':') + 1);
+    const valueEndOffset = longLine.lastIndexOf('"');
+    const makeLineModel = line => ({
+        getLanguageId: () => 'json',
+        getValueLength: () => line.length,
+        getLineCount: () => 1,
+        getLineLength: () => line.length,
+        getLineContent: () => assert.fail('oversized single line must not copy whole line'),
+        getValue: () => assert.fail('oversized single line must not call getValue'),
+        getValueInRange: range => line.slice(range.startColumn - 1, range.endColumn - 1),
+    });
+    const assertRange = (range, startOffset, endOffsetInclusive, label) => {
+        assert.ok(range, `expected match for ${label}`);
+        assert.equal(range.startLineNumber, 1, label);
+        assert.equal(range.endLineNumber, 1, label);
+        assert.equal(range.startColumn, startOffset + 1, label);
+        assert.equal(range.endColumn, endOffsetInclusive + 2, label);
+    };
+
+    const longModel = makeLineModel(longLine);
+    // 1. Cursor near start (windowStartCol === 1 path)
+    assertRange(lineLookup.findStringRange(longModel, { lineNumber: 1, column: valueStartOffset + 20 }), valueStartOffset, valueEndOffset, 'near start');
+    // 2. Cursor in the middle (~1 MiB, both quotes outside ±64 KiB window)
+    assertRange(lineLookup.findStringRange(longModel, { lineNumber: 1, column: Math.floor(longLine.length / 2) }), valueStartOffset, valueEndOffset, 'middle');
+    // 3. Cursor near tail inside escaped quote segment (opening quote 2 MiB earlier)
+    assertRange(lineLookup.findStringRange(longModel, { lineNumber: 1, column: longLine.indexOf('quoted') + 3 }), valueStartOffset, valueEndOffset, 'near tail');
+    // 4. Cursor at right boundary immediately after closing quote
+    assertRange(lineLookup.findStringRange(longModel, { lineNumber: 1, column: valueEndOffset + 2 }), valueStartOffset, valueEndOffset, 'right boundary');
+    // 5. Key string on same line & colon between key and value
+    const keyStart = longLine.indexOf('"payload"');
+    assertRange(lineLookup.findStringRange(longModel, { lineNumber: 1, column: keyStart + 4 }), keyStart, keyStart + '"payload"'.length - 1, 'payload key');
+    assert.equal(lineLookup.findStringRange(longModel, { lineNumber: 1, column: longLine.indexOf(': ') + 2 }), null);
+
+    // 6. Escaped quote and double-backslash closing quote straddling chunk boundary (index === 0 of next chunk)
+    const prefix = '  "payload": "';
+    const startClickCol = prefix.length + 10; // windowStartCol === 1, windowEndCol === startClickCol + 64 KiB
+    const boundaryOffset = startClickCol + 64 * 1024 - 1; // 0-based offset of windowEndCol (first char of chunk 1)
+    const escapedEdgePad = 'a'.repeat(boundaryOffset - prefix.length - 1);
+    const escapedEdgeLine = `${prefix}${escapedEdgePad}\\"inner\\"${'b'.repeat(600000)}"`;
+    const escapedModel = makeLineModel(escapedEdgeLine);
+    const escapedStart = prefix.length - 1;
+    const escapedEnd = escapedEdgeLine.lastIndexOf('"');
+    assertRange(lineLookup.findStringRange(escapedModel, { lineNumber: 1, column: startClickCol }), escapedStart, escapedEnd, 'escaped quote at chunk boundary from start');
+    assertRange(lineLookup.findStringRange(escapedModel, { lineNumber: 1, column: escapedEdgeLine.indexOf('inner') + 2 }), escapedStart, escapedEnd, 'escaped quote at chunk boundary from inner');
+
+    // Double backslash right before closing quote at exact chunk boundary MUST close the string
+    const unescapedClosePad = 'a'.repeat(boundaryOffset - prefix.length - 2);
+    const unescapedCloseLine = `${prefix}${unescapedClosePad}\\\\""extra"`.padEnd(600000, 'x');
+    const unescapedCloseModel = makeLineModel(unescapedCloseLine);
+    assertRange(
+        lineLookup.findStringRange(unescapedCloseModel, { lineNumber: 1, column: startClickCol }),
+        escapedStart,
+        boundaryOffset,
+        'unescaped closing quote after \\\\ across boundary',
+    );
+
+    // 7. Unterminated 2 MiB string returns null cleanly
+    const unterminatedLine = `  "payload": "${'z'.repeat(1500000)}`;
+    assert.equal(lineLookup.findStringRange(makeLineModel(unterminatedLine), { lineNumber: 1, column: 700000 }), null);
+    assert.equal(lineLookup.findStringRange(makeLineModel(unterminatedLine), { lineNumber: 1, column: 30 }), null);
+});

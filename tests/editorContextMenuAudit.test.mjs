@@ -40,6 +40,7 @@ const {
     extractValuesByKey,
     getJsonPathAtPosition,
     LARGE_JSON_PATH_LIMIT,
+    MAX_JSON_PATH_SCAN_LIMIT,
 } = await loadCjsModule('src/components/workbench/editorTextTransforms.ts', true);
 
 const { useJsonEngine } = await loadCjsModule('src/components/composables/useJsonEngine.ts');
@@ -240,30 +241,54 @@ test('dedupeSimpleArray and extractValuesByKey handle 3,000-level deep structure
     assert.equal(extracted.skippedComplex, 0);
 });
 
-test('getJsonPathAtPosition bounds >2MB models without reading full text and runCopyJsonPath reports >2MB / clipboard failures', async () => {
+test('getJsonPathAtPosition supports streaming scan past 10MiB up to 100MiB without reading full text and runCopyJsonPath guards >100MiB / clipboard failures', async () => {
     let fullReads = 0;
     const prefix = '{"items":[{"url":"https://a.test"}';
-    const largeLength = LARGE_JSON_PATH_LIMIT + 1000;
-    const makeLargeModel = (offset) => ({
+    const totalLen15M = LARGE_JSON_PATH_LIMIT + 5 * 1024 * 1024;
+    const padLen = 11 * 1024 * 1024;
+    const virtualTail = ',"tail":{"nested":[{"key":"val"}]}}';
+    const virtualSlice = (start, end) => {
+        if (end <= 10) return '{"pad":"'.slice(start, end);
+        const padEnd = 8 + padLen;
+        if (start >= 8 && end <= padEnd) return 'a'.repeat(end - start);
+        if (start >= padEnd + 1) return virtualTail.slice(start - (padEnd + 1), end - (padEnd + 1));
+        let out = '';
+        for (let i = start; i < end; i++) {
+            if (i < 8) out += '{"pad":"'[i];
+            else if (i < padEnd) out += 'a';
+            else if (i === padEnd) out += '"';
+            else out += virtualTail[i - (padEnd + 1)] ?? '';
+        }
+        return out;
+    };
+
+    const makeLargeModel = (totalLength, offset, sliceFn) => ({
         getLanguageId: () => 'json',
-        getValueLength: () => largeLength,
-        getValue: () => { fullReads++; throw new Error('must not read full >2MB model text'); },
+        getValueLength: () => totalLength,
+        getValue: () => { fullReads++; throw new Error('must not read full large model text'); },
         getOffsetAt: () => offset,
         getPositionAt: (pos) => ({ lineNumber: 1, column: pos + 1 }),
-        getValueInRange: (range) => prefix.slice(range.startColumn - 1, range.endColumn - 1),
+        getValueInRange: (range) => sliceFn(range.startColumn - 1, range.endColumn - 1),
         isDisposed: () => false,
         getVersionId: () => 1,
     });
 
-    const nearModel = makeLargeModel(prefix.indexOf('url') + 1);
+    const nearModel = makeLargeModel(totalLen15M, prefix.indexOf('url') + 1, (s, e) => prefix.slice(s, e));
     assert.equal(getJsonPathAtPosition(nearModel, { lineNumber: 1, column: 1 }), 'items[0].url');
     assert.equal(fullReads, 0);
 
-    const farModel = makeLargeModel(LARGE_JSON_PATH_LIMIT + 10);
+    // Offset past 10 MiB but within 100 MiB resolves via chunked streaming stack without getValue()
+    const streamTargetOffset = 8 + padLen + 1 + virtualTail.indexOf('"val"') + 1;
+    const streamModel = makeLargeModel(8 + padLen + 1 + virtualTail.length, streamTargetOffset, virtualSlice);
+    assert.equal(getJsonPathAtPosition(streamModel, { lineNumber: 1, column: 1 }), 'tail.nested[0].key');
+    assert.equal(fullReads, 0);
+
+    // Offset past MAX_JSON_PATH_SCAN_LIMIT (100 MiB) returns null and runCopyJsonPath warns msgCopyPathTooLarge
+    const overLimitOffset = MAX_JSON_PATH_SCAN_LIMIT + 10;
+    const farModel = makeLargeModel(overLimitOffset + 100, overLimitOffset, virtualSlice);
     assert.equal(getJsonPathAtPosition(farModel, { lineNumber: 1, column: 1 }), null);
     assert.equal(fullReads, 0);
 
-    // runCopyJsonPath warns msgCopyPathTooLarge when cursor offset exceeds 2MB
     const fLarge = setupMenuHarness();
     fLarge.editor.model = farModel;
     await fLarge.handlers.runCopyJsonPath(fLarge.ctx, fLarge.editor);

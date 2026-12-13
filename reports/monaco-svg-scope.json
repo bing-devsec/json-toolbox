@@ -3297,14 +3297,14 @@
         "sha256": "a50cc7731d99faf7f001a24c0db2a68fb9735d745f944bbce094e386e20b03ed"
     },
     "applicationFiles": {
-        "src/components/JsonToolWorkbench.vue": "107d46a40051f8e9ab29a01d2d692706c8fe4d8b756b51320644935e9bd51973",
+        "src/components/JsonToolWorkbench.vue": "324c6385131b165a9924c408dfd511e3b09e01ca301511a8b9c8df768c81821e",
         "src/components/composables/useEditorContextMenu.ts": "30fb0275d9f084c66af3fe081fa8ca8d10b4b552da8b1e154c4ff9cec827ae45",
         "src/components/utils/i18n/workbench.ts": "91068bdda5ac786d798308d8512808e4cd93eefd40505b512a250ba06955945f",
         "src/components/composables/useMonacoLanguageRegistry.ts": "739d8518fcb25cd0b4e43b5b8841aea2c1766caa6fdf1d34b121007c654970a3",
         "src/components/utils/monaco/jsonLanguageActivation.ts": "5e0082daa036e89de52f98e48612fb508f74e2948d98cc5d9c97a174c67d0bbf",
         "src/components/utils/monaco/monacoRuntime.ts": "375e6114eb2498de4f5c3ede047aeb0e9156c93591f244efcba0969c194f1a2b",
-        "src/components/composables/diffEditorRuntime.ts": "03106cd537e6965285ef6cec2282dd1cbc24ff345a22fefde439524e282022f2",
-        "src/components/composables/useDiffEditors.ts": "950492320bb8645aa1c2946ab2358c33265a7e5948e8292bf738f4489ee03538"
+        "src/components/composables/diffEditorRuntime.ts": "fb921409cd1d03bb89ea9ad415cfb22ccc57bca2c0ea20fec6367265722fefef",
+        "src/components/composables/useDiffEditors.ts": "fdfc6991ce96947eac9435f606e73ebad54a97d3ac500c5aa39d8ac4766f52c8"
     },
     "boundary": "Reviewed extension workbench only. Captured JSON and user text are not interpreted as icon labels. New contributions, action/decorative icons, dynamic labels, or Monaco APIs need review. Runtime custom fonts remain supported. Baseline debug-gripper has no registered glyph."
 }

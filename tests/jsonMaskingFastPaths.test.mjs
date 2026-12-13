@@ -128,3 +128,22 @@ test('stringify does not inspect inherited numeric-marker getters', () => {
     }), { a: 1 });
     assert.deepEqual(JSON.parse(codec.stringify(value)), { a: 1 });
 });
+
+test('deep nesting (3500 levels) and arraySourceIndices spelling preservation stay stack-safe', () => {
+    let deepSource = String.raw`{"escaped":"\u4e2d","secret":"hidden"}`;
+    for (let i = 0; i < 3500; i++) deepSource = `{"n":${deepSource}}`;
+    const codec = parseMaskingInput(deepSource);
+    let node = codec.data;
+    for (let i = 0; i < 3500; i++) node = node.n;
+    node.secret = '***';
+    const out = codec.stringify(codec.data);
+    assert.ok(out.includes(String.raw`"escaped": "\u4e2d"`));
+    assert.ok(out.includes('"secret": "***"'));
+
+    const arrSource = String.raw`["drop","\u0041BCD"]`;
+    const arrCodec = parseMaskingInput(arrSource);
+    const filtered = [arrCodec.data[1]];
+    const indexMap = new WeakMap([[filtered, [1]]]);
+    const arrOut = arrCodec.stringify(filtered, indexMap);
+    assert.ok(arrOut.includes(String.raw`"\u0041BCD"`), arrOut);
+});

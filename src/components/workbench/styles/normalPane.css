@@ -211,25 +211,44 @@
     position: relative;
 }
 
-/* 预览区的右边界由 CSS 跟随窗口，而不是等待 Monaco 重排固定像素宽度。
-   滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right 约束右边界；
-   内容、缩略图和滚动范围仍由原有 layout API 更新。仅影响普通预览编辑器。 */
-.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor),
-.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard) {
+/* 编辑区与预览区的右边界均由 CSS 实时跟随面板宽度，而不是等待 Monaco 重排固定像素宽度。
+   滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right: 0 约束右边界，使垂直滚动条
+   与概览标尺（decorationsOverviewRuler）在快速拖动或大文件延迟 layout 期间始终紧贴右边缘；
+   右侧缩略图（minimap）与粘性滚动条（sticky-widget）同样锚定面板右边界，避免停留在旧宽度处。 */
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor),
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard),
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets) {
     width: 100% !important;
 }
 
-.editor-panel-output :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
     right: 0;
     width: auto !important;
 }
 
-/* Monaco 默认将滑块单独提升为 3D 图层。预览宽度随 CSS 更新时，让这块
-   小面积的滑块与轨道一起绘制，避免快速缩放窗口时独立图层位置滞后。
-   仅移除零位移的图层提示，滑块尺寸、位置与拖动仍由 Monaco 管理。 */
-.editor-panel-output :deep(.editor-scrollable > .scrollbar.vertical > .slider) {
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .minimap) {
+    left: auto !important;
+    right: 12px;
+}
+
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget) {
+    width: calc(100% - 12px) !important;
+}
+
+/* Monaco 默认将滑块与概览标尺单独提升为 3D 图层。面板宽度随 CSS 实时更新时，让它们与轨道
+   一起绘制，避免快速拖动分隔线或缩放窗口时独立图层位置滞后。 */
+.editor-panel :deep(.editor-scrollable > .scrollbar.vertical > .slider),
+.editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler),
+.editor-panel :deep(.overflow-guard > .minimap > .minimap-slider) {
     transform: none !important;
     contain: none !important;
+}
+
+/* 拖动分隔线（尤其是大文件换行延迟 layout 期间）向内收缩面板时，用编辑器背景遮挡
+   暂未重新折行的右侧溢出文本，防止文字透出在 12px 垂直滚动条下方。 */
+.editor-container.is-resizing .editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler) {
+    z-index: 10;
+    background-color: var(--json-tool-editor-bg);
 }
 
 /* Status bar base, error navigation, and restore button rules live in ./statusBar.css */

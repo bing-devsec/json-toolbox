@@ -3,8 +3,9 @@ import type { Ref } from 'vue';
 
 import { detectInputLanguage, type EditorContentLanguage } from '../utils/common';
 import { hasLoneSurrogate } from '../utils/formatWorkerClient';
+import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
-import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
@@ -209,7 +210,7 @@ export const useJsonLevelAnalysis = (options: UseJsonLevelAnalysisOptions) => {
                 if (plan.useWorker) {
                     activeRequest = request;
                     const targetWorker = getWorker();
-                    if (value.length >= LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS && typeof TextEncoder !== 'undefined' && (plan.mode === 'structural' || !hasLoneSurrogate(value))) {
+                    if (value.length >= getEffectiveLargeCharThreshold() && typeof TextEncoder !== 'undefined' && (plan.mode === 'structural' || !hasLoneSurrogate(value))) {
                         const bytes = new TextEncoder().encode(value);
                         value = '';
                         targetWorker.postMessage({ id: request.id, inputBuffer: bytes.buffer, mode: plan.mode, options: options.getParserOptions?.() }, [bytes.buffer]);

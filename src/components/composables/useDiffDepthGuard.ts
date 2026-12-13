@@ -1,5 +1,6 @@
 import { hasLoneSurrogate } from '../utils/formatWorkerClient';
-import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
+import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
 export type DiffDepthSide = 'left' | 'right';
@@ -164,7 +165,7 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
         ownWorker.onmessageerror = handleWorkerFailure;
 
         try {
-            if (input.length >= LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS && typeof TextEncoder !== 'undefined' && (mode === 'structural' || !hasLoneSurrogate(input))) {
+            if (input.length >= getEffectiveLargeCharThreshold() && typeof TextEncoder !== 'undefined' && (mode === 'structural' || !hasLoneSurrogate(input))) {
                 const bytes = new TextEncoder().encode(input);
                 input = '';
                 ownWorker.postMessage({ id: request.id, inputBuffer: bytes.buffer, mode }, [bytes.buffer]);

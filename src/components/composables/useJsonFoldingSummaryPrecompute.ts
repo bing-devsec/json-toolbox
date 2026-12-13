@@ -1,11 +1,11 @@
 import { onBeforeUnmount } from 'vue';
 
+import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
 import { buildJsonFoldingSummaryIndex, createEmptyJsonFoldingSummaryIndex, type JsonFoldingSummaryIndex } from '../utils/monaco/foldingInfo';
 import { clearFoldingInfoDisplay, refreshFoldingInfoDisplay } from '../utils/monaco/foldingInfoDisplayRegistry';
 import JsonFoldingInfoWorker from '../workers/jsonFoldingInfo.worker?worker';
 
 const FOLDING_PRECOMPUTE_MAX_CHARS = 256 * 1024 * 1024;
-const FOLDING_INFO_WORKER_MIN_CHARS = 10 * 1024 * 1024;
 
 interface FoldingInfoModel {
     getVersionId: () => number;
@@ -43,7 +43,7 @@ const shouldPrecomputeJsonFoldingInfo = (charCount: number) => charCount <= FOLD
 const getJsonFoldingInfoPrecomputeDelay = (charCount: number) => {
     if (charCount >= 128 * 1024 * 1024) return 1200;
     if (charCount >= 64 * 1024 * 1024) return 800;
-    if (charCount >= FOLDING_INFO_WORKER_MIN_CHARS) return 300;
+    if (charCount >= getEffectiveLargeCharThreshold()) return 300;
     return 0;
 };
 
@@ -215,7 +215,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
             // Do not read or retain a full model string in timers, cache keys, or pending requests.
             let text = formattedText ?? request.snapshot!.model.getValue();
             formattedText = undefined;
-            if (text.length >= FOLDING_INFO_WORKER_MIN_CHARS) {
+            if (text.length >= getEffectiveLargeCharThreshold()) {
                 const task = buildFoldingInfoInWorker(text, request.id);
                 text = '';
                 task.then(result => finishRequest(request, result), () => finishRequest(request, null));

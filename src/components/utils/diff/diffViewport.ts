@@ -1,9 +1,20 @@
 import type { DiffLineChange, InlineDiffResult } from './diffEngine';
 
-export const LARGE_DIFF_VIEW_ZONE_LIMIT = 2000;
+export const LARGE_DIFF_VIEW_ZONE_LIMIT = 10_000;
 export const DIFF_VIEWPORT_OVERSCAN_LINES = 40;
 export const DIFF_VIEWPORT_MAX_INLINE_LINES = 120;
 export const DIFF_VIEWPORT_INLINE_CACHE_LIMIT = 512;
+
+export const countUnequalDiffViewZones = (changes: readonly DiffLineChange[]): number => {
+    let unequal = 0;
+    for (let i = 0; i < changes.length; i++) {
+        const c = changes[i];
+        const leftCount = c.originalEndLineNumber >= c.originalStartLineNumber ? c.originalEndLineNumber - c.originalStartLineNumber + 1 : 0;
+        const rightCount = c.modifiedEndLineNumber >= c.modifiedStartLineNumber ? c.modifiedEndLineNumber - c.modifiedStartLineNumber + 1 : 0;
+        if (leftCount !== rightCount) unequal++;
+    }
+    return unequal;
+};
 
 export interface DiffLineWindow {
     startLine: number;

@@ -1,6 +1,12 @@
 import { defineOwnJsonProperty } from '../common';
-import { extractMarkedNumber, isMarkedNumberString, parseMaskingInput } from '../convert/jsonMaskingCodec';
+import { extractMarkedNumber, isMarkedNumberString, parseMaskingInput, type ArraySourceIndexMap } from '../convert/jsonMaskingCodec';
 import { createHighPrecisionNumberWrapper, normalizeJsonNumberLiteral } from '../jsonEngine/numberLiteral';
+
+export const MAX_UNION_BRANCHES = 5;
+
+const STRICT_MASKED_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const INDENT_DETECT_MAX_CHARS = 65_536;
+const INDENT_DETECT_MAX_LINES = 64;
 
 export type MaskingStrategy = 'remove' | 'null' | 'partial' | 'fixed';
 
@@ -30,6 +36,7 @@ export type RuleValidationErrorCode =
     | 'fieldPathRequired'
     | 'fieldPathEmpty'
     | 'fieldPathTooLong'
+    | 'fieldPathTooManyBranches'
     | 'fieldPathInvalidArrayIndex'
     | 'fixedValueTooLong'
     | 'prefixRange'
@@ -48,6 +55,7 @@ export interface MaskingExecutionResult {
     maskedJson: string;
     originalJson: string;
     maskedCount: number;
+    comparisonId?: string;
 }
 
 export class MaskingInvalidJsonError extends Error {
@@ -59,23 +67,43 @@ export class MaskingInvalidJsonError extends Error {
 
 export const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * 轻量扫描前 64 行（最多 64 KiB）估算缩进宽度，避免对百万行文件全量 split('\n')。
+ */
 export const detectIndentSize = (text: string): number => {
-    const lines = text.split(/\r?\n/);
+    const limit = Math.min(text.length, INDENT_DETECT_MAX_CHARS);
     let minIndent = Infinity;
+    let lineStart = 0;
+    let linesChecked = 0;
 
-    for (const line of lines) {
-        const match = line.match(/^([ \t]+)\S/);
-        if (!match) continue;
-        const indent = match[1];
+    while (lineStart < limit && linesChecked < INDENT_DETECT_MAX_LINES) {
+        const newlineIndex = text.indexOf('\n', lineStart);
+        const lineEnd = newlineIndex === -1 || newlineIndex > limit ? limit : newlineIndex;
+        let cursor = lineStart;
         let count = 0;
-        for (const ch of indent) {
-            count += ch === '\t' ? 4 : 1;
+        while (cursor < lineEnd) {
+            const ch = text[cursor];
+            if (ch === ' ') count += 1;
+            else if (ch === '\t') count += 4;
+            else break;
+            cursor++;
         }
-        if (count > 0 && count < minIndent) minIndent = count;
+        if (count > 0 && cursor < lineEnd && text[cursor] !== '\r') {
+            minIndent = Math.min(minIndent, count);
+            if (minIndent === 1) return 1;
+            linesChecked++;
+        }
+        if (newlineIndex === -1 || newlineIndex >= limit) break;
+        lineStart = newlineIndex + 1;
     }
 
     return Number.isFinite(minIndent) ? minIndent : 2;
 };
+
+const splitUnionBranches = (path: string): string[] =>
+    path.includes('|')
+        ? path.split('|').map((part) => part.trim()).filter(Boolean)
+        : [path.trim()].filter(Boolean);
 
 /**
  * 验证字段路径格式（拒绝数组索引前带点号的无效格式，如 items.[0]）。
@@ -86,10 +114,7 @@ export const isValidFieldPath = (path: string): boolean => {
     if (/\.\[\d+\]/.test(trimmed)) return false;
 
     if (trimmed.includes('|')) {
-        const branches = trimmed
-            .split('|')
-            .map((part) => part.trim())
-            .filter(Boolean);
+        const branches = splitUnionBranches(trimmed);
         return branches.length > 0 && branches.every((branch) => !/\.\[\d+\]/.test(branch));
     }
 
@@ -133,6 +158,10 @@ export const validateMaskingRule = (rule: MaskingRule, options: { requireName: b
             return { valid: false, error: { code: 'fieldPathInvalidArrayIndex', pathIndex: i } };
         }
 
+        if (splitUnionBranches(trimmedPath).length > MAX_UNION_BRANCHES) {
+            return { valid: false, error: { code: 'fieldPathTooManyBranches', pathIndex: i } };
+        }
+
         if (fieldPathConfig.strategy === 'fixed') {
             if (
                 fieldPathConfig.fixedValue !== undefined &&
@@ -158,7 +187,7 @@ export const validateMaskingRule = (rule: MaskingRule, options: { requireName: b
     return { valid: true };
 };
 
-export const compareFieldPathConfig = (config1: FieldPathConfig, config2: FieldPathConfig): boolean => {
+export const compareFieldPathConfig = (config1: FieldPathConfig, config2: FieldPathConfig, defaultMaskedValue: string = '***'): boolean => {
     if (config1.fieldPath.trim() !== config2.fieldPath.trim()) {
         return false;
     }
@@ -175,13 +204,13 @@ export const compareFieldPathConfig = (config1: FieldPathConfig, config2: FieldP
     }
 
     if (config1.strategy === 'fixed') {
-        return (config1.fixedValue || '***') === (config2.fixedValue || '***');
+        return (config1.fixedValue || defaultMaskedValue) === (config2.fixedValue || defaultMaskedValue);
     }
 
     return true;
 };
 
-export const compareRuleContent = (rule1: MaskingRule, rule2: MaskingRule): boolean => {
+export const compareRuleContent = (rule1: MaskingRule, rule2: MaskingRule, defaultMaskedValue: string = '***'): boolean => {
     const paths1 = rule1.fieldPaths.filter((fp) => fp.fieldPath.trim());
     const paths2 = rule2.fieldPaths.filter((fp) => fp.fieldPath.trim());
 
@@ -190,7 +219,7 @@ export const compareRuleContent = (rule1: MaskingRule, rule2: MaskingRule): bool
     }
 
     for (let i = 0; i < paths1.length; i++) {
-        if (!compareFieldPathConfig(paths1[i], paths2[i])) {
+        if (!compareFieldPathConfig(paths1[i], paths2[i], defaultMaskedValue)) {
             return false;
         }
     }
@@ -241,23 +270,11 @@ export interface CompiledMaskingEntry {
     branches: CompiledBranchMatcher[];
 }
 
-const ARRAY_WILDCARD_PLACEHOLDER = '___ARRAY_WILDCARD___';
-const STAR_WILDCARD_PLACEHOLDER = '___STAR_WILDCARD___';
-
 const buildWildcardPattern = (pattern: string): string =>
-    escapeRegExp(pattern.replace(/\*/g, STAR_WILDCARD_PLACEHOLDER)).replace(
-        new RegExp(STAR_WILDCARD_PLACEHOLDER, 'g'),
-        '.*',
-    );
+    pattern.split('*').map(escapeRegExp).join('.*');
 
 const buildArrayWildcardPattern = (pattern: string): string =>
-    escapeRegExp(
-        pattern
-            .replace(/\[\*\]/g, ARRAY_WILDCARD_PLACEHOLDER)
-            .replace(/\*/g, STAR_WILDCARD_PLACEHOLDER),
-    )
-        .replace(new RegExp(ARRAY_WILDCARD_PLACEHOLDER, 'g'), '\\[\\d+\\]')
-        .replace(new RegExp(STAR_WILDCARD_PLACEHOLDER, 'g'), '.*');
+    pattern.split('[*]').map(buildWildcardPattern).join('\\[\\d+\\]');
 
 const compileSingleBranch = (rawPattern: string): CompiledBranchMatcher | null => {
     const pattern = rawPattern.trim();
@@ -271,7 +288,7 @@ const compileSingleBranch = (rawPattern: string): CompiledBranchMatcher | null =
 
         let trailingArrayPrefixRegex: RegExp | null = null;
         if (pattern.endsWith('[*]')) {
-            const prefixPattern = pattern.replace(/\[\*\]$/, '');
+            const prefixPattern = pattern.slice(0, -3);
             if (prefixPattern) {
                 trailingArrayPrefixRegex = new RegExp(`^${buildArrayWildcardPattern(prefixPattern)}$`);
             }
@@ -315,7 +332,7 @@ const compileSingleBranch = (rawPattern: string): CompiledBranchMatcher | null =
 };
 
 /**
- * 按优先级从高到低（规则列表与路径列表均逆序）预编译脱敏规则，消除递归热路径重复解析。
+ * 按优先级从高到低（规则列表与路径列表均逆序）预编译脱敏规则，消除热路径重复解析。
  */
 export const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[] => {
     const compiled: CompiledMaskingEntry[] = [];
@@ -327,13 +344,7 @@ export const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[
             const raw = fieldPathConfig.fieldPath?.trim();
             if (!raw || !isValidFieldPath(raw)) continue;
 
-            const rawBranches = raw.includes('|')
-                ? raw
-                      .split('|')
-                      .map((part) => part.trim())
-                      .filter(Boolean)
-                : [raw];
-
+            const rawBranches = splitUnionBranches(raw);
             const branches: CompiledBranchMatcher[] = [];
             for (const rawBranch of rawBranches) {
                 const branch = compileSingleBranch(rawBranch);
@@ -347,6 +358,29 @@ export const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[
     }
 
     return compiled;
+};
+
+interface ExactLookupMaps {
+    rootExact: Map<string, FieldPathConfig>;
+    nestedExact: Map<string, FieldPathConfig>;
+}
+
+const buildExactLookupMaps = (compiledEntries: CompiledMaskingEntry[]): ExactLookupMaps | null => {
+    const rootExact = new Map<string, FieldPathConfig>();
+    const nestedExact = new Map<string, FieldPathConfig>();
+    for (let i = 0; i < compiledEntries.length; i++) {
+        const entry = compiledEntries[i];
+        for (let b = 0; b < entry.branches.length; b++) {
+            const branch = entry.branches[b];
+            if (branch.kind !== 'exact') return null;
+            if (branch.rootOnly) {
+                if (!rootExact.has(branch.pattern)) rootExact.set(branch.pattern, entry.config);
+            } else if (!nestedExact.has(branch.pattern)) {
+                nestedExact.set(branch.pattern, entry.config);
+            }
+        }
+    }
+    return { rootExact, nestedExact };
 };
 
 const matchObjectBranch = (branch: CompiledBranchMatcher, fullPath: string, parentPath: string, fieldName: string, isRootLevel: boolean): { matched: boolean; isTrailingArrayWildcard: boolean } => {
@@ -452,7 +486,7 @@ export const applyMaskingStrategy = (value: unknown, fieldPathConfig: FieldPathC
                 return maskedNumStr;
             }
 
-            if (valueType === 'boolean' || isArray || isObject) {
+            if (valueType === 'null' || valueType === 'boolean' || isArray || isObject) {
                 return fieldPathConfig.fixedValue || defaultMaskedValue;
             }
 
@@ -463,8 +497,12 @@ export const applyMaskingStrategy = (value: unknown, fieldPathConfig: FieldPathC
             const fixedValue = fieldPathConfig.fixedValue || defaultMaskedValue;
 
             if (valueType === 'number') {
-                const numValue = Number(fixedValue);
-                return !isNaN(numValue) && isFinite(numValue) ? numValue : fixedValue;
+                const trimmedFixed = fixedValue.trim();
+                if (STRICT_MASKED_NUMBER_RE.test(trimmedFixed)) {
+                    const numValue = Number(trimmedFixed);
+                    if (Number.isFinite(numValue)) return numValue;
+                }
+                return fixedValue;
             }
 
             if (valueType === 'boolean') {
@@ -488,132 +526,173 @@ const isPrimitiveJsonValue = (value: unknown): boolean => {
     return t === 'string' || t === 'number' || t === 'boolean';
 };
 
-const maskNode = (node: unknown, compiledEntries: CompiledMaskingEntry[], parentPath: string, defaultMaskedValue: string): { result: unknown; count: number } => {
-    if (node === null || node === undefined || typeof node !== 'object') {
-        return { result: node, count: 0 };
+const isPrimitiveOrNull = (value: unknown): boolean => value === null || isPrimitiveJsonValue(value);
+
+const createMaskedContainer = (source: unknown): unknown[] | Record<string, unknown> =>
+    Array.isArray(source) ? [] : Object.create(null);
+
+const resolveObjectConfig = (compiledEntries: CompiledMaskingEntry[], exactMaps: ExactLookupMaps | null, fullPath: string, parentPath: string, key: string, isRootLevel: boolean): { config: FieldPathConfig | null; isTrailingArrayWildcard: boolean } => {
+    if (exactMaps) {
+        const hit = (isRootLevel ? exactMaps.rootExact.get(key) : undefined) ?? exactMaps.nestedExact.get(fullPath) ?? null;
+        return { config: hit, isTrailingArrayWildcard: false };
+    }
+    for (let i = 0; i < compiledEntries.length; i++) {
+        const entry = compiledEntries[i];
+        for (let b = 0; b < entry.branches.length; b++) {
+            const hit = matchObjectBranch(entry.branches[b], fullPath, parentPath, key, isRootLevel);
+            if (hit.matched) return { config: entry.config, isTrailingArrayWildcard: hit.isTrailingArrayWildcard };
+        }
+    }
+    return { config: null, isTrailingArrayWildcard: false };
+};
+
+const resolveArrayItemConfig = (compiledEntries: CompiledMaskingEntry[], exactMaps: ExactLookupMaps | null, itemPath: string): FieldPathConfig | null => {
+    if (exactMaps) return exactMaps.nestedExact.get(itemPath) ?? null;
+    for (let i = 0; i < compiledEntries.length; i++) {
+        const entry = compiledEntries[i];
+        for (let b = 0; b < entry.branches.length; b++) {
+            if (matchArrayItemBranch(entry.branches[b], itemPath)) return entry.config;
+        }
+    }
+    return null;
+};
+
+interface MaskNodeInternalResult {
+    result: unknown;
+    count: number;
+    arraySourceIndices: ArraySourceIndexMap;
+}
+
+const maskNodeInternal = (rootNode: unknown, compiledEntries: CompiledMaskingEntry[], defaultMaskedValue: string): MaskNodeInternalResult => {
+    const arraySourceIndices: ArraySourceIndexMap = new WeakMap<readonly unknown[], readonly number[]>();
+    if (rootNode === null || rootNode === undefined || typeof rootNode !== 'object') {
+        return { result: rootNode, count: 0, arraySourceIndices };
     }
 
+    const exactMaps = buildExactLookupMaps(compiledEntries);
+    const rootResult = createMaskedContainer(rootNode);
+    const stack: Array<{ source: unknown; target: unknown[] | Record<string, unknown>; parentPath: string }> = [
+        { source: rootNode, target: rootResult, parentPath: '' },
+    ];
     let maskedCount = 0;
 
-    if (Array.isArray(node)) {
-        const maskedArray: unknown[] = [];
+    while (stack.length > 0) {
+        const frame = stack.pop()!;
+        const { source, target, parentPath } = frame;
 
-        for (let index = 0; index < node.length; index++) {
-            const item = node[index];
-            const itemPath = parentPath ? `${parentPath}[${index}]` : `[${index}]`;
+        if (Array.isArray(source)) {
+            const maskedArray = target as unknown[];
+            const sourceIndices: number[] = [];
+            let hasRemoved = false;
 
-            let matchedConfig: FieldPathConfig | null = null;
-            for (let i = 0; i < compiledEntries.length; i++) {
-                const entry = compiledEntries[i];
-                for (let b = 0; b < entry.branches.length; b++) {
-                    if (matchArrayItemBranch(entry.branches[b], itemPath)) {
-                        matchedConfig = entry.config;
-                        break;
+            for (let index = 0; index < source.length; index++) {
+                const item = source[index];
+                const itemPath = parentPath ? `${parentPath}[${index}]` : `[${index}]`;
+                const matchedConfig = resolveArrayItemConfig(compiledEntries, exactMaps, itemPath);
+
+                if (matchedConfig) {
+                    const maskedValue = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
+                    if (typeof maskedValue === 'object' && maskedValue !== null) {
+                        const child = createMaskedContainer(maskedValue);
+                        maskedArray.push(child);
+                        sourceIndices.push(index);
+                        stack.push({ source: maskedValue, target: child, parentPath: itemPath });
+                    } else {
+                        maskedCount++;
+                        if (maskedValue !== undefined) {
+                            maskedArray.push(maskedValue);
+                            sourceIndices.push(index);
+                        } else {
+                            hasRemoved = true;
+                        }
                     }
+                } else if (item && typeof item === 'object') {
+                    const child = createMaskedContainer(item);
+                    maskedArray.push(child);
+                    sourceIndices.push(index);
+                    stack.push({ source: item, target: child, parentPath: itemPath });
+                } else {
+                    maskedArray.push(item);
+                    sourceIndices.push(index);
                 }
-                if (matchedConfig) break;
             }
+
+            if (hasRemoved) {
+                arraySourceIndices.set(maskedArray, sourceIndices);
+            }
+            continue;
+        }
+
+        const record = source as Record<string, unknown>;
+        const maskedObj = target as Record<string, unknown>;
+        const isRootLevel = parentPath === '';
+
+        for (const [key, value] of Object.entries(record)) {
+            const fullPath = parentPath ? `${parentPath}.${key}` : key;
+            const { config: matchedConfig, isTrailingArrayWildcard: matchedTrailingArrayWildcard } = resolveObjectConfig(
+                compiledEntries,
+                exactMaps,
+                fullPath,
+                parentPath,
+                key,
+                isRootLevel,
+            );
 
             if (matchedConfig) {
-                if (isPrimitiveJsonValue(item)) {
-                    const maskedItem = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
-                    maskedCount++;
-                    if (maskedItem !== undefined) {
-                        maskedArray.push(maskedItem);
+                if (matchedTrailingArrayWildcard && Array.isArray(value)) {
+                    const maskedArray: unknown[] = [];
+                    const sourceIndices: number[] = [];
+                    let hasRemoved = false;
+
+                    for (let idx = 0; idx < value.length; idx++) {
+                        const item = value[idx];
+                        if (isPrimitiveOrNull(item)) {
+                            const maskedItem = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
+                            maskedCount++;
+                            if (maskedItem !== undefined) {
+                                maskedArray.push(maskedItem);
+                                sourceIndices.push(idx);
+                            } else {
+                                hasRemoved = true;
+                            }
+                        } else if (item && typeof item === 'object') {
+                            const child = createMaskedContainer(item);
+                            maskedArray.push(child);
+                            sourceIndices.push(idx);
+                            stack.push({ source: item, target: child, parentPath: `${fullPath}[${idx}]` });
+                        }
                     }
-                } else if (typeof item === 'object' && item !== null) {
-                    const maskedValue = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
-                    if (maskedValue === undefined) {
-                        maskedCount++;
-                    } else if (typeof maskedValue === 'object' && maskedValue !== null) {
-                        const child = maskNode(maskedValue, compiledEntries, itemPath, defaultMaskedValue);
-                        maskedCount += child.count;
-                        maskedArray.push(child.result);
-                    } else {
-                        maskedCount++;
-                        maskedArray.push(maskedValue);
+
+                    if (hasRemoved) {
+                        arraySourceIndices.set(maskedArray, sourceIndices);
                     }
+                    defineOwnJsonProperty(maskedObj, key, maskedArray);
                 } else {
-                    const maskedItem = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
-                    maskedCount++;
-                    if (maskedItem !== undefined) {
-                        maskedArray.push(maskedItem);
-                    }
-                }
-            } else {
-                const child = maskNode(item, compiledEntries, itemPath, defaultMaskedValue);
-                maskedCount += child.count;
-                maskedArray.push(child.result);
-            }
-        }
-
-        return { result: maskedArray, count: maskedCount };
-    }
-
-    const maskedObj: Record<string, unknown> = Object.create(null);
-    const isRootLevel = parentPath === '';
-
-    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-        const fullPath = parentPath ? `${parentPath}.${key}` : key;
-
-        let matchedConfig: FieldPathConfig | null = null;
-        let matchedTrailingArrayWildcard = false;
-
-        for (let i = 0; i < compiledEntries.length; i++) {
-            const entry = compiledEntries[i];
-            for (let b = 0; b < entry.branches.length; b++) {
-                const hit = matchObjectBranch(entry.branches[b], fullPath, parentPath, key, isRootLevel);
-                if (hit.matched) {
-                    matchedConfig = entry.config;
-                    matchedTrailingArrayWildcard = hit.isTrailingArrayWildcard;
-                    break;
-                }
-            }
-            if (matchedConfig) break;
-        }
-
-        if (matchedConfig) {
-            if (matchedTrailingArrayWildcard && Array.isArray(value)) {
-                const maskedArray: unknown[] = [];
-                for (let idx = 0; idx < value.length; idx++) {
-                    const item = value[idx];
-                    if (isPrimitiveJsonValue(item)) {
-                        const maskedItem = applyMaskingStrategy(item, matchedConfig, defaultMaskedValue);
-                        maskedCount++;
-                        if (maskedItem !== undefined) {
-                            maskedArray.push(maskedItem);
+                    const maskedValue = applyMaskingStrategy(value, matchedConfig, defaultMaskedValue);
+                    if (maskedValue !== undefined) {
+                        if (typeof maskedValue === 'object' && maskedValue !== null) {
+                            const child = createMaskedContainer(maskedValue);
+                            defineOwnJsonProperty(maskedObj, key, child);
+                            stack.push({ source: maskedValue, target: child, parentPath: fullPath });
+                        } else {
+                            maskedCount++;
+                            defineOwnJsonProperty(maskedObj, key, maskedValue);
                         }
                     } else {
-                        maskedArray.push(item);
-                    }
-                }
-                defineOwnJsonProperty(maskedObj, key, maskedArray);
-            } else {
-                const maskedValue = applyMaskingStrategy(value, matchedConfig, defaultMaskedValue);
-                if (maskedValue !== undefined) {
-                    let finalValue: unknown = maskedValue;
-                    if (typeof maskedValue === 'object' && maskedValue !== null) {
-                        const child = maskNode(maskedValue, compiledEntries, fullPath, defaultMaskedValue);
-                        finalValue = child.result;
-                        maskedCount += child.count;
-                    } else {
                         maskedCount++;
                     }
-                    defineOwnJsonProperty(maskedObj, key, finalValue);
-                } else {
-                    maskedCount++;
                 }
+            } else if (typeof value === 'object' && value !== null) {
+                const child = createMaskedContainer(value);
+                defineOwnJsonProperty(maskedObj, key, child);
+                stack.push({ source: value, target: child, parentPath: fullPath });
+            } else {
+                defineOwnJsonProperty(maskedObj, key, value);
             }
-        } else if (typeof value === 'object' && value !== null) {
-            const child = maskNode(value, compiledEntries, fullPath, defaultMaskedValue);
-            maskedCount += child.count;
-            defineOwnJsonProperty(maskedObj, key, child.result);
-        } else {
-            defineOwnJsonProperty(maskedObj, key, value);
         }
     }
 
-    return { result: maskedObj, count: maskedCount };
+    return { result: rootResult, count: maskedCount, arraySourceIndices };
 };
 
 export const maskObject = (obj: unknown, rulesOrCompiled: MaskingRule[] | CompiledMaskingEntry[], defaultMaskedValue: string = '[MASKED]'): { result: unknown; count: number } => {
@@ -622,7 +701,8 @@ export const maskObject = (obj: unknown, rulesOrCompiled: MaskingRule[] | Compil
             ? (rulesOrCompiled as CompiledMaskingEntry[])
             : compileMaskingRules(rulesOrCompiled as MaskingRule[]);
 
-    return maskNode(obj, compiled, '', defaultMaskedValue);
+    const { result, count } = maskNodeInternal(obj, compiled, defaultMaskedValue);
+    return { result, count };
 };
 
 export const executeJsonMasking = (input: string, rules: MaskingRule[], options: { defaultMaskedValue: string; indentSize?: number }): MaskingExecutionResult => {
@@ -635,8 +715,8 @@ export const executeJsonMasking = (input: string, rules: MaskingRule[], options:
     }
 
     const compiled = compileMaskingRules(rules);
-    const { result, count } = maskNode(codec.data, compiled, '', options.defaultMaskedValue);
-    const maskedJson = codec.stringify(result);
+    const { result, count, arraySourceIndices } = maskNodeInternal(codec.data, compiled, options.defaultMaskedValue);
+    const maskedJson = codec.stringify(result, arraySourceIndices);
     const originalJson = count > 0 ? codec.stringify(codec.data) : input;
 
     return { maskedJson, originalJson, maskedCount: count };

@@ -20,7 +20,8 @@ export const useDiffEditors = (opts: UseDiffEditorsOptions, load: () => Promise<
     const getDiffLeftEditor = () => runtime?.getDiffLeftEditor() ?? null;
     const getDiffRightEditor = () => runtime?.getDiffRightEditor() ?? null;
     const getDiffSideEditor: UseDiffEditorsReturn['getDiffSideEditor'] = side => runtime?.getDiffSideEditor(side) ?? null;
-    const drafts = createDiffDrafts(state, { ...opts, getEditors: () => [getDiffLeftEditor(), getDiffRightEditor()] });
+    const drafts = createDiffDrafts(state, { ...opts, getMessages: opts.getDraftMessages, getEditors: () => [getDiffLeftEditor(), getDiffRightEditor()] });
+    /** 确保运行时只加载一次，并在当前 generation 仍然有效时创建编辑器。 */
     const createDiffEditor = async () => {
         if (disposed) return;
         const request = generation;

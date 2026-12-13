@@ -1,6 +1,6 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-import { detectHttpLinksInLine, findHttpLinkAtPosition, openHttpLinkSafely, type DetectedHttpLink } from './editorHttpLinks';
+import { detectHttpLinksInLine, findHttpLinkAtPosition, MAX_LINE_DECORATION_SCAN_LENGTH, openHttpLinkSafely, type DetectedHttpLink } from './editorHttpLinks';
 
 export interface EditorHttpLinkLabels {
     openLink: string;
@@ -45,6 +45,7 @@ const CONTENT_REFRESH_DEBOUNCE_MS = 120;
 const TOOLTIP_SHOW_DELAY_MS = 220;
 const TOOLTIP_HIDE_DELAY_MS = 180;
 const VIEWPORT_EDGE_MARGIN = 8;
+const LINK_HOVER_WINDOW_RADIUS = 4096;
 
 const detectIsMacPlatform = (): boolean => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '');
 
@@ -86,6 +87,31 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
     let tooltipBtn: HTMLButtonElement | null = null;
     let tooltipLabelEl: HTMLSpanElement | null = null;
     let tooltipHintEl: HTMLSpanElement | null = null;
+    let lastScannedModel: monaco.editor.ITextModel | null = null;
+    let lastScannedVersionId = -1;
+    let lastScannedRangesKey = '';
+
+    const resetViewportScanCache = () => {
+        lastScannedModel = null;
+        lastScannedVersionId = -1;
+        lastScannedRangesKey = '';
+    };
+
+    const readBoundedLinePrefix = (model: monaco.editor.ITextModel, lineNumber: number): string => {
+        if (
+            typeof model.getLineLength === 'function'
+            && typeof model.getValueInRange === 'function'
+            && model.getLineLength(lineNumber) > MAX_LINE_DECORATION_SCAN_LENGTH
+        ) {
+            return model.getValueInRange({
+                startLineNumber: lineNumber,
+                startColumn: 1,
+                endLineNumber: lineNumber,
+                endColumn: MAX_LINE_DECORATION_SCAN_LENGTH + 1,
+            });
+        }
+        return model.getLineContent(lineNumber);
+    };
 
     const clearTimer = (timer: ReturnType<typeof setTimeout> | null): null => {
         if (timer !== null) clearTimeout(timer);
@@ -97,6 +123,28 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         const model = editor.getModel();
         if (!model || model.isDisposed()) return null;
         if (position.lineNumber < 1 || position.lineNumber > model.getLineCount()) return null;
+        const lineLength = typeof model.getLineLength === 'function' ? model.getLineLength(position.lineNumber) : -1;
+        if (lineLength > MAX_LINE_DECORATION_SCAN_LENGTH && typeof model.getValueInRange === 'function') {
+            const windowStart = Math.max(1, position.column - LINK_HOVER_WINDOW_RADIUS);
+            const windowEnd = Math.min(lineLength + 1, position.column + LINK_HOVER_WINDOW_RADIUS);
+            const windowText = model.getValueInRange({
+                startLineNumber: position.lineNumber,
+                startColumn: windowStart,
+                endLineNumber: position.lineNumber,
+                endColumn: windowEnd,
+            });
+            const localLink = findHttpLinkAtPosition(windowText, position.column - windowStart + 1);
+            return localLink
+                ? {
+                      lineNumber: position.lineNumber,
+                      link: {
+                          ...localLink,
+                          startColumn: localLink.startColumn + windowStart - 1,
+                          endColumn: localLink.endColumn + windowStart - 1,
+                      },
+                  }
+                : null;
+        }
         const link = findHttpLinkAtPosition(model.getLineContent(position.lineNumber), position.column);
         return link ? { lineNumber: position.lineNumber, link } : null;
     };
@@ -242,13 +290,21 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         if (disposed) return;
         const model = editor.getModel();
         if (!model || model.isDisposed()) {
+            resetViewportScanCache();
             linkDecorations.clear();
             return;
         }
         const totalLines = model.getLineCount();
         const visibleRanges = editor.getVisibleRanges();
         if (!visibleRanges || visibleRanges.length === 0) {
+            resetViewportScanCache();
             linkDecorations.clear();
+            return;
+        }
+
+        const versionId = typeof model.getVersionId === 'function' ? model.getVersionId() : -1;
+        const rangesKey = visibleRanges.map((r) => `${r.startLineNumber}:${r.endLineNumber}`).join(',');
+        if (model === lastScannedModel && versionId !== -1 && versionId === lastScannedVersionId && rangesKey === lastScannedRangesKey) {
             return;
         }
 
@@ -263,7 +319,7 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
                 scannedLines.add(lineNumber);
                 if (scannedLines.size > MAX_VISIBLE_SCAN_LINES) break outer;
 
-                const links = detectHttpLinksInLine(model.getLineContent(lineNumber));
+                const links = detectHttpLinksInLine(readBoundedLinePrefix(model, lineNumber));
                 for (const link of links) {
                     nextDecorations.push({
                         range: createLineLinkRange(lineNumber, link),
@@ -275,6 +331,9 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         }
 
         linkDecorations.set(nextDecorations);
+        lastScannedModel = model;
+        lastScannedVersionId = versionId;
+        lastScannedRangesKey = rangesKey;
     };
 
     const scheduleViewportRefresh = () => {
@@ -378,6 +437,7 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         scheduleViewportRefresh();
     }));
     registerDisposable(editor.onDidChangeModel?.(() => {
+        resetViewportScanCache();
         hoveredTarget = null;
         contextLinkUrl = null;
         hasHttpLinkKey.set(false);
@@ -386,6 +446,7 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         refreshViewportDecorationsNow();
     }));
     registerDisposable(editor.onDidChangeModelContent?.(() => {
+        resetViewportScanCache();
         hoveredTarget = null;
         hideTooltipNow();
         refreshActiveHighlight();
@@ -438,6 +499,7 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
             hoveredTarget = null;
             contextLinkUrl = null;
             hasHttpLinkKey.set(false);
+            resetViewportScanCache();
             linkDecorations.clear();
             activeDecorations.clear();
             disposables.forEach((d) => d.dispose());

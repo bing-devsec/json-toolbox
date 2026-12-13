@@ -2,6 +2,7 @@
 const DB_NAME = 'json-tool-masking-comparisons';
 const STORE = 'snapshots';
 const TTL = 24 * 60 * 60 * 1000;
+export const MAX_MASKING_SNAPSHOTS = 5;
 interface Snapshot { id: string; createdAt: number; original: Blob; masked: Blob }
 
 function createSnapshotId(): string {
@@ -41,10 +42,28 @@ export async function saveMaskingSnapshot(original: string, masked: string): Pro
         await new Promise<void>((resolve, reject) => {
             const tx = db.transaction(STORE, 'readwrite');
             const store = tx.objectStore(STORE);
-            // Read only keys when expiring large records; never clone their bodies for GC.
-            const expired = store.index('createdAt').openKeyCursor(IDBKeyRange.upperBound(Date.now() - TTL));
-            expired.onsuccess = () => { const cursor = expired.result; if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); } };
-            store.put({ id, createdAt: Date.now(), original: new Blob([original]), masked: new Blob([masked]) } satisfies Snapshot);
+            const now = Date.now();
+            const cutoff = now - TTL;
+            const activeKeys: IDBValidKey[] = [];
+            // Read only keys when expiring or trimming old snapshots; never clone their bodies for GC.
+            const cursorReq = store.index('createdAt').openKeyCursor();
+            cursorReq.onsuccess = () => {
+                const cursor = cursorReq.result;
+                if (cursor) {
+                    if (typeof cursor.key === 'number' && cursor.key <= cutoff) {
+                        store.delete(cursor.primaryKey);
+                    } else {
+                        activeKeys.push(cursor.primaryKey);
+                    }
+                    cursor.continue();
+                    return;
+                }
+                const excess = activeKeys.length - (MAX_MASKING_SNAPSHOTS - 1);
+                for (let i = 0; i < excess; i++) {
+                    store.delete(activeKeys[i]!);
+                }
+                store.put({ id, createdAt: now, original: new Blob([original]), masked: new Blob([masked]) } satisfies Snapshot);
+            };
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error ?? new Error('Masking comparison storage failed'));

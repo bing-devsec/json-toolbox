@@ -10,6 +10,7 @@ import { useJsonFoldingSummaryPrecompute } from '../composables/useJsonFoldingSu
 import { useJsonLevelAnalysis } from '../composables/useJsonLevelAnalysis';
 import { debounce, detectInputLanguage, getErrorMessage, type EditorContentLanguage } from '../utils/common';
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import { BASE_JSON_COMPLEXITY_THRESHOLDS } from '../utils/jsonComplexity';
 import { isWholeDocumentContentReplacement } from '../utils/monaco/editorEdits';
 import { attachEditorHttpLinks, pickEditorHttpLinkLabels } from '../utils/monaco/editorHttpLinkController';
 import { detectIndentSize as detectIndentSizeRaw } from '../utils/monaco/indentUtils';
@@ -58,7 +59,7 @@ export interface UseWorkbenchEditorsDeps {
         | 'currentInputLineCount'
         | 'countLinesWithoutSplit'
     >;
-    layoutDom: Pick<WorkbenchLayoutDomState, 'inputEditorContainer' | 'outputEditorContainer'>;
+    layoutDom: Pick<WorkbenchLayoutDomState, 'inputEditorContainer' | 'outputEditorContainer'> & Partial<Pick<WorkbenchLayoutDomState, 'isResizing'>>;
     dialogs: Pick<
         WorkbenchDialogsState,
         'affixDialogVisible' | 'affixPrefixMode' | 'affixSuffixMode' | 'affixPrefixValue' | 'affixSuffixValue'
@@ -110,7 +111,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         currentInputLineCount,
         countLinesWithoutSplit,
     } = deps.document;
-    const { inputEditorContainer, outputEditorContainer } = deps.layoutDom;
+    const { inputEditorContainer, outputEditorContainer, isResizing } = deps.layoutDom;
     const {
         affixDialogVisible,
         affixPrefixMode,
@@ -610,9 +611,23 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
         largeEditorLineThreshold: LARGE_EDITOR_LINE_THRESHOLD,
         largeEditorCharThreshold: LARGE_EDITOR_CHAR_THRESHOLD,
+        largeDepthThreshold: BASE_JSON_COMPLEXITY_THRESHOLDS.largeDepth,
+        hugeDepthThreshold: BASE_JSON_COMPLEXITY_THRESHOLDS.hugeDepth,
     });
 
-    const isLargeEditor = (editor: monaco.editor.IStandaloneCodeEditor | null) => isEditorLargeContent(editor, getLargeContentThresholds());
+    const getEditorNestingDepth = (editor: monaco.editor.IStandaloneCodeEditor | null, language?: string) => {
+        const resolvedLang = language ?? editor?.getModel()?.getLanguageId();
+        return resolvedLang === 'json' ? maxLevel.value : 0;
+    };
+
+    const getDepthDegradationBand = (depth: number): 0 | 1 | 2 => {
+        if (depth >= BASE_JSON_COMPLEXITY_THRESHOLDS.hugeDepth) return 2;
+        if (depth >= BASE_JSON_COMPLEXITY_THRESHOLDS.largeDepth) return 1;
+        return 0;
+    };
+
+    const isLargeEditor = (editor: monaco.editor.IStandaloneCodeEditor | null) =>
+        isEditorLargeContent(editor, getLargeContentThresholds(), getEditorNestingDepth(editor));
 
     const ensureProcessingFeatureAvailable = () => {
         if (repair.repairing.value) return false;
@@ -630,6 +645,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             enableLargeFileFolding,
             lineCount,
             contentLength,
+            nestingDepth: language === 'json' ? maxLevel.value : 0,
             isFocused,
             singleLineDisplay,
             themeMode: themeMode.value,
@@ -648,6 +664,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             singleLineDisplay,
             showMinimap: showMinimap.value,
             stickyScroll: stickyScroll.value,
+            nestingDepth: getEditorNestingDepth(editor),
             thresholds: getLargeContentThresholds(),
         });
 
@@ -1228,6 +1245,19 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         }));
     };
 
+    let lastDepthDegradationBand = getDepthDegradationBand(maxLevel.value);
+    watch(maxLevel, (nextDepth) => {
+        const nextBand = getDepthDegradationBand(nextDepth);
+        if (nextBand === lastDepthDegradationBand) return;
+        lastDepthDegradationBand = nextBand;
+        if (runtime.inputEditor?.getModel()?.getLanguageId() === 'json') {
+            syncEditorLargeFileOptions(runtime.inputEditor, true, inputEffectiveSingleLine.value);
+        }
+        if (runtime.outputEditor && outputType.value === 'json') {
+            syncEditorLargeFileOptions(runtime.outputEditor, true, outputEffectiveSingleLine.value);
+        }
+    });
+
     // 初始化编辑器布局
     const initializeEditorLayout = () =>
         initializeWorkbenchEditorLayout({
@@ -1248,15 +1278,20 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     const setupResizeObservers = () => {
         if (typeof ResizeObserver === 'undefined') return;
 
+        const onContainerResize = () => {
+            if (isResizing?.value) return;
+            handleResize();
+        };
+
         const inputContainer = inputEditorContainer.value?.parentElement;
         if (inputContainer && !inputEditorResizeObserver) {
-            inputEditorResizeObserver = new ResizeObserver(handleResize);
+            inputEditorResizeObserver = new ResizeObserver(onContainerResize);
             inputEditorResizeObserver.observe(inputContainer);
         }
 
         const outputContainer = outputEditorContainer.value?.parentElement;
         if (outputContainer && !outputEditorResizeObserver) {
-            outputEditorResizeObserver = new ResizeObserver(handleResize);
+            outputEditorResizeObserver = new ResizeObserver(onContainerResize);
             outputEditorResizeObserver.observe(outputContainer);
         }
     };

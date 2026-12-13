@@ -464,3 +464,11 @@ test('BatchAffixDialog uses full card layout, tri-state option pills, and disabl
     }
     assert.equal(controlContract.includes('.el-input.is-disabled .el-input__wrapper'), true);
 });
+
+test('SettingsDialog sort value cards use single-column layout and prevent title truncation on narrow widths', () => {
+    const settingsDialog = readFileSync('src/components/dialogs/SettingsDialog.vue', 'utf8');
+    assert.match(settingsDialog, /\.settings-switch-grid\.settings-switch-grid--values\s*\{[\s\S]*?grid-template-columns:\s*1fr;/);
+    assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-head\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
+    assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-title\s*\{[\s\S]*?flex:\s*0 0 auto;/);
+    assert.match(settingsDialog, /\.switch-card--wide\s+\.switch-card-radio-group\s*\{[\s\S]*?flex:\s*0 1 auto;[\s\S]*?flex-wrap:\s*wrap;/);
+});

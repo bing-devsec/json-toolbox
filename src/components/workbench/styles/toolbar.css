@@ -304,6 +304,7 @@
 .diff-nav-group {
     display: flex;
     align-items: center;
+    gap: 10px;
     margin-left: 12px;
 }
 
@@ -379,6 +380,91 @@
     white-space: nowrap;
     user-select: none;
     box-sizing: border-box;
+}
+
+.diff-nav-status.is-jumpable {
+    cursor: pointer;
+}
+
+.diff-jump-control {
+    height: 32px;
+    display: inline-flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--json-tool-diff-nav-border);
+    border-radius: var(--control-radius, var(--theme-radius, 4px));
+    background: var(--json-tool-diff-nav-bg);
+    color: var(--json-tool-diff-nav-text);
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: var(--json-tool-theme-transition);
+}
+
+.diff-jump-control:not(.is-disabled):focus-within {
+    border-color: var(--theme-accent, var(--el-color-primary));
+}
+
+.diff-jump-input {
+    width: 84px;
+    height: 100%;
+    padding: 0 8px;
+    border: 0;
+    outline: none;
+    box-sizing: border-box;
+    background: var(--json-tool-diff-nav-status-bg);
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.diff-jump-input::placeholder {
+    color: var(--json-tool-diff-nav-action-disabled);
+}
+
+.diff-jump-input:disabled {
+    color: var(--json-tool-diff-nav-action-disabled);
+    cursor: not-allowed;
+}
+
+.diff-jump-action {
+    height: 100%;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-left: 1px solid var(--json-tool-diff-nav-divider);
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: inherit;
+    transition: var(--json-tool-theme-transition);
+}
+
+.diff-jump-action:hover:not(:disabled) {
+    background: var(--json-tool-diff-nav-action-hover);
+}
+
+.diff-jump-action:active:not(:disabled) {
+    background: var(--json-tool-diff-nav-action-active);
+}
+
+.diff-jump-action:disabled {
+    color: var(--json-tool-diff-nav-action-disabled);
+    cursor: not-allowed;
+}
+
+.diff-jump-action:focus-visible {
+    outline: 2px solid var(--theme-accent, var(--el-color-primary));
+    outline-offset: -3px;
 }
 }
 
@@ -497,6 +583,135 @@
 }
 :global(.json-tool-root .diff-nav-cluster .diff-nav-status + .diff-nav-action) {
     border-left: 0;
+}
+
+/* Default theme aligns middle Diff navigation actions with normal mode's primary blue palette
+   while leaving utility buttons ("设置" / "退出对比") neutral and non-default themes untouched. */
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-cluster),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-control) {
+    border-color: var(--toolbar-border);
+    background: var(--el-color-primary, #409eff);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-cluster.is-disabled),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-control.is-disabled) {
+    border-color: var(--el-color-primary-light-5, #a0cfff);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-action),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action) {
+    background: var(--el-color-primary, #409eff);
+    color: #ffffff;
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-action:hover:not(:disabled)),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action:hover:not(:disabled)) {
+    background: var(--toolbar-hover-bg);
+    color: var(--toolbar-hover-fg);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-action:active:not(:disabled)),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action:active:not(:disabled)) {
+    background: var(--toolbar-active-bg);
+    color: var(--toolbar-active-fg);
+    box-shadow: var(--toolbar-active-shadow);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-action:disabled),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action:disabled) {
+    background: var(--el-color-primary-light-5, #a0cfff);
+    color: #ffffff;
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-action:focus-visible),
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action:focus-visible) {
+    outline: 2px solid #ffffff;
+    outline-offset: -3px;
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-status) {
+    background: var(--json-tool-input-bg);
+    color: var(--json-tool-text);
+    border-left-color: var(--toolbar-border);
+    border-right-color: var(--toolbar-border);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-cluster.is-disabled .diff-nav-status) {
+    border-left-color: var(--el-color-primary-light-5, #a0cfff);
+    border-right-color: var(--el-color-primary-light-5, #a0cfff);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-nav-status.is-jumpable:hover) {
+    background: var(--json-tool-accent-soft-bg);
+    color: var(--el-color-primary, #409eff);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-input) {
+    background: var(--json-tool-input-bg);
+    color: var(--json-tool-text);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-input::placeholder) {
+    color: var(--json-tool-placeholder);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-input:disabled) {
+    background: var(--json-tool-button-disabled-bg);
+    color: var(--json-tool-button-disabled-text);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-action) {
+    border-left-color: var(--toolbar-border);
+}
+:global(body[data-interface-style="default"] .json-tool-root .diff-jump-control.is-disabled .diff-jump-action) {
+    border-left-color: var(--el-color-primary-light-5, #a0cfff);
+}
+
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-cluster),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-control),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-cluster.is-disabled),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-control.is-disabled) {
+    border-color: var(--toolbar-border);
+    background: #1d4f73;
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-action),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-action) {
+    background: #1d4f73;
+    color: #e8f4ff;
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-action:hover:not(:disabled)),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-action:hover:not(:disabled)) {
+    background: #28658e;
+    color: #ffffff;
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-action:active:not(:disabled)),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-action:active:not(:disabled)) {
+    background: #194765;
+    color: #e8f4ff;
+    box-shadow: var(--toolbar-active-shadow);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-action:disabled),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-action:disabled) {
+    background: #1d2d3a;
+    color: rgba(232, 244, 255, 0.56);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-action:focus-visible),
+:global(body[data-interface-style="default"].json-tool-root .diff-jump-action:focus-visible) {
+    outline: 2px solid #79bbff;
+    outline-offset: -3px;
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-status),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-cluster.is-disabled .diff-nav-status) {
+    background: var(--json-tool-input-bg);
+    color: var(--json-tool-text);
+    border-left-color: var(--toolbar-border);
+    border-right-color: var(--toolbar-border);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-nav-status.is-jumpable:hover) {
+    background: #223546;
+    color: #e8f4ff;
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-input) {
+    background: var(--json-tool-input-bg);
+    color: var(--json-tool-text);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-input::placeholder) {
+    color: var(--json-tool-placeholder);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-input:disabled) {
+    background: var(--json-tool-button-disabled-bg);
+    color: var(--json-tool-button-disabled-text);
+}
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-action),
+:global(body[data-interface-style="default"].json-tool-theme-dark .json-tool-root .diff-jump-control.is-disabled .diff-jump-action) {
+    border-left-color: var(--toolbar-border);
 }
 
 /* The exit action is a utility control, like the settings gear: keep its frame neutral on hover. */

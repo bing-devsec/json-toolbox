@@ -9,6 +9,7 @@ import { useTabLifecycle } from '../composables/useTabLifecycle';
 import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
 import { detectInputLanguage, getErrorMessage, type EditorContentLanguage } from '../utils/common';
 import { scheduleIdleTask } from '../utils/idleTask';
+import { evaluateJsonComplexity, getEffectiveLargeCharThreshold, getRuntimeJsonComplexityThresholds } from '../utils/jsonComplexity';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { captureTransferFolding, restoreTransferFolding, restoreTransferFoldingWhenReady } from '../utils/monaco/editorTransferFolding';
 import { reformatJsonIndentation } from '../utils/monaco/indentUtils';
@@ -31,7 +32,7 @@ export interface WorkbenchArchivesState {
 export interface UseWorkbenchLayoutAndTabsDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'diffMode'>;
     settings: Pick<WorkbenchSettingsState, 'indentSize'>;
-    document: Pick<WorkbenchDocumentState, 'outputType' | 'inputContentLanguage'>;
+    document: Pick<WorkbenchDocumentState, 'outputType' | 'inputContentLanguage'> & Partial<Pick<WorkbenchDocumentState, 'maxLevel'>>;
     layoutDom: WorkbenchLayoutDomState;
     getArchives: () => WorkbenchArchivesState;
     callbacks: {
@@ -54,7 +55,7 @@ export interface UseWorkbenchLayoutAndTabsDeps {
 export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     const { runtime, settingsTxt, diffMode } = deps.core;
     const { indentSize } = deps.settings;
-    const { outputType, inputContentLanguage } = deps.document;
+    const { outputType, inputContentLanguage, maxLevel } = deps.document;
     const {
         leftPanelWidth,
         isResizing,
@@ -329,10 +330,15 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         minWidthPx: number;
         pointerId: number | null;
         pointerCaptureElement: HTMLElement | null;
+        deferInputLayout: boolean;
+        deferOutputLayout: boolean;
+        pendingInputWidth: number | null;
+        pendingOutputWidth: number | null;
         // 预览区域滚动位置（用于在拖动过程中保持滚动内容位置不变）
         outputScrollLeft: number; // 拖动开始时的水平滚动位置
         outputScrollTop: number; // 拖动开始时的垂直滚动位置
     } | null = null;
+    let resizeLayoutRaf: number | null = null;
 
     const getMainEditorContainer = (): HTMLElement | null => {
         const container = mainEditorContainer.value;
@@ -419,12 +425,47 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     let toolbarResizeObserver: ResizeObserver | null = null;
     let toolbarScrollRaf: number | null = null;
 
-    const relayoutVisibleEditors = (updateOutputEditor: boolean = true, forceWidth?: { inputWidth?: number; outputWidth?: number }) => {
+    const slowWrappedResizeModels = new WeakMap<monaco.editor.ITextModel, number>();
+
+    const isEditorWordWrapEnabled = (editor: monaco.editor.IStandaloneCodeEditor | null): boolean => {
+        if (!editor) return false;
+        const rawWrap = editor.getRawOptions?.()?.wordWrap;
+        return typeof rawWrap === 'string' && rawWrap !== 'off';
+    };
+
+    const shouldDeferEditorLayoutDuringResize = (editor: monaco.editor.IStandaloneCodeEditor | null): boolean => {
+        if (!editor || !isEditorWordWrapEnabled(editor)) return false;
+        const model = editor.getModel?.();
+        if (!model || model.isDisposed?.()) return false;
+        const versionId = typeof model.getVersionId === 'function' ? model.getVersionId() : 0;
+        if (slowWrappedResizeModels.get(model) === versionId) return true;
+        const lineCount = typeof model.getLineCount === 'function' ? model.getLineCount() : 0;
+        const valueLength = typeof model.getValueLength === 'function' ? model.getValueLength() : 0;
+        const depth = model.getLanguageId?.() === 'json' ? (maxLevel?.value ?? 0) : 0;
+        return evaluateJsonComplexity({ chars: valueLength, lines: lineCount, depth }).deferWrappedResize;
+    };
+
+    const layoutSingleEditor = (editor: monaco.editor.IStandaloneCodeEditor, width: number, height: number, trackSlowWrappedResize: boolean): boolean => {
+        const measure = trackSlowWrappedResize && isEditorWordWrapEnabled(editor) && typeof performance !== 'undefined';
+        const startedAt = measure ? performance.now() : 0;
+        editor.layout({ width, height });
+        if (!measure) return false;
+        const elapsed = performance.now() - startedAt;
+        if (elapsed < getRuntimeJsonComplexityThresholds().slowLayoutMs) return false;
+        const model = editor.getModel?.();
+        if (model && !model.isDisposed?.() && typeof model.getVersionId === 'function') {
+            slowWrappedResizeModels.set(model, model.getVersionId());
+        }
+        return true;
+    };
+
+    const relayoutVisibleEditors = (updateOutputEditor: boolean = true, forceWidth?: { inputWidth?: number; outputWidth?: number; skipInput?: boolean; skipOutput?: boolean; trackSlowWrappedResize?: boolean }) => {
         // 如果没有传入强制宽度，使用面板的实际宽度，避免受到存档侧边栏宽度的影响
         let inputWidth = forceWidth?.inputWidth;
         let outputWidth = forceWidth?.outputWidth;
+        const trackSlow = Boolean(forceWidth?.trackSlowWrappedResize);
 
-        if (inputWidth === undefined || outputWidth === undefined) {
+        if ((!forceWidth?.skipInput && inputWidth === undefined) || (updateOutputEditor && !forceWidth?.skipOutput && outputWidth === undefined)) {
             const panels = getMainEditorContainer()?.querySelectorAll('.editor-panel') as NodeListOf<HTMLElement> | undefined;
             if (panels && panels.length >= 2) {
                 const [leftPanel, rightPanel] = panels;
@@ -433,24 +474,33 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             }
         }
 
-        if (runtime.inputEditor && isUsableLayoutSize(inputWidth)) {
+        if (!forceWidth?.skipInput && runtime.inputEditor && isUsableLayoutSize(inputWidth)) {
             const container = runtime.inputEditor.getContainerDomNode();
             if (isUsableLayoutSize(container.clientHeight)) {
-                runtime.inputEditor.layout({
-                    width: inputWidth,
-                    height: container.clientHeight,
-                });
+                const slow = layoutSingleEditor(runtime.inputEditor, inputWidth, container.clientHeight, trackSlow);
+                if (slow && resizeState) resizeState.deferInputLayout = true;
             }
         }
-        if (runtime.outputEditor && updateOutputEditor && isUsableLayoutSize(outputWidth)) {
+        if (!forceWidth?.skipOutput && runtime.outputEditor && updateOutputEditor && isUsableLayoutSize(outputWidth)) {
             const container = runtime.outputEditor.getContainerDomNode();
             if (isUsableLayoutSize(container.clientHeight)) {
-                runtime.outputEditor.layout({
-                    width: outputWidth,
-                    height: container.clientHeight,
-                });
+                const slow = layoutSingleEditor(runtime.outputEditor, outputWidth, container.clientHeight, trackSlow);
+                if (slow && resizeState) resizeState.deferOutputLayout = true;
             }
         }
+    };
+
+    const flushResizeEditorLayout = () => {
+        resizeLayoutRaf = null;
+        if (!isResizing.value || !resizeState) return;
+        if (resizeState.deferInputLayout && resizeState.deferOutputLayout) return;
+        relayoutVisibleEditors(!resizeState.deferOutputLayout, {
+            inputWidth: resizeState.pendingInputWidth ?? undefined,
+            outputWidth: resizeState.pendingOutputWidth ?? undefined,
+            skipInput: resizeState.deferInputLayout,
+            skipOutput: resizeState.deferOutputLayout,
+            trackSlowWrappedResize: true,
+        });
     };
 
     // 获取事件中的 clientX（统一处理不同事件类型）
@@ -484,13 +534,10 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             return;
         }
 
-        const { availableWidth } = measurePaneAvailableWidth(resizeState.container, resizeState.pointerCaptureElement);
+        const availableWidth = resizeState.availableWidth;
         if (!isUsableLayoutSize(availableWidth)) {
             return;
         }
-        resizeState.availableWidth = availableWidth;
-        resizeState.minWidthPercent = (resizeState.minWidthPx / availableWidth) * 100;
-        resizeState.maxWidthPercent = 100 - resizeState.minWidthPercent;
 
         // 按双栏可用宽度直接换算百分比偏移，保证有存档栏或拖到极限边缘时仍精确跟手
         const deltaX = clientX - resizeState.initialX;
@@ -503,17 +550,32 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         // 立即更新宽度值（不检查阈值，确保每次移动都响应）
         leftPanelWidth.value = newWidth;
 
-        // 计算面板的实际宽度（基于真实可用宽度，确保滚动条实时紧贴边界）
-        const inputWidth = Math.round((newWidth / 100) * availableWidth);
-        const outputWidth = Math.round(((100 - newWidth) / 100) * availableWidth);
+        if (!resizeState.deferInputLayout || !resizeState.deferOutputLayout) {
+            // 计算面板的实际宽度（基于真实可用宽度，确保滚动条实时紧贴边界）
+            resizeState.pendingInputWidth = Math.round((newWidth / 100) * availableWidth);
+            resizeState.pendingOutputWidth = Math.round(((100 - newWidth) / 100) * availableWidth);
 
-        // 使用计算出的宽度强制更新布局，确保滚动条实时紧贴边界
-        relayoutVisibleEditors(true, { inputWidth, outputWidth });
+            // 使用 rAF 合并同一帧内的高频 pointermove，避免重复 layout
+            if (typeof requestAnimationFrame === 'function') {
+                if (resizeLayoutRaf === null) {
+                    resizeLayoutRaf = requestAnimationFrame(flushResizeEditorLayout);
+                }
+            } else {
+                flushResizeEditorLayout();
+            }
+        }
     };
 
     // 停止拖动（提升到外层作用域）
     const stopResize = () => {
         if (!isResizing.value) return;
+
+        if (resizeLayoutRaf !== null) {
+            if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(resizeLayoutRaf);
+            resizeLayoutRaf = null;
+        }
+
+        const hadDeferredOutputLayout = Boolean(resizeState?.deferOutputLayout);
 
         isResizing.value = false;
         document.body.style.userSelect = '';
@@ -541,8 +603,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         nextTick(() => {
             relayoutVisibleEditors(true);
 
-            // 布局更新后使用 Monaco 官方 API 恢复滚动位置
-            if (runtime.outputEditor) {
+            // 布局更新后使用 Monaco 官方 API 恢复滚动位置（换行大文件松手重排时保留 Monaco 行锚点）
+            if (!hadDeferredOutputLayout && runtime.outputEditor) {
                 if (stopResizeRestoreRaf !== null) cancelAnimationFrame(stopResizeRestoreRaf);
                 stopResizeRestoreRaf = requestAnimationFrame(() => {
                     stopResizeRestoreRaf = null;
@@ -617,6 +679,10 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             minWidthPx,
             pointerId: e.pointerId,
             pointerCaptureElement,
+            deferInputLayout: shouldDeferEditorLayoutDuringResize(runtime.inputEditor),
+            deferOutputLayout: shouldDeferEditorLayoutDuringResize(runtime.outputEditor),
+            pendingInputWidth: null,
+            pendingOutputWidth: null,
             outputScrollLeft,
             outputScrollTop,
         };
@@ -653,7 +719,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         const isTransferSequenceCurrent = transferRequestGuard.begin(
             () => !isTabPageClosing.value && !runtime.normalEditorsDisposed && !diffMode.isDiffMode.value && !comparisonMode.value,
         );
-        const LARGE_TRANSFER_CHAR_THRESHOLD = 8 * 1024 * 1024;
+        const largeTransferThreshold = getEffectiveLargeCharThreshold();
 
         try {
             const sourceEditor = runtime.outputEditor, targetEditor = runtime.inputEditor;
@@ -670,7 +736,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             }
 
             const previousOutputType = outputType.value;
-            const releaseOutputBeforeWrite = outputContent.length > LARGE_TRANSFER_CHAR_THRESHOLD;
+            const releaseOutputBeforeWrite = outputContent.length > largeTransferThreshold;
             const sourceIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
             const previousInputModel = targetEditor.getModel();
             const previousInputVersion = previousInputModel?.getVersionId();
@@ -811,6 +877,10 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
     onBeforeUnmount(() => {
         stopResize();
+        if (resizeLayoutRaf !== null) {
+            cancelAnimationFrame(resizeLayoutRaf);
+            resizeLayoutRaf = null;
+        }
         if (panelLayoutRaf !== null) {
             cancelAnimationFrame(panelLayoutRaf);
             panelLayoutRaf = null;

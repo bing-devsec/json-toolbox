@@ -245,8 +245,16 @@ test('block comments keep lexical separation without gluing adjacent tokens', ()
     assert.equal(format('/*head*/{"a":1}/*tail*/'), '{\n  "a": 1\n}');
 });
 
-test('high-precision number protection rejects invalid leading zeros consistently and preserves valid numbers', () => {
-    for (const invalidInput of ['{"a": 00.5}', '{"a": 009007199254740993}']) {
+test('high-precision number protection normalizes leading zeros while rejecting invalid suffixes and preserving precision', () => {
+    for (const [leadingZeroInput, expectedFormatted] of [
+        ['{"a": 00.5}', '{\n  "a": 0.5\n}'],
+        ['{"a": 009007199254740993}', '{\n  "a": 9007199254740993\n}'],
+    ]) {
+        assert.equal(format(leadingZeroInput), expectedFormatted);
+        const impreciseFormatter = new JsonPlusFormatter(false, 2, true, false);
+        assert.doesNotThrow(() => impreciseFormatter.parseJson5(leadingZeroInput));
+    }
+    for (const invalidInput of ['{"a": 0b101}', '{"a": 1_000}']) {
         for (const preserve of [false, true]) {
             const formatter = new JsonPlusFormatter(false, 2, true, preserve);
             assert.throws(() => formatter.parseJson5(invalidInput), /JSON5 解析失败/);
@@ -357,4 +365,33 @@ test('non-standard backslash escapes keep surrogate pairs whole, escape raw cont
     const dictSorted = formatter.format(sortJsonObject(dictParsed.data, 'dictionary', 'asc', '', dictParsed.escapeMap), dictParsed.escapeMap);
     assert(dictSorted.indexOf(String.raw`"\u0041"`) < dictSorted.indexOf('"a"'), dictSorted);
     assert(dictSorted.indexOf(String.raw`"\u0043"`) < dictSorted.indexOf('"a"'), dictSorted);
+});
+
+test('leading-zero decimal numbers strip redundant leading zeros while preserving precision and hex/strings', async () => {
+    const { api: { formatJsonText, formatJsonInput, compressJsonText } } = await bundle('src/components/utils/jsonEngine/service.ts');
+    const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
+    const input = '{"a": 01001, "b": 005, "c": 000, "d": -005, "e": -000, "f": +005, "g": 00.5, "h": 00.50, "i": 00., "j": 005e2, "big": 000900719925474099312345, "hex": 0xFF, "str": "01001"}';
+    const expectedFormatted = [
+        '{',
+        '  "a": 1001,',
+        '  "b": 5,',
+        '  "c": 0,',
+        '  "d": -5,',
+        '  "e": -0,',
+        '  "f": 5,',
+        '  "g": 0.5,',
+        '  "h": 0.50,',
+        '  "i": 0.0,',
+        '  "j": 5e2,',
+        '  "big": 900719925474099312345,',
+        '  "hex": 255,',
+        '  "str": "01001"',
+        '}',
+    ].join('\n');
+    const expectedCompressed = '{"a":1001,"b":5,"c":0,"d":-5,"e":-0,"f":5,"g":0.5,"h":0.50,"i":0.0,"j":5e2,"big":900719925474099312345,"hex":255,"str":"01001"}';
+
+    assert.equal(format(input), expectedFormatted);
+    assert.equal(formatJsonText(input, opts), expectedFormatted);
+    assert.equal(formatJsonInput(input, opts).formatted, expectedFormatted);
+    assert.equal(compressJsonText(input, opts), expectedCompressed);
 });

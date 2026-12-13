@@ -30,13 +30,14 @@ import type { DiffLineChange } from '../utils/diff/diffEngine';
 import { buildDiffViewZoneSpecs, getDiffChangeTop, layoutOneDiffEditor, replaceDiffViewZones } from '../utils/diff/diffMonaco';
 import { getDiffNavigationScrollTop } from '../utils/diff/diffNavigation';
 import { createDiffNavigationMarker, getNavigationBounds as computeNavigationBounds, hideDiffNavigationMarkers as hideNavigationMarkerPair, updateNavigationMarkerPair, type DiffNavigationMarker } from '../utils/diff/diffNavigationMarkers';
-import { withPreservedDiffScroll } from '../utils/diff/diffScroll';
+import { computeLargeDiffSyncedScrollTop, withPreservedDiffScroll } from '../utils/diff/diffScroll';
 import { applyDiffChangeSync, getUnalignedSyncButtonTop } from '../utils/diff/diffSyncActions';
-import { collectVisibleSyncButtonIndices, createInlineDiffCache, LARGE_DIFF_VIEW_ZONE_LIMIT } from '../utils/diff/diffViewport';
-import { applyVisibleDiffDecorations, applyWorkerInlineRows } from '../utils/diff/diffViewportRendering';
+import { collectVisibleSyncButtonIndices, countUnequalDiffViewZones, createInlineDiffCache, LARGE_DIFF_VIEW_ZONE_LIMIT } from '../utils/diff/diffViewport';
+import { applyVisibleDiffDecorations } from '../utils/diff/diffViewportRendering';
 import { createDiffWorkerController } from '../utils/diff/diffWorkerClient';
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
-import { getLoadedWorkbenchTxt } from '../utils/i18n';
+import { getLoadedWorkbenchTxt, type SettingsTxt } from '../utils/i18n';
+import { getRuntimeJsonComplexityThresholds } from '../utils/jsonComplexity';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
 import { attachEditorHttpLinks, pickEditorHttpLinkLabels } from '../utils/monaco/editorHttpLinkController';
 import { JSON_TOOL_EDITOR_HORIZONTAL_SCROLLBAR_THICKNESS, JSON_TOOL_EDITOR_SCROLLBAR_THICKNESS } from '../utils/monaco/editorScrollbar';
@@ -44,11 +45,11 @@ import { HIDDEN_CONTEXT_MENU_COMMAND_IDS } from '../utils/monaco/editorSnapshot'
 import { getJsonToolEditorTypography } from '../utils/monaco/editorTypography';
 import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 import { getModelDisplayIndentSize } from '../utils/monaco/modelIndentSize';
-import { monacoApi } from '../utils/monaco/monacoRuntime';
+import { monacoApi, optimizeLargeEditorLineMapping } from '../utils/monaco/monacoRuntime';
 import { ensureMonacoTextareaAttrs, type MonacoTextareaAttrObserver } from '../utils/monaco/monacoTextareaAttrs';
 import { getJsonToolThemeForLanguage, type JsonToolThemeMode } from '../utils/monaco/monacoThemes';
 
-type DiffEngineModule = Pick<typeof import('../utils/diff/diffEngine'), 'computeLineDiff' | 'computeInlineDiff'>;
+type DiffEngineModule = Pick<typeof import('../utils/diff/diffEngine'), 'computeLineDiff' | 'computeInlineDiff' | 'refineRepairLineChanges'>;
 interface RepairComparisonChanges {
     changes: DiffLineChange[];
     navigationChanges: DiffLineChange[];
@@ -61,8 +62,8 @@ const loadDiffEngine = (): Promise<DiffEngineModule> => {
     if (loadedDiffEngine) return Promise.resolve(loadedDiffEngine);
     if (!diffEnginePromise) {
         diffEnginePromise = import('../utils/diff/diffEngine')
-            .then(({ computeLineDiff, computeInlineDiff }) => {
-                loadedDiffEngine = { computeLineDiff, computeInlineDiff };
+            .then(({ computeLineDiff, computeInlineDiff, refineRepairLineChanges }) => {
+                loadedDiffEngine = { computeLineDiff, computeInlineDiff, refineRepairLineChanges };
                 return loadedDiffEngine;
             })
             .catch(error => { diffEnginePromise = null; throw error; });
@@ -87,6 +88,8 @@ export interface UseDiffEditorsOptions {
     // 标签页隔离 & 通知
     tabId: Ref<string>;
     onError: (msg: string) => void;
+    getDraftMessages?: () => Pick<SettingsTxt, 'msgDiffDraftTooLarge' | 'msgDiffDraftTabLimit' | 'msgDiffDraftSaveFail' | 'msgDiffDraftLoadFail'> | undefined;
+    formatEngineLoadError?: (err: string) => string;
 
     // 与普通模式共享的设置项（响应式 ref）
     fontSize: Ref<number>;
@@ -144,8 +147,8 @@ export interface UseDiffEditorsReturn {
     handleDiffSync: (changeIndex: number, direction: 'left' | 'right') => void;
 
     // 草稿
-    captureDiffDraftFromEditors: () => void;
-    saveDiffDraft: (reason: string) => Promise<void>;
+    captureDiffDraftFromEditors: () => boolean;
+    saveDiffDraft: (reason: string) => Promise<boolean>;
     loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     restoreDiffDraftIntoEditors: () => Promise<void>;
 
@@ -222,14 +225,18 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         return leftModel.getVersionId() !== diffComputedLeftVersion || rightModel.getVersionId() !== diffComputedRightVersion;
     };
     const inlineDiffCache = createInlineDiffCache();
+    const diffLargeOptionsState = new WeakMap<monaco.editor.IStandaloneCodeEditor, boolean>();
+    const lastAppliedTabSize = new WeakMap<monaco.editor.IStandaloneCodeEditor, number>();
+    const lastAppliedTabModel = new WeakMap<monaco.editor.IStandaloneCodeEditor, monaco.editor.ITextModel>();
 
     const { comparisonBusy, diffCount, activeDiffIndex, diffSyncButtons, diffDraftLeftText, diffDraftRightText } = state;
-    let repairInlineRequestId = 0;
-    let repairInlineRaf: number | null = null;
     let pendingRepairRevealIndex: number | null = null;
-    const isLargeDiffMode = () => diffLineChanges.length > LARGE_DIFF_VIEW_ZONE_LIMIT;
-    const isLargeRepairDiff = () => Boolean(opts.exactComparison?.value && isLargeDiffMode());
-    let inlineLeftDecorations: string[] = [], inlineRightDecorations: string[] = [];
+    let diffUnequalViewZoneCount = 0;
+    const setDiffLineChanges = (next: DiffLineChange[]) => {
+        diffLineChanges = next;
+        diffUnequalViewZoneCount = countUnequalDiffViewZones(next);
+    };
+    const isLargeDiffMode = () => diffUnequalViewZoneCount > LARGE_DIFF_VIEW_ZONE_LIMIT;
 
     const clearNormalBusyTimer = () => {
         if (normalBusyTimer !== null) {
@@ -257,50 +264,22 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
     };
 
     const diffWorker = createDiffWorkerController(undefined, (message) => onError(message));
-    diffWorker.onInline((data) => {
-        if (data.requestId !== repairInlineRequestId || !diffLeftEditor || !diffRightEditor) return;
-        const result = applyWorkerInlineRows({
-            leftEditor: diffLeftEditor,
-            rightEditor: diffRightEditor,
-            inline: data.inline,
-            inlineLeftDecorations,
-            inlineRightDecorations,
-            pendingRevealIndex: pendingRepairRevealIndex,
-            navigationChanges: diffNavigationChanges,
-        });
-        inlineLeftDecorations = result.inlineLeftDecorations;
-        inlineRightDecorations = result.inlineRightDecorations;
-        pendingRepairRevealIndex = null;
-    });
 
     const cancelComparison = () => {
         clearNormalBusyTimer();
         clearScheduledRecompute();
         clearViewportRenderRaf();
-        if (repairInlineRaf !== null) cancelAnimationFrame(repairInlineRaf);
-        repairInlineRaf = null;
         pendingRepairRevealIndex = null;
         diffWorker.cancel();
         comparisonBusy.value = false;
     };
 
-    const requestVisibleInline = () => {
-        if (!opts.exactComparison?.value) return;
-        if (repairInlineRaf !== null || !diffWorker.hasWorker() || diffWorker.isBusy() || comparisonBusy.value || !diffRightEditor) return;
-        repairInlineRaf = requestAnimationFrame(() => {
-            repairInlineRaf = null;
-            if (!opts.exactComparison?.value || !diffWorker.hasWorker() || diffWorker.isBusy() || comparisonBusy.value || !diffRightEditor) return;
-            const visible = diffRightEditor.getVisibleRanges();
-            if (!visible.length) return;
-            diffWorker.requestInline(visible[0].startLineNumber, visible[visible.length - 1].endLineNumber, ++repairInlineRequestId);
-        });
-    };
     const hideDiffNavigationMarkers = () => {
         hideNavigationMarkerPair([leftNavigationMarker, rightNavigationMarker]);
     };
 
     const getNavigationBounds = (change: DiffLineChange) =>
-        computeNavigationBounds(diffLeftEditor, diffRightEditor, change, isLargeRepairDiff());
+        computeNavigationBounds(diffLeftEditor, diffRightEditor, change, isLargeDiffMode());
 
     const updateDiffNavigationMarkers = (animate = false) => {
         updateNavigationMarkerPair({
@@ -311,7 +290,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             change: diffNavigationChanges[activeDiffIndex.value],
             activeDiffIndex: activeDiffIndex.value,
             comparisonBusy: comparisonBusy.value,
-            largeRepairDiff: isLargeRepairDiff(),
+            largeRepairDiff: isLargeDiffMode(),
             animate,
         });
     };
@@ -330,6 +309,13 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         diffRightViewZoneIds = replaceDiffViewZones(diffRightEditor, diffRightViewZoneIds, []);
     };
 
+    const isBothEditorsNoWrap = (leftEditor: monaco.editor.IStandaloneCodeEditor, rightEditor: monaco.editor.IStandaloneCodeEditor): boolean => {
+        const wordWrapOpt = monacoApi.editor?.EditorOption?.wordWrap;
+        if (wordWrapOpt === undefined) return false;
+        if (typeof leftEditor.getOption !== 'function' || typeof rightEditor.getOption !== 'function') return false;
+        return leftEditor.getOption(wordWrapOpt) === 'off' && rightEditor.getOption(wordWrapOpt) === 'off';
+    };
+
     const rebuildDiffViewZones = (changes: DiffLineChange[]) => {
         // Avoid creating thousands of DOM view zones when either normal or repair Diff has huge changes.
         if (isLargeDiffMode()) { clearDiffViewZones(); return; }
@@ -337,6 +323,12 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             diffLeftViewZoneIds = [];
             diffRightViewZoneIds = [];
             return;
+        }
+        const canReplaceDirectly = isBothEditorsNoWrap(diffLeftEditor, diffRightEditor)
+            || (diffLeftViewZoneIds.length === 0 && diffRightViewZoneIds.length === 0);
+        if (!canReplaceDirectly) {
+            diffLeftViewZoneIds = replaceDiffViewZones(diffLeftEditor, diffLeftViewZoneIds, [], { skipRender: true });
+            diffRightViewZoneIds = replaceDiffViewZones(diffRightEditor, diffRightViewZoneIds, [], { skipRender: true });
         }
         const { leftSpecs, rightSpecs } = buildDiffViewZoneSpecs(diffLeftEditor, diffRightEditor, changes);
         diffLeftViewZoneIds = replaceDiffViewZones(diffLeftEditor, diffLeftViewZoneIds, leftSpecs);
@@ -360,10 +352,10 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             lastViewportDecorationKey,
             leftDecorations: diffLeftDecorations,
             rightDecorations: diffRightDecorations,
-            inlineLeftDecorations,
-            inlineRightDecorations,
             inlineDiffCache,
             loadedComputeInlineDiff: loadedDiffEngine?.computeInlineDiff ?? null,
+            pendingRevealIndex: pendingRepairRevealIndex,
+            navigationChanges: diffNavigationChanges,
             onRequestLoadDiffEngine: (currentRevision) => {
                 void loadDiffEngine()
                     .then(() => {
@@ -379,8 +371,9 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         lastViewportDecorationKey = result.lastViewportDecorationKey;
         diffLeftDecorations = result.leftDecorations;
         diffRightDecorations = result.rightDecorations;
-        inlineLeftDecorations = result.inlineLeftDecorations;
-        inlineRightDecorations = result.inlineRightDecorations;
+        if (result.revealedPendingIndex) {
+            pendingRepairRevealIndex = null;
+        }
     };
 
     const scheduleViewportRender = () => {
@@ -431,12 +424,47 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         }, delayMs);
     };
 
+    const syncDiffEditorLargeFileOptions = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
+        if (!editor) return;
+        const model = editor.getModel();
+        const thresholds = getRuntimeJsonComplexityThresholds();
+        const lineCount = model?.getLineCount() ?? 1;
+        const charLength = getModelLengthEstimate(model ?? null);
+        const isLarge = lineCount > thresholds.hugeLines || charLength > thresholds.hugeChars;
+        const wasLarge = diffLargeOptionsState.get(editor) ?? false;
+        if (isLarge === wasLarge) return;
+        diffLargeOptionsState.set(editor, isLarge);
+        editor.updateOptions({
+            smoothScrolling: !isLarge,
+            maxTokenizationLineLength: isLarge ? 200000 : 20000000,
+            selectionHighlight: !isLarge,
+            occurrencesHighlight: isLarge ? 'off' : 'singleFile',
+            matchBrackets: isLarge ? 'near' : 'always',
+            bracketPairColorization: { enabled: !isLarge },
+            guides: {
+                indentation: !isLarge,
+                bracketPairs: !isLarge,
+                highlightActiveIndentation: !isLarge,
+            },
+            unicodeHighlight: {
+                ambiguousCharacters: !isLarge,
+                invisibleCharacters: !isLarge,
+                nonBasicASCII: false,
+            },
+        });
+    };
+
     const updateDiffEditorTabSize = (editor: monaco.editor.IStandaloneCodeEditor, changedModel?: monaco.editor.ITextModel, change?: monaco.editor.IModelContentChangedEvent) => {
         const model = editor.getModel();
         const detected = getBuiltinIndentFallback
             ? getModelDisplayIndentSize(model, 'json', getBuiltinIndentFallback(), model === changedModel ? change : undefined)
             : detectIndentSize((changedModel ?? model)?.getValue() ?? '');
+        if (lastAppliedTabSize.get(editor) === detected && lastAppliedTabModel.get(editor) === (model ?? undefined)) {
+            return;
+        }
+        lastAppliedTabSize.set(editor, detected);
         if (model) {
+            lastAppliedTabModel.set(editor, model);
             updateDiffModelDisplayOptions(model, detected);
         }
         editor.updateOptions({ tabSize: detected, indentSize: detected } as monaco.editor.IEditorOptions);
@@ -455,7 +483,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         clearNormalBusyTimer();
         hideDiffNavigationMarkers();
         if (!diffLeftEditor || !diffRightEditor) {
-            diffLineChanges = [];
+            setDiffLineChanges([]);
             diffNavigationChanges = [];
             diffComputedLeftVersion = -1;
             diffComputedRightVersion = -1;
@@ -475,21 +503,17 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         const isExact = Boolean(opts.exactComparison?.value);
         const leftVersion = leftModel.getVersionId();
         const rightVersion = rightModel.getVersionId();
-        let leftText = leftModel.getValue();
-        let rightText = rightModel.getValue();
-        const totalChars = leftText.length + rightText.length;
+        const totalChars = getModelLengthEstimate(leftModel) + getModelLengthEstimate(rightModel);
 
         if (isExact) {
             comparisonBusy.value = true;
-            diffLineChanges = [];
+            setDiffLineChanges([]);
             diffNavigationChanges = [];
             diffCount.value = 0;
             activeDiffIndex.value = -1;
             clearDiffViewZones();
             diffLeftDecorations = leftEditor.deltaDecorations(diffLeftDecorations, []);
-            inlineLeftDecorations = leftEditor.deltaDecorations(inlineLeftDecorations, []);
             diffRightDecorations = rightEditor.deltaDecorations(diffRightDecorations, []);
-            inlineRightDecorations = rightEditor.deltaDecorations(inlineRightDecorations, []);
         } else if (totalChars >= 500_000) {
             comparisonBusy.value = true;
         } else {
@@ -502,31 +526,34 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         let workerChanges: RepairComparisonChanges;
         try {
             if (typeof Worker !== 'undefined') {
-                const comparePromise = diffWorker.compare(leftText, rightText, { exact: isExact, keepText: isExact });
-                // Drop huge raw strings before awaiting the Worker result.
-                leftText = '';
-                rightText = '';
+                const comparePromise = diffWorker.compare(
+                    () => leftModel.getValue(),
+                    () => rightModel.getValue(),
+                    { exact: isExact, keepText: false, totalCharsHint: totalChars },
+                );
                 try {
                     workerChanges = await comparePromise;
                 } catch (workerError) {
                     if (getErrorName(workerError) !== 'DiffWorkerInitError') throw workerError;
                     const diffEngine = await loadDiffEngine();
-                    const changes = diffEngine.computeLineDiff(leftModel.getLinesContent(), rightModel.getLinesContent(), { exact: isExact });
-                    workerChanges = { changes, navigationChanges: changes };
+                    const leftLines = leftModel.getLinesContent();
+                    const rightLines = rightModel.getLinesContent();
+                    const navigationChanges = diffEngine.computeLineDiff(leftLines, rightLines, { exact: isExact });
+                    const changes = isExact ? diffEngine.refineRepairLineChanges(leftLines, rightLines, navigationChanges) : navigationChanges;
+                    workerChanges = { changes, navigationChanges };
                 }
             } else {
                 const diffEngine = await loadDiffEngine();
-                const leftLines = leftText.split(/\r\n|\r|\n/);
-                const rightLines = rightText.split(/\r\n|\r|\n/);
-                leftText = '';
-                rightText = '';
-                const changes = diffEngine.computeLineDiff(leftLines, rightLines, { exact: isExact });
-                workerChanges = { changes, navigationChanges: changes };
+                const leftLines = leftModel.getLinesContent();
+                const rightLines = rightModel.getLinesContent();
+                const navigationChanges = diffEngine.computeLineDiff(leftLines, rightLines, { exact: isExact });
+                const changes = isExact ? diffEngine.refineRepairLineChanges(leftLines, rightLines, navigationChanges) : navigationChanges;
+                workerChanges = { changes, navigationChanges };
             }
         } catch (error) {
             const errorMessage = getErrorMessage(error, String(error));
             if (requestId === diffRecomputeRequestId && errorMessage !== 'Cancelled') {
-                onError(`diff 引擎加载失败：${errorMessage}`);
+                onError(opts.formatEngineLoadError ? opts.formatEngineLoadError(errorMessage) : `diff 引擎加载失败：${errorMessage}`);
             }
             return;
         } finally {
@@ -545,7 +572,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             return;
         }
 
-        diffLineChanges = workerChanges.changes;
+        setDiffLineChanges(workerChanges.changes);
         diffNavigationChanges = workerChanges.navigationChanges;
         diffCount.value = diffNavigationChanges.length;
         diffComputedLeftVersion = leftVersion;
@@ -561,7 +588,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         diffSyncingScroll = true;
         try {
             withPreservedDiffScroll([leftEditor, rightEditor], () => {
-                clearDiffViewZones();
                 rebuildDiffViewZones(diffLineChanges);
             });
         } finally {
@@ -578,17 +604,16 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         if (activeDiffIndex.value >= diffCount.value) activeDiffIndex.value = diffCount.value - 1;
         renderVisibleDiffDecorations(true);
         updateDiffSyncButtons();
-        requestVisibleInline();
     };
 
     /** 只渲染当前视口附近的同步按钮，并按行块视觉中心计算垂直位置。 */
-    function updateDiffSyncButtons() {
+    function updateDiffSyncButtons(animateMarkers = false) {
         if (isDiffDataStale()) {
             hideDiffNavigationMarkers();
             diffSyncButtons.value = [];
             return;
         }
-        updateDiffNavigationMarkers();
+        updateDiffNavigationMarkers(animateMarkers);
         if (!diffLeftEditor || !diffRightEditor || diffLineChanges.length === 0) {
             diffSyncButtons.value = [];
             if (diffLineChanges.length === 0) activeDiffIndex.value = -1;
@@ -596,8 +621,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         }
 
         if (opts.exactComparison?.value) {
-            scheduleViewportRender();
-            requestVisibleInline();
             diffSyncButtons.value = [];
             return;
         }
@@ -671,8 +694,10 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
                 diffSyncingScroll = false;
             }
             scheduleViewportRender();
-            updateDiffSyncButtons();
-            updateDiffNavigationMarkers(true);
+            if (opts.exactComparison?.value) {
+                renderVisibleDiffDecorations(true);
+            }
+            updateDiffSyncButtons(true);
             return;
         }
         if (!bounds.right) return;
@@ -691,15 +716,16 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             diffSyncingScroll = false;
         }
         scheduleViewportRender();
-        requestVisibleInline();
-        updateDiffNavigationMarkers(true);
+        if (opts.exactComparison?.value) {
+            renderVisibleDiffDecorations(true);
+        }
+        updateDiffSyncButtons(true);
     };
 
     const goToNextDiff = () => {
         if (diffNavigationChanges.length === 0) return;
         activeDiffIndex.value = activeDiffIndex.value < 0 ? 0 : (activeDiffIndex.value + 1) % diffNavigationChanges.length;
         revealDiffChange(activeDiffIndex.value);
-        updateDiffSyncButtons();
     };
 
     const goToPrevDiff = () => {
@@ -707,16 +733,9 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         activeDiffIndex.value =
             activeDiffIndex.value < 0 ? diffNavigationChanges.length - 1 : (activeDiffIndex.value - 1 + diffNavigationChanges.length) % diffNavigationChanges.length;
         revealDiffChange(activeDiffIndex.value);
-        updateDiffSyncButtons();
     };
 
     // ==================== 草稿持久化 ====================
-    const captureDiffDraftFromEditors = () => {
-        if (!diffLeftEditor || !diffRightEditor) return;
-        diffDraftLeftText.value = diffLeftEditor.getValue() ?? '';
-        diffDraftRightText.value = diffRightEditor.getValue() ?? '';
-    };
-
     const saveDiffDraft = drafts.saveDiffDraft;
     const loadDiffDraftSnapshot = drafts.loadDiffDraftSnapshot;
     const restoreDiffDraftIntoEditors = async () => {
@@ -789,16 +808,36 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         updateDiffModelDisplayOptions(leftModel, initialIndentSize);
         updateDiffModelDisplayOptions(rightModel, initialIndentSize);
 
-        diffLeftEditor = monacoApi.editor.create(leftContainerRef.value, {
-            ...baseOptions,
-            model: leftModel,
-            ariaLabel: document.documentElement.lang.startsWith('en') ? 'Left JSON comparison editor' : '左侧 JSON 对比编辑器',
-        });
-        diffRightEditor = monacoApi.editor.create(rightContainerRef.value, {
-            ...baseOptions,
-            model: rightModel,
-            ariaLabel: document.documentElement.lang.startsWith('en') ? 'Right JSON comparison editor' : '右侧 JSON 对比编辑器',
-        });
+        try {
+            diffLeftEditor = monacoApi.editor.create(leftContainerRef.value, {
+                ...baseOptions,
+                model: leftModel,
+                ariaLabel: document.documentElement.lang.startsWith('en') ? 'Left JSON comparison editor' : '左侧 JSON 对比编辑器',
+            });
+            diffRightEditor = monacoApi.editor.create(rightContainerRef.value, {
+                ...baseOptions,
+                model: rightModel,
+                ariaLabel: document.documentElement.lang.startsWith('en') ? 'Right JSON comparison editor' : '右侧 JSON 对比编辑器',
+            });
+        } catch (error) {
+            if (diffLeftEditor) {
+                onBeforeDisposeEditor?.(diffLeftEditor);
+                diffLeftEditor.dispose();
+                diffLeftEditor = null;
+            }
+            if (diffRightEditor) {
+                onBeforeDisposeEditor?.(diffRightEditor);
+                diffRightEditor.dispose();
+                diffRightEditor = null;
+            }
+            leftModel.dispose();
+            rightModel.dispose();
+            throw error;
+        }
+        optimizeLargeEditorLineMapping?.(diffLeftEditor);
+        optimizeLargeEditorLineMapping?.(diffRightEditor);
+        syncDiffEditorLargeFileOptions(diffLeftEditor);
+        syncDiffEditorLargeFileOptions(diffRightEditor);
         leftNavigationMarker = createDiffNavigationMarker(diffLeftEditor, 'left');
         rightNavigationMarker = createDiffNavigationMarker(diffRightEditor, 'right');
         updateDiffEditorTabSize(diffLeftEditor);
@@ -848,54 +887,62 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         filterBuiltinContextMenuActions(diffLeftEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
         filterBuiltinContextMenuActions(diffRightEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
 
+        const syncDiffScroll = (sourceEditor: monaco.editor.IStandaloneCodeEditor, targetEditor: monaco.editor.IStandaloneCodeEditor | null, e: monaco.IScrollEvent, fromSide: 'left' | 'right') => {
+            const syncTop = e.scrollTopChanged !== false;
+            const syncLeft = e.scrollLeftChanged !== false;
+            if ((syncTop || syncLeft) && !diffSyncingScroll && targetEditor) {
+                diffSyncingScroll = true;
+                try {
+                    if (isLargeDiffMode()) {
+                        if (syncTop) {
+                            const nextTop = computeLargeDiffSyncedScrollTop(sourceEditor, targetEditor, e, diffLineChanges, fromSide);
+                            if (nextTop !== null && targetEditor.getScrollTop() !== nextTop) {
+                                targetEditor.setScrollTop(nextTop);
+                            }
+                        }
+                        if (syncLeft && targetEditor.getScrollLeft() !== e.scrollLeft) {
+                            targetEditor.setScrollLeft(e.scrollLeft);
+                        }
+                    } else {
+                        if (syncTop) targetEditor.setScrollTop(e.scrollTop);
+                        if (syncLeft) targetEditor.setScrollLeft(e.scrollLeft);
+                    }
+                } finally {
+                    diffSyncingScroll = false;
+                }
+            }
+            scheduleViewportRender();
+            updateDiffSyncButtons();
+        };
+
         diffContentDisposables.push(
             ...setupSelectionListener(diffLeftEditor, leftStatusRef),
             ...setupSelectionListener(diffRightEditor, rightStatusRef),
             leftModel.onDidChangeContent((change) => {
                 diffSyncButtons.value = [];
                 hideDiffNavigationMarkers();
-                if (diffLeftEditor) updateDiffEditorTabSize(diffLeftEditor, leftModel, change);
-                if (diffLeftEditor) updateLineNumberWidth(diffLeftEditor);
+                if (diffLeftEditor) {
+                    syncDiffEditorLargeFileOptions(diffLeftEditor);
+                    updateDiffEditorTabSize(diffLeftEditor, leftModel, change);
+                    updateLineNumberWidth(diffLeftEditor);
+                }
                 scheduleDiffRecompute();
             }),
             rightModel.onDidChangeContent((change) => {
                 diffSyncButtons.value = [];
                 hideDiffNavigationMarkers();
-                if (diffRightEditor) updateDiffEditorTabSize(diffRightEditor, rightModel, change);
-                if (diffRightEditor) updateLineNumberWidth(diffRightEditor);
+                if (diffRightEditor) {
+                    syncDiffEditorLargeFileOptions(diffRightEditor);
+                    updateDiffEditorTabSize(diffRightEditor, rightModel, change);
+                    updateLineNumberWidth(diffRightEditor);
+                }
                 scheduleDiffRecompute();
             }),
             diffLeftEditor.onDidScrollChange((e) => {
-                if (isLargeRepairDiff()) { scheduleViewportRender(); updateDiffSyncButtons(); return; }
-                const syncTop = e.scrollTopChanged !== false;
-                const syncLeft = e.scrollLeftChanged !== false;
-                if ((syncTop || syncLeft) && !diffSyncingScroll && diffRightEditor) {
-                    diffSyncingScroll = true;
-                    try {
-                        if (syncTop) diffRightEditor.setScrollTop(e.scrollTop);
-                        if (syncLeft) diffRightEditor.setScrollLeft(e.scrollLeft);
-                    } finally {
-                        diffSyncingScroll = false;
-                    }
-                }
-                scheduleViewportRender();
-                updateDiffSyncButtons();
+                if (diffLeftEditor) syncDiffScroll(diffLeftEditor, diffRightEditor, e, 'left');
             }),
             diffRightEditor.onDidScrollChange((e) => {
-                if (isLargeRepairDiff()) { scheduleViewportRender(); updateDiffSyncButtons(); return; }
-                const syncTop = e.scrollTopChanged !== false;
-                const syncLeft = e.scrollLeftChanged !== false;
-                if ((syncTop || syncLeft) && !diffSyncingScroll && diffLeftEditor) {
-                    diffSyncingScroll = true;
-                    try {
-                        if (syncTop) diffLeftEditor.setScrollTop(e.scrollTop);
-                        if (syncLeft) diffLeftEditor.setScrollLeft(e.scrollLeft);
-                    } finally {
-                        diffSyncingScroll = false;
-                    }
-                }
-                scheduleViewportRender();
-                updateDiffSyncButtons();
+                if (diffRightEditor) syncDiffScroll(diffRightEditor, diffLeftEditor, e, 'right');
             }),
             diffLeftEditor.onDidLayoutChange(() => { scheduleViewportRender(); updateDiffSyncButtons(); }),
             diffRightEditor.onDidLayoutChange(() => { scheduleViewportRender(); updateDiffSyncButtons(); }),
@@ -912,7 +959,9 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         }
 
         scheduleDiffEditorLayout();
-        scheduleDiffRecompute();
+        if (getModelLengthEstimate(leftModel) > 0 || getModelLengthEstimate(rightModel) > 0) {
+            scheduleDiffRecompute();
+        }
     };
 
     const destroyDiffEditor = () => {
@@ -926,7 +975,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         diffComputedLeftVersion = -1;
         diffComputedRightVersion = -1;
         hideDiffNavigationMarkers();
-        inlineLeftDecorations = []; inlineRightDecorations = [];
         diffRecomputeRequestId++;
         diffContentDisposables.forEach((d) => d.dispose());
         diffContentDisposables = [];
@@ -956,8 +1004,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             cancelAnimationFrame(diffEditorLayoutRaf);
             diffEditorLayoutRaf = null;
         }
-        clearScheduledRecompute();
-        clearViewportRenderRaf();
 
         if (diffLeftEditor) {
             const m = diffLeftEditor.getModel();
@@ -977,7 +1023,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
             detachFormControlsForUnmount(dom, { clearRoot: true });
             diffRightEditor = null;
         }
-        diffLineChanges = [];
+        setDiffLineChanges([]);
         diffNavigationChanges = [];
         diffLeftDecorations = [];
         diffRightDecorations = [];
@@ -1020,7 +1066,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         revealDiffChange,
         handleDiffSync,
 
-        captureDiffDraftFromEditors,
+        captureDiffDraftFromEditors: drafts.captureDiffDraftFromEditors,
         saveDiffDraft,
         loadDiffDraftSnapshot,
         restoreDiffDraftIntoEditors,

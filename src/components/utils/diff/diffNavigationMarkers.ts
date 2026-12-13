@@ -112,7 +112,8 @@ export const updateNavigationMarkerPair = (options: UpdateNavigationMarkerPairOp
         marker.node.style.display = '';
         marker.node.dataset.diffIndex = String(activeDiffIndex);
         editor.layoutOverlayWidget(marker.widget);
-        if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const prefersReducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (animate && !prefersReducedMotion) {
             marker.animation?.cancel();
             marker.animation = marker.bar.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
         }

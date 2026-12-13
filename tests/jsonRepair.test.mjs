@@ -331,6 +331,19 @@ test('leading plus normalization preserves quoted strings, comments, exponent si
         '{"text":hello +99, "items":[true 2 null 3]}');
 });
 
+test('leading zero repair compatibility strips leading zeros across contextual and legacy repair without quoting values', async () => {
+    const normalized = normalizeRepairValues('{"a": 01001, "b": 005, "c": 000, "d": -005, "e": -000, "f": +005, "g": 00.50, "big": 000900719925474099312345, "s": "01001", "date": 2024-01-01, "range": 01-02, "text": hello 005}');
+    assert.equal(normalized, '{"a": 1001, "b": 5, "c": 0, "d": -5, "e": -0, "f": 5, "g": 0.50, "big": 900719925474099312345, "s": "01001", "date": 2024-01-01, "range": 01-02, "text": hello 005}');
+    assert.equal(normalizeRepairValues('{005: 1}'), '{005: 1}');
+
+    const contextual = await formatWithOptionalRepair('{"a": 01001 "b": 005, "c": -005, "d": 00.50, "big": 000900719925474099312345}', opts, true);
+    assert.equal(contextual.repairEngine, 'contextual');
+    assert.equal(contextual.formatted, '{\n  "a": 1001,\n  "b": 5,\n  "c": -5,\n  "d": 0.50,\n  "big": 900719925474099312345\n}');
+
+    const legacy = await formatWithOptionalRepair('callback({"a": 01001, "b": 005, "c": -005, "d": 00.50, "big": 000900719925474099312345})', opts, true);
+    assert.equal(legacy.formatted, '{\n  "a": 1001,\n  "b": 5,\n  "c": -5,\n  "d": 0.50,\n  "big": 900719925474099312345\n}');
+});
+
 // Delete only structural commas; string contents and comments remain exactly as supplied.
 function structuralCommaPositions(input) {
     const positions = [];

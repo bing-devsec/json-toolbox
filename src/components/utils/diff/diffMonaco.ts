@@ -44,8 +44,8 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
         getDomNode: () => container,
         getPosition: () => ({ preference: { top: 0, left: editor.getLayoutInfo().contentLeft } }),
     };
-    const render = (zone: DiffViewZonePaint) => {
-        const scrollTop = editor.getScrollTop();
+    const render = (zone: DiffViewZonePaint, scrollTopOverride?: number) => {
+        const scrollTop = scrollTopOverride ?? editor.getScrollTop();
         const visible = getVisibleDiffViewZone(zone.top, zone.height, scrollTop, viewportHeight);
         if (!visible) {
             zone.node?.remove();
@@ -80,7 +80,8 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
         editor.onDidLayoutChange(() => {
             updateLayout();
             editor.layoutOverlayWidget(widget);
-            zones.forEach(render);
+            const scrollTop = editor.getScrollTop();
+            zones.forEach((zone) => render(zone, scrollTop));
         }),
         editor.onDidScrollChange((event) => {
             if (event.scrollWidthChanged) updateLayout();
@@ -144,7 +145,7 @@ export const getEditorBlockHeight = (editor: monaco.editor.IStandaloneCodeEditor
  * 用 specs 替换 editor 上的全部 view zones。返回新创建的 zoneId 列表，
  * 以便调用方下次再次调用时把它当 currentZoneIds 传回来。
  */
-export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor | null, currentZoneIds: string[], specs: DiffViewZoneSpec[]): string[] => {
+export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor | null, currentZoneIds: string[], specs: DiffViewZoneSpec[], options?: { skipRender?: boolean }): string[] => {
     if (!editor) return [];
     if (!currentZoneIds.length && !specs.length) return [];
     const painter = getDiffViewZonePainter(editor);
@@ -185,7 +186,7 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
     });
     // Monaco's Margin ViewPart only listens to scroll/config changes, not onZonesChanged;
     // force a redraw so removing/updating huge `afterLineNumber: 0` zones resets `.margin.style.top`.
-    if (typeof editor.render === 'function') {
+    if (!options?.skipRender && typeof editor.render === 'function') {
         editor.render(true);
     }
     return nextZoneIds;
@@ -200,10 +201,31 @@ export const buildDiffViewZoneSpecs = (leftEditor: monaco.editor.IStandaloneCode
     const leftSpecs: DiffViewZoneSpec[] = [];
     const rightSpecs: DiffViewZoneSpec[] = [];
 
+    const editorOption = monacoApi.editor?.EditorOption;
+    const wordWrapOpt = editorOption?.wordWrap;
+    const lineHeightOpt = editorOption?.lineHeight;
+    const isNoWrap =
+        wordWrapOpt !== undefined &&
+        lineHeightOpt !== undefined &&
+        typeof leftEditor.getOption === 'function' &&
+        typeof rightEditor.getOption === 'function' &&
+        leftEditor.getOption(wordWrapOpt) === 'off' &&
+        rightEditor.getOption(wordWrapOpt) === 'off';
+    const leftLineHeight = isNoWrap ? leftEditor.getOption(lineHeightOpt) : 0;
+    const rightLineHeight = isNoWrap ? rightEditor.getOption(lineHeightOpt) : 0;
+
     for (const change of changes) {
-        const { hasLeft, hasRight } = getDiffLineRangeInfo(change);
-        const leftHeight = hasLeft ? getEditorBlockHeight(leftEditor, change.originalStartLineNumber, change.originalEndLineNumber) : 0;
-        const rightHeight = hasRight ? getEditorBlockHeight(rightEditor, change.modifiedStartLineNumber, change.modifiedEndLineNumber) : 0;
+        const { hasLeft, hasRight, leftLineCount, rightLineCount } = getDiffLineRangeInfo(change);
+        const leftHeight = !hasLeft
+            ? 0
+            : isNoWrap
+                ? leftLineCount * leftLineHeight
+                : getEditorBlockHeight(leftEditor, change.originalStartLineNumber, change.originalEndLineNumber);
+        const rightHeight = !hasRight
+            ? 0
+            : isNoWrap
+                ? rightLineCount * rightLineHeight
+                : getEditorBlockHeight(rightEditor, change.modifiedStartLineNumber, change.modifiedEndLineNumber);
 
         if (leftHeight === rightHeight) continue;
 
@@ -242,7 +264,7 @@ export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor
     const { hasLeft, hasRight, leftLineCount, rightLineCount } = getDiffLineRangeInfo(change);
 
     /** 计算某一侧"差异块顶部"的 Y 坐标（包含 view zone 之前的高度） */
-    const getSideTop = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, _lineCount: number) => {
+    const getSideTop = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number) => {
         const lineCount = Math.max(1, editor.getModel()?.getLineCount() ?? 1);
         const safeLine = Math.max(1, Math.min(startLineNumber, lineCount));
         return editor.getTopForLineNumber(safeLine);
@@ -256,8 +278,8 @@ export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor
     };
 
     if (hasLeft && hasRight) {
-        const leftTop = getSideTop(leftEditor, change.originalStartLineNumber, leftLineCount);
-        const rightTop = getSideTop(rightEditor, change.modifiedStartLineNumber, rightLineCount);
+        const leftTop = getSideTop(leftEditor, change.originalStartLineNumber);
+        const rightTop = getSideTop(rightEditor, change.modifiedStartLineNumber);
         const leftHeight = getSideContentHeight(leftEditor, change.originalStartLineNumber, change.originalEndLineNumber, leftLineCount, leftLineHeight);
         const rightHeight = getSideContentHeight(rightEditor, change.modifiedStartLineNumber, change.modifiedEndLineNumber, rightLineCount, rightLineHeight);
         // 视觉块高度 = 两侧最大值（短的一侧由 view zone 补齐）
@@ -267,12 +289,12 @@ export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor
         return visualTop + visualHeight / 2;
     }
     if (hasRight) {
-        const top = getSideTop(rightEditor, change.modifiedStartLineNumber, rightLineCount);
+        const top = getSideTop(rightEditor, change.modifiedStartLineNumber);
         const height = getSideContentHeight(rightEditor, change.modifiedStartLineNumber, change.modifiedEndLineNumber, rightLineCount, rightLineHeight);
         return top + height / 2;
     }
     if (hasLeft) {
-        const top = getSideTop(leftEditor, change.originalStartLineNumber, leftLineCount);
+        const top = getSideTop(leftEditor, change.originalStartLineNumber);
         const height = getSideContentHeight(leftEditor, change.originalStartLineNumber, change.originalEndLineNumber, leftLineCount, leftLineHeight);
         return top + height / 2;
     }

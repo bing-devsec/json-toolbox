@@ -178,7 +178,7 @@ test('bugfix: partial masking with numeric maskChar preserves >53-bit precision 
     assert.ok(res.maskedJson.includes('"normal": "138****8000"'), res.maskedJson);
 });
 
-test('reorderFieldPaths and ruleStorage draft persistence and legacy migration work safely', () => {
+test('reorderFieldPaths and ruleStorage draft persistence work safely and drop non-array invalid entries', () => {
     const reordered = engine.reorderFieldPaths(['A', 'B', 'C'], 0, 2);
     assert.deepEqual(reordered, ['B', 'A', 'C']);
     assert.deepEqual(engine.reorderFieldPaths(['A', 'B', 'C'], 2, 0), ['C', 'A', 'B']);
@@ -210,12 +210,14 @@ test('reorderFieldPaths and ruleStorage draft persistence and legacy migration w
     const broken = makeMemoryStorage({ [storageMod.LAST_RULE_STORAGE_KEY]: '{broken' });
     assert.equal(storageMod.isBlankMaskingRule(storageMod.loadLastMaskingRule(broken)), true);
 
-    const legacyStorage = makeMemoryStorage({
-        [storageMod.SAVED_RULES_STORAGE_KEY]: JSON.stringify([{ name: 'legacy', fieldPath: 'password', strategy: 'fixed', fixedValue: '***' }]),
+    // Invalid stored items are sanitized without legacy migration bloat
+    const malformedStorage = makeMemoryStorage({
+        [storageMod.SAVED_RULES_STORAGE_KEY]: JSON.stringify(['bad', { name: 'ok', fieldPaths: [{ fieldPath: 'password', strategy: 'fixed', fixedValue: '***' }] }]),
     });
-    const migrated = storageMod.loadSavedRules(legacyStorage);
-    assert.equal(migrated.length, 1);
-    assert.equal(migrated[0].fieldPaths[0].fieldPath, 'password');
+    const loaded = storageMod.loadSavedRules(malformedStorage);
+    assert.equal(loaded.length, 1);
+    assert.equal(loaded[0].name, 'ok');
+    assert.equal(loaded[0].fieldPaths[0].fieldPath, 'password');
 });
 
 test('pathAutocomplete supports standard JSON, JSON5 comments, and union (|) suggestions lazily', () => {
@@ -348,4 +350,101 @@ test('last rule drafts default to sessionStorage (per-tab) while saved rules def
 
     storageMod.clearLastMaskingRule();
     assert.equal(session.getItem(storageMod.LAST_RULE_STORAGE_KEY), null);
+});
+
+test('executeJsonMasking forces multiline arrays even on inline input and preserves existing encodings', () => {
+    const inlineInput = '{\n  "tags": ["a", "b"],\n  "cn": "中文",\n  "esc": "\\u4e2d",\n  "secret": "123456"\n}';
+    const inlineRes = engine.executeJsonMasking(
+        inlineInput,
+        [{ name: 'mask', fieldPaths: [{ fieldPath: 'secret', strategy: 'fixed', fixedValue: '***' }] }],
+        { defaultMaskedValue: '[MASKED]', indentSize: 2 },
+    );
+    assert.equal(
+        inlineRes.maskedJson,
+        '{\n  "tags": [\n    "a",\n    "b"\n  ],\n  "cn": "中文",\n  "esc": "\\u4e2d",\n  "secret": "***"\n}',
+    );
+});
+
+test('bugfix: deep nesting (3500 levels), trailing [*] nested rules & nulls, union branch limit, and fixed/partial edge cases', () => {
+    // 1. 3500-level deep nested JSON does not overflow call stack
+    let deepSource = '{"secret":"top-secret"}';
+    for (let i = 0; i < 3500; i++) deepSource = `{"n":${deepSource}}`;
+    const deepRes = engine.executeJsonMasking(
+        deepSource,
+        [{ name: '', fieldPaths: [{ fieldPath: '*.secret', strategy: 'fixed', fixedValue: '***' }] }],
+        { defaultMaskedValue: '[MASKED]', indentSize: 2 },
+    );
+    assert.equal(deepRes.maskedCount, 1);
+    assert.ok(deepRes.maskedJson.includes('"secret": "***"'));
+    assert.ok(!deepRes.maskedJson.includes('top-secret'));
+
+    // 2. Trailing [*] does not skip nested rules inside object elements, and handles null items
+    const trailingNested = engine.executeJsonMasking(
+        JSON.stringify({ tags: ['raw', null, { password: 'p1' }, { nested: [{ password: 'p2' }] }] }),
+        [{
+            name: '',
+            fieldPaths: [
+                { fieldPath: '*.password', strategy: 'fixed', fixedValue: '***' },
+                { fieldPath: 'tags[*]', strategy: 'remove' },
+            ],
+        }],
+        { defaultMaskedValue: '[MASKED]' },
+    );
+    assert.deepEqual(JSON.parse(trailingNested.maskedJson).tags, [
+        { password: '***' },
+        { nested: [{ password: '***' }] },
+    ]);
+    assert.equal(trailingNested.maskedCount, 4);
+
+    // 3. Partial on null returns defaultMaskedValue (not "n**l") & fixed on number preserves whitespace/hex as string
+    const edgeRes = engine.executeJsonMasking(
+        JSON.stringify({ empty: null, count: 42, code: 100 }),
+        [{
+            name: '',
+            fieldPaths: [
+                { fieldPath: 'empty', strategy: 'partial', prefixLength: 1, suffixLength: 1, maskChar: '*' },
+                { fieldPath: 'count', strategy: 'fixed', fixedValue: '   ' },
+                { fieldPath: 'code', strategy: 'fixed', fixedValue: '0x10' },
+            ],
+        }],
+        { defaultMaskedValue: '[MASKED]' },
+    );
+    const parsedEdge = JSON.parse(edgeRes.maskedJson);
+    assert.equal(parsedEdge.empty, '[MASKED]');
+    assert.strictEqual(parsedEdge.count, '   ');
+    assert.strictEqual(parsedEdge.code, '0x10');
+
+    // 4. validateMaskingRule accepts 5 union branches and rejects >5
+    assert.equal(
+        engine.validateMaskingRule(
+            { name: '', fieldPaths: [{ fieldPath: 'a | b | c | d | e', strategy: 'fixed' }] },
+            { requireName: false },
+        ).valid,
+        true,
+    );
+    const tooMany = engine.validateMaskingRule(
+        { name: '', fieldPaths: [{ fieldPath: 'a | b | c | d | e | f', strategy: 'fixed' }] },
+        { requireName: false },
+    );
+    assert.equal(tooMany.valid, false);
+    assert.equal(tooMany.error.code, 'fieldPathTooManyBranches');
+
+    // 5. Literal placeholder-like key names work with wildcards without collision & detectIndentSize handles spaces/tabs
+    const specialKeyRes = engine.executeJsonMasking(
+        JSON.stringify({ ___STAR_WILDCARD___foo: 'secret', other: 'keep' }),
+        [{ name: '', fieldPaths: [{ fieldPath: '___STAR_WILDCARD___*', strategy: 'fixed', fixedValue: '***' }] }],
+        { defaultMaskedValue: '[MASKED]' },
+    );
+    assert.equal(JSON.parse(specialKeyRes.maskedJson).___STAR_WILDCARD___foo, '***');
+    assert.equal(engine.detectIndentSize('{\n    "a": 1,\n    "b": 2\n}'), 4);
+    assert.equal(engine.detectIndentSize('{\n\t"a": 1\n}'), 4);
+
+    // 6. Array element removal preserves \uXXXX escape spelling on subsequent elements
+    const arrEscapeRes = engine.executeJsonMasking(
+        String.raw`{"items":["drop","\u4e2d\u6587","plain"]}`,
+        [{ name: '', fieldPaths: [{ fieldPath: 'items[0]', strategy: 'remove' }] }],
+        { defaultMaskedValue: '[MASKED]', indentSize: 2 },
+    );
+    assert.ok(arrEscapeRes.maskedJson.includes(String.raw`"\u4e2d\u6587"`), arrEscapeRes.maskedJson);
+    assert.deepEqual(JSON.parse(arrEscapeRes.maskedJson).items, ['中文', 'plain']);
 });

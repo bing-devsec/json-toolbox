@@ -290,3 +290,95 @@ test('attachEditorHttpLinks handles viewport decorations, Cmd/Ctrl+Click, contex
     assert.equal(mock.actions[0].disposed, true);
     assert.equal(mock.getListenerCount('mouseDown'), 0);
 });
+
+test('attachEditorHttpLinks avoids whole-line copies on oversized lines and skips redundant layout rescans', () => {
+    const hugePrefix = '{"url":"https://early.example.com/a","pad":"' + 'x'.repeat(MAX_LINE_DECORATION_SCAN_LENGTH + 4096);
+    const tailUrl = 'https://tail.example.com/path';
+    const hugeLine = `${hugePrefix}${tailUrl}"}`;
+    let versionId = 1;
+    let getLineContentCalls = 0;
+    let getValueInRangeCalls = 0;
+    let setCalls = 0;
+    const handlers = new Map();
+    const visibleRanges = [{ startLineNumber: 1, endLineNumber: 1 }];
+    const collections = [];
+
+    const model = {
+        isDisposed: () => false,
+        getLineCount: () => 1,
+        getLineLength: () => hugeLine.length,
+        getVersionId: () => versionId,
+        getLineContent: () => {
+            getLineContentCalls++;
+            throw new Error('oversized line must not call getLineContent');
+        },
+        getValueInRange: (range) => {
+            getValueInRangeCalls++;
+            return hugeLine.slice(range.startColumn - 1, range.endColumn - 1);
+        },
+    };
+    const addListener = (name, fn) => {
+        const list = handlers.get(name) ?? [];
+        list.push(fn);
+        handlers.set(name, list);
+        return { dispose: () => {} };
+    };
+    const editor = {
+        getModel: () => model,
+        getVisibleRanges: () => visibleRanges,
+        getPosition: () => ({ lineNumber: 1, column: 1 }),
+        getDomNode: () => null,
+        getContainerDomNode: () => null,
+        getScrolledVisiblePosition: () => null,
+        createDecorationsCollection: () => {
+            const state = { items: [] };
+            collections.push(state);
+            return {
+                set: (next) => { setCalls++; state.items = next; return []; },
+                clear: () => { state.items = []; },
+            };
+        },
+        createContextKey: () => ({ set: () => {}, get: () => false, reset: () => {} }),
+        addAction: () => ({ dispose: () => {} }),
+        onMouseMove: fn => addListener('mouseMove', fn),
+        onMouseLeave: fn => addListener('mouseLeave', fn),
+        onMouseDown: fn => addListener('mouseDown', fn),
+        onDidChangeCursorPosition: fn => addListener('cursorPosition', fn),
+        onDidScrollChange: fn => addListener('scroll', fn),
+        onDidLayoutChange: fn => addListener('layout', fn),
+        onDidChangeModel: fn => addListener('model', fn),
+        onDidChangeModelContent: fn => addListener('content', fn),
+        onKeyDown: fn => addListener('keyDown', fn),
+        onDidBlurEditorWidget: fn => addListener('blur', fn),
+    };
+
+    const controller = attachEditorHttpLinks(editor, { getLabels: () => pickEditorHttpLinkLabels(), isMac: true });
+    assert.equal(getLineContentCalls, 0);
+    assert.equal(getValueInRangeCalls, 1);
+    assert.equal(setCalls, 1);
+    assert.equal(collections[0].items.length, 1);
+    assert.equal(collections[0].items[0].range.startColumn, hugeLine.indexOf('https://early') + 1);
+
+    // Repeated horizontal layout with unchanged version/visibleRanges skips rescan and set()
+    const rangeCallsBeforeLayout = getValueInRangeCalls;
+    for (const fn of handlers.get('layout') ?? []) fn();
+    assert.equal(getValueInRangeCalls, rangeCallsBeforeLayout);
+    assert.equal(setCalls, 1);
+
+    // Hovering a late URL on the oversized line reads only a bounded window via getValueInRange
+    const tailCol = hugeLine.indexOf(tailUrl) + 5;
+    for (const fn of handlers.get('mouseMove') ?? []) {
+        fn({
+            target: { type: 6, position: { lineNumber: 1, column: tailCol } },
+            event: { browserEvent: { metaKey: true, ctrlKey: false, altKey: false } },
+        });
+    }
+    assert.equal(getLineContentCalls, 0);
+    assert.equal(collections[1].items.length, 1);
+    assert.equal(collections[1].items[0].range.startColumn, hugeLine.indexOf(tailUrl) + 1);
+
+    // Model content change invalidates cache so decorations refresh
+    versionId = 2;
+    for (const fn of handlers.get('content') ?? []) fn();
+    controller.dispose();
+});

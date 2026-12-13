@@ -18,11 +18,14 @@
                     <el-button v-if="!comparison" data-action-role="danger" @click="diffMode.diffClear('left')" size="small" type="danger" plain>
                         <span>{{ settingsTxt.diffPanelClear }}</span>
                     </el-button>
-                    <el-upload v-if="!comparison" class="upload-json" accept=".json" :auto-upload="false" :show-file-list="false" :on-change="diffMode.diffHandleUpload('left')">
-                        <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain>
-                            <span>{{ settingsTxt.diffPanelUpload }}</span>
-                        </el-button>
-                    </el-upload>
+                    <div v-if="!comparison" class="upload-json">
+                        <div class="json-file-picker">
+                            <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain @click="openDiffFilePicker('left')">
+                                <span>{{ settingsTxt.diffPanelUpload }}</span>
+                            </el-button>
+                            <input ref="leftFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('left', $event)" />
+                        </div>
+                    </div>
                     <el-button class="file-transfer-button" data-action-role="secondary" @click="diffMode.diffDownload('left')" size="small" type="info" plain>
                         <span>{{ settingsTxt.diffPanelDownload }}</span>
                     </el-button>
@@ -44,11 +47,14 @@
                     <el-button v-if="!comparison" data-action-role="danger" @click="diffMode.diffClear('right')" size="small" type="danger" plain>
                         <span>{{ settingsTxt.diffPanelClear }}</span>
                     </el-button>
-                    <el-upload v-if="!comparison" class="upload-json" accept=".json" :auto-upload="false" :show-file-list="false" :on-change="diffMode.diffHandleUpload('right')">
-                        <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain>
-                            <span>{{ settingsTxt.diffPanelUpload }}</span>
-                        </el-button>
-                    </el-upload>
+                    <div v-if="!comparison" class="upload-json">
+                        <div class="json-file-picker">
+                            <el-button class="file-transfer-button" data-action-role="secondary" size="small" type="info" plain @click="openDiffFilePicker('right')">
+                                <span>{{ settingsTxt.diffPanelUpload }}</span>
+                            </el-button>
+                            <input ref="rightFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('right', $event)" />
+                        </div>
+                    </div>
                     <el-button class="file-transfer-button" data-action-role="secondary" @click="diffMode.diffDownload('right')" size="small" type="info" plain>
                         <span>{{ settingsTxt.diffPanelDownload }}</span>
                     </el-button>
@@ -176,12 +182,11 @@
 
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, WarningFilled } from '@element-plus/icons-vue';
-import { ElButton, ElIcon, ElUpload } from 'element-plus';
+import { ElButton, ElIcon } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
 
 import 'element-plus/es/components/button/style/css';
-import 'element-plus/es/components/upload/style/css';
 
 import { showMessageError } from '@/utils/jsonToolMessage';
 
@@ -216,8 +221,10 @@ const bindRightHost = (el: Element | ComponentPublicInstance | null) => {
 
 type DiffSide = 'left' | 'right';
 const diffRootRef = ref<HTMLElement | null>(null);
-const leftEditorErrors = ref<monaco.editor.IMarker[]>([]);
-const rightEditorErrors = ref<monaco.editor.IMarker[]>([]);
+const leftFilePicker = ref<HTMLInputElement | null>(null);
+const rightFilePicker = ref<HTMLInputElement | null>(null);
+const leftEditorErrors = shallowRef<monaco.editor.IMarker[]>([]);
+const rightEditorErrors = shallowRef<monaco.editor.IMarker[]>([]);
 const leftErrorIndex = ref(-1);
 const rightErrorIndex = ref(-1);
 const leftLongLineUnsafe = ref(false);
@@ -226,15 +233,36 @@ const leftLongLineWrapRequested = ref(false);
 const rightLongLineWrapRequested = ref(false);
 const scanTokens: Record<DiffSide, number> = { left: 0, right: 0 };
 const scanTimers: Record<DiffSide, number | undefined> = { left: undefined, right: undefined };
+const scanDebounceTimers: Record<DiffSide, number | undefined> = { left: undefined, right: undefined };
 const boundEditors: Record<DiffSide, monaco.editor.IStandaloneCodeEditor | null> = { left: null, right: null };
 const disposables: Array<{ dispose: () => void }> = [];
+let markersListenerDisposable: { dispose: () => void } | null = null;
+const diffUploadHandlers: Record<DiffSide, (input: File) => void> = {
+    left: diffMode.diffHandleUpload('left'),
+    right: diffMode.diffHandleUpload('right'),
+};
 const diffDepthGuard = useDiffDepthGuard({
     getEditor: (side) => diffMode.getDiffSideEditor(side),
     isDisabled: () => Boolean(props.comparison),
     showDepthLimitError: () => showMessageError(settingsTxt.value.msgJsonLevelTooDeep),
 });
-let readyPoll: number | undefined;
-let readyPollTimeout: number | undefined;
+let unmounted = false;
+
+const openDiffFilePicker = (side: DiffSide) => {
+    if (props.comparison) return;
+    const input = side === 'left' ? leftFilePicker.value : rightFilePicker.value;
+    if (!input) return;
+    input.value = '';
+    input.click();
+};
+
+const handleDiffFileChange = (side: DiffSide, event: Event) => {
+    const input = event.currentTarget as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (input) input.value = '';
+    if (!file || props.comparison || unmounted) return;
+    diffUploadHandlers[side](file);
+};
 
 const applyDiffLongLineWrap = (side: DiffSide, forced: boolean) => {
     const editor = diffMode.getDiffSideEditor(side);
@@ -304,7 +332,15 @@ const goToNextDiffError = (side: DiffSide) => {
     jumpToDiffError(side, errors[index.value]);
 };
 
+const clearScanDebounce = (side: DiffSide) => {
+    if (scanDebounceTimers[side] !== undefined) {
+        window.clearTimeout(scanDebounceTimers[side]);
+        scanDebounceTimers[side] = undefined;
+    }
+};
+
 const scanDiffLongLine = (side: DiffSide) => {
+    clearScanDebounce(side);
     const token = ++scanTokens[side];
     if (scanTimers[side] !== undefined) {
         window.clearTimeout(scanTimers[side]);
@@ -319,7 +355,7 @@ const scanDiffLongLine = (side: DiffSide) => {
     let lineNumber = 1;
     const scan = () => {
         scanTimers[side] = undefined;
-        if (scanTokens[side] !== token || editor.getModel() !== model || model.isDisposed()) return;
+        if (unmounted || scanTokens[side] !== token || editor.getModel() !== model || model.isDisposed()) return;
         const currentLineCount = model.getLineCount();
         const startedAt = performance.now();
         let inspected = 0;
@@ -341,12 +377,48 @@ const scanDiffLongLine = (side: DiffSide) => {
     scan();
 };
 
+const scheduleDiffLongLineScan = (side: DiffSide) => {
+    clearScanDebounce(side);
+    scanTokens[side]++;
+    if (scanTimers[side] !== undefined) {
+        window.clearTimeout(scanTimers[side]);
+        scanTimers[side] = undefined;
+    }
+    scanDebounceTimers[side] = window.setTimeout(() => {
+        scanDebounceTimers[side] = undefined;
+        if (!unmounted) scanDiffLongLine(side);
+    }, 120);
+};
+
+const bindDiffMarkersListener = () => {
+    if (markersListenerDisposable) return;
+    markersListenerDisposable = monacoApi.editor.onDidChangeMarkers((uris) => {
+        if (unmounted) return;
+        const leftUri = diffMode.getDiffSideEditor('left')?.getModel()?.uri?.toString();
+        const rightUri = diffMode.getDiffSideEditor('right')?.getModel()?.uri?.toString();
+        let updateLeft = false;
+        let updateRight = false;
+        if (Array.isArray(uris) && uris.length > 0) {
+            for (const uri of uris) {
+                const value = uri.toString();
+                if (leftUri && value === leftUri) updateLeft = true;
+                if (rightUri && value === rightUri) updateRight = true;
+            }
+        } else {
+            updateLeft = Boolean(leftUri);
+            updateRight = Boolean(rightUri);
+        }
+        if (updateLeft) refreshDiffErrors('left');
+        if (updateRight) refreshDiffErrors('right');
+    });
+};
+
 const setupDiffLongLineSide = (side: DiffSide) => {
     const editor = diffMode.getDiffSideEditor(side);
     if (!editor || boundEditors[side] === editor) return Boolean(editor);
     boundEditors[side] = editor;
     disposables.push(editor.onDidChangeModelContent(() => {
-        scanDiffLongLine(side);
+        scheduleDiffLongLineScan(side);
         diffDepthGuard.schedule(side);
         refreshDiffErrors(side);
     }));
@@ -355,7 +427,6 @@ const setupDiffLongLineSide = (side: DiffSide) => {
         diffDepthGuard.schedule(side);
         refreshDiffErrors(side);
     }));
-    disposables.push(monacoApi.editor.onDidChangeMarkers(() => refreshDiffErrors(side)));
     scanDiffLongLine(side);
     diffDepthGuard.schedule(side);
     refreshDiffErrors(side);
@@ -404,40 +475,30 @@ watch(() => props.enableDiagnostics, () => {
 });
 
 onMounted(() => {
-    // v-if 渲染 .diff-editor-instance 后，bind* 已把容器 ref 设置好；此时安全创建 Monaco
-    diffMode.handleDiffPaneMounted();
-    // Monaco creates the two editors asynchronously after handleDiffPaneMounted.
-    readyPoll = window.setInterval(() => {
-        const leftReady = setupDiffLongLineSide('left');
-        const rightReady = setupDiffLongLineSide('right');
-        if (leftReady && rightReady && readyPoll !== undefined) {
-            window.clearInterval(readyPoll);
-            readyPoll = undefined;
-            if (readyPollTimeout !== undefined) {
-                window.clearTimeout(readyPollTimeout);
-                readyPollTimeout = undefined;
-            }
-        }
-    }, 100);
-    readyPollTimeout = window.setTimeout(() => {
-        if (readyPoll !== undefined) window.clearInterval(readyPoll);
-        readyPoll = undefined;
-        readyPollTimeout = undefined;
-    }, 10000);
+    // v-if 渲染 .diff-editor-instance 后，bind* 已把容器 ref 设置好；等待编辑器就绪后立即绑定守卫与事件
+    void diffMode.handleDiffPaneMounted().then((ready) => {
+        if (!ready || unmounted) return;
+        setupDiffLongLineSide('left');
+        setupDiffLongLineSide('right');
+        bindDiffMarkersListener();
+    });
 });
 
 let unmountingDiffRootEl: HTMLElement | null = null;
 onBeforeUnmount(() => {
+    unmounted = true;
     unmountingDiffRootEl = diffRootRef.value;
     scanTokens.left++;
     scanTokens.right++;
+    clearScanDebounce('left');
+    clearScanDebounce('right');
     if (scanTimers.left !== undefined) { window.clearTimeout(scanTimers.left); scanTimers.left = undefined; }
     if (scanTimers.right !== undefined) { window.clearTimeout(scanTimers.right); scanTimers.right = undefined; }
     boundEditors.left = null;
     boundEditors.right = null;
     diffDepthGuard.dispose();
-    if (readyPoll !== undefined) window.clearInterval(readyPoll);
-    if (readyPollTimeout !== undefined) window.clearTimeout(readyPollTimeout);
+    markersListenerDisposable?.dispose();
+    markersListenerDisposable = null;
     disposables.forEach((disposable) => disposable.dispose());
     disposables.length = 0;
 });
@@ -500,6 +561,12 @@ onUnmounted(() => {
 
 .upload-json {
     display: inline-flex;
+}
+
+.json-file-picker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .diff-row {
@@ -647,7 +714,7 @@ onUnmounted(() => {
     border-radius: 2px;
 }
 
-:global(.json-tool-theme-scope[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
+:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
     background: var(--theme-accent, #79b8ff);
 }
 
@@ -655,7 +722,7 @@ onUnmounted(() => {
     background: var(--theme-danger, #f56c6c);
 }
 
-:global(.json-tool-theme-scope[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
+:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
     background: #ff8a8a;
 }
 

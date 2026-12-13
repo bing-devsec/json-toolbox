@@ -5,8 +5,15 @@ import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 
 import { computeLineDiff } from '../src/components/utils/diff/diffEngine.ts';
-import { collectVisibleInlinePairs, collectVisibleLineDecorations, collectVisibleSyncButtonIndices, createInlineDiffCache, DIFF_VIEWPORT_MAX_INLINE_LINES, expandVisibleLineWindow, findFirstIntersectingChangeIndex, LARGE_DIFF_VIEW_ZONE_LIMIT } from '../src/components/utils/diff/diffViewport.ts';
-import { createDiffWorkerController, DIFF_WORKER_TRANSFERABLE_MIN_CHARS } from '../src/components/utils/diff/diffWorkerClient.ts';
+import { computeLargeDiffSyncedScrollTop, mapDiffLineNumber } from '../src/components/utils/diff/diffScroll.ts';
+import { collectVisibleInlinePairs, collectVisibleLineDecorations, collectVisibleSyncButtonIndices, countUnequalDiffViewZones, createInlineDiffCache, DIFF_VIEWPORT_MAX_INLINE_LINES, expandVisibleLineWindow, findFirstIntersectingChangeIndex, LARGE_DIFF_VIEW_ZONE_LIMIT } from '../src/components/utils/diff/diffViewport.ts';
+
+import { importInlineTsModule } from './helpers/importTsModule.mjs';
+
+const { createDiffWorkerController, DIFF_WORKER_TRANSFERABLE_MIN_CHARS } = await importInlineTsModule(
+    `export { createDiffWorkerController, DIFF_WORKER_TRANSFERABLE_MIN_CHARS } from './src/components/utils/diff/diffWorkerClient';`,
+    { define: { 'import.meta.url': '"https://localhost/src/components/utils/diff/diffWorkerClient.ts"' } },
+);
 
 test('diffViewport binary search handles empty lists, boundaries, and pure insertions/deletions', () => {
     assert.equal(findFirstIntersectingChangeIndex([], 'left', 1), 0);
@@ -119,6 +126,19 @@ test('diffWorkerClient uses Transferable ArrayBuffers for large payloads, termin
     assert.ok(largePost.msg.rightBuffer instanceof ArrayBuffer);
     assert.equal(largePost.transfer.length, 2);
     assert.equal(spawned[0].terminated, true, 'large normal diff terminates worker immediately after returning changes');
+    assert.equal(spawned[0].onmessage, null);
+    assert.equal(spawned[0].onerror, null);
+    assert.equal(spawned[0].onmessageerror, null);
+
+    // Lone UTF-16 surrogates skip TextEncoder Transferable so unpaired code units are never replaced with U+FFFD.
+    const loneLeft = 'a'.repeat(DIFF_WORKER_TRANSFERABLE_MIN_CHARS) + '\uD800';
+    const loneRight = 'b'.repeat(DIFF_WORKER_TRANSFERABLE_MIN_CHARS);
+    await controller.compare(loneLeft, loneRight, { exact: true, keepText: false });
+    const lonePost = spawned.at(-1).posts.at(-1);
+    assert.equal(lonePost.msg.leftText, loneLeft);
+    assert.equal(lonePost.msg.leftBuffer, undefined);
+    assert.ok(lonePost.msg.rightBuffer instanceof ArrayBuffer);
+    assert.equal(lonePost.transfer.length, 1);
 
     // In-flight cancellation terminates the active worker and rejects with AbortError.
     class HangingWorker extends FakeWorker {
@@ -190,6 +210,19 @@ test('unified worker computes normal Diff via leftText and ArrayBuffer, clears s
     const inlineMid = send({ type: 'inline', start: 1201, end: 1206, requestId: 11 });
     assert.equal(inlineMid.inline.length, 3);
     assert.deepEqual(inlineMid.inline.map((r) => r.rightLine), [1201, 1203, 1205]);
+
+    // Unequal-line replacement hunks still pair overlapping lines for inline diff.
+    const unequalRes = send({
+        type: 'compare',
+        requestId: 12,
+        exact: true,
+        keepText: true,
+        left: ['alpha', 'bravo'],
+        right: ['delta', 'echo', 'foxtrot'],
+    });
+    assert.equal(unequalRes.changes.length, 1);
+    const unequalInline = send({ type: 'inline', start: 1, end: 3, requestId: 13 });
+    assert.equal(unequalInline.inline.length, 2);
 });
 
 const runtimeBundled = await build({
@@ -205,7 +238,7 @@ const runtimeBundled = await build({
             build.onResolve({ filter: /(?:monacoRuntime|monacoThemes|monacoTextareaAttrs|diffMonaco|diffEngine)$/ }, (args) => ({ path: args.path, namespace: 'fixture' }));
             build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({
                 contents: path.endsWith('monacoRuntime')
-                    ? 'export const monacoApi = fixture.monaco;'
+                    ? 'export const monacoApi = fixture.monaco; export const optimizeLargeEditorLineMapping = () => {};'
                     : path.endsWith('monacoThemes')
                         ? "export const getJsonToolThemeForLanguage = () => 'theme';"
                         : path.endsWith('monacoTextareaAttrs')
@@ -223,16 +256,24 @@ const runtimeBundled = await build({
     }],
 });
 
-test('diffEditorRuntime lazily renders viewport decorations & sync buttons and skips viewZones on 5000+ normal Diff changes', async () => {
+test('diffEditorRuntime lazily renders viewport decorations & sync buttons and skips viewZones only when unequal ViewZones exceed limit', async () => {
+    const equalChanges = Array.from({ length: LARGE_DIFF_VIEW_ZONE_LIMIT + 2000 }, (_, i) => {
+        const line = i * 2 + 1;
+        return { originalStartLineNumber: line, originalEndLineNumber: line, modifiedStartLineNumber: line, modifiedEndLineNumber: line };
+    });
+    assert.equal(countUnequalDiffViewZones(equalChanges), 0);
+
     const noop = () => {};
     const disposable = () => ({ dispose: noop });
     const frames = new Map();
     let frameId = 0;
-    const changes = Array.from({ length: LARGE_DIFF_VIEW_ZONE_LIMIT + 3000 }, (_, i) => {
+    const expectedDiffCount = LARGE_DIFF_VIEW_ZONE_LIMIT + 1000;
+    const changes = Array.from({ length: expectedDiffCount }, (_, i) => {
         const line = i * 4 + 1;
-        return { originalStartLineNumber: line, originalEndLineNumber: line, modifiedStartLineNumber: line, modifiedEndLineNumber: line };
+        return { originalStartLineNumber: line, originalEndLineNumber: line, modifiedStartLineNumber: line, modifiedEndLineNumber: line + 1 };
     });
-    const text = Array.from({ length: 20_005 }, (_, i) => `{"k":${i}}`).join('\n');
+    assert.equal(countUnequalDiffViewZones(changes), expectedDiffCount);
+    const text = Array.from({ length: 45_005 }, (_, i) => `{"k":${i}}`).join('\n');
     const fixture = {
         changes,
         editors: [],
@@ -356,8 +397,8 @@ test('diffEditorRuntime lazily renders viewport decorations & sync buttons and s
     runtime.recomputeDiff();
     for (let i = 0; i < 12; i++) await Promise.resolve();
 
-    assert.equal(state.diffCount.value, 5000);
-    assert.ok(fixture.viewZoneCalls.every((count) => count === 0), '5000+ change normal Diff creates zero ViewZone spacers');
+    assert.equal(state.diffCount.value, expectedDiffCount);
+    assert.ok(fixture.viewZoneCalls.every((count) => count === 0), 'unequal-ViewZone normal Diff over limit creates zero ViewZone spacers');
     assert.equal(fixture.getDiffChangeTopCalls, 0, 'large unaligned mode skips full cross-editor getDiffChangeTop scans');
     assert.ok(fixture.editors[0].lastDecos.length < 150, `expected viewport-bounded decos, got ${fixture.editors[0].lastDecos.length}`);
     assert.ok(state.diffSyncButtons.value.length < 30, `expected viewport-bounded sync buttons, got ${state.diffSyncButtons.value.length}`);
@@ -889,5 +930,246 @@ test('diffEditorRuntime rejects stale render/sync/navigation actions when models
     pendingWorker();
     for (let i = 0; i < 12; i++) await Promise.resolve();
     assert.equal(state.diffSyncButtons.value.length, 1);
+    runtime.destroyDiffEditor();
+});
+
+test('mapDiffLineNumber & computeLargeDiffSyncedScrollTop handle insertions, deletions, replacements, boundaries, and fallback', () => {
+    const changes = [
+        // Pure insertion at line 1 of left (3 lines inserted on right)
+        { originalStartLineNumber: 1, originalEndLineNumber: 0, modifiedStartLineNumber: 1, modifiedEndLineNumber: 3 },
+        // Pure deletion on left lines 10..12
+        { originalStartLineNumber: 10, originalEndLineNumber: 12, modifiedStartLineNumber: 13, modifiedEndLineNumber: 12 },
+        // Unequal replacement: left 20..22 (span 2) -> right 20..26 (span 6)
+        { originalStartLineNumber: 20, originalEndLineNumber: 22, modifiedStartLineNumber: 20, modifiedEndLineNumber: 26 },
+    ];
+    // Before / after pure insertion
+    assert.equal(mapDiffLineNumber(changes, 'left', 1, 100), 4);
+    assert.equal(mapDiffLineNumber(changes, 'right', 1, 100), 1);
+    assert.equal(mapDiffLineNumber(changes, 'right', 4, 100), 1);
+    // Deletion region & post-deletion offset
+    assert.equal(mapDiffLineNumber(changes, 'left', 11, 100), 13);
+    assert.equal(mapDiffLineNumber(changes, 'left', 13, 100), 13);
+    assert.equal(mapDiffLineNumber(changes, 'right', 13, 100), 13);
+    // Unequal replacement linear interpolation & symmetry after block
+    assert.equal(mapDiffLineNumber(changes, 'left', 20, 100), 20);
+    assert.equal(mapDiffLineNumber(changes, 'left', 21, 100), 23);
+    assert.equal(mapDiffLineNumber(changes, 'left', 22, 100), 26);
+    assert.equal(mapDiffLineNumber(changes, 'left', 25, 100), 29);
+    assert.equal(mapDiffLineNumber(changes, 'right', 29, 100), 25);
+    assert.equal(mapDiffLineNumber([], 'left', 50, 20), 20);
+
+    const makeScrollEditor = (lineCount, topPx) => ({
+        getModel: () => ({ getLineCount: () => lineCount }),
+        getLayoutInfo: () => ({ height: 200, horizontalScrollbarHeight: 0 }),
+        getOption: () => 20,
+        getScrollHeight: () => lineCount * 20,
+        getVisibleRanges: () => [{ startLineNumber: Math.floor(topPx / 20) + 1 }],
+        getTopForLineNumber: (line) => (line - 1) * 20,
+    });
+    const leftEditor = makeScrollEditor(50, 200);
+    const rightEditor = makeScrollEditor(100, 0);
+    // Top and bottom snaps
+    assert.equal(computeLargeDiffSyncedScrollTop(leftEditor, rightEditor, { scrollTop: 0, scrollHeight: 1000 }, changes, 'left'), 0);
+    assert.equal(computeLargeDiffSyncedScrollTop(leftEditor, rightEditor, { scrollTop: 800, scrollHeight: 1000 }, changes, 'left'), 1800);
+    // Line 11 (scrollTop = 200) maps to line 13 (top = 240)
+    assert.equal(computeLargeDiffSyncedScrollTop(leftEditor, rightEditor, { scrollTop: 200, scrollHeight: 1000 }, changes, 'left'), 240);
+    // Line 25 + 6px sub-line offset (scrollTop = 486, line 25 top = 480) maps to line 29 top (560) + 6 = 566
+    const leftAt25 = makeScrollEditor(50, 486);
+    assert.equal(computeLargeDiffSyncedScrollTop(leftAt25, rightEditor, { scrollTop: 486, scrollHeight: 1000 }, changes, 'left'), 566);
+    // Missing getTopForLineNumber falls back cleanly to proportional mapping
+    assert.equal(computeLargeDiffSyncedScrollTop(
+        { getLayoutInfo: () => ({ height: 200 }), getScrollHeight: () => 1000 },
+        { getLayoutInfo: () => ({ height: 200 }), getScrollHeight: () => 2000 },
+        { scrollTop: 400, scrollHeight: 1000 },
+        changes,
+        'left',
+    ), 900);
+});
+
+test('normal large Diff uses unaligned navigation bounds & syncs scroll by mapped line, and exactComparison renders inline diffs on re-entry without keepText', async () => {
+    const noop = () => {};
+    const disposable = () => ({ dispose: noop });
+    const frames = new Map();
+    let frameId = 0;
+    const largeChanges = Array.from({ length: LARGE_DIFF_VIEW_ZONE_LIMIT + 5 }, (_, i) => ({
+        originalStartLineNumber: 500 + i * 2,
+        originalEndLineNumber: 500 + i * 2,
+        modifiedStartLineNumber: 2000 + i * 3,
+        modifiedEndLineNumber: 2001 + i * 3,
+    }));
+    const textLeft = Array.from({ length: 35_000 }, (_, i) => `{"left":${i}}`).join('\n');
+    const textRight = Array.from({ length: 35_000 }, (_, i) => `{"right":${i}}`).join('\n');
+    const workerPosts = [];
+    const fixture = {
+        changes: largeChanges,
+        editors: [],
+        viewZoneCalls: [],
+        getDiffChangeTopCalls: 0,
+    };
+
+    const makeModel = (content) => ({
+        lines: content.split('\n'),
+        version: 1,
+        disposed: false,
+        getValue: () => content,
+        getValueLength: () => content.length,
+        getLinesContent() { return this.lines; },
+        getLineContent(line) { return this.lines[line - 1] ?? ''; },
+        getLineCount() { return this.lines.length; },
+        getVersionId() { return this.version; },
+        isDisposed() { return this.disposed; },
+        dispose() { this.disposed = true; },
+        updateOptions: noop,
+        onDidChangeContent: disposable,
+    });
+
+    let sideIndex = 0;
+    const makeEditor = (_container, options) => {
+        const isRight = sideIndex++ % 2 === 1;
+        const editor = {
+            model: options.model,
+            scrollTop: 0,
+            scrollLeft: 0,
+            lastDecos: [],
+            revealed: [],
+            getModel: () => editor.model,
+            getValue: () => editor.model.getValue(),
+            dispose: noop,
+            layout: noop,
+            deltaDecorations(_, next) { this.lastDecos = next; return next.map((__, i) => `d-${i}`); },
+            revealRangeInCenterIfOutsideViewport(r) { this.revealed.push(r); },
+            getScrollTop() { return this.scrollTop; },
+            setScrollTop(top) { this.scrollTop = top; },
+            getScrollLeft() { return this.scrollLeft; },
+            setScrollLeft(left) { this.scrollLeft = left; },
+            getScrollHeight() { return this.model.getLineCount() * 20; },
+            setScrollPosition: noop,
+            getLayoutInfo: () => ({ height: 600, horizontalScrollbarHeight: 0, decorationsLeft: 20, decorationsWidth: 10 }),
+            getOption: () => 20,
+            getTopForLineNumber: (line) => (line - 1) * 20,
+            getBottomForLineNumber: (line) => line * 20,
+            getVisibleRanges: () => {
+                const startLine = Math.floor(editor.scrollTop / 20) + 1;
+                return [{ startLineNumber: startLine, endLineNumber: startLine + 30 }];
+            },
+            updateOptions: noop,
+            addOverlayWidget: noop,
+            layoutOverlayWidget: noop,
+            onDidScrollChange(cb) { editor.scrollCb = cb; return disposable(); },
+            onDidLayoutChange: disposable,
+        };
+        editor._isRight = isRight;
+        fixture.editors.push(editor);
+        return editor;
+    };
+
+    fixture.monaco = {
+        editor: { createModel: (text) => makeModel(text), create: makeEditor, EditorOption: { lineHeight: 1 } },
+        Range: class { constructor(sl, sc, el, ec) { this.startLineNumber = sl; this.startColumn = sc; this.endLineNumber = el; this.endColumn = ec; } },
+    };
+
+    class MockWorker {
+        postMessage(msg) {
+            workerPosts.push(msg);
+            if (msg.type === 'compare') {
+                Promise.resolve().then(() => this.onmessage?.({
+                    data: { type: 'changes', requestId: msg.requestId, changes: fixture.changes, navigationChanges: fixture.changes },
+                }));
+            }
+        }
+        terminate() {}
+    }
+
+    const module = { exports: {} };
+    runInNewContext(runtimeBundled.outputFiles[0].text, {
+        module,
+        exports: module.exports,
+        fixture,
+        Worker: MockWorker,
+        URL,
+        console,
+        TextEncoder,
+        TextDecoder,
+        setTimeout,
+        clearTimeout,
+        window: { matchMedia: () => ({ matches: true }) },
+        document: { documentElement: { lang: 'en' }, createElement: () => ({ className: '', dataset: {}, style: {}, setAttribute: noop, appendChild: noop, animate: () => ({ cancel: noop }) }) },
+        requestAnimationFrame: (cb) => { frames.set(++frameId, cb); return frameId; },
+        cancelAnimationFrame: (id) => frames.delete(id),
+    });
+
+    const ref = (value) => ({ value });
+    const state = { comparisonBusy: ref(false), diffCount: ref(0), activeDiffIndex: ref(-1), diffSyncButtons: ref([]), diffDraftLeftText: ref(textLeft), diffDraftRightText: ref(textRight) };
+    const opts = {
+        localeState: { left: { text: textLeft, viewState: null }, right: { text: textRight, viewState: null }, activeDiffIndex: -1 },
+        leftContainerRef: ref({}),
+        rightContainerRef: ref({}),
+        leftStatusRef: ref(''),
+        rightStatusRef: ref(''),
+        tabId: ref('tab'),
+        onError: (msg) => { throw new Error(msg); },
+        showMinimap: ref(false),
+        fontSize: ref(12),
+        wordWrap: ref(true),
+        themeMode: ref('light'),
+        exactComparison: ref(false),
+        trackEditorFocus: noop,
+        setupDoubleClickSelectString: noop,
+        registerClipboardActions: noop,
+        registerEncodingActions: noop,
+        filterBuiltinContextMenuActions: noop,
+        setupSelectionListener: () => [],
+        updateLineNumberWidth: noop,
+        detectIndentSize: () => 2,
+    };
+
+    const runtime = module.exports.createDiffEditorRuntime(opts, state, {
+        captureDiffDraftFromEditors: noop,
+        saveDiffDraft: async () => true,
+        loadDiffDraftSnapshot: async () => {},
+        restoreDiffDraftIntoEditors: async () => {},
+        invalidate: noop,
+        dispose: noop,
+    });
+
+    // 1. Normal large Diff (exactComparison = false): left line 500 vs right line 2000 must scroll independently.
+    runtime.createDiffEditor();
+    runtime.recomputeDiff();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    runtime.goToNextDiff();
+    assert.ok(fixture.editors[0].scrollTop < 15_000, `left scrolled independently to line 500, got ${fixture.editors[0].scrollTop}`);
+    assert.ok(fixture.editors[1].scrollTop > 30_000, `right scrolled independently to line 2000, got ${fixture.editors[1].scrollTop}`);
+
+    // Scrolling left in large Diff mode must sync right by mapped diff line + scrollLeft.
+    fixture.editors[0].scrollTop = 10_000;
+    fixture.editors[0].scrollLeft = 24;
+    fixture.editors[0].scrollCb({ scrollTop: 10_000, scrollLeft: 24, scrollHeight: 35_000 * 20, scrollTopChanged: true, scrollLeftChanged: true });
+    assert.equal(fixture.editors[1].scrollTop, 40_020);
+    assert.equal(fixture.editors[1].scrollLeft, 24);
+
+    // Reverse scroll sync: scrolling right maps back to left and preserves horizontal offset.
+    fixture.editors[1].scrollTop = 40_020;
+    fixture.editors[1].scrollLeft = 48;
+    fixture.editors[1].scrollCb({ scrollTop: 40_020, scrollLeft: 48, scrollHeight: 35_000 * 20, scrollTopChanged: true, scrollLeftChanged: true });
+    assert.equal(fixture.editors[0].scrollTop, 10_000);
+    assert.equal(fixture.editors[0].scrollLeft, 48);
+
+    // 2. Exit and re-enter in exactComparison mode: keepText must be false, inline decorations still render & reveal.
+    runtime.destroyDiffEditor();
+    opts.exactComparison.value = true;
+    fixture.changes = [{ originalStartLineNumber: 1, originalEndLineNumber: 1, modifiedStartLineNumber: 1, modifiedEndLineNumber: 1 }];
+    runtime.createDiffEditor();
+    fixture.editors[2].getModel().lines = ['{"a":1}'];
+    fixture.editors[3].getModel().lines = ['{"a":9}'];
+    fixture.editors[2].getModel().getValue = () => '{"a":1}';
+    fixture.editors[3].getModel().getValue = () => '{"a":9}';
+    runtime.recomputeDiff();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    assert.equal(workerPosts.at(-1).keepText, false);
+    assert.ok(fixture.editors[2].lastDecos.some((d) => d.options?.inlineClassName === 'diff-inline-delete'));
+    assert.ok(fixture.editors[3].lastDecos.some((d) => d.options?.inlineClassName === 'diff-inline-insert'));
+
+    runtime.goToNextDiff();
+    assert.ok(fixture.editors[3].revealed.length >= 1);
     runtime.destroyDiffEditor();
 });

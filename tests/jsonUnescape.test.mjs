@@ -340,12 +340,12 @@ test('deeply nested containers beyond depth 100 still unescape iteratively witho
 });
 
 test('invalid outer JSON reports structured line and column error details', () => {
-    const bad = unescapeJsonText('{\n  "a": 01\n}', { ...options, recursive: true });
+    const bad = unescapeJsonText('{\n  "a": 0b1\n}', { ...options, recursive: true });
     assert.equal(bad.ok, false);
     assert.equal(bad.code, 'invalid-json');
     assert.equal(bad.error?.location?.lineNumber, 2);
     assert.equal(bad.error?.location?.columnNumber, 8);
-    assert.equal(bad.error?.parseDetail?.code, 'LEADING_ZERO_NUMBER');
+    assert.equal(bad.error?.parseDetail?.code, 'INVALID_NUMBER_SUFFIX');
 });
 
 test('inconsistent escape detector ignores comment quotes and handles single-quoted JSON5 strings', () => {
@@ -365,4 +365,40 @@ test('unescapeJsonText ignores runtime arrayNewLine=false and encodingMode=true 
         result.text,
         '{\n  "payload": {\n    "items": [\n      1,\n      2,\n      3\n    ],\n    "text": "\\u4e2d"\n  }\n}',
     );
+});
+
+test('unescapeJsonText forces multiline arrays even on inline input and preserves encoding regardless of settings', () => {
+    const input = '{\n  "tags": [1, 2, 3],\n  "cn": "中文",\n  "esc": "\\u4e2d",\n  "payload": "{\\"inner\\":\\"val\\"}"\n}';
+    const result = unescapeJsonText(input, { indentSize: 2, recursive: true, arrayNewLine: false, encodingMode: true, preserveNumberLiterals: true });
+    assert.equal(result.ok, true);
+    assert.equal(
+        result.text,
+        '{\n  "tags": [\n    1,\n    2,\n    3\n  ],\n  "cn": "中文",\n  "esc": "\\u4e2d",\n  "payload": {\n    "inner": "val"\n  }\n}',
+    );
+});
+
+test('cross-layer escape placeholder collision preserves Object.prototype and __proto__ own property safety', () => {
+    const input = '{"outer":"\\u005c","nested":"{\\"inner\\":\\"\\\\u0041\\",\\"__proto__\\":{\\"polluted\\":true}}"}';
+    const result = unescapeJsonText(input, { ...options, recursive: true });
+    assert.equal(result.ok, true);
+    const parsed = JSON.parse(result.text);
+    assert.equal(parsed.outer, '\\');
+    assert.equal(Object.getPrototypeOf(parsed.nested), Object.prototype);
+    assert.equal(parsed.nested.inner, 'A');
+    assert.equal(({}).polluted, undefined);
+    assert.match(result.text, /"outer": "\\u005c"/);
+    assert.match(result.text, /"inner": "\\u0041"/);
+    assert.match(result.text, /"__proto__": \{\s*"polluted": true\s*\}/);
+});
+
+test('tryExpandStringOnce fast-exit preserves scalar non-JSON strings and comment-prefixed nested JSON', () => {
+    const input = JSON.stringify({
+        plain: '   hello / world # not json 123   ',
+        hashCommentNested: '# comment header\n{"ok":true}',
+        slashCommentNested: '/* header */ [1, 2]',
+    });
+    const result = run(input, true);
+    assert.equal(result.value.plain, '   hello / world # not json 123   ');
+    assert.deepEqual(result.value.hashCommentNested, { ok: true });
+    assert.deepEqual(result.value.slashCommentNested, [1, 2]);
 });

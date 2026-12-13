@@ -3,7 +3,8 @@ import test from 'node:test';
 
 import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
-const { getRootPathSuggestions: roots, getFieldPathSuggestions: fields } = await bundleModule('src/components/utils/sort/jsonSortSuggestions.ts');
+const { getRootPathSuggestions: roots, getFieldPathSuggestions: fields, unwrapSampledSchemaForSort, MAX_SUGGESTION_SCAN_ITEMS } = await bundleModule('src/components/utils/sort/jsonSortSuggestions.ts');
+const { sampleJsonSchemaForAutocomplete } = await bundleModule('src/components/utils/masking/pathAutocomplete.ts');
 const paths = (suggestions) => suggestions.map(({ value }) => value);
 
 test('root suggestions retain the complete path after indexed and wildcard ancestors', () => {
@@ -99,4 +100,18 @@ test('suggested paths survive execution trimming without changing the selected k
     assert.deepEqual(paths(fields(data, '', '')), ['score', 'user']);
     assert.deepEqual(new Set(paths(fields(data, '', 'user.'))), new Set(['user. name', 'user.name']));
     assert.deepEqual(paths(roots({' rows': {}, 'rows ': {}, rows: []}, '')), ['rows', 'rows[*]']);
+});
+
+test('unwrapSampledSchemaForSort converts sampled schema nodes cleanly and preserves empty Map vs mixed array behavior', () => {
+    const raw = JSON.stringify({ A: { id: 1, meta: { tag: 'x' } }, B: { id: 2, meta: { tag: 'y' } } });
+    const unwrapped = unwrapSampledSchemaForSort(sampleJsonSchemaForAutocomplete(raw));
+    assert.deepEqual(paths(fields(unwrapped, '', '')), ['id', 'meta']);
+    assert.deepEqual(paths(fields(unwrapped, '', 'meta.')), ['meta.tag']);
+    assert.deepEqual(paths(fields([null, [{ id: 2 }, { id: 1 }]], '', '')), ['id']);
+
+    // Bounded sampling limits scans on huge arrays without hanging
+    const huge = Array.from({ length: MAX_SUGGESTION_SCAN_ITEMS + 200 }, (_, i) => (
+        i === MAX_SUGGESTION_SCAN_ITEMS + 50 ? { lateOnly: 1 } : { id: i }
+    ));
+    assert.deepEqual(paths(fields(huge, '', '')), ['id']);
 });

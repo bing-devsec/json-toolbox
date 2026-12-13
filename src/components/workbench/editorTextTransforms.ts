@@ -2,11 +2,11 @@ import { findNodeAtOffset, getLocation, getNodePath, parseTree, type Node as Jso
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { normalizeJsonNumberLiteral, restoreDisplayEscapeText, tryParseHighPrecisionWrapper } from '../utils/jsonEngine';
-import { LARGE_JSON_PATH_LIMIT } from '../utils/monaco/editorSnapshot';
+import { LARGE_JSON_PATH_LIMIT, MAX_JSON_PATH_SCAN_LIMIT } from '../utils/monaco/editorSnapshot';
 import { findJsonStringRangeByPrefix, findJsonStringRangeOnModelLine, LARGE_JSON_STRING_HIT_LIMIT } from '../utils/monaco/jsonStringHitTest';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
-export { LARGE_JSON_PATH_LIMIT };
+export { LARGE_JSON_PATH_LIMIT, MAX_JSON_PATH_SCAN_LIMIT };
 
 export const findStringRangeByAst = (model: monaco.editor.ITextModel, position: monaco.Position): monaco.Range | null => {
     const languageId = model.getLanguageId();
@@ -204,6 +204,171 @@ const findLocationJsonPath = (content: string, candidateOffsets: number[]): stri
     return null;
 };
 
+const STREAM_PATH_CHUNK_SIZE = 2 * 1024 * 1024;
+
+type StreamPathFrame = { type: 'obj'; key: string | null; expectKey: boolean } | { type: 'arr'; index: number };
+
+const decodeStreamKeyBuffer = (raw: string, quote: '"' | "'", hasEscape: boolean): string => {
+    if (!hasEscape || quote !== '"') return raw;
+    try {
+        return JSON.parse(`"${raw}"`);
+    } catch {
+        return raw;
+    }
+};
+
+const findJsonPathByStreamingStack = (model: monaco.editor.ITextModel, totalLength: number, rawOffset: number): string | null => {
+    if (typeof model.getValueInRange !== 'function' || typeof model.getPositionAt !== 'function') return null;
+    const boundedOffset = Math.max(0, Math.min(totalLength, rawOffset));
+    const scanLimit = Math.min(totalLength, boundedOffset + 1024);
+    const stack: StreamPathFrame[] = [];
+
+    let stringQuote: '"' | "'" | null = null;
+    let stringEscaped = false;
+    let stringIsKey = false;
+    let keyHasEscape = false;
+    let keyBuf = '';
+    let commentMode: 'none' | 'line' | 'block' = 'none';
+    let pendingSlash = false;
+    let pendingStar = false;
+    let inUnquotedKey = false;
+    let unquotedKeyBuf = '';
+
+    const finishUnquotedKey = () => {
+        if (!inUnquotedKey) return;
+        const top = stack[stack.length - 1];
+        if (top && top.type === 'obj' && top.expectKey && unquotedKeyBuf) top.key = unquotedKeyBuf;
+        inUnquotedKey = false;
+        unquotedKeyBuf = '';
+    };
+
+    outer: for (let chunkStart = 0; chunkStart < scanLimit; chunkStart += STREAM_PATH_CHUNK_SIZE) {
+        const chunkEnd = Math.min(scanLimit, chunkStart + STREAM_PATH_CHUNK_SIZE);
+        const startPos = model.getPositionAt(chunkStart);
+        const endPos = model.getPositionAt(chunkEnd);
+        const chunk = model.getValueInRange({
+            startLineNumber: startPos.lineNumber,
+            startColumn: startPos.column,
+            endLineNumber: endPos.lineNumber,
+            endColumn: endPos.column,
+        });
+        if (!chunk) break;
+
+        for (let idx = 0; idx < chunk.length; idx++) {
+            const globalPos = chunkStart + idx;
+            const pastTarget = globalPos > boundedOffset;
+            if (pastTarget && !stringIsKey && !inUnquotedKey) break outer;
+
+            const ch = chunk.charCodeAt(idx);
+            if (commentMode === 'line') {
+                if (ch === 10 || ch === 13) commentMode = 'none';
+                continue;
+            }
+            if (commentMode === 'block') {
+                if (pendingStar && ch === 47) {
+                    commentMode = 'none';
+                    pendingStar = false;
+                } else {
+                    pendingStar = ch === 42;
+                }
+                continue;
+            }
+            if (pendingSlash) {
+                pendingSlash = false;
+                if (ch === 47) { commentMode = 'line'; continue; }
+                if (ch === 42) { commentMode = 'block'; pendingStar = false; continue; }
+            }
+            if (stringQuote !== null) {
+                if (stringEscaped) {
+                    if (stringIsKey && keyBuf.length < 4096) keyBuf += chunk[idx];
+                    stringEscaped = false;
+                    continue;
+                }
+                if (ch === 92) {
+                    stringEscaped = true;
+                    if (stringIsKey) {
+                        keyHasEscape = true;
+                        if (keyBuf.length < 4096) keyBuf += '\\';
+                    }
+                    continue;
+                }
+                if ((stringQuote === '"' && ch === 34) || (stringQuote === "'" && ch === 39)) {
+                    if (stringIsKey) {
+                        const top = stack[stack.length - 1];
+                        if (top && top.type === 'obj') top.key = decodeStreamKeyBuffer(keyBuf, stringQuote, keyHasEscape);
+                    }
+                    const completedKey = stringIsKey;
+                    stringQuote = null;
+                    stringIsKey = false;
+                    keyBuf = '';
+                    keyHasEscape = false;
+                    if (pastTarget && completedKey) break outer;
+                    continue;
+                }
+                if (stringIsKey && keyBuf.length < 4096) keyBuf += chunk[idx];
+                continue;
+            }
+
+            if (inUnquotedKey) {
+                if (ch === 58 || ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 44 || ch === 125) {
+                    finishUnquotedKey();
+                    if (pastTarget) break outer;
+                } else {
+                    if (unquotedKeyBuf.length < 4096) unquotedKeyBuf += chunk[idx];
+                    continue;
+                }
+            }
+
+            if (ch === 32 || ch === 9 || ch === 10 || ch === 13) continue;
+            if (ch === 47) { pendingSlash = true; continue; }
+            if (ch === 34 || ch === 39) {
+                const top = stack[stack.length - 1];
+                stringQuote = ch === 34 ? '"' : "'";
+                stringEscaped = false;
+                stringIsKey = Boolean(top && top.type === 'obj' && top.expectKey);
+                keyHasEscape = false;
+                keyBuf = '';
+                continue;
+            }
+            if (ch === 123) {
+                stack.push({ type: 'obj', key: null, expectKey: true });
+            } else if (ch === 91) {
+                stack.push({ type: 'arr', index: 0 });
+            } else if (ch === 125 || ch === 93) {
+                if (stack.length > 0) stack.pop();
+            } else if (ch === 44) {
+                const top = stack[stack.length - 1];
+                if (top) {
+                    if (top.type === 'arr') top.index++;
+                    else { top.key = null; top.expectKey = true; }
+                }
+            } else if (ch === 58) {
+                const top = stack[stack.length - 1];
+                if (top && top.type === 'obj') top.expectKey = false;
+            } else {
+                const top = stack[stack.length - 1];
+                if (top && top.type === 'obj' && top.expectKey && ((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch === 95 || ch === 36)) {
+                    inUnquotedKey = true;
+                    unquotedKeyBuf = chunk[idx];
+                }
+            }
+        }
+        if (chunkEnd >= scanLimit) break;
+    }
+
+    const segments: Array<string | number> = [];
+    for (let i = 0; i < stack.length; i++) {
+        const frame = stack[i];
+        if (frame.type === 'obj') {
+            if (frame.key !== null && frame.key !== '') segments.push(frame.key);
+        } else {
+            segments.push(frame.index);
+        }
+    }
+    const path = formatJsonPath(segments);
+    return path || null;
+};
+
 export const getJsonPathAtPosition = (model: monaco.editor.ITextModel, position: monaco.Position): string | null => {
     if (model.getLanguageId() !== 'json') {
         return null;
@@ -211,9 +376,14 @@ export const getJsonPathAtPosition = (model: monaco.editor.ITextModel, position:
 
     const totalLength = typeof model.getValueLength === 'function' ? model.getValueLength() : model.getValue().length;
     const rawOffset = model.getOffsetAt(position);
+    if (rawOffset > MAX_JSON_PATH_SCAN_LIMIT) {
+        return null;
+    }
 
     if (totalLength > LARGE_JSON_PATH_LIMIT) {
-        if (rawOffset > LARGE_JSON_PATH_LIMIT) return null;
+        if (rawOffset > LARGE_JSON_PATH_LIMIT) {
+            return findJsonPathByStreamingStack(model, totalLength, rawOffset);
+        }
         const prefixEnd = Math.min(totalLength, rawOffset + 1024);
         const prefixEndPos = model.getPositionAt(prefixEnd);
         const prefix = model.getValueInRange({
