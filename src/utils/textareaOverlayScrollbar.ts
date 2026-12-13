@@ -1,7 +1,6 @@
 import { getOverlayScrollbarGeometry } from './overlayScrollbarGeometry';
 
-// OverlayScrollbars does not support textarea initialization. Keep the original
-// control (including selection, IME, resizing and native scrolling) in place.
+// OverlayScrollbars 不支持直接初始化 textarea，因此保留原生控件本身（包括文本选择、IME 输入法、尺寸调整与原生滚动）。
 let textareaId = 0;
 const positionedParents = new WeakMap<HTMLElement, { users: number; position: string; changed: boolean }>();
 

@@ -1,6 +1,6 @@
 import type { AppearanceMode, Palette } from '../contract';
 
-/** Page-safe palettes (no workbench control imports) for Brutal theme. */
+/** Brutal 主题的页面安全调色板（不引入工作台控件）。 */
 export const brutalPalettes: Record<AppearanceMode, Palette> = {
     light: {
         bg: '#f6f4ee',

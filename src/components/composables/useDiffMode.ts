@@ -5,7 +5,7 @@
 //   - useDiffEditors 只负责 Monaco 双编辑器的实例 + diff 计算 / 装饰 / 同步滚动 / 草稿存取
 //   - useDiffMode 在它之上叠加：
 //       * isDiffMode / 状态切换
-//       * diffFormatJSON / diffSortJSON / diffCopy / diffClear / diffHandleUpload / diffDownload
+//       * diffFormatJSON / diffSortJSON / diffCopy / diffClear / diffHandleUpload / diffDownload（格式化 / 排序 / 复制 / 清空 / 上传 / 下载）
 //       * sendInputContentToDiff / sendContentToDiff（普通模式 → diff 草稿）
 //
 // 与主文件的边界：
@@ -146,7 +146,7 @@ export interface UseDiffModeReturn {
 export const DIFF_MODE_INJECTION_KEY: InjectionKey<UseDiffModeReturn> = Symbol('diffMode');
 
 export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
-    // ==================== 状态 ====================
+    // 状态
     const isDiffMode = ref(false);
     const diffLeftEditorContainer = ref<HTMLElement | null>(null);
     const diffRightEditorContainer = ref<HTMLElement | null>(null);
@@ -186,7 +186,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         value && typeof (value as Promise<T>).then === 'function',
     );
 
-    // ==================== 包裹 useDiffEditors ====================
+    // 包裹 useDiffEditors
     const diffEditors = useDiffEditors({
         localeState: ctx.localeState,
         exactComparison: ctx.exactComparison,
@@ -239,7 +239,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         layoutDiffEditors,
     } = diffEditors;
 
-    // ==================== 模式生命周期 ====================
+    // 模式生命周期
     const enterDiffMode = () => {
         ctx.cacheNormalEditorsState();
         ctx.destroyNormalEditors();
@@ -252,7 +252,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         invalidateActionTokens();
         captureDiffDraftFromEditors();
         destroyDiffEditor();
-        // Store the captured snapshot after disposal advances the editor generation.
+        // 在销毁推进编辑器代际之后，再持久化已捕获的草稿快照。
         void saveDiffDraft('退出 diff');
         isDiffMode.value = false;
         await ctx.restoreNormalEditors();
@@ -285,7 +285,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         });
     };
 
-    // ==================== 输入区 → Diff 草稿 ====================
+    // 输入区 → Diff 草稿
     const refreshInputSendToDiffContextKey = () => {
         const canSendLeft = !isDiffMode.value && !hasNonWhitespace(diffDraftLeftText.value);
         const canSendRight = !isDiffMode.value && !hasNonWhitespace(diffDraftRightText.value);
@@ -356,7 +356,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         sendToDiffContextKeyPairs = [];
     };
 
-    // ==================== 6 个 diff 操作 ====================
+    // 6 个 diff 操作
     const diffFormatJSON = (side: 'left' | 'right'): void | Promise<void> => {
         const editor = getDiffSideEditor(side);
         if (!editor) return;

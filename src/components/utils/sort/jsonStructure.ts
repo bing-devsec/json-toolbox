@@ -24,9 +24,8 @@ export const calculateJsonStructure = (obj: unknown, mode: 'depth' | 'level' = '
         if (value > maxValue) maxValue = value;
 
         const isArray = Array.isArray(node);
-        // A normal parsed array has an enumerable first index. Avoid allocating all
-        // of its index strings just to prove it is nonempty. Keep the existing
-        // own-enumerable-key check for empty, sparse and nonstandard arrays.
+        // 常规解析数组的首个索引是可枚举的，避免仅为证明非空而分配全部索引字符串；
+        // 对空数组、稀疏数组及非标准数组仍保留原有的自有可枚举键检查。
         if (!(isArray && Object.prototype.propertyIsEnumerable.call(node, '0')) && Object.keys(node).length === 0) {
             continue;
         }
@@ -90,8 +89,8 @@ const segmentStartsLikeJsonContainer = (str: string, start: number, end: number)
     return code === 123 || code === 91;
 };
 
-// JSON documents have comments and quoted strings; raw string content does not.
-// Keep the original text scope as the default for existing callers.
+// JSON 文档包含注释和带引号的字符串，而纯文本内容没有。
+// 保留原始文本作用域作为现有调用方的默认值。
 export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'text', failFast: boolean = false): { hasIllegal: boolean; details: string[] } => {
     const details: string[] = [];
     const len = str.length;
@@ -143,7 +142,7 @@ export const detectIllegalEscapes = (str: string, context: 'text' | 'json' = 'te
             i = str.indexOf('\\', nextPos);
         }
     } else if (str.includes('\\')) {
-        // Linear charCodeAt scan avoids per-delimiter RegExpExecArray allocations inside strings.
+        // 线性 charCodeAt 扫描可避免在字符串内部为每个分隔符分配 RegExpExecArray。
         let quoteCode = 0;
         let i = 0;
         while (i < len) {

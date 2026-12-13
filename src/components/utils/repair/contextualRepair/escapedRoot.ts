@@ -9,18 +9,18 @@ type EscapedRootResult = ContextRepairResult & { recognized: boolean };
 const escapes: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 
 /**
- * Read one transport layer with missing escapes on structural quote delimiters.
- * Existing inner string escapes remain opaque to the outer decoder. A raw quote
- * cannot stand in for a business quote inside an inner escape sequence.
- * The container parser must then accept the ENTIRE decoded root without edits;
- * do not combine this recognition with guesses about strings or missing values.
+ * 读取包含结构引号分隔符缺失转义的单层传输格式文本。
+ * 内层字符串既有的转义对外层解码器保持不透明；原始引号
+ * 不能替代内层转义序列中的业务引号。
+ * 容器解析器随后必须无需编辑地接受整个解码后的根节点；
+ * 不要将该识别逻辑与针对字符串或缺失值的猜测混用。
  */
 export function repairMixedEscapedRoot(input: string, overrides: Partial<RepairLimits> = {}): EscapedRootResult {
     const limits = createRepairLimits(input.length, overrides);
     const started = Date.now();
     let work = 0, nextClockCheck = 0;
-    // A transport-escaped first token cannot be an ordinary JSON string. A
-    // raw first token stays a probe until the complete decoded root validates.
+    // 经传输层转义的首个 token 不可能是普通 JSON 字符串；
+    // 原始的首个 token 在完整解码根节点通过校验前仅作为探测标志。
     const recognized = /^[\s[{]*\\"/.test(input);
     const refuse = (status: 'unsupported' | 'unsafe' | 'limit', reason: string): EscapedRootResult =>
         ({ status, recognized, edits: [], reason, work });
@@ -79,17 +79,17 @@ export function repairMixedEscapedRoot(input: string, overrides: Partial<RepairL
     if (candidate.status !== 'unchanged') {
         return { status: 'unsafe', recognized, edits: [], reason: 'Decoded mixed escapes require additional structural guesses', work: totalWork };
     }
-    // Removing a transport layer changes all source offsets. Expose only the full
-    // validated text; do not publish decoded offsets as original editor edits.
+    // 移除传输层会改变所有源码偏移量。仅对外暴露完整
+    // 通过校验的文本；不要将解码后的偏移量作为原始编辑器编辑项发布。
     return { status: 'repaired', recognized: true, text: candidate.text, edits: [], work: totalWork };
 }
 
 
 /**
- * Peel complete ROOT transport layers until the whole root validates. Stop at
- * that first valid object/array: strings inside it keep their own escape layers.
- * At most one mixed quote layer can finish the recovery, using the same bounded
- * contextual validation as the single-layer path above.
+ * 逐层剥离完整的 ROOT 传输层，直到整个根节点通过校验。停在
+ * 首个有效的对象/数组处：其内部字符串保留各自的转义层。
+ * 最多可使用一层混合引号层完成恢复，并采用与上述单层路径
+ * 相同的有界上下文校验。
  */
 export function repairEscapedRoot(input: string, overrides: Partial<RepairLimits> = {}, maxLayers = 4): EscapedRootResult {
     const limits = createRepairLimits(input.length, overrides);
@@ -111,8 +111,8 @@ export function repairEscapedRoot(input: string, overrides: Partial<RepairLimits
         maxDurationMs: Math.max(0, limits.maxDurationMs - (Date.now() - started)),
     });
     for (let layer = 0; layer < maxLayers; layer++) {
-        // Native decoding returns TEXT only, so number spelling and precision
-        // never pass through Number. Charge failed attempts to the same budget.
+        // 原生解码仅返回 TEXT，因此数字拼写与精度
+        // 绝不经过 Number 处理。失败的尝试同样计入同一预算。
         work += source.length;
         if (work > limits.maxWork) return refuse('limit', 'JSON repair work limit reached');
         if (Date.now() - started >= limits.maxDurationMs) return refuse('limit', 'JSON repair time limit reached');

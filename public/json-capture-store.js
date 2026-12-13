@@ -10,7 +10,7 @@ const transactionDone = transaction => new Promise((resolve, reject) => {
     transaction.onabort = transaction.onerror = () => reject(transaction.error ?? new Error('Import storage failed'));
 });
 
-/** Independent extension-origin storage; no website storage or normal editor drafts. */
+/** 独立的扩展源存储；不涉及网站存储或常规编辑器草稿。 */
 export function createCaptureStore(factory = globalThis.indexedDB) {
     async function open() {
         const request = factory.open(DB_NAME, 1);

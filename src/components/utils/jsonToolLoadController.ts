@@ -5,7 +5,7 @@ export interface JsonToolLoadState<T> {
     component: T | null;
 }
 
-/** Share a successful module download, while allowing another attempt after rejection. */
+/** 共享成功的模块下载结果，同时在失败后允许再次尝试加载。 */
 export const createRetryableModuleLoader = <T>(load: () => Promise<T>): (() => Promise<T>) => {
     let pending: Promise<T> | null = null;
     return () => {
@@ -26,7 +26,7 @@ export interface JsonToolLoadControllerOptions<T> {
     slowAfterMs?: number;
 }
 
-/** A slow download is still in progress; only rejection exposes a retry action. */
+/** 慢速下载仍在进行中；仅在请求被拒绝失败时提供重试操作。 */
 export const createJsonToolLoadController = <T>(options: JsonToolLoadControllerOptions<T>) => {
     let disposed = false;
     let currentAttempt: Promise<void> | null = null;
@@ -69,7 +69,7 @@ export const createJsonToolLoadController = <T>(options: JsonToolLoadControllerO
         dispose() {
             disposed = true;
             clearSlowTimer();
-            // The shared download can finish for a later visit, but may not update this view.
+            // 共享的下载仍可为后续访问完成，但不得再更新当前视图。
         },
     };
 };

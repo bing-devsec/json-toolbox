@@ -10,7 +10,7 @@ export type DemoPoint = {
     y: number;
 };
 
-/** Page-only demonstration pointer. Each playback owns cancellable waits. */
+/** 仅限当前页面的演示指针；每次回放均持有各自可取消的等待控制器。 */
 export function createWalkthroughPlayback(update: (pointer: DemoPointer) => void) {
     let controller: AbortController | undefined;
     let pointer: DemoPointer = { x: 0, y: 0, visible: false, pressing: false };

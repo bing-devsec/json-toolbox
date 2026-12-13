@@ -6,7 +6,7 @@ import { findEmbeddedJsonStringRepair } from './repairEmbeddedJsonStrings';
 import { prepareRepairInput } from './repairEscapeProtector';
 import { selectRepairRoots } from './repairRoots';
 import { findStringBoundaryRepair, insertMissingObjectCommas } from './repairStringBoundaries';
-// Keep the compatibility pipeline, but share the precision-safe lexical normalizer.
+// 保留兼容管线，但共享精度安全的词法规范化器。
 import { normalizeRepairValues } from './repairValueTokens';
 
 export type FormatStage = 'parsing' | 'repairing' | 'formatting' | 'saving';
@@ -21,18 +21,18 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         onStage('formatting');
         return { formatted };
     } catch (error) {
-        // A formatter/stack/memory error is not a syntax error and must not trigger another expensive parse.
+        // 格式化器、栈或内存错误不是语法错误，绝不能触发另一次昂贵的解析。
         if (!repairEnabled || !(error instanceof JsonInputParseError)) throw error;
         let parsed;
         onStage('repairing');
         const boundaryCandidate = findStringBoundaryRepair(input);
         if (boundaryCandidate !== undefined) {
-            // A second syntax error must not discard an otherwise clear string boundary.
-            // Complete only definite object separators, then validate the combined edit once.
+            // 第二个语法错误不能丢弃原本清晰的字符串边界。
+            // 仅补全确定的对象分隔符，然后一次性校验组合后的编辑结果。
             const boundaryRepair = insertMissingObjectCommas(boundaryCandidate);
             let boundaryParsed;
             try {
-                // Validate before root selection: surrounding text must not hide a real closing quote.
+                // 在根节点选择之前先做校验：周围文本不能掩盖真正的闭合引号。
                 boundaryParsed = parseJsonInput(boundaryRepair, options);
             } catch (candidateError) {
                 if (!(candidateError instanceof JsonInputParseError)) throw candidateError;
@@ -53,7 +53,7 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         let repairedRaw: string;
         try { repairedRaw = jsonrepair(protectedInput.text); }
         catch (error) {
-            // Offsets in protected text do not refer to the original editor. Do not expose them as original locations.
+            // 受保护文本中的偏移量不对应原始编辑器位置，不要将其暴露为原始位置。
             const message = error instanceof Error ? error.message : String(error);
             throw new Error('JSON repair failed: ' + message.replace(/ at position \d+/, ''));
         }

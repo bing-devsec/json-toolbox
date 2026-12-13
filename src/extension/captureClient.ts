@@ -1,4 +1,4 @@
-/** Extension-only bridge. Bodies stay local and are never fetched again by this client. */
+/** 仅限扩展使用的桥接层。响应正文保留在本地，本客户端绝不会再次发起请求获取。 */
 export const CAPTURE_LIMIT_BYTES = 20 * 1024 * 1024;
 export const CAPTURE_MAX_CHUNK_CHARS = 65_536;
 const CAPTURE_ORIGINS = ['http://*/*', 'https://*/*'];
@@ -48,7 +48,7 @@ const callbackResult = <T>(chrome: CaptureChrome, invoke: (done: (result: T) => 
     timer = setTimeout(() => fail(new CaptureClientError('timeout', 'The extension did not respond in time. Please retry.')), timeout);
     try {
         invoke(result => {
-            // Read lastError even after cancellation so a late Chrome callback is handled.
+            // 即使已取消也读取 lastError，确保延迟到达的 Chrome 回调得到处理。
             const error = chrome.runtime.lastError;
             if (settled) return;
             if (error) { fail(new CaptureClientError('browser-error', error.message || 'The browser could not complete the operation.')); return; }
@@ -75,7 +75,7 @@ const parseStatus = (value: Record<string, unknown>): CaptureStatus => {
 };
 export const getCaptureStatus = async (): Promise<CaptureStatus> => parseStatus(await sendCommand('status'));
 
-/** Optional website access is requested on demand when enabling auto-capture; turning off leaves grants intact. */
+/** 开启自动抓包时按需申请可选的网站访问权限；关闭时保留已有授权。 */
 export const setCaptureEnabled = async (enabled: boolean): Promise<CaptureStatus> => {
     if (typeof enabled !== 'boolean') throw new CaptureClientError('invalid-setting', 'Capture must be enabled or disabled.');
     if (enabled) {
@@ -125,7 +125,7 @@ export const readImport = async (id: string, options: ReadImportOptions = {}): P
             throw new CaptureClientError('invalid-response', 'The imported document changed during transfer.');
         }
         if (Number(part.nextOffset) > total || part.done !== (part.nextOffset === total) || (!part.done && !part.text.length)) throw new CaptureClientError('invalid-response', 'The extension returned an incomplete import chunk.');
-        // A sender may split a surrogate pair; count UTF-8 as if the raw text were joined.
+        // 发送端可能拆分代理对；按原始文本拼接后的口径统计 UTF-8 字节数。
         let byteText = pendingHighSurrogate + part.text;
         const lastCodeUnit = byteText.charCodeAt(byteText.length - 1);
         pendingHighSurrogate = !part.done && lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff ? byteText.slice(-1) : '';

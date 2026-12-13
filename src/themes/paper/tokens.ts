@@ -1,6 +1,6 @@
-/** Paper's semantic control contract. Every state is explicit, in both modes.
- * Toolbar/process actions use brown, file transfer uses warm gray, copy uses green,
- * and clearing uses red. Icons always inherit their action's text color. */
+/** Paper 的语义化控件契约。深浅两种模式下的每个状态均有显式定义。
+ * 工具栏与处理操作使用棕色，文件传输使用暖灰，复制使用绿色，
+ * 清空使用红色。图标始终继承其所属操作的文本颜色。 */
 import { getActionVariables } from '../actionTokens';
 
 import { paperDark, paperLight } from './palette';
@@ -40,7 +40,7 @@ export const paperControls = {
 } as const;
 
 
-// Keep the paper canvas flat; only loose sheets and menus cast a quiet contact shadow.
+// 保持 paper 画布扁平；仅浮动面板与菜单投射轻微接触阴影。
 const paperElevation = {
     light: {
         popover: '0 1px 2px rgba(61,57,49,.06), 0 3px 10px rgba(61,57,49,.07)',

@@ -102,7 +102,7 @@ onMounted(() => {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     window.addEventListener('blur', refresh);
-    // While shown, a newly opened modal must hide the card even if it has no Vue prop.
+    // 卡片显示期间，即使新打开的模态框没有对应的 Vue prop，也必须隐藏卡片。
     observer = new MutationObserver(observeBlockers);
     if (visible.value) observer.observe(document.body, blockerObserverOptions);
 });

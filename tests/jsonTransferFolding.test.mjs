@@ -273,7 +273,10 @@ test('malformed source mementos cannot cross the snapshot trust boundary', () =>
 });
 
 const workbench = readFileSync('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
-const handlerCode = (await transform(workbench.slice(workbench.indexOf('const transferRequestGuard ='), workbench.indexOf('// End transferToInput', workbench.indexOf('const transferRequestGuard ='))), { loader: 'ts', format: 'cjs' })).code;
+const transferStart = workbench.indexOf('const transferRequestGuard =');
+const transferEnd = workbench.indexOf('// transferToInput 结束', transferStart);
+assert.ok(transferStart >= 0 && transferEnd > transferStart, 'Expected transferToInput slice markers');
+const handlerCode = (await transform(workbench.slice(transferStart, transferEnd), { loader: 'ts', format: 'cjs' })).code;
 function handlerFixture() {
     const ticks = [], unmount = [], messages = [], pending = deferred();
     const editor = (value = '{}') => {

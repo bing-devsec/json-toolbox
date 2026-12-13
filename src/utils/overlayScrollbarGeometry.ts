@@ -1,4 +1,4 @@
-/** Geometry shared by the textarea scrollbar's pointer and keyboard controls. */
+/** 供 textarea 滚动条的指针与键盘控制逻辑共用的几何计算。 */
 export function getOverlayScrollbarGeometry(viewport: number, content: number, track: number, offset: number) {
     const maxOffset = Math.max(0, content - viewport);
     const length = Math.min(track, Math.max(24, content > 0 ? track * viewport / content : track));

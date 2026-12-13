@@ -11,7 +11,7 @@ const CUSTOM_STYLE_SHA = '959a06f71dd274f3bdc624037d4e915d6038a49498608412db5c82
 const INDEX_SHA = '396de6f92017b66b66449d34e0ab0a4732146dbdaa7eec996ab513e6b5578b3e';
 const CLOSURE_SHA = '6708afacd65153f218228f1533e1ac784c6fb4ae77830678165f70a56d205058';
 // Reviewed capture-notice SVG close control and theme tokens; dynamic workbench binding is unchanged.
-const SHELL_SHA = '24cdfe28ba178de14da65fab4152dcd9cea4750c70c57430face59d56ccd219c';
+const SHELL_SHA = '48691d2b1d22444fb0e84d37c1f1949d34f819f1a05f126c3b79849d0428a7f4';
 const entries = [
     'alert', 'autocomplete', 'button', 'checkbox', 'collapse-transition', 'collapse', 'dialog',
     'dropdown', 'empty', 'icon', 'input-number', 'input', 'message-box', 'message', 'popover',

@@ -1,8 +1,8 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-/** Monaco 0.52 updates its tokenization viewport on scroll/content changes,
- * but a fold at the same scrollTop can expose distant rows without either event.
- * Notify its native viewport handler; never force tokenization up to a far row.
+/** Monaco 0.52 会在滚动或内容变更时更新词法高亮视口，
+ * 但在相同 scrollTop 下触发折叠可能暴露远处的行而不会触发上述事件。
+ * 此处仅通知其原生视口处理器，绝不强制将词法高亮一直计算到远处的行。
  */
 export const setupLargeEditorFoldTokenRefresh = (editor: monaco.editor.IStandaloneCodeEditor) => {
     if (typeof editor.onDidChangeHiddenAreas !== 'function') return;
@@ -15,7 +15,7 @@ export const setupLargeEditorFoldTokenRefresh = (editor: monaco.editor.IStandalo
             frame = null;
             if (disposed || !model || editor.getModel() !== model || model.isDisposed()
                 || model.getLanguageId() !== 'json' || model.getLineCount() < 300000) return;
-            // Keep access to Monaco internals guarded and scoped to this editor.
+            // 对 Monaco 内部字段的访问须保持受保护，且作用域限定在当前编辑器。
             const modelData = (editor as unknown as {
                 _modelData?: {
                     viewModel?: {

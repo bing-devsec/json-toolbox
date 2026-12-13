@@ -51,7 +51,7 @@ const exportedName = (value: string): string => {
     return /^\d/.test(name) ? `Field${name}` : name;
 };
 
-// Use Go's character table so a newer browser cannot emit a tag that Go silently ignores.
+// 使用 Go 的字符表，避免较新浏览器生成 Go 会静默忽略的 tag。
 const canUseJsonTag = (key: string): boolean => key !== '' && key !== '-' && !invalidGoJSONTagCharacter.test(key);
 
 const createNameAllocator = (used: Set<string>, reserved?: ReadonlySet<string>) => {
@@ -94,12 +94,12 @@ const floatPreservesNumber = (literal: string): boolean => {
     if (!Number.isFinite(number)) return false;
     const original = decimalSignature(literal);
     if (original !== decimalSignature(String(number))) return false;
-    // Shortest-round-trip text can hide rounding in the stored integer (e.g. 1000000000000000100).
+    // 最短往返表示文本可能掩盖存储整数中的舍入误差（例如 1000000000000000100）。
     return !Number.isInteger(number) || Number.isSafeInteger(number) || original === decimalSignature(BigInt(number).toString());
 };
 
 const numericType = (literals: string[]): GoType => {
-    // Go integer types cannot retain the sign of zero.
+    // Go 整数类型无法保留零的符号位。
     if (literals.some((literal) => literal === '-0' || /[.eE]/.test(literal))) {
         return primitive(literals.every(floatPreservesNumber) ? 'float64' : 'json.Number');
     }
@@ -111,7 +111,7 @@ const numericType = (literals: string[]): GoType => {
     return primitive('json.Number');
 };
 
-// A heterogeneous value decoded as any would turn every number into float64.
+// 解码为 any 的异构值会把所有数字都转成 float64。
 const needsRawMessage = (values: unknown[]): boolean => {
     const pending = [...values];
     const seen = new WeakSet<object>();
@@ -146,7 +146,7 @@ const mapLike = (value: JsonObject, keys = Object.keys(value)): boolean => {
     if (indexPatterns.some((pattern) => keys.every((key) => pattern.test(key)))) return true;
     const suffixPattern = /^(?:[a-z][a-z0-9]*[-_])+\d+$/i;
     const suffixes = keys.filter((key) => suffixPattern.test(key)).length;
-    // A few similarly shaped business properties (billing/shipping, source/target) are not dictionary evidence.
+    // 少数结构相似的业务属性（如 billing/shipping、source/target）不足以作为字典类型的判断依据。
     if (keys.length < 8 && suffixes < 2) return false;
     const values = keys.map((key) => value[key]).filter((child) => !isNull(child));
     if (!values.length) return false;
@@ -170,8 +170,8 @@ const mapLike = (value: JsonObject, keys = Object.keys(value)): boolean => {
 
 const needsMapForRecords = (nonEmpty: JsonObject[]): boolean => {
     return nonEmpty.length > 0 && nonEmpty.every((object) => {
-        // Symbol-only keys provide no naming evidence. A name such as "doc,value"
-        // still identifies a field, independently of Go's struct-tag syntax.
+        // 仅含符号的键无法提供命名依据。像 "doc,value" 这样的名称
+        // 仍可标识字段，且不受 Go 结构体 tag 语法影响。
         const namedKeys = Object.keys(object).filter((key) => /[\p{L}\p{N}]/u.test(key));
         return !namedKeys.length || mapLike(object, namedKeys);
     });
@@ -191,8 +191,8 @@ const typeText = (type: GoType): string => {
     return prefix + (type.kind === 'primitive' ? type.name : type.schema.name);
 };
 
-// Go's JSON decoder replaces lone UTF-16 surrogates with U+FFFD. Quote keys
-// for Go source as well as JSON (an unescaped BOM is illegal inside a Go file).
+// Go 的 JSON 解码器会将孤立的 UTF-16 代理项替换为 U+FFFD。同时按 Go 源码与
+// JSON 规则转义键名（Go 文件中不允许出现未转义的 BOM）。
 const goKeyLiteral = (key: string): string =>
     JSON.stringify(key.replace(/[\uD800-\uDFFF]/gu, '\uFFFD')).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
         const point = char.codePointAt(0)!;
@@ -286,7 +286,7 @@ export const convertJsonToGo = (input: unknown): string => {
             if (schema.keySets.has(JSON.stringify(keys))) {
                 exactKeys = true;
             } else {
-                // A sibling can extend a known node, but unrelated records stay out of the ancestor.
+                // 兄弟节点可以扩展已知节点结构，但无关记录不得归入祖先类型。
                 if (!allowAdditionalKeys) return false;
                 const extendsKnownKeys = Array.from(schema.keySets.values()).some((known) =>
                     known.length > 0 && known.every((key) => Object.hasOwn(object, key)));
@@ -301,8 +301,8 @@ export const convertJsonToGo = (input: unknown): string => {
         return exactKeys;
     };
     const appendTaggedLeaves = (schema: Schema, recursiveKey: string, next: JsonObject[]) => {
-        // A repeated branch can end in a differently shaped record. Require the same
-        // terminal on another child edge and a distinct, consistent tag for each shape.
+        // 重复分支可能以不同形态的记录结尾。要求另一条子边也出现相同终端形态，
+        // 且每种形态对应明确且一致的区分标记。
         if (schema.keySets.size !== 1 || !next.length) return;
         const leaf = next.find((object) => Object.values(object).every((v) => v === null || typeof v !== 'object'));
         if (!leaf) return;
@@ -333,11 +333,11 @@ export const convertJsonToGo = (input: unknown): string => {
         const arrayField = slot === `${fieldSlot}/[]`;
         let level = objects;
         while (appendSamples(schema, level) && (slot === fieldSlot || arrayField)) {
-            // Only accelerate the same recursive edge. Other fields get their own inference pass.
+            // 仅加速同一递归边，其他字段仍走各自独立的推断流程。
             const values = level.map((object) => object[key]).filter((value) => !isNull(value));
             if (arrayField && !values.every(Array.isArray)) break;
             const next = arrayField ? values.flat().filter((value) => !isNull(value)) : values;
-            // Non-identical key sets still need the ordinary map and struct-tag checks.
+            // 键集合不一致时仍需执行常规的 map 与结构体 tag 检查。
             if (!next.every(isObject)) break;
             if (!matchesAncestor(schema, next, false)) {
                 if (!arrayField) appendTaggedLeaves(schema, key, next);
@@ -367,8 +367,8 @@ export const convertJsonToGo = (input: unknown): string => {
         return { kind: 'struct', schema };
     };
 
-    // A short set of arbitrary keys can still index recursive nodes: each key must
-    // repeat the same identity field in a child with the parent's observed shape.
+    // 少量任意键仍可索引递归节点：每个键必须在具有父节点已观测形态的
+    // 子节点中重复出现相同的标识字段。
     const isKeyedTree = (groups: JsonObject[], parent: Schema | undefined, field: string, slot: string): boolean => {
         const first = groups[0];
         if (!first || !parent || slot !== `${parent.slot}/${JSON.stringify(field)}`) return false;
@@ -429,7 +429,7 @@ export const convertJsonToGo = (input: unknown): string => {
             if (nonNull.length !== values.length) type = nullable(type);
             break;
         }
-        // Slices and maps already represent null. Only the innermost type needs nullable().
+        // 切片和 map 本身已可表示 null，只有最内层类型需要调用 nullable()。
         for (const kind of containers.reverse()) type = { kind, element: type };
         return type;
     };
@@ -455,7 +455,7 @@ export const convertJsonToGo = (input: unknown): string => {
             let type = infer(values, key, `${schema.slot}/${JSON.stringify(key)}`, [...schema.ancestors, schema]);
             if (optional) {
                 if (values.some(isNull)) {
-                    // RawMessage distinguishes an absent field (nil) from explicit null (the bytes "null").
+                    // RawMessage 可区分缺失字段（nil）与显式 null（字节序列 "null"）。
                     type = primitive('json.RawMessage');
                 } else if (type.kind !== 'pointer') {
                     type = { kind: 'pointer', element: type };
@@ -468,7 +468,7 @@ export const convertJsonToGo = (input: unknown): string => {
         }
     }
 
-    // Emit only reachable definitions; provisional map/struct choices may have left obsolete schemas.
+    // 仅输出可达类型定义；临时的 map/struct 推断过程可能残留已废弃的 schema。
     const types: GoType[] = [root];
     const reachable: Schema[] = [];
     const visited = new Set<Schema>();
@@ -488,7 +488,7 @@ export const convertJsonToGo = (input: unknown): string => {
         }
     }
 
-    // A struct-by-value cycle is illegal in Go. Slices, maps and pointers already break that cycle.
+    // Go 不允许结构体按值循环嵌套；切片、map 和指针已能打破此类循环。
     const state = new Map<Schema, 'visiting' | 'done'>();
     for (const start of reachable) {
         if (state.has(start)) continue;

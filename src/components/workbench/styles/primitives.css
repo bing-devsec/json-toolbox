@@ -1,6 +1,5 @@
-/* Minimal Element-compatible primitive base styles for workbench startup.
-   Lives inside @layer vendor so every workbench, dialog, role, and theme layer
-   takes precedence cleanly without importing Element Plus on initial load. */
+/* 工作台启动阶段使用的最小 Element 兼容基础原语样式。
+   置于 @layer vendor 中，确保无需在首屏引入 Element Plus 即可被 workbench、dialog、role 与 theme 图层自然覆盖。 */
 @layer vendor {
 :root {
     --el-color-white: #ffffff;

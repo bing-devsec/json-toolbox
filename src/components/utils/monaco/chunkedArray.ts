@@ -1,7 +1,7 @@
 const BLOCK_SIZE = 1024;
 const CHUNKED = Symbol('json-tool-chunked-array');
 
-/** Dense array storage with cheap local insertions; used only for Monaco's token caches. */
+/** 支持低开销局部插入的稠密数组存储；仅用于 Monaco 的 token 缓存。 */
 class ChunkedArray<T> {
     private blocks: T[][] = [];
     private offsets: number[] = [];
@@ -83,7 +83,7 @@ const arrayIndex = (key: PropertyKey) => {
 export const isChunkedArray = (values: unknown) =>
     Boolean(values && typeof values === 'object' && (values as { [CHUNKED]?: boolean })[CHUNKED]);
 
-/** Preserve the indexed-array surface used by Monaco without moving a million cache entries per edit. */
+/** 保留 Monaco 使用的索引数组接口，同时避免每次编辑搬移百万级缓存条目。 */
 export const createChunkedArray = <T>(values: T[], fallback: T): T[] => {
     const storage = new ChunkedArray(values, fallback);
     return new Proxy([] as T[], {

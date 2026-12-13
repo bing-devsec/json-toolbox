@@ -170,7 +170,7 @@ body[data-interface-style="default"].json-tool-theme-dark {
     --json-tool-diff-nav-action-disabled: rgba(120, 120, 120, 0.62);
 }
 
-/* Default depth belongs to the workbench as a whole and to temporary overlays. */
+/* 默认层次深度归属于整个工作台及临时浮层。 */
 body[data-interface-style="default"] .json-tool-container {
     box-shadow: var(--default-workbench-shadow);
 }
@@ -184,7 +184,7 @@ body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
     box-shadow: var(--default-dialog-shadow);
 }
 
-/* Word-limit counters must inherit the input surface, not paint a second block. */
+/* 字数限制计数器必须继承输入框表面背景，不要额外绘制第二个色块。 */
 body .el-input__count,
 body .el-input__count .el-input__count-inner,
 body .el-input__count.is-outside .el-input__count-inner,
@@ -216,7 +216,7 @@ body :is(.el-dialog__title, .el-message-box__title) {
     line-height: 1.5;
 }
 
-/* Keep archive confirmation geometry aligned with the regular dialogs. */
+/* 保持删除归档确认框与常规对话框的几何尺寸一致。 */
 body .delete-archive-message-box.el-message-box {
     width: 450px;
     max-width: calc(100vw - 32px);
@@ -284,7 +284,7 @@ body[data-interface-style="default"].json-tool-theme-dark .review-invitation .re
 }
 }
 
-/* Unlayered: SHA-locked App.vue scoped styles for .extension-load-state are unlayered. */
+/* 未分层：经过 SHA 锁定的 App.vue scoped 样式（.extension-load-state）不置于 CSS 层内。 */
 body[data-interface-style="default"].json-tool-theme-dark .extension-load-state {
     background: var(--json-tool-surface);
     border-color: var(--json-tool-border);

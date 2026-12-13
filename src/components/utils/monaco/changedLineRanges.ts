@@ -3,7 +3,7 @@ interface TextChange {
     text: string;
 }
 
-/** Changed ranges in the new document, including adjacent lines that can merge after deletion. */
+/** 新文档中的变更行范围，包含删除后可能合并的相邻行。 */
 export const getChangedLineRanges = (changes: readonly TextChange[], lineCount: number) => {
     const ranges: { start: number; end: number }[] = [];
     let delta = 0;

@@ -20,9 +20,10 @@ interface EditorSnapshot {
     options: monaco.editor.IEditorOptions;
 }
 
-/** Keep the user's actual models detached while a demo owns the editor panes.
- * Restoring their identities preserves undo history, language and model options.
- * Call restore before the workbench destroys editors or enters Diff mode.
+/**
+ * 在演示模式占用编辑器窗格期间分离用户原本的真实模型。
+ * 通过还原模型实例本身来保留撤销历史、语言与模型选项；
+ * 必须在工作台销毁编辑器或进入 Diff 模式前调用 restore。
  */
 export function createEditorDemoSession(options: EditorDemoSessionOptions) {
     let snapshots: EditorSnapshot[] = [];
@@ -34,8 +35,8 @@ export function createEditorDemoSession(options: EditorDemoSessionOptions) {
             const { editor, model, temporaryModel, viewState, readOnly } = snapshot;
             const currentModel = editor.getModel();
             try {
-                // Recover content before reporting a violated model-ownership
-                // contract; never leave a pane attached to a disposed demo model.
+                // 在报告违反模型归属契约之前先恢复内容；
+                // 绝不让编辑器窗格停留在已销毁的演示模型上。
                 const restoredModel = model.isDisposed()
                     ? options.createModel(snapshot.originalContent, snapshot.originalLanguage)
                     : model;
@@ -43,8 +44,8 @@ export function createEditorDemoSession(options: EditorDemoSessionOptions) {
                 editor.updateOptions({ ...snapshot.options, readOnly });
                 editor.restoreViewState(viewState);
             } finally {
-                // Demo operations may replace their temporary model. Dispose that
-                // replacement too, but never another pane's retained user model.
+                // 演示操作可能会替换临时模型，因此该替换模型也一并销毁，
+                // 但绝不销毁其他窗格保留的用户模型。
                 if (currentModel && !saved.some(item => item.model === currentModel) && !currentModel.isDisposed()) {
                     currentModel.dispose();
                 }
@@ -60,7 +61,7 @@ export function createEditorDemoSession(options: EditorDemoSessionOptions) {
         const editors = [options.getInputEditor(), options.getOutputEditor()];
         if (editors.some(editor => !editor?.getModel())) return false;
         try {
-            // Capture both original models before changing either editor.
+            // 在修改任一编辑器之前先捕获两侧的原始模型。
             for (const editor of editors as Editor[]) {
                 const model = editor.getModel()!;
                 const originalContent = model.getValue(), originalLanguage = model.getLanguageId();

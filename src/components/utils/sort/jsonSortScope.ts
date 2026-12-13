@@ -25,7 +25,7 @@ export interface FieldSortTarget {
     key: string | number | null;
 }
 
-/** Enumerate the same containers for execution and field suggestions. */
+/** 为排序执行与字段建议枚举同一批目标容器。 */
 export function* resolveFieldSortTargets(data: unknown, scope: string): Generator<FieldSortTarget> {
     const path = scope.trim();
     if (!isValidJsonPath(path)) return;
@@ -34,8 +34,8 @@ export function* resolveFieldSortTargets(data: unknown, scope: string): Generato
     function* walk(value: unknown, parent: FieldSortTarget['parent'], key: FieldSortTarget['key'], index: number): Generator<FieldSortTarget> {
         if (index === parts.length) {
             if (!Array.isArray(value) && !isRecord(value)) return;
-            // A terminal wildcard visits elements. An ordinary record must not
-            // become a primitive-value Map or trigger sorting of its child arrays.
+            // 末尾通配符用于遍历元素；普通记录对象不应退化为
+            // 基本类型 Map 或触发其子数组排序。
             if (endsInTraversal && isRecord(value) && !isObjectMap(value)) return;
             yield { value, parent, key };
             return;
@@ -64,13 +64,13 @@ export function* resolveFieldSortTargets(data: unknown, scope: string): Generato
 }
 
 function* arrayComparisonValues(array: unknown[]): Generator<unknown> {
-    // Preserve the established array-of-arrays sort branch.
+    // 保留既有的二维数组排序分支逻辑。
     if (isArrayOfArrays(array)) {
         for (const item of array) if (Array.isArray(item)) yield* item;
     } else yield* array;
 }
 
-/** Values compared by the existing Array / Map / mixed-object sort branches. */
+/** 供现有 Array / Map / 混合对象排序分支进行比较的值集合。 */
 export const getFieldSortComparisonValues = (target: FieldSortTarget['value']): { values: Iterable<unknown>; valueFallback: boolean } => {
     if (Array.isArray(target)) return { values: arrayComparisonValues(target), valueFallback: false };
     if (isObjectMap(target)) return { values: Object.values(target), valueFallback: true };

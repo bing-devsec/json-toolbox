@@ -1,13 +1,13 @@
 import { getActionVariables } from '../actionTokens';
 import type { AppearanceMode } from '../contract';
 
-/** Keep the familiar Element palette; give small action labels readable surfaces. */
+/** 保留熟悉的 Element 配色，为小号操作标签提供清晰可读的表面。 */
 export const defaultControls = {
     light: { primary: '#1D6FCC', hover: '#1A62B5', active: '#155496', foreground: '#FFFFFF' },
     dark: { primary: '#1D4F73', hover: '#28658E', active: '#143A55', foreground: '#E8F4FF' },
 } as const;
 
-/** Keep docked content flat; floating surfaces use a restrained depth ramp. */
+/** 停靠内容保持扁平，浮动表面使用克制的层级阴影。 */
 const elevation = {
     light: {
         workbench: '0 1px 2px rgba(31,45,61,.04), 0 4px 12px rgba(31,45,61,.05)',

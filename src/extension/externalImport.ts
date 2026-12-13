@@ -7,7 +7,7 @@ export interface ExternalImportEditorTarget {
     setText: (text: string) => boolean;
 }
 
-/** A response may arrive before Monaco; it must be applied once, to an untouched editor. */
+/** 响应可能在 Monaco 就绪前到达；必须仅应用一次，且只能写入未修改的编辑器。 */
 export const createExternalImportGate = () => {
     const applied = new Set<string>();
     return {

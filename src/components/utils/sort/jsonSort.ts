@@ -17,12 +17,12 @@ export interface FieldSortErrorMessages {
     notSortable: (path: string) => string;
 }
 
-// Constructing a collator for every comparison dominates large key/line sorts.
+// 每次比较都重新构造 Collator 会严重拖慢大规模键或行排序性能。
 const dictionaryCollator = new Intl.Collator(undefined, { numeric: false, sensitivity: 'base' });
 const fieldValueCollator = new Intl.Collator();
 const MIXED_NUMERIC_LINE_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
-// Preserve JSON's own __proto__ key without invoking Object.prototype's setter.
+// 保留 JSON 自身的 __proto__ 键，避免触发 Object.prototype 的 setter。
 const setOwnValue = (target: Record<string, unknown>, key: string, value: unknown): void => {
     defineOwnJsonProperty(target, key, value);
 };
@@ -85,7 +85,7 @@ export const compareLength = (a: string, b: string): number => {
 
 // 比较两个值（用于字段排序）
 export const compareFieldValues = (a: unknown, b: unknown, escapeMap?: ReadonlyMap<string, string>): number => {
-    // JSON5 non-finite numbers are serialized as null, matching Diff sorting.
+    // JSON5 非有限数字按 null 序列化，与 Diff 排序保持一致。
     const nullA = a == null || (typeof a === 'number' && !Number.isFinite(a));
     const nullB = b == null || (typeof b === 'number' && !Number.isFinite(b));
     if (nullA && nullB) return 0;
@@ -94,8 +94,8 @@ export const compareFieldValues = (a: unknown, b: unknown, escapeMap?: ReadonlyM
 
     const literalA = typeof a === 'string' ? tryParseHighPrecisionWrapper(a) : null;
     const literalB = typeof b === 'string' ? tryParseHighPrecisionWrapper(b) : null;
-    // A fixed type order avoids cycles such as 2 < 10 < "15" < 2.
-    // Only authenticated engine wrappers count as numbers; numeric strings do not.
+    // 固定的类型序可避免出现 2 < 10 < "15" < 2 的循环比较关系。
+    // 仅引擎内部封装的高精度数字标记才按数字比较；纯数字字符串不在此列。
     const rankA = typeof a === 'boolean' ? 1 : typeof a === 'number' || literalA !== null ? 2 : typeof a === 'string' ? 3 : Array.isArray(a) ? 4 : 5;
     const rankB = typeof b === 'boolean' ? 1 : typeof b === 'number' || literalB !== null ? 2 : typeof b === 'string' ? 3 : Array.isArray(b) ? 4 : 5;
     if (rankA !== rankB) return rankA - rankB;
@@ -109,13 +109,12 @@ export const compareFieldValues = (a: unknown, b: unknown, escapeMap?: ReadonlyM
         );
     }
 
-    // Preserve array comma projection without calling JSON data named toString.
-    // Equal object projections stay stable; this does not recursively sort fields.
+    // 保持数组的逗号投影格式，同时避免调用 JSON 数据中名为 toString 的属性。
+    // 投影结果相同的对象保持稳定顺序；此处不递归排序对象内部字段。
     return fieldValueCollator.compare(projectFieldValue(a, escapeMap), projectFieldValue(b, escapeMap));
 };
 
-// A field path is constant during a sort. Keep getValueByPathParts's empty-path and
-// falsy-root behavior while reusing the existing own-property traversal.
+// 单次排序期间字段路径保持不变；在复用既有自有属性遍历的同时，保留 getValueByPathParts 对空路径与假值根节点的行为。
 const createFieldReader = (fieldPath: string): ((value: unknown) => unknown) => {
     if (!fieldPath) return (value: unknown) => value;
     const parts = parsePathToParts(fieldPath);
@@ -286,8 +285,7 @@ export const sortJsonByField = (data: unknown, fieldPath: string, order: SortOrd
             }
             return sortedObj;
         }
-        // Only the mixed/array branch needs this reconstruction. Map sorts above
-        // already build their own ordered object, so do not copy it twice.
+        // 仅混合值/数组分支需要重建结果对象；上方的 Map 排序已各自构建有序对象，避免重复拷贝。
         const readField = createFieldReader(fieldPath);
         const result: Record<string, unknown> = {};
         for (const key of keys) {
@@ -307,7 +305,7 @@ const createFieldSortError = (code: FieldSortErrorCode, path: string, message: s
     return error;
 };
 
-/** Reorders matching containers under rootPath by fieldName; clones only when preserving shared demo fixtures. */
+/** 按 fieldName 重排 rootPath 下匹配的容器；仅在需要保留共享演示夹具时克隆数据。 */
 export const applyFieldSortToData = (data: unknown, rootPath: string, fieldName: string, order: SortOrder, escapeMap?: ReadonlyMap<string, string>, options?: { clone?: boolean; messages?: FieldSortErrorMessages }): unknown => {
     const path = rootPath.trim();
     const field = fieldName.trim();
@@ -331,7 +329,7 @@ export const applyFieldSortToData = (data: unknown, rootPath: string, fieldName:
 };
 
 // 排序字符串行（每行一个字符串，保持原始文本）
-// method:
+// 排序方式说明：
 //   - 'dictionary' / 'length' 同名 JSON 排序逻辑；
 //   - 'mixed'（用于"按字段排序"场景的文本行降级）：纯数字行作为数值比较，非数字行按字典序比较；
 //     升序时"数字组在前 + 字符串组在后"，降序时整体反过来。

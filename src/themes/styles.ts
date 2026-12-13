@@ -9,8 +9,8 @@ const loadThemeDefinitionIfPresent = async (style: InterfaceStyle) => {
     }
 };
 
-// The saved theme is ready before the workbench mounts. The settings dialog prepares
-// the remaining styles before it offers a switch, so switching never flashes unstyled UI.
+// 已保存的主题在工作台挂载前已准备就绪。设置对话框在提供切换前
+// 会预先准备好其余样式，避免切换时闪烁未应用样式的界面。
 const loaders: Record<InterfaceStyle, () => Promise<unknown>> = {
     default: async () => {},
     ide: createRetryableModuleLoader(() => Promise.all([import('./ide/styles'), loadThemeDefinitionIfPresent('ide')])),

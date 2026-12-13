@@ -1,4 +1,4 @@
-// Separate database: repair comparisons never overwrite normal Diff drafts or archives.
+// 独立数据库：修复对比记录绝不会覆盖常规 Diff 草稿或归档。
 const DB_NAME = 'json-tool-repair-comparisons';
 const STORE = 'snapshots';
 const TTL = 24 * 60 * 60 * 1000;
@@ -6,7 +6,7 @@ interface Snapshot { id: string; createdAt: number; original: Blob; repaired: Bl
 
 function createSnapshotId(): string {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-    // HTTP LAN origins lack randomUUID, but still expose cryptographic random bytes.
+    // HTTP 局域网源缺少 randomUUID，但仍提供加密级随机字节。
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6]! & 0x0f) | 0x40;
     bytes[8] = (bytes[8]! & 0x3f) | 0x80;
@@ -40,7 +40,7 @@ export async function saveRepairSnapshot(original: string, repaired: string, for
         await new Promise<void>((resolve, reject) => {
             const tx = db.transaction(STORE, 'readwrite');
             const store = tx.objectStore(STORE);
-            // Read only keys when expiring large records; never clone their bodies for GC.
+            // 清理过期大型记录时仅读取键；绝不为 GC 克隆其主体内容。
             const expired = store.index('createdAt').openKeyCursor(IDBKeyRange.upperBound(Date.now() - TTL));
             expired.onsuccess = () => { const cursor = expired.result; if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); } };
             store.put({ id, createdAt: Date.now(), original: new Blob([original]), repaired: new Blob([repaired]), formatted: new Blob([formatted]) } satisfies Snapshot);

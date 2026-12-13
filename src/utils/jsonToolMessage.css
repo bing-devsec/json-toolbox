@@ -1,4 +1,4 @@
-/* Anchor the stack once; closing messages fade before smoothly releasing their space. */
+/* 仅锚定消息栈一次；关闭中的消息先淡出，再平滑释放占位空间。 */
 @layer base {
 body .json-tool-message-stack {
     --json-tool-message-height: 32px;
@@ -22,7 +22,7 @@ body .json-tool-message.el-message {
     margin-bottom: 16px;
     height: var(--json-tool-message-height, 32px);
     padding: 0 12px !important;
-    /* Ignore native offsets: its queue removes a message before it finishes fading. */
+    /* 忽略原生偏移量：原生队列会在淡出完成前移除消息。 */
     top: auto !important;
     right: auto !important;
     left: auto !important;
@@ -31,8 +31,8 @@ body .json-tool-message.el-message {
     pointer-events: auto;
     transition-property: opacity !important;
 }
-/* Fade in place first, then collapse both the row and its spacing. Keeping these
-   phases separate prevents survivors from moving through a still-visible message. */
+/* 先原地淡出，再同时折叠行高与间距。保持这两个阶段分离，
+   可避免后续消息穿透尚未完全消失的消息区域。 */
 body .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
     overflow: hidden;
     pointer-events: none;

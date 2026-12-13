@@ -529,7 +529,7 @@ const sortMethodDynamicDesc = computed(() => {
     margin-bottom: 12px;
 }
 
-/* ===== 设置卡片网格布局 ===== */
+/* 设置卡片网格布局 */
 .settings-switch-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -637,7 +637,7 @@ const sortMethodDynamicDesc = computed(() => {
     align-items: start;
 }
 
-/* Adapt to the available settings width, keeping at most five aligned columns. */
+/* 适应可用的设置面板宽度，最多保持五列对齐。 */
 @container (max-width: 480px) {
     .button-visibility-list { grid-template-columns: repeat(3, max-content); }
 }
@@ -673,7 +673,7 @@ const sortMethodDynamicDesc = computed(() => {
 
 }
 
-/* The real settings dialog remains the focus owner; guidance controls sit in its footer. */
+/* 焦点仍归属于真实的设置弹窗；引导控制按钮位于其页脚中。 */
 :global(.el-dialog.settings-dialog-wrapper.has-guide) {
     max-width: calc(100vw - 48px);
     height: min(760px, 84dvh);

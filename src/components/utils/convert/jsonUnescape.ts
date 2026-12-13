@@ -117,8 +117,8 @@ const collectStringEscapePlaceholders = (text: string, occupied: Set<string>, st
     }
 };
 
-// Later parsers only see their own layer. Keep raw user tokens from the original
-// document reserved across every layer so they can never become registered escapes.
+// 后续解析器只能看到各自当前层级的数据，因此在所有层级中保留原始文档的
+// 用户原始占位 token，确保它们永远不会被注册为转义序列。
 const collectLiteralEscapePlaceholders = (input: string): Set<string> | undefined => {
     const first = input.indexOf(ESCAPE_PLACEHOLDER_START);
     if (first === -1) return undefined;
@@ -127,8 +127,8 @@ const collectLiteralEscapePlaceholders = (input: string): Set<string> | undefine
     return occupied;
 };
 
-// Only collision handling needs the occupied tree tokens. Avoid serializing the
-// whole tree, and make candidate allocation a Set lookup rather than a text scan.
+// 仅冲突处理需要收集树中已占用的 token。避免序列化整棵树，
+// 并将候选分配改为 Set 查找而非文本扫描。
 const collectOccupiedEscapePlaceholders = (value: unknown, sourceEscapeMap: Map<string, string>, literals?: Set<string>): Set<string> => {
     const occupied = new Set(sourceEscapeMap.keys());
     if (literals) for (const token of literals) occupied.add(token);
@@ -273,8 +273,8 @@ const decodeJsonStringLiteralRaw = (ctx: JsonUnescapeContext, source: string): R
     return parsed;
 };
 
-// Match the compatibility parser's comment handling without rewriting input.
-// Bare scalar text such as "123", "true" and "null" must remain text.
+// 在不改写输入的前提下保持与兼容解析器一致的注释处理逻辑。
+// 诸如 "123"、"true" 和 "null" 的裸标量文本必须继续保留为文本。
 const isExpandableJsonDocument = (value: string): boolean => {
     const first = getNextSignificantChar(value, 0);
     return first === '{' || first === '[' || first === '"';
@@ -321,8 +321,8 @@ const tryExpandStringOnce = (ctx: JsonUnescapeContext, source: string, maxTransp
         }
     }
 
-    // Transport text can remain escaped after one pass. Stage speculative
-    // escape registrations locally and commit to ctx only once a complete JSON value parses.
+    // 传输文本经过一次解码后可能仍处于转义状态。先在局部暂存试探性
+    // 转义注册表，仅当完整 JSON 值解析成功后才提交到 ctx。
     let candidate = trimmed;
     const stagedEscapeMap = new Map<string, string>();
     const stagedState = { nextEscapePlaceholderId: ctx.nextEscapePlaceholderId };
@@ -361,14 +361,14 @@ const expandStringValue = (ctx: JsonUnescapeContext, source: string, recursive: 
         current = expanded.value;
         layers += expanded.layers;
         if (!recursive) break;
-        // Charge speculative transport passes to this same per-string budget.
+        // 将试探性传输解码轮次计入同一个单字符串迭代预算中。
         remainingIterations -= Math.max(1, expanded.layers - 1);
     }
 
     return { value: current, layers };
 };
 
-// Iteratively expand and replace container entries in-place without deep JS call stacks or full AST cloning.
+// 迭代地就地展开并替换容器条目，避免深层 JS 调用栈或完整 AST 克隆。
 const processContainer = (ctx: JsonUnescapeContext, root: unknown[] | Record<string, unknown>, recursive: boolean, startDepth: number): void => {
     const stack: Array<{ container: unknown[] | Record<string, unknown>; depth: number }> = [{ container: root, depth: startDepth }];
 

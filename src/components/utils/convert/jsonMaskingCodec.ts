@@ -23,7 +23,7 @@ const decodeJson5EscapeSequence = (escape: string): string => {
     }
 };
 
-/** Internal numeric values must have the engine's runtime seal, not a user-forgeable marker. */
+/** 内部数值必须带有引擎的运行时封装标记，而非可由用户伪造的普通标记。 */
 export const isMarkedNumberString = (value: unknown): value is string =>
     typeof value === 'string' && tryParseHighPrecisionWrapper(value) !== null;
 
@@ -36,15 +36,15 @@ export const extractMarkedNumber = (value: string): string => {
 const createEmptyContainer = (sample: unknown): unknown[] | Record<string, unknown> =>
     Array.isArray(sample) ? new Array<unknown>(sample.length) : Object.create(null);
 
-/** Masking operates on semantic strings, never the formatter's multi-character tokens. */
+/** 脱敏仅作用于语义化字符串，而非格式化器的多字符占位 token。 */
 export const parseMaskingInput = (input: string, indentSize = 2): { data: unknown; stringify: (value: unknown, arraySourceIndices?: ArraySourceIndexMap) => string } => {
     const options = { indentSize, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
     const parsed = parseJsonInput(input, options);
     const decodedEscapes = new Map<string, string>();
     const outputEscapes = new Map<string, string>();
     for (const [token, escape] of parsed.escapeMap) {
-        // JSON5 escape semantics differ from the formatter's optional UTF-8 decoder.
-        // Decode only registered source escapes, not literal backslash text in data.
+        // JSON5 转义语义与格式化器的可选 UTF-8 解码器不同。
+        // 仅解码已注册的源转义序列，不处理数据中的字面反斜杠文本。
         const decoded = decodeJson5EscapeSequence(escape);
         decodedEscapes.set(token, decoded);
         if (/^\\u[0-9a-fA-F]{4}$/.test(escape)) {
@@ -52,7 +52,7 @@ export const parseMaskingInput = (input: string, indentSize = 2): { data: unknow
         }
     }
     const decodeString = (value: string): string => {
-        // Registered escapes always start with ESCAPE_PLACEHOLDER_START; ordinary strings need no rebuild.
+        // 已注册的转义占位符始终以 ESCAPE_PLACEHOLDER_START 开头；普通字符串无需重建。
         if (decodedEscapes.size === 0 || !value.includes(ESCAPE_PLACEHOLDER_START)) return value;
         let result = '';
         for (let i = 0; i < value.length;) {

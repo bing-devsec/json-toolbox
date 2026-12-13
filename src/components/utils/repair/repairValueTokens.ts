@@ -2,7 +2,7 @@ import { isLineTerminator } from '../jsonEngine/scanner';
 
 import { isKeyValueSeparatorAt } from './repairLexicon';
 
-// Only rewrite complete value tokens, outside strings/comments. Never coerce keys or string contents.
+// 仅重写字符串和注释之外的完整值 token，绝不强制转换键或字符串内容。
 export function normalizeRepairValues(input: string): string {
     if (!/(?:\b(?:NaN|nan|Infinity|Inf|inf|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE)\b|0[xX][\da-fA-F]|\+(?:\d|\.\d)|[+-]?0\d)/.test(input)) return input;
     const parts: string[] = [];
@@ -45,8 +45,8 @@ export function normalizeRepairValues(input: string): string {
         if (!previousTokenEnd) return true;
         const previousChar = input[previousTokenEnd - 1];
         if (/[:\[,\]}"'”’]/.test(previousChar)) return true;
-        // A preceding complete value may be an array item whose comma is missing.
-        // Do not remove '+' from the middle of an unquoted phrase such as `hello +99`.
+        // 前导的完整值可能是缺少逗号的数组项。
+        // 不要从无引号短语（如 `hello +99`）中间移除 '+'。
         return /^(?:true|false|null|undefined|None|nil|NULL|nullptr|True|False|TRUE|FALSE|[+-]?(?:NaN|nan|Infinity|Inf|inf|0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))$/.test(input.slice(previousTokenStart, previousTokenEnd));
     };
     while (i < input.length) {
@@ -80,14 +80,14 @@ export function normalizeRepairValues(input: string): string {
                 const end = skipTrivia(i + token.length);
                 const isKey = isKeyValueSeparatorAt(input, end);
                 if (isKey) {
-                    // jsonrepair rewrites unquoted `undefined:` keys into unquoted `null:`; quote them early.
+                    // jsonrepair 会把无引号的 `undefined:` 键重写为无引号的 `null:`；需提前为其加上引号。
                     if (token === 'undefined') {
                         parts.push(input.slice(start, i), '"undefined"');
                         previousTokenStart = i; i += token.length; previousTokenEnd = i;
                         start = i; continue;
                     }
                 } else {
-                    // Strip a JSON5 leading plus and leading zeros without passing through Number, which loses precision.
+                    // 去除 JSON5 前导加号和前导零，且不经过 Number 转换以避免精度丢失。
                     const value = token.includes('0x') || token.includes('0X')
                         ? BigInt(token.replace(/^\+/, '').replace(/^-/, '')).toString()
                         : isPlainNumber ? normalizeUnsignedNumberToken(token) : (keywordValues[token] ?? 'null');

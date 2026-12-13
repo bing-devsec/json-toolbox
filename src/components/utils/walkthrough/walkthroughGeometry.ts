@@ -20,7 +20,7 @@ const finite = (value: number) => Number.isFinite(value) ? value : 0;
 const positive = (value: number) => Math.max(0, finite(value));
 const clamp = (value: number, maximum: number) => Math.max(0, Math.min(value, maximum));
 
-/** Viewport coordinates; the caller clips the target against scrolling ancestors. */
+/** 视口坐标系；调用方需自行按滚动祖先元素裁剪目标矩形。 */
 export function calculateWalkthroughGeometry(input: WalkthroughGeometryInput): WalkthroughGeometry {
     const width = positive(input.viewport.width);
     const height = positive(input.viewport.height);
@@ -49,8 +49,8 @@ export function calculateWalkthroughGeometry(input: WalkthroughGeometryInput): W
         * Math.max(0, Math.min(point.y + noteHeight, targetBottom) - Math.max(point.y, target.y));
     let chosen = candidates.find(point => fits(point) && overlap(point) === 0);
     if (!chosen) {
-        // A large target can leave no empty side. Prefer the least overlap, then
-        // the smallest clamp distance; array order breaks ties predictably.
+        // 当目标区域过大时可能四面都放不下；优先选择重叠面积最小的位置，
+        // 其次选择裁剪位移最小的位置，数组顺序用于在平局时给出确定结果。
         chosen = candidates.map(point => {
             const x = clamp(point.x, width - noteWidth);
             const y = clamp(point.y, noteBottom - noteHeight);
@@ -58,7 +58,7 @@ export function calculateWalkthroughGeometry(input: WalkthroughGeometryInput): W
         }).sort((a, b) => a.overlap - b.overlap || a.distance - b.distance)[0]!;
     }
     const note = { x: chosen.x, y: chosen.y, width: noteWidth, height: noteHeight };
-    // Clamping may place the note on a different side than its original candidate.
+    // 边界裁剪后，提示卡片实际所处的方位可能与初始候选方位不同。
     const side: WalkthroughSide = note.x >= targetRight ? 'right'
         : note.x + noteWidth <= target.x ? 'left'
         : note.y >= targetBottom ? 'bottom'

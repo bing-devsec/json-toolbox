@@ -17,7 +17,7 @@ type Frame = {
 const completeNumber = /^[+-]?(?:0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|Infinity|Inf|inf|NaN|nan)$/;
 const numericStart = /^[+\-.\d]/;
 
-/** A bounded container parser: edits refer to the source and never synthesize data values. */
+/** 有界容器解析器：编辑操作均指向源码，且绝不合成数据值。 */
 export function repairJsonWithContext(input: string, overrides: Partial<RepairLimits> = {}, options: { stopAfterRoot?: boolean } = {}): ContextRepairResult {
     const limits = createRepairLimits(input.length, overrides);
     const started = Date.now();
@@ -225,7 +225,7 @@ export function repairJsonWithContext(input: string, overrides: Partial<RepairLi
             || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(start, start + 12));
     };
     const nextLooksLikeKey = (): boolean => {
-        // A quoted token followed by ':' is a sibling field, not a missing value.
+        // 后跟 ':' 的带引号 token 是同级字段，而非缺失值。
         if (!isQuoteChar(input[index])) return false;
         const quote = getClosingQuote(input[index]);
         let end = index + 1;
@@ -377,8 +377,8 @@ export function repairJsonWithContext(input: string, overrides: Partial<RepairLi
     if (!readValue()) return failure!;
     while (!failure) {
         if (finished && options.stopAfterRoot) {
-            // A quoted key + colon cannot be a separate root or discarded prose.
-            // Inspect it before exposing a root boundary to the extraction layer.
+            // 带引号的键加冒号不能作为独立根节点或被丢弃的普通文本。
+            // 在向提取层暴露根节点边界前先行检查。
             const end = index;
             const savedEditCount = edits.length;
             const savedInferredEdits = inferredEdits;
@@ -427,8 +427,8 @@ export function repairJsonWithContext(input: string, overrides: Partial<RepairLi
                 index++;
                 if (!skipTrivia()) break;
                 if (nextLooksLikeKey()) {
-                    // A standalone quoted key cannot be another JSON root. Keep it
-                    // with its preceding object rather than dropping the field.
+                    // 孤立的带引号键不能作为另一个 JSON 根节点。将其保留在
+                    // 前导对象内部，而不是丢弃该字段。
                     if (!addEdit(rootClose.offset, rootClose.offset + 1, '', 'Keep a following field inside the root object', 'inferred')) break;
                     stack.push({ ...rootClose.frame, state: 'key' });
                     rootClose = undefined;
@@ -587,8 +587,8 @@ export function repairJsonWithContext(input: string, overrides: Partial<RepairLi
     if (!finished) return result('unsupported', 'The root JSON container was not completed');
     if (!budget(0, true)) return failure!;
     const source = options.stopAfterRoot ? input.slice(0, index) : input;
-    // A fully scanned extension may need lexical compatibility conversion, but
-    // must retain all contextual edits (not rerun repair on the broken source).
+    // 完整扫描过的扩展结构可能需要词法兼容性转换，但必须保留
+    // 所有上下文编辑（而非在损坏的源码上重新运行修复）。
     if (unsupportedReason) return { ...result('unsupported', unsupportedReason), legacyCompatible: true,
         text: applyRepairEdits(source, edits), edits,
         ...(options.stopAfterRoot ? { rootEnd: index } : {}) };

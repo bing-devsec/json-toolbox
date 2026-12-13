@@ -1,6 +1,6 @@
 import type { AppearanceMode, Palette } from './contract';
 
-// Shared semantic mapping only; each theme keeps its palette and feedback colors.
+// 仅包含共享语义映射；各主题自行保留各自的调色板与反馈配色。
 export const sharedDiffColors: Record<AppearanceMode, Record<string, string>> = {
     "light": {
         "--json-tool-diff-delete-bg": "rgba(215, 58, 73, 0.11)",

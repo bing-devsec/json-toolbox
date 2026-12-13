@@ -2,7 +2,7 @@ import { ref } from 'vue';
 
 import type { DiffLocaleState } from '../jsonToolLocaleTransition';
 
-/** State used before the Diff view exists: context menus, drafts and locale handoff. */
+/** 在 Diff 视图创建前就需使用的状态：右键菜单、草稿与语言切换接力。 */
 export const createDiffEditorState = (localeState?: DiffLocaleState) => ({
     comparisonBusy: ref(false),
     diffCount: ref(0),

@@ -1,4 +1,4 @@
-/** Group visible view rows into contiguous model ranges without visiting every folded region. */
+/** 将可见视图行分组为连续的 model 行区间，避免逐一访问每个折叠区域。 */
 export const getVisibleLineRuns = (start: number, end: number, modelLineAt: (viewLine: number) => number) => {
     const runs: { start: number; end: number }[] = [];
     for (let viewLine = start; viewLine <= end; viewLine++) {

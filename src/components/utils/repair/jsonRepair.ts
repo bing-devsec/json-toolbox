@@ -13,11 +13,11 @@ export interface RepairFormatResult {
     formatted: string;
     repaired?: string;
     repairEngine?: 'contextual' | 'legacy';
-    /** Available only when edit offsets refer directly to the original input. */
+    /** 仅当编辑偏移量直接对应原始输入时才可用。 */
     repairEdits?: RepairEdit[];
 }
 
-/** Decode pasted HTML quote delimiters while leaving already quoted business text intact. */
+/** 解码粘贴的 HTML 引号分隔符，同时保持已有引号的业务文本原样不变。 */
 function normalizeHtmlQuoteDelimiters(input: string): string {
     if (!/&(?:quot|#34|#x22);/i.test(input)) return input;
     const parts: string[] = [];
@@ -54,7 +54,7 @@ function normalizeHtmlQuoteDelimiters(input: string): string {
     return parts.join('');
 }
 
-/** Deterministic refusal: a compatibility fallback must not invent the missing data. */
+/** 确定性拒绝：兼容回退绝不能凭空捏造缺失的数据。 */
 export class JsonRepairSafetyError extends Error {
     constructor(message: string) {
         super('JSON repair needs review: ' + message);
@@ -70,7 +70,7 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         onStage('formatting');
         return { formatted };
     } catch (error) {
-        // Keep the existing successful JSON/JSON5 path and never retry a resource/formatting failure.
+        // 保留现有的 JSON/JSON5 成功路径，且绝不重试资源或格式化失败。
         if (!repairEnabled || !(error instanceof JsonInputParseError)) throw error;
         let parsed;
         onStage('repairing');
@@ -78,8 +78,8 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         const { repairEscapedRoot } = await import('./contextualRepair/escapedRoot');
         const root = repairEscapedRoot(input);
         if (root.text !== undefined) {
-            // Transport decoding changes source offsets; preserve the full
-            // repaired text for Diff without exposing decoded edit offsets.
+            // 传输解码会改变源码偏移量；为 Diff 保留完整的
+            // 已修复文本，但不暴露解码后的编辑偏移量。
             onStage('parsing');
             const formatted = formatJsonText(root.text, options);
             onStage('formatting');
@@ -93,8 +93,8 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
         let source = normalizeHtmlQuoteDelimiters(input);
         let candidate = repairJsonWithContext(source);
         if ((candidate.status === 'unsupported' || (candidate.status === 'unsafe' && hasLeadingLogTimestamp(source))) && candidate.text === undefined) {
-            // Classify primary content and peer records only after complete container checks.
-            // Source edits are never advertised as original offsets after root extraction.
+            // 仅在完成完整容器检查后才对主要内容与对等记录进行分类。
+            // 根节点提取后，源码编辑绝不再作为原始偏移量对外声明。
             const roots = selectRepairRoots(source, (text, start) => {
                 const framed = repairJsonWithContext(text.slice(start), {}, { stopAfterRoot: true });
                 if (framed.status === 'unsafe' || framed.status === 'limit') {
@@ -114,10 +114,10 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             throw new JsonRepairSafetyError(candidate.reason ?? 'The input cannot be repaired reliably');
         }
         if (candidate.text !== undefined) {
-            // A second heuristic repair can corrupt an already valid outer
-            // document merely because a legitimate string contains a JSON fragment.
-            // Validate without building an AST; visitor values are never used to
-            // regenerate text, so exact numbers, duplicate keys and strings survive.
+            // 二次启发式修复可能会因为合法字符串内恰好包含 JSON 片段
+            // 而破坏本已合法的外层文档。
+            // 在不构建 AST 的情况下做校验；绝不使用 visitor 的值来重新生成文本，
+            // 从而完整保留精确数字、重复键和字符串内容。
             const { visit } = await import('jsonc-parser/lib/esm/main.js');
             let strict = true;
             visit(candidate.text, { onError: () => { strict = false; } }, {
@@ -134,8 +134,8 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
                     repairEdits: source === input ? candidate.edits : undefined,
                 };
             }
-            // Context recovery resolves structure first. Reuse the existing lexical compatibility
-            // conversion for JSON5 comments, quotes and literal escapes; never stringify numeric data.
+            // 上下文恢复优先解决结构问题。复用现有的词法兼容转换逻辑来处理
+            // JSON5 注释、引号和字面量转义；绝不将数值数据重新序列化为字符串。
             const { jsonrepair } = await import('jsonrepair');
             const protectedInput = prepareRepairInput(normalizeRepairValues(candidate.text), Boolean(options.encodingMode));
             let repairedRaw: string;
@@ -145,10 +145,10 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
                 repaired = restoreDisplayEscapeText(repairedRaw, protectedInput.escapeMap);
             } catch (conversionError) {
                 const message = conversionError instanceof Error ? conversionError.message : String(conversionError);
-                // Converted-text offsets do not refer to the original editor source.
+                // 转换后文本的偏移量不对应原始编辑器源码。
                 throw new Error('JSON repair failed: ' + message.replace(/ at position \d+/, ''));
             }
-            // Validate the complete output before any result or partial edit is exposed.
+            // 在对外暴露任何结果或部分编辑前，先校验完整输出。
             onStage('parsing');
             let formatted: string;
             if (options.encodingMode && protectedInput.escapeMap.size > 0) {
@@ -169,18 +169,17 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
                 repairEdits: source === input && repaired === candidate.text ? candidate.edits : undefined,
             };
         }
-        // Do not turn prose into a successful JSON string merely by adding quotes around it.
-        // Root extraction above still accepts pasted logs/JSONP that contain a JSON container.
+        // 不要仅通过添加引号就把普通文本强行变成合法的 JSON 字符串。
+        // 上方的根节点提取仍会接收包含 JSON 容器的粘贴日志或 JSONP。
         if (source === input && !/^[\s;]*(?:[\[{｛［]|\/)/.test(input)) {
             throw new JsonRepairSafetyError('No recognizable JSON container was found');
         }
-        // Compatibility is allowed only after a complete structural scan. A partial
-        // unsupported parse must not let the old engine invent unseen field values.
+        // 仅在完成完整结构扫描后才允许进入兼容路径。部分未受支持的解析结果
+        // 绝不能放任旧引擎凭空捏造未出现过的字段值。
         const completeRootRegex = /^\s*\/(?:\\.|[^/\\\r\n])+\/[a-z]*\s*$/i.test(input);
         if (!candidate.legacyCompatible && !completeRootRegex) {
-            // The previous embedded-string recognizer validates the ENTIRE outer
-            // document and never fills missing values. Retain that narrow,
-            // bounded compatibility path, rather than unrestricted legacy repair.
+            // 先前的内嵌字符串识别器会校验整个外层文档，且绝不填充缺失值。
+            // 保留该受限的窄兼容路径，而非放开无限制的旧版修复。
             if (source.length <= 32768) {
                 const { findEmbeddedJsonStringRepair } = await import('./repairEmbeddedJsonStrings');
                 const embedded = findEmbeddedJsonStringRepair(source);
@@ -193,8 +192,8 @@ export async function formatWithOptionalRepair(input: string, options: JsonForma
             }
             throw new JsonRepairSafetyError('An unsupported extension has an uncertain structural boundary');
         }
-        // Extension syntaxes (JSONP, Mongo wrappers, etc.) retain their established behavior.
-        // This fallback is deliberately unavailable after an unsafe/budget-limited decision.
+        // 扩展语法（JSONP、Mongo 包装器等）保留其既有行为。
+        // 在判定为不安全或超出预算后，刻意禁用此回退路径。
         const legacy = await import('./legacyJsonRepair');
         const result = await legacy.formatWithOptionalRepair(input, options, true, onStage);
         return { ...result, repairEngine: 'legacy' };

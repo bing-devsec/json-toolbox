@@ -38,7 +38,7 @@ export interface VisibleRenderingLinesLike {
     };
 }
 
-/** Split a viewport at hidden model ranges, visiting only its visible view rows. */
+/** 在隐藏的 model 范围处拆分视口，仅访问可见的视图行。 */
 const getRuns = (lines: VisibleRenderingLinesLike, start: number, end: number): VisibleRun[] | null => {
     const counts = lines.projectedModelLineLineCounts;
     if (!(counts instanceof ChunkedLineSums) || !Array.isArray(lines.modelLineProjections) || typeof lines._toValidViewLineNumber !== 'function') return null;
@@ -61,9 +61,9 @@ const getRuns = (lines: VisibleRenderingLinesLike, start: number, end: number): 
     return runs.length > 1 ? runs : null;
 };
 
-/** Keep Monaco's projection and indentation rules, but skip large folded gaps when rendering.
- * Decoration queries follow Microsoft Monaco 0.52's MIT-licensed viewModelLines implementation.
- * Unrecognized internals or large non-viewport requests retain Monaco's original methods.
+/** 保留 Monaco 的投影与缩进规则，但在渲染时跳过大型折叠空隙。
+ * 装饰查询逻辑参考 Microsoft Monaco 0.52（MIT 协议）的 viewModelLines 实现；
+ * 未识别的内部结构或大型非视口请求仍保留 Monaco 原有方法。
  */
 export const optimizeLargeEditorVisibleRendering = (lines: VisibleRenderingLinesLike | null | undefined) => {
     if (!lines || adapted.has(lines) || !Array.isArray(lines.modelLineProjections) || typeof lines._toValidViewLineNumber !== 'function') return;
@@ -109,7 +109,7 @@ export const optimizeLargeEditorVisibleRendering = (lines: VisibleRenderingLines
         }
         const start = this.convertViewPositionToModelPosition(range.startLineNumber, range.startColumn);
         const end = this.convertViewPositionToModelPosition(range.endLineNumber, range.endColumn);
-        // Monaco's fast path includes column 1 and forwards the margin filter. Preserve it unchanged.
+        // Monaco 的快速路径包含第 1 列并透传边距过滤参数，原样保留该行为。
         if (end.lineNumber - start.lineNumber <= range.endLineNumber - range.startLineNumber) {
             return decorations.call(this, range, ownerId, filterOutValidation, onlyMinimapDecorations, onlyMarginDecorations);
         }
@@ -118,7 +118,7 @@ export const optimizeLargeEditorVisibleRendering = (lines: VisibleRenderingLines
             const run = runs[i];
             const query = new Range(run.modelStart, i === 0 ? start.column : 1, run.modelEnd,
                 i === runs.length - 1 ? end.column : this.model.getLineMaxColumn(run.modelEnd));
-            // The native cross-fold path omits onlyMarginDecorations; retain its filtering semantics.
+            // 原生的跨折叠路径会忽略 onlyMarginDecorations，保持其过滤语义不变。
             result = result.concat(this.model.getDecorationsInRange(query, ownerId, filterOutValidation, onlyMinimapDecorations));
         }
         result.sort((a, b) => compareRanges(a.range, b.range) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

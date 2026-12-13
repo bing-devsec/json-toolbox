@@ -5,12 +5,11 @@ type Disposable = { dispose(): void };
 type ModelEvents = Pick<typeof Monaco.editor, 'getModels' | 'onDidCreateModel' | 'onWillDisposeModel' | 'onDidChangeModelLanguage'>;
 
 /**
- * Empty editors need tokenization and explicit completion, but have nothing to
- * validate, fold or outline. Enable automatic language services on the first
- * nonempty JSON model, including models restored directly into Diff mode.
+ * 空编辑器只需要词法高亮与显式补全，无需校验、折叠或大纲。在首个非空
+ * JSON model 出现时再启用自动语言服务（包括直接恢复到 Diff 模式的 model）。
  *
- * Activation is one-way: clearing content must not restart providers or Workers.
- * Only getValueLength() is read; no text copies, parsing or ongoing edit scans.
+ * 激活是单向的：清空内容不会重启 provider 或 Worker。
+ * 仅读取 getValueLength()，不产生文本拷贝、解析或持续的编辑扫描。
  */
 export function createJsonLanguageActivation(editor: ModelEvents, configure: (configuration: Monaco.languages.json.ModeConfiguration) => void, initialDiagnostics: boolean) {
     let active = false;

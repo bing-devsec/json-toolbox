@@ -40,7 +40,7 @@ const getEditorViewportHeight = (editor: LargeDiffScrollEditor): number => {
     return Math.max(0, layout.height - (layout.horizontalScrollbarHeight ?? 0));
 };
 
-/** Maps a line number on one side of a Diff pair to the corresponding line on the other side. */
+/** 将 Diff 两侧中一侧的行号映射到另一侧的对应行号。 */
 export const mapDiffLineNumber = (changes: readonly DiffLineChange[], fromSide: 'left' | 'right', sourceLine: number, targetLineCount: number): number => {
     const safeTargetCount = Math.max(1, targetLineCount);
     if (!changes.length) return clampLine(sourceLine, safeTargetCount);
@@ -76,7 +76,7 @@ export const mapDiffLineNumber = (changes: readonly DiffLineChange[], fromSide: 
     return clampLine(sourceLine + (getToAfter(prev) - getFromAfter(prev)), safeTargetCount);
 };
 
-/** Computes synced scrollTop for large Diff pairs where alignment ViewZones are disabled. */
+/** 为禁用对齐 ViewZone 的大型 Diff 对比计算同步的 scrollTop。 */
 export const computeLargeDiffSyncedScrollTop = (sourceEditor: LargeDiffScrollEditor, targetEditor: LargeDiffScrollEditor, event: LargeDiffScrollEvent, changes: readonly DiffLineChange[], fromSide: 'left' | 'right'): number | null => {
     const sourceScrollHeight = estimateEditorScrollHeight(sourceEditor, event.scrollHeight);
     const targetScrollHeight = estimateEditorScrollHeight(targetEditor);
@@ -102,7 +102,7 @@ export const computeLargeDiffSyncedScrollTop = (sourceEditor: LargeDiffScrollEdi
     return Math.round(ratio * targetMaxTop);
 };
 
-/** Preserve the viewport while a synchronous layout update temporarily removes alignment gaps. */
+/** 在同步布局更新临时移除对齐间隙期间保持视口滚动位置不变。 */
 export const withPreservedDiffScroll = (editors: readonly DiffScrollEditor[], update: () => void): void => {
     const positions = editors.map((editor) => ({
         editor,
@@ -113,7 +113,7 @@ export const withPreservedDiffScroll = (editors: readonly DiffScrollEditor[], up
         update();
     } finally {
         for (const { editor, scrollTop, scrollLeft } of positions) {
-            // Monaco's default is an immediate update; final bounds still clamp normally.
+            // Monaco 默认执行立即更新；最终滚动边界仍会正常钳制。
             editor.setScrollPosition({ scrollTop, scrollLeft });
         }
     }

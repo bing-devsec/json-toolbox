@@ -126,7 +126,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
         const editorDom = editor.getDomNode();
         if (!editorDom) return;
 
-        // Phase 1: Batch all layout reads and line resolution without mutating the DOM.
+        // 第一阶段：批量完成所有布局读取与行号解析，不修改 DOM。
         const editorRect = editorDom.getBoundingClientRect();
         const editorHeight = editorRect.height;
         const viewLinesContainer = editorDom.querySelector('.view-lines') as HTMLElement | null;
@@ -166,8 +166,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                 if (!lineNumber && viewLinesRect) {
                     const foldedRect = foldedElement.getBoundingClientRect();
                     const elementY = foldedRect.top + foldedRect.height / 2 - viewLinesRect.top;
-                    // Visible ranges exclude folded interiors. Their combined
-                    // min/max can span a million hidden lines after level folding.
+                    // 可见范围会跳过已折叠的内部行；按层级折叠后，合并后的最小/最大行号可能跨越多达百万个隐藏行。
                     visibleModelRanges ??= editor.getVisibleRanges();
                     for (const range of visibleModelRanges) {
                         for (let line = range.startLineNumber; line <= range.endLineNumber; line++) {
@@ -202,7 +201,7 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
             });
         });
 
-        // Phase 2: Batch all DOM writes and clean up obsolete badges.
+        // 第二阶段：批量执行 DOM 写入并清理过期角标。
         for (const { foldedElement, viewLine, lineNumber, infoText } of pendingUpdates) {
             const existingInfo = infoElements.get(lineNumber);
             if (existingInfo) {
@@ -359,9 +358,8 @@ export const setupJsonFoldingInfoDisplay = (editor: monaco.editor.IStandaloneCod
                     }
                 });
             }
-            // Monaco only renders viewport rows here, even for million-line
-            // models. Keep observing late token/fold redraws without observing
-            // the entire editor or disabling summaries for large documents.
+            // 即便对于百万行级模型，Monaco 在此处也只渲染视口内的行。
+            // 保持对延迟 token/fold 重绘的监听，而无需监听整个编辑器或对大文档禁用摘要。
             foldingDomObserver.observe(viewLines, {
                 childList: true,
                 subtree: true,

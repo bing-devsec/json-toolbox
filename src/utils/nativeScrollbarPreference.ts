@@ -7,12 +7,11 @@ export interface NativeScrollbarPresentation {
     webkitDisplay: string;
 }
 
-/** Measure the browser's own bars, isolated from page and SSR bridge styles. */
+/** 测量浏览器自身的滚动条尺寸，并与页面样式及 SSR 桥接样式隔离。 */
 export function detectNativeScrollbarOverlay(document: Document): { x: boolean; y: boolean } {
     const host = document.createElement('div');
-    // A shadow tree keeps broad ::-webkit-scrollbar rules from making a classic
-    // browser look like an overlay browser. Inline resets also remove inherited
-    // Firefox scrollbar-width / scrollbar-color rules.
+    // 使用 Shadow DOM 隔离，防止宽泛的 ::-webkit-scrollbar 规则让经典滚动条浏览器被误判为覆盖式；
+    // 内联样式重置同时消除从页面继承的 Firefox scrollbar-width / scrollbar-color 规则。
     host.style.cssText = 'all:initial!important;position:fixed!important;left:-10000px!important;top:-10000px!important;width:100px!important;height:100px!important;contain:strict!important;visibility:hidden!important;pointer-events:none!important;';
     host.setAttribute('aria-hidden', 'true');
     const shadow = host.attachShadow({ mode: 'closed' });
@@ -24,7 +23,7 @@ export function detectNativeScrollbarOverlay(document: Document): { x: boolean; 
     shadow.append(probe);
     document.body.append(host);
     try {
-        // Zero dimensions mean measurement was unavailable, not overlay bars.
+        // 尺寸为 0 表示测量不可用，并不代表原生覆盖滚动条。
         return {
             x: probe.offsetHeight > 0 && probe.offsetHeight === probe.clientHeight,
             y: probe.offsetWidth > 0 && probe.offsetWidth === probe.clientWidth,
@@ -34,8 +33,7 @@ export function detectNativeScrollbarOverlay(document: Document): { x: boolean; 
     }
 }
 
-// A system overlay scrollbar can still become a space-consuming custom one
-// when a page styles ::-webkit-scrollbar or scrollbar-width. Be conservative.
+// 当页面自定义了 ::-webkit-scrollbar 或 scrollbar-width 时，系统覆盖滚动条仍可能退化为占用空间的自定义滚动条，因此这里采取保守判断。
 export function hasNativeScrollbarPresentation(style: NativeScrollbarPresentation) {
     const automatic = (value: string) => !value || value === 'auto';
     return automatic(style.width) && automatic(style.color) && automatic(style.gutter)
@@ -49,8 +47,8 @@ export function shouldKeepNativeScrollbar(overlaid: { x: boolean; y: boolean }, 
 
 export function readNativeScrollbarPresentation(element: HTMLElement, style: CSSStyleDeclaration) {
     let webkit: CSSStyleDeclaration | undefined;
-    // Firefox may not expose computed styles for this nonstandard pseudo-element.
-    try { webkit = getComputedStyle(element, '::-webkit-scrollbar'); } catch { /* use standard properties */ }
+    // Firefox 可能不会暴露该非标准伪元素的计算样式。
+    try { webkit = getComputedStyle(element, '::-webkit-scrollbar'); } catch {} // 改用标准属性
     return {
         width: style.getPropertyValue('scrollbar-width'),
         color: style.getPropertyValue('scrollbar-color'),

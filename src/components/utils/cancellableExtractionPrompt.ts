@@ -8,7 +8,7 @@ interface ExtractionPromptHooks {
 
 let promptSequence = 0;
 
-/** Keep the real MessageBox prompt while cancellation owns only this instance. */
+/** 保留真实 MessageBox 弹窗提示，同时仅由取消逻辑控制当前实例。 */
 export function runCancellableExtractionPrompt(openPrompt: (hooks: ExtractionPromptHooks) => Promise<{ value: string }>, signal: AbortSignal): Promise<{ value: string }> {
     const instanceClass = 'json-tool-extract-values-prompt-' + ++promptSequence;
     const abortError = () => Object.assign(new Error('Extraction cancelled'), { name: 'AbortError' });
@@ -30,8 +30,8 @@ export function runCancellableExtractionPrompt(openPrompt: (hooks: ExtractionPro
         };
         const abort = () => {
             settle(reject, abortError());
-            // MessageBox applies its custom class on Vue's next render. Try now
-            // for unmount cleanup, then once after that render if it just opened.
+            // MessageBox 会在 Vue 下一次渲染时应用自定义类名。先立即尝试清理卸载前实例，
+            // 若弹窗刚打开，则在该次渲染完成后再尝试一次。
             if (opened && !closeOwnedPrompt()) void nextTick(closeOwnedPrompt);
         };
         signal.addEventListener('abort', abort, { once: true });

@@ -63,7 +63,7 @@ self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayl
             const exact = data.exact !== false;
             const keepText = data.keepText !== undefined ? Boolean(data.keepText) : exact;
 
-            // Release incoming payload references immediately before diff allocation.
+            // 在分配 diff 内存前立即释放传入负载的引用。
             data.left = undefined;
             data.right = undefined;
             data.leftText = undefined;
@@ -100,7 +100,7 @@ self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayl
         } else if (data.type === 'inline') {
             const inline = [];
             const firstIndex = findFirstIntersectingChangeIndex(changes, 'right', data.start);
-            // Character comparison is restricted to visible lines, not the entire large document.
+            // 字符级比对仅限于可见行范围，而非整个大文档。
             for (let changeIndex = firstIndex; changeIndex < changes.length; changeIndex++) {
                 const c = changes[changeIndex];
                 if (c.modifiedStartLineNumber > data.end) break;

@@ -3,8 +3,8 @@ import { isLineTerminator } from '../jsonEngine/scanner';
 import { canonicalPunctuation, getClosingQuote, STRICT_PRIMITIVE_PATTERN } from './repairLexicon';
 import { selectRepairRootCandidates, type RepairRootCandidate } from './repairRootPriority';
 
-// A raw date-time in brackets is a log marker, not a repairable JSON array.
-// Only probe a short root-level slice; quoted strings and nested containers are skipped first.
+// 方括号内的原始日期时间属于日志标记，而非可修复的 JSON 数组。
+// 仅探测较短的根级切片；带引号的字符串和嵌套容器会先被跳过。
 const logTimestamp = /^\[[ \t]*\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?[ \t]*\]/;
 
 const skipString = (input: string, start: number): number => {
@@ -35,7 +35,7 @@ const skipComment = (input: string, index: number): number => {
 
 const skipRegex = (input: string, start: number): number => {
     if (input[start] !== '/' || input[start + 1] === '/' || input[start + 1] === '*') return start;
-    // A URL path or the second slash in https:// is not a regex opening delimiter.
+    // URL 路径或 https:// 中的第二个斜杠不是正则的起始分隔符。
     if (/[\p{L}\p{N}_$/]/u.test(input[start - 1] || '')) return start;
     let inCharacterClass = false;
     for (let index = start + 1; index < input.length; index++) {
@@ -50,7 +50,7 @@ const skipRegex = (input: string, start: number): number => {
             return index;
         }
     }
-    // Keep malformed regex text together, too; avoid repeatedly rescanning an unterminated class.
+    // 同样将畸形的正则文本保留在一起，避免重复扫描未闭合的字符类。
     return input.length;
 };
 
@@ -79,11 +79,11 @@ const containerEnd = (input: string, start: number): number => {
         }
         index++;
     }
-    // Preserve a truncated container in full. The repair parser supplies missing closers.
+    // 完整保留被截断的容器，由修复解析器补充缺失的闭合符。
     return input.length;
 };
 
-/** Recognize only an explicit raw date-time log marker at the beginning of the input. */
+/** 仅识别输入开头的显式原始日期时间日志标记。 */
 export function hasLeadingLogTimestamp(input: string): boolean {
     const start = input.search(/\S/);
     return start >= 0 && logTimestamp.test(input.slice(start, start + 64));
@@ -91,7 +91,7 @@ export function hasLeadingLogTimestamp(input: string): boolean {
 
 export interface RepairRootBoundary { end: number; profileText?: string }
 
-/** Preserve peer records in order; a clear main document may exclude shallow auxiliary roots. */
+/** 按顺序保留对等记录；存在明确主文档时可排除浅层辅助根节点。 */
 export function selectRepairRoots(input: string, readContainerEnd?: (input: string, start: number) => number | RepairRootBoundary | undefined): string {
     const values: RepairRootCandidate[] = [];
     let hasContainer = false;
@@ -110,7 +110,7 @@ export function selectRepairRoots(input: string, readContainerEnd?: (input: stri
         }
         if (getClosingQuote(char)) {
             const end = skipString(input, index);
-            // Root selection must not turn a following orphaned field into prose.
+            // 根节点选择绝不能将后续的孤立字段误转为普通文本。
             if (hasContainer || ignoredLogTimestamp) {
                 let next = end;
                 while (next < input.length) {
@@ -147,15 +147,15 @@ export function selectRepairRoots(input: string, readContainerEnd?: (input: stri
             if (char === '\n' || char === '\r' || char === ',' || char === ';' || char === '{' || char === '[' || (readContainerEnd && (char === '｛' || char === '［'))) break;
             if (skipComment(input, index) !== index) break;
             if (skipRegex(input, index) !== index) break;
-            // An apostrophe inside a word (don't / it's) is part of the surrounding prose.
+            // 单词内部的撇号（don't / it's）属于周围普通文本的一部分。
             if (getClosingQuote(char) && (char !== "'" || !/[\p{L}\p{N}_]/u.test(input[index - 1]))) break;
             index++;
         }
         const text = input.slice(start, index);
-        // A stray closer after a container may be caused by an unescaped quote inside the container.
-        // Let the repair parser handle the entire input instead of silently cutting off fields.
+        // 容器后出现多余的闭合符，可能是容器内部存在未转义的引号导致的。
+        // 交由修复解析器处理整段输入，而不是静默截断字段。
         if (hasContainer && /[}\]]/.test(text)) return input;
-        // Unquoted keys and incomplete values outside a root also stay reviewable.
+        // 根节点外部的无引号键和不完整值也同样保留以便审阅。
         if (hasContainer || ignoredLogTimestamp) {
             const identifier = /^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*/u.exec(text.trim())?.[0];
             if (identifier) {

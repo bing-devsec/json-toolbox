@@ -150,7 +150,7 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
                     else onRuntimeError?.(message);
                 };
 
-                // Read and encode left before reading right so huge strings do not peak simultaneously.
+                // 先读取并编码左侧文本再读取右侧，避免超大字符串同时驻留引发内存峰值。
                 let leftStr = typeof leftInput === 'function' ? leftInput() : leftInput;
                 let totalChars = Math.max(estimatedChars, leftStr.length);
                 const canEncode = typeof TextEncoder !== 'undefined';

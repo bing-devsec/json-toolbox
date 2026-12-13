@@ -34,9 +34,8 @@ export interface PersistedSettings {
     buttonVisibility: ButtonVisibility;
     recursiveUnescape: boolean;
     /**
-     * Persisted key kept as `wordWrap` for backwards compatibility with existing user profiles.
-     * Note the legacy semantic inversion: `true` enables single-line horizontal scrolling,
-     * while `false` enables wrapping lines inside the viewport.
+     * 为兼容既有用户配置，持久化键名仍保留为 `wordWrap`。
+     * 注意其历史语义是反转的：`true` 表示启用单行横向滚动，`false` 表示在视口内自动换行。
      */
     wordWrap: boolean;
     fontSize: number;

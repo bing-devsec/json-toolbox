@@ -185,7 +185,7 @@ export const buildJsonFoldingSummaryIndex = (formattedText: string): JsonFolding
     return packFoldingSummaryIndex(startLines, counts, types);
 };
 
-/** Scan UTF-8 bytes directly inside a Worker without decoding a huge temporary string. */
+/** 在 Worker 内直接扫描 UTF-8 字节流，避免解码产生巨大的临时字符串。 */
 export const buildJsonFoldingSummaryIndexFromBytes = (bytes: Uint8Array): JsonFoldingSummaryIndex => {
     if (bytes.length === 0) {
         return createEmptyJsonFoldingSummaryIndex();

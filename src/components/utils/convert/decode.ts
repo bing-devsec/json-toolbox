@@ -1,6 +1,4 @@
-// ========================================
 // UTF-8 Hex 字节序列解码（供 compat 解析与流式格式化复用）
-// ========================================
 
 const isUtf8SurrogateCodePoint = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
 

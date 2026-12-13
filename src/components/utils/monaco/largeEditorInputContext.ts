@@ -45,9 +45,9 @@ const isSelection = (selection: unknown): selection is SelectionLike => {
         && Number.isInteger(candidate.endLineNumber) && Number.isInteger(candidate.startColumn) && Number.isInteger(candidate.endColumn);
 };
 
-/** Keep the native input context bounded when a view page spans a large collapsed range.
- * Unknown accessibility still uses Monaco's screen-reader strategy, with real model offsets.
- * The resulting selection is restored to view coordinates for Monaco's native input host.
+/** 当视图分页跨越大型折叠范围时，保持原生输入上下文有界。
+ * 未知辅助功能模式仍使用 Monaco 的屏幕阅读器策略并采用真实 model 偏移量，
+ * 再将结果选区还原为视图坐标以适配 Monaco 的原生输入宿主。
  */
 export const optimizeLargeEditorInputContext = (editor: monaco.editor.IStandaloneCodeEditor) => {
     const editorInternals = editor as unknown as EditorModelDataInternals;
@@ -72,8 +72,8 @@ export const optimizeLargeEditorInputContext = (editor: monaco.editor.IStandalon
             || typeof model.getValueLengthInRange !== 'function' || typeof model.modifyPosition !== 'function') {
             return original.call(this);
         }
-        // This strategy returns a fresh state. Preserve its text, offsets and local newline count.
-        // Only the anchor must use view coordinates: native deduceModelPosition converts it back.
+        // 该策略会返回全新状态，需保留其文本、偏移量与局部换行计数；
+        // 仅锚点必须使用视图坐标：原生的 deduceModelPosition 会将其转换回去。
         const state = PagedScreenReaderStrategy.fromEditorSelection(model, modelSelection, pageSize, true);
         state.selection = viewSelection;
         return state;

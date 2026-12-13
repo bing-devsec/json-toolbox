@@ -62,7 +62,7 @@
     void (async () => {
         let upload;
         try {
-            // Chrome's JSON document may contain formatting controls next to the raw PRE.
+            // Chrome 的 JSON 文档页面在原始 PRE 节点旁可能包含格式化控制元素。
             const nodes = document.body?.querySelectorAll('pre');
             if (!nodes || nodes.length !== 1) throw Object.assign(new Error('Raw JSON response node is unavailable.'), { code: 'DOCUMENT' });
             const text = nodes[0].textContent;
@@ -89,7 +89,7 @@
             state.completed = true;
         } catch (error) {
             if (upload?.id && upload?.token) {
-                try { await send({ action: 'abort', id: upload.id, token: upload.token }, 2_000); } catch { /* Source tab may already have navigated. */ }
+                try { await send({ action: 'abort', id: upload.id, token: upload.token }, 2_000); } catch { /* 原标签页可能已发生导航跳转。 */ }
             }
             notice(error);
         } finally { state.busy = false; }

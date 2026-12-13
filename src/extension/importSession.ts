@@ -23,7 +23,7 @@ export interface CaptureImportSessionOptions {
     onAcknowledged?: () => void;
 }
 
-/** Hand off a local ticket only once; acknowledge after the editor has accepted its prepared text. */
+/** 本地导入凭据仅移交一次；在编辑器接受准备好的文本后再发送确认。 */
 export const createCaptureImportSession = (options: CaptureImportSessionOptions) => {
     let state = emptyCaptureImportState();
     let revision = 0;
@@ -48,7 +48,7 @@ export const createCaptureImportSession = (options: CaptureImportSessionOptions)
         },
         async confirmImported(id: string, warning?: ImportFormatWarning): Promise<void> {
             if (disposed || state.phase !== 'ready' || state.request?.id !== id) return;
-            // Release the temporary body immediately; the editor now owns its model.
+            // 立即释放临时正文引用；编辑器此时已接管其模型。
             publish({ ...state, phase: 'imported', request: null, formatWarning: warning ?? null });
             try {
                 await options.acknowledge(id);

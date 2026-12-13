@@ -1,6 +1,5 @@
-/* Shared non-default foundation. :is() retains the original class+attribute
-   specificity; controlContract.css and each theme's base/controls load after this
-   layer cleanly by cascade order. */
+/* 共享的非默认主题基础层。:is() 保留原有的 class + attribute 优先级；
+   controlContract.css 与各主题的 base/controls 按层叠顺序加载在此层之后。 */
 @layer themes-foundation {
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) {
     color: var(--json-tool-text);
@@ -83,7 +82,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
 }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.switch-card:hover, .el-collapse-item__header:hover, .el-dropdown-menu__item:hover, .el-select-dropdown__item.is-hovering) { background: var(--theme-selected); }
 
-/* Feedback keeps data semantics while following the theme surface. */
+/* 反馈提示保留数据语义，同时跟随主题表面。 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message { background-color: var(--json-tool-surface); border-color: var(--json-tool-border); }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--success { --el-message-bg-color: color-mix(in srgb, var(--theme-success) 14%, var(--json-tool-surface)); --el-message-text-color: var(--theme-success); background-color: var(--el-message-bg-color); border-color: color-mix(in srgb, var(--theme-success) 40%, var(--json-tool-border)); }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message--success .el-message__content { color: var(--theme-success); }

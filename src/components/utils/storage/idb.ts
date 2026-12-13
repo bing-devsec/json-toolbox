@@ -85,7 +85,7 @@ const assertActiveGeneration = (generation: number) => {
     if (suspended || generation !== connectionGeneration) throw suspendedError();
 };
 
-/** Release the page's connection without aborting transactions already queued for commit. */
+/** 释放当前页面的数据库连接，但不中止已排队等待提交的事务。 */
 export const suspendJsonToolDb = (): void => {
     if (suspended) return;
     suspended = true;
@@ -99,7 +99,7 @@ export const suspendJsonToolDb = (): void => {
     db?.close();
 };
 
-/** Resume lazily: returning from bfcache alone must not reopen the database. */
+/** 惰性恢复：仅从 bfcache 返回时不得主动重新打开数据库。 */
 export const resumeJsonToolDb = (): void => { suspended = false; };
 
 const REQUIRED_STORES = [IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS] as const;
@@ -128,7 +128,7 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
             return;
         }
         req.onupgradeneeded = () => {
-            // An open request cannot be cancelled directly; stop a late upgrade as well.
+            // open 请求无法直接取消，若已过期也应中止后续触发的升级事务。
             if (abandoned || suspended || generation !== connectionGeneration) {
                 req.transaction?.abort();
                 return;
@@ -150,15 +150,15 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
         req.onsuccess = () => {
             const db = req.result;
             clearPendingOpen();
-            // Blocked or suspended opens can succeed late, even after the page resumes.
-            // Never let an older request replace the current page connection.
+            // 被阻塞或挂起的打开请求可能在页面恢复后延迟成功；
+            // 绝不允许旧请求替换当前页面的有效连接。
             if (abandoned || suspended || generation !== connectionGeneration) {
-                try { db.close?.(); } catch { /* ignore */ }
+                try { db.close?.(); } catch { /* 忽略关闭异常 */ }
                 fail(suspendedError());
                 return;
             }
             if (!hasAllRequiredStores(db)) {
-                try { db.close?.(); } catch { /* ignore */ }
+                try { db.close?.(); } catch { /* 忽略关闭异常 */ }
                 fail(new Error('IndexedDB stores are missing. Existing data was preserved; close other tabs and retry. If the problem persists, recovery is required.'));
                 return;
             }
@@ -168,7 +168,7 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
                 activeConnection = null;
                 idbOpenPromise = null;
             };
-            // Yield to another tab's upgrade without clearing a newer connection.
+            // 配合其他标签页的版本升级，同时避免误清较新的连接引用。
             db.onversionchange = () => { db.close(); invalidateConnection(); };
             db.onclose = invalidateConnection;
             resolve(db);
@@ -182,7 +182,7 @@ export const openJsonToolDb = (): Promise<IDBDatabase> => {
     if (suspended) return Promise.reject(suspendedError());
     if (idbOpenPromise) return idbOpenPromise;
     const opening = doOpenJsonToolDb().catch((err) => {
-        // Do not clear a newer retry when an old request finishes late.
+        // 旧请求延迟结束时，不要清除较新的重试连接。
         if (idbOpenPromise === opening) idbOpenPromise = null;
         throw err;
     });
@@ -203,7 +203,7 @@ export const idbGet = async <T>(storeName: string, key: IDBValidKey): Promise<T 
     });
 };
 
-// Request success only means the write was queued successfully, not committed.
+// 请求成功仅表示写入已成功入队，不代表事务已提交落盘。
 const writeTransaction = async (storeName: string, operation: (store: IDBObjectStore) => IDBRequest): Promise<void> => {
     const generation = connectionGeneration;
     const db = await openJsonToolDb();
@@ -242,7 +242,7 @@ export const idbRunReadwriteTransaction = async (storeNames: readonly string[], 
             operation(tx);
         } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error));
-            try { tx.abort?.(); } catch { /* ignore abort errors */ }
+            try { tx.abort?.(); } catch { /* 忽略中止异常 */ }
             finishReject(err);
         }
     });

@@ -1,4 +1,4 @@
-/** Source offsets are UTF-16 editor offsets; edits never reinterpret number literals. */
+/** 源码偏移量为 UTF-16 编辑器偏移量；编辑操作绝不重新解释数字字面量。 */
 export interface RepairEdit {
     start: number;
     end: number;
@@ -18,7 +18,7 @@ export interface RepairLimits {
 
 export interface ContextRepairResult {
     rootEnd?: number;
-    /** Complete extension structure was checked; compatibility conversion is permitted. */
+    /** 已检查完整的扩展结构；允许执行兼容性转换。 */
     legacyCompatible?: boolean;
     status: 'repaired' | 'unchanged' | 'unsupported' | 'unsafe' | 'limit';
     text?: string;

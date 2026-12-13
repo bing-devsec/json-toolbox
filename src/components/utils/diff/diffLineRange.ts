@@ -1,6 +1,6 @@
 import type { DiffLineChange } from './diffEngine';
 
-// Empty sides are represented by an end line before the start line.
+// 空侧通过结束行号小于起始行号来表示。
 export const getDiffLineRangeInfo = (change: DiffLineChange) => {
     const hasLeft = change.originalEndLineNumber >= change.originalStartLineNumber;
     const hasRight = change.modifiedEndLineNumber >= change.modifiedStartLineNumber;

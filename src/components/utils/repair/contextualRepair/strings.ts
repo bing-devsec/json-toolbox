@@ -61,7 +61,7 @@ function skipEscapedLineBreak(input: string, index: number, context: RepairStrin
     return Math.min(index + 2, input.length);
 }
 
-/** Probe a bounded next key; this never interprets strings as a JavaScript value. */
+/** 探测有界的下一个键；绝不将字符串解释为 JavaScript 值。 */
 function isLikelyObjectKey(input: string, start: number, limit: number, context: RepairStringContext, allowMissingColon = false, requireValueForUnquoted = false, allowUnquotedEquals = true): boolean {
     let index = start;
     const open = input[index];
@@ -144,7 +144,7 @@ function uncertain(end: number): RepairStringScan {
     return { end, edits: [], closed: false, ambiguous: true };
 }
 
-/** A newline only suggests a close when actual outer container/key structure follows. */
+/** 仅当换行后紧跟实际的外层容器或键结构时，才将其视为闭合提示。 */
 function newlineBoundary(input: string, start: number, context: RepairStringContext): { boundary?: number; probed: number } {
     const limit = Math.min(input.length, start + context.maxLookahead);
     let index = skipWhitespaceAndComments(input, start, limit, context);
@@ -203,10 +203,10 @@ function decodedTrivia(input: string, start: number, limit: number, context: Rep
 interface InnerFrame { close: '}' | ']'; state: 'key' | 'colon' | 'value' | 'separator'; empty: boolean }
 
 /**
- * Recognize an entire embedded container while retaining its original spelling.
- * Preserve existing token spelling while recovering quote escapes and separators.
- * A supplied outer boundary additionally permits closing complete inner frames;
- * no missing business value or unfinished business string is synthesized.
+ * 在保留原有拼写的前提下识别完整的内嵌容器。
+ * 恢复引号转义与分隔符时维持既有 token 拼写不变。
+ * 若提供了外层边界，还允许闭合完整的内层帧；
+ * 绝不合成缺失的业务值或未完结的业务字符串。
  */
 function embeddedString(input: string, start: number, context: RepairStringContext, boundary?: number): RepairStringScan | undefined {
     if (input[start] !== '"' || context.role !== 'value' || context.container === 'root') return undefined;
@@ -263,8 +263,8 @@ function embeddedString(input: string, start: number, context: RepairStringConte
                         || separator === ',' || separator === '}' || separator === ']'
                         || frames[frames.length - 1]?.close === '}' && isLikelyObjectKey(input, next, limit, context);
                 if (!definiteEnd) {
-                    // At an established outer boundary, never repair a business
-                    // quote by inventing its role as content versus delimiter.
+                    // 在已确立的外层边界处，绝不通过臆测业务引号是内容还是分隔符
+                    // 来进行修复。
                     if (boundary !== undefined) return uncertain(index);
                     if (!append(insertion(index, '\\\\', 'Restore the outer escape layer around an inner business quote', 'inferred'))) return uncertain(index);
                     index = end;
@@ -349,7 +349,7 @@ function embeddedString(input: string, start: number, context: RepairStringConte
             continue;
         }
         if (!frame || frame.state !== 'value') return uncertain(index);
-        // Numeric spelling is checked as text, never converted through Number.
+        // 数字拼写按文本检查，绝不经过 Number 转换。
         let token = '';
         let tokenEnd = index;
         while (tokenEnd < limit) {
@@ -369,8 +369,8 @@ function embeddedString(input: string, start: number, context: RepairStringConte
             charge(context);
             const frame = frames[frames.length - 1];
             const empty = frame.empty && frame.state === (frame.close === '}' ? 'key' : 'value');
-            // A value, key or separator after a comma is still required. Closing
-            // that frame would discard missing data rather than restore structure.
+            // 逗号之后仍需要值、键或分隔符。此时闭合该帧
+            // 会丢弃缺失的数据，而非恢复结构。
             if (frame.state !== 'separator' && !empty) return uncertain(index);
             suffix += frame.close;
             frames.pop();
@@ -382,11 +382,11 @@ function embeddedString(input: string, start: number, context: RepairStringConte
     return uncertain(index);
 }
 
-/** Only JSON-shaped prefixes opt into structural recovery; ordinary fragments stay text. */
+/** 仅 JSON 形态的前缀才启用结构恢复；普通片段保持文本原样。 */
 function embeddedBeforeBoundary(input: string, start: number, boundary: number, context: RepairStringContext): RepairStringScan | undefined {
     if (input[start] !== '"' || context.role !== 'value' || context.container === 'root') return undefined;
-    // A raw following key establishes an OUTER comma, not an unfinished
-    // trailing comma inside the encoded JSON. Keep it for the outer parser.
+    // 紧随其后的原始键确立的是 OUTER 逗号，而非编码 JSON 内部未完结的
+    // 尾随逗号。将其保留给外层解析器处理。
     if (context.container === 'object') {
         const outerLimit = Math.min(input.length, boundary + context.maxLookahead);
         const sibling = skipWhitespaceAndComments(input, boundary, outerLimit, context);
@@ -414,7 +414,7 @@ function embeddedBeforeBoundary(input: string, start: number, boundary: number, 
     return embeddedString(input, start, context, boundary);
 }
 
-/** Scan exactly one string and return only source-local edits with UTF-16 offsets. */
+/** 精确扫描单个字符串，且仅返回带 UTF-16 偏移量的源码局部编辑。 */
 function scanRepairStringInternal(input: string, start: number, context: RepairStringContext): RepairStringScan | undefined {
     const openChar = input[start];
     const isBacktick = isBacktickStart(input, start);
@@ -425,8 +425,8 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
     let index = start + 1, boundary: number | undefined, nextBoundaryProbe = index;
     let smartDepth = 0;
     let matchedAlternate = false;
-    // The ordinary scan is linear and unbounded: a long, already closed string is
-    // not invalid merely because contextual repair has a small lookahead budget.
+    // 常规扫描是线性且无界的：已闭合的长字符串不会仅因为
+    // 上下文修复的前瞻预算较小而被判定为无效。
     while (index < input.length) {
         charge(context);
         if (input[index] === '\\') {
@@ -455,13 +455,13 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
         && !outerEnd(input, index + 2, context, true);
     const afterQuote = skipWhitespaceAndComments(input, index + 1, Math.min(input.length, index + context.maxLookahead), context);
     const afterComma = input[afterQuote] === ',' ? skipWhitespaceAndComments(input, afterQuote + 1, Math.min(input.length, index + context.maxLookahead), context) : afterQuote;
-    // An escaped quote cannot begin an OUTER key/value. It proves that a quote
-    // followed by a comma is still part of a damaged encoded container, unlike
-    // a legitimate sibling such as , "admin": true, which must remain outside.
+    // 转义引号不可能开启 OUTER 键或值。这表明后跟逗号的引号
+    // 仍属于受损编码容器的一部分，不同于 `, "admin": true` 这类
+    // 必须保留在外层的合法同级字段。
     const embeddedContinuation = input[start] === '"' && input[afterComma] === '\\' && input[afterComma + 1] === '"';
-    // A lost final inner quote escape may be followed by the inner container's
-    // closers and then the real outer quote. Verify the ENTIRE inner grammar
-    // before treating that earlier quote as an ordinary outer string ending.
+    // 缺失的末尾内层引号转义后可能紧跟内层容器的闭合符，
+    // 随后才是真正的外层引号。在把先前那个引号当作普通外层字符串结尾前，
+    // 必须先校验完整的内层语法。
     if (input[start] === '"' && context.role === 'value' && /[}\]]/u.test(canonicalPunctuation(input[afterQuote] || ''))
         && input.slice(start + 1, index).includes('\\"')) {
         const limit = Math.min(input.length, afterQuote + context.maxLookahead);
@@ -576,8 +576,8 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
         }
         if (input[index] === quote) {
             if (!(edits.length === 0 && quotedBracket) && outerEnd(input, index, context, edits.length > 0)) return { end: index + 1, edits, closed: true };
-            // Existing double quotes are escaped, while JSON5 quote styles keep
-            // their delimiter and use the compatible parser's existing escapes.
+            // 现有的双引号会被转义，而 JSON5 引号风格则保留其分隔符，
+            // 并沿用兼容解析器既有的转义规则。
             if (edits.length >= context.maxEdits) return uncertain(index);
             edits.push(insertion(index, '\\', 'Escape a quotation mark inside a string value'));
         }
@@ -590,7 +590,7 @@ function scanRepairStringInternal(input: string, start: number, context: RepairS
     return uncertain(index);
 }
 
-/** Budget cancellation never publishes partial edits; the caller retains its limit reason. */
+/** 预算耗尽取消绝不会发布部分编辑；调用方保留其超限原因。 */
 export function scanRepairString(input: string, start: number, context: RepairStringContext): RepairStringScan | undefined {
     try { return scanRepairStringInternal(input, start, context); }
     catch (error) {

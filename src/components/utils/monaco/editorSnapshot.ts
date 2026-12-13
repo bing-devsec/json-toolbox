@@ -16,7 +16,7 @@ interface SnapshotEditor {
     getModel(): SnapshotModel | null;
 }
 
-/** O(1) freshness check: no repeated getValue() copies for large editor documents. */
+/** O(1) 时效性检查：避免对大型编辑器文档重复调用 getValue() 产生拷贝。 */
 export function captureEditorSnapshot(getEditor: () => SnapshotEditor | null | undefined): () => boolean {
     const editor = getEditor();
     const model = editor?.getModel();

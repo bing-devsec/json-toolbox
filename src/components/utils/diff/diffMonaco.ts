@@ -62,13 +62,13 @@ const getDiffViewZonePainter = (editor: monaco.editor.IStandaloneCodeEditor): Di
         }
         zone.node.style.transform = `translate3d(0px, ${visible.top || 0}px, 0px)`;
         zone.node.style.height = `${visible.height}px`;
-        // Do not draw a new top border in the middle of a scrolled gap.
+        // 滚入半截间隙时不要在中间绘制新的顶部边框。
         zone.node.style.boxShadow = zone.top !== null && zone.top < scrollTop ? 'none' : '';
     };
     const updateLayout = () => {
         const layout = editor.getLayoutInfo();
-        // Keep the line-number gutter visible, but paint all the way to the right
-        // edge and full height so the gap matches the height of the missing row.
+        // 保持行号槽可见，同时将背景一直绘制到右边缘并铺满全高，
+        // 使间隙与缺失行的高度保持一致。
         viewportHeight = Math.max(0, layout.height);
         container.style.width = `${Math.max(0, layout.width - layout.contentLeft)}px`;
         container.style.setProperty('--json-tool-diff-scrollbar-width', `${layout.verticalScrollbarWidth}px`);
@@ -161,9 +161,8 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
             const heightInPx = Math.max(0, Math.round(spec.heightInPx));
             if (heightInPx <= 0) continue;
             const spacerNode = document.createElement('div');
-            // Keep the complete logical gap for alignment, but paint its background
-            // in a viewport overlay. A millions-of-pixels DOM background is clipped
-            // by browser size limits and Monaco's large-coordinate content layer.
+            // 保留完整的逻辑间隙用于排版对齐，但通过视口浮层绘制背景。
+            // 数百万像素高的 DOM 背景会被浏览器尺寸上限以及 Monaco 的大坐标内容层裁剪。
             spacerNode.className = 'diff-view-zone-layout-spacer';
             spacerNode.setAttribute('aria-hidden', 'true');
             spacerNode.style.height = `${heightInPx}px`;
@@ -177,7 +176,7 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
                 onComputedHeight: (height) => { paint.height = height; },
                 onDomNodeTop: (top) => {
                     const absoluteTop = top + editor.getScrollTop();
-                    // Monaco reports a negative document position for hidden zones.
+                    // Monaco 会为当前隐藏的 zone 返回负数的文档位置。
                     paint.top = absoluteTop >= 0 ? absoluteTop : null;
                     painter.render(paint);
                 },
@@ -186,8 +185,8 @@ export const replaceDiffViewZones = (editor: monaco.editor.IStandaloneCodeEditor
             nextZoneIds.push(zoneId);
         }
     });
-    // Monaco's Margin ViewPart only listens to scroll/config changes, not onZonesChanged;
-    // force a redraw so removing/updating huge `afterLineNumber: 0` zones resets `.margin` scroll transform/offset.
+    // Monaco 的 Margin ViewPart 仅监听滚动与配置变更，而不监听 onZonesChanged；
+    // 强制重绘以确保移除或更新大型 `afterLineNumber: 0` zone 时重置 `.margin` 的滚动偏移与变换。
     if (!options?.skipRender && typeof editor.render === 'function') {
         editor.render(true);
     }
@@ -303,7 +302,7 @@ export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor
     return 0;
 };
 
-// Compatibility export for existing sorting callers.
+// 为既有排序调用方保留的兼容性导出。
 export { replaceEditorValuePreservingUndo } from '../monaco/editorEdits';
 
 /**

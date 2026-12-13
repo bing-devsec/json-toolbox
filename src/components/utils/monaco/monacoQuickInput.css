@@ -1,9 +1,9 @@
-/* Match quick input to the result list's 5px inset, including its visible focus ring. */
+/* 让快捷输入框与结果列表的 5px 内边距对齐，包含可见焦点环。 */
 .json-tool-root .monaco-editor .quick-input-widget:not(.hidden-input) .quick-input-header {
     padding-inline: 5px;
 }
 
-/* Monaco keeps a left margin on this bar even when there are no actions. */
+/* 即使没有操作项，Monaco 也会在此栏保留左侧外边距。 */
 .json-tool-root .monaco-editor .quick-input-widget .quick-input-inline-action-bar:has(> .actions-container:empty) {
     display: none;
 }

@@ -3,7 +3,7 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 export const MONACO_CONTEXT_MENU_THEME_STYLE_ATTR = 'data-json-tool-menu-theme';
 const SHADOW_HOST_SELECTOR = '.shadow-root-host';
 
-// Inherited CSS custom properties pierce open Shadow DOM across Chrome, Firefox, and Safari.
+// 继承的 CSS 自定义属性可在 Chrome、Firefox 和 Safari 中穿透开放 Shadow DOM。
 export const MONACO_CONTEXT_MENU_THEME_CSS = `
 .context-view.monaco-menu-container .monaco-scrollable-element,
 .context-view.monaco-menu-container .monaco-submenu .monaco-scrollable-element {

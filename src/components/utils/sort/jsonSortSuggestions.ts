@@ -17,7 +17,7 @@ const isPathKey = (key: string): boolean => key.length > 0 && !/[.\[\]]/.test(ke
 const isSampledArray = (value: unknown): value is SampledSchemaArray => Boolean(value && typeof value === 'object' && (value as Partial<SampledSchemaArray>).__sampledSchemaArray === true);
 const isSampledObject = (value: unknown): value is SampledSchemaObject => Boolean(value && typeof value === 'object' && (value as Partial<SampledSchemaObject>).__sampledSchemaObject === true);
 
-/** Detects internal formatter escape placeholders in O(1) per placeholder occurrence. */
+/** 以 O(1) 单次占位符开销检测内部格式化器的转义占位符。 */
 export const containsEscapeToken = (text: string, escapeMap?: ReadonlyMap<string, string>): boolean => {
     if (!escapeMap?.size || !text.includes(ESCAPE_PLACEHOLDER_START)) return false;
     let index = text.indexOf(ESCAPE_PLACEHOLDER_START);
@@ -28,7 +28,7 @@ export const containsEscapeToken = (text: string, escapeMap?: ReadonlyMap<string
     return false;
 };
 
-/** Converts Worker SampledSchemaArray / SampledSchemaObject trees into plain objects/arrays for sort suggestion traversal. */
+/** 将 Worker 的 SampledSchemaArray / SampledSchemaObject 树转换为普通对象与数组，供排序建议遍历使用。 */
 export const unwrapSampledSchemaForSort = (node: unknown): unknown => {
     if (node === null || typeof node !== 'object') return node;
     const createShell = (src: unknown): unknown => {
@@ -109,7 +109,7 @@ const collectSuggestionsInto = (values: Iterable<unknown>, query: string, fields
         ? parsePathToParts(path ? `value${path.startsWith('[') ? '' : '.'}${path}` : 'value') : null;
     const { suggestions } = state;
     const add = (value: string, type: string) => {
-        // Execution trims the complete path. Do not suggest a different key.
+        // 执行阶段会对完整路径做 trim，此处不应建议不同的键名。
         if (value === value.trim()) suggestions.set(value, { value, type });
     };
     const prefix = path ? `${path}.` : '';
@@ -153,8 +153,8 @@ const collectSuggestionsInto = (values: Iterable<unknown>, query: string, fields
 const rankSuggestions = (suggestions: PathSuggestion[], query: string): PathSuggestion[] => {
     const input = query.trim();
     const sorted = suggestions.sort((a, b) => a.value.localeCompare(b.value));
-    // Native autocomplete Enter selects the first candidate. Keep a complete
-    // match ahead of substring matches, preserving the JSON key's actual case.
+    // 原生自动补全按回车会选中首个候选项；将完全匹配项排在子串匹配项之前，
+    // 同时保留 JSON 键名的实际大小写。
     const exactIndex = sorted.findIndex(({ value }) => value === input);
     const matchIndex = exactIndex >= 0 ? exactIndex
         : sorted.findIndex(({ value }) => value.toLowerCase() === input.toLowerCase());
@@ -162,14 +162,14 @@ const rankSuggestions = (suggestions: PathSuggestion[], query: string): PathSugg
     return sorted;
 };
 
-/** Root navigation intentionally follows the first element of a wildcard. */
+/** 根路径导航按设计遵循通配符的首个元素。 */
 export const getRootPathSuggestions = (data: unknown, query: string): PathSuggestion[] => {
     const state: CollectSuggestionsState = { remaining: MAX_SUGGESTION_SCAN_ITEMS, suggestions: new Map() };
     if (!collectSuggestionsInto([data], query, false, false, state)) return [];
     return rankSuggestions([...state.suggestions.values()], query);
 };
 
-/** Field suggestions and sorting resolve exactly the same target containers. */
+/** 字段建议与排序执行解析完全一致的目标容器。 */
 export const getFieldPathSuggestions = (data: unknown, scopePath: string, query: string): PathSuggestion[] => {
     const state: CollectSuggestionsState = { remaining: MAX_SUGGESTION_SCAN_ITEMS, suggestions: new Map() };
     for (const target of resolveFieldSortTargets(data, scopePath || '')) {

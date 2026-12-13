@@ -181,7 +181,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         && isSnapshotCurrent(request.snapshot);
 
     const refreshFoldingInfo = () => {
-        // A detached display hook must not leave a completed Worker promise unsettled.
+        // 已卸载的展示钩子不得让已完成的 Worker Promise 悬空未决。
         try {
             if (options.onRefreshDisplay) {
                 options.onRefreshDisplay();
@@ -195,7 +195,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         const accepted = result !== null && isRequestCurrent(request);
         if (accepted) {
             precomputedFoldingInfoIndex = result;
-            // Only model-sourced requests are reusable. A raw string need not be the model's value.
+            // 仅来自 model 的请求结果可复用；原始字符串未必与 model 当前值一致。
             precomputedSnapshot = request.snapshot;
             precomputedIsReusable = request.cacheable;
             refreshFoldingInfo();
@@ -212,7 +212,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
             return;
         }
         try {
-            // Do not read or retain a full model string in timers, cache keys, or pending requests.
+            // 不要在定时器、缓存键或待处理请求中读取或持有完整的 model 字符串。
             let text = formattedText ?? request.snapshot!.model.getValue();
             formattedText = undefined;
             if (text.length >= getEffectiveLargeCharThreshold()) {
@@ -241,7 +241,7 @@ export const useJsonFoldingSummaryPrecompute = (options: UseJsonFoldingSummaryPr
         if (cacheable && pendingRequest?.cacheable && sameSnapshot(pendingRequest.snapshot, snapshot)) {
             return pendingRequest.promise;
         }
-        // Stop obsolete work now, rather than keeping its full Worker input alive during the debounce.
+        // 立即终止过期任务，避免在防抖期间继续持有完整的 Worker 输入。
         cancelFoldingInfoWorker();
         precomputedFoldingInfoIndex = emptyIndex;
         precomputedSnapshot = null;

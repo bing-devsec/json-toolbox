@@ -172,9 +172,9 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     });
 
 
-    // ==================== Tab/Storage（IndexedDB + 标签页隔离） ====================
+    // Tab/Storage（IndexedDB + 标签页隔离）
 
-    // ==================== 编辑器生命周期 ====================
+    // 编辑器生命周期
 
     const getOutputEditorLanguage = () => {
         switch (outputType.value) {
@@ -203,8 +203,8 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     const cacheNormalEditorsState = () => {
         repair.cancel();
-        // While optional languages load, the snapshots are the only owners of the text.
-        // Missing editors must not turn a rapid Diff/locale transition into an empty draft.
+        // 可选语言包加载期间，快照是文本的唯一持有者。
+        // 编辑器尚未重建时，快速的 Diff 或语言切换不得把草稿覆盖为空。
         if (runtime.inputEditor) {
             normalModeInputSnapshot = runtime.inputEditor.getValue();
             normalModeInputViewState = runtime.inputEditor.saveViewState();
@@ -255,8 +255,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         const isCurrent = () => generation === normalEditorRestoreGeneration
             && !runtime.normalEditorsDisposed && !isTabPageClosing.value && !diffMode.isDiffMode.value;
         if (!isCurrent() || runtime.inputEditor || runtime.outputEditor) return;
-        // Restore text immediately after Vue mounts the containers. The model language
-        // setter loads optional highlighting independently with per-model stale guards.
+        // Vue 挂载容器后立即恢复文本；模型语言设置器会按模型维度的过期守卫独立异步加载可选高亮。
         await nextTick();
         if (!isCurrent() || runtime.inputEditor || runtime.outputEditor || !inputEditorContainer.value || !outputEditorContainer.value) return;
 
@@ -294,7 +293,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         setupResizeObservers();
         refreshInputEditorErrors();
 
-        // Creation helpers assign these outer refs; TypeScript cannot track those writes.
+        // 创建辅助函数会赋值给外部引用，TypeScript 无法追踪这些跨函数写入。
         const restoredInput = runtime.inputEditor as monaco.editor.IStandaloneCodeEditor | null;
         const restoredOutput = runtime.outputEditor as monaco.editor.IStandaloneCodeEditor | null;
         nextTick(() => {
@@ -318,7 +317,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         });
     };
 
-    // ==================== Diff 模式 composable
+    // Diff 模式 composable
 
     const detectEditorIndentSize = (content: string, fallback: number = indentSize.value): number => detectIndentSizeRaw(content, fallback);
 
@@ -567,7 +566,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     const setOutputEditorValue = (content: string, language: string = 'json', enableLargeFileFolding: boolean = language === 'json', customIndentSize?: number): boolean => {
         if (!runtime.outputEditor) return false;
-        // A different output action supersedes an ordinary asynchronous format operation.
+        // 其他输出操作会取代普通的异步格式化任务。
         if (!runtime.applyingFormatResult) { repair.cancel(); repair.comparisonId.value = ''; }
 
         const resolvedLanguage = language === 'text' ? 'plaintext' : language;
@@ -632,7 +631,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     const ensureProcessingFeatureAvailable = () => {
         if (repair.repairing.value) return false;
-        // Ordinary formatting has no waiting UI; a new processing action takes precedence.
+        // 普通格式化没有等待态 UI，新的处理操作优先级更高。
         repair.cancel();
         return true;
     };
@@ -1023,7 +1022,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         return true;
     };
 
-    // ==================== 自动保存设置到 localStorage（已抽离至 useToolSettings） ====================
+    // 自动保存设置到 localStorage（已抽离至 useToolSettings）
     // useToolSettings 内部已建立 deep watch 自动保存，这里不再重复声明。
 
     // 创建输入编辑器
@@ -1031,7 +1030,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         if (!inputEditorContainer.value) return;
 
         const inputOptions = getEditorOptions(indentSize.value, false, inputContentLanguage.value, true, 1, 0, false, inputEffectiveSingleLine.value);
-        // Explicit model ownership lets walkthroughs detach it without Monaco disposing its undo history.
+        // 显式持有 model 引用，便于引导演示临时分离模型而不被 Monaco 销毁撤销历史。
         const initialModel = monacoApi.editor.createModel('', inputContentLanguage.value);
         try { runtime.inputEditor = monacoApi.editor.create(inputEditorContainer.value, { ...inputOptions, model: initialModel }); }
         catch (error) { initialModel.dispose(); throw error; }
@@ -1334,8 +1333,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             createOutputEditor();
             configureOutputEditor();
 
-            // Both models and containers exist; finalize as the restore path does,
-            // without keeping already-created editors inert for another frame.
+            // 模型与容器均已就绪；按恢复路径完成收尾，避免已创建的编辑器多空等一帧。
             initializeEditorLayout();
             setupResizeObservers();
             await onAfterEditorsInitialized();

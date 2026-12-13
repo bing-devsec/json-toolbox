@@ -37,7 +37,7 @@ export const getJsonLevelAnalysisPlan = (chars: number, lines: number, threshold
 
 export const cleanJsonLevelAnalysisInput = (input: string) => input.replace(/[\u0000-\u0008\u000B-\u000C\u000E-\u0019]+/g, '');
 
-/** The pre-existing lexical depth scan is reserved for inputs above 10 MiB. */
+/** 既有的词法深度扫描仅用于超过 10 MiB 的输入。 */
 const calculateMaxLevelFromJsonLikeText = (input: string): number => {
     let level = 0;
     let maxLevel = 0;
@@ -81,7 +81,7 @@ const calculateMaxLevelFromJsonLikeText = (input: string): number => {
     return maxLevel;
 };
 
-/** Scan UTF-8 bytes directly in structural mode without allocating an intermediate string. */
+/** 在结构扫描模式下直接扫描 UTF-8 字节，避免分配中间字符串。 */
 const calculateMaxLevelFromJsonLikeBytes = (bytes: Uint8Array): number => {
     let level = 0;
     let maxLevel = 0;
@@ -125,7 +125,7 @@ const calculateMaxLevelFromJsonLikeBytes = (bytes: Uint8Array): number => {
     return maxLevel;
 };
 
-/** Medium documents retain the same compatible parser and structure semantics as the inline path. */
+/** 中等大小文档保持与内联路径一致的兼容解析器及结构语义。 */
 export const analyzeJsonLevelInput = (input: string, mode: JsonLevelAnalysisMode, options?: JsonFormatterOptions): number => {
     if (mode === 'structural') return calculateMaxLevelFromJsonLikeText(input);
     const parserOptions = options ?? { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };

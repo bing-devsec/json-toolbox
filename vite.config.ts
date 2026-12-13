@@ -19,13 +19,13 @@ import { cssCascadeLayersPlugin } from './scripts/vite/css-cascade-layers.mjs';
 
 export default defineConfig({
     base: './',
-    // Source verification precedes folding limits; JSON transforms form a checked chain.
+    // 源码校验在折叠限制之前执行；各 JSON 转换插件构成受检处理链。
     plugins: [vue(), monacoPasteGuardPlugin(), monacoTransformScrollPlugin(), monacoSchemaDocumentationPlugin(), monacoColorDocumentationPlugin(), monacoLargeFoldingPlugin(), monacoSingleEditorPlugin(), monacoSvgPlugin(), monacoJsonModeTypesPlugin(), monacoJsonDiagnosticsPlugin(), monacoJsonFoldingPlugin(), elementButtonColorsPlugin(), cssCascadeLayersPlugin()],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         dedupe: ['vue'],
     },
-    // Keep Monaco's original ESM modules available to the large-folding patch.
+    // 保留 Monaco 原始 ESM 模块，供大文件折叠补丁使用。
     optimizeDeps: { exclude: ['monaco-editor'] },
     worker: { format: 'es', plugins: () => [monacoWorkerResourcesPlugin()] },
     build: {

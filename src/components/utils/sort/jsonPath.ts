@@ -1,7 +1,7 @@
 // JSON 路径解析与读取工具
 // 支持点号路径（a.b.c）以及数组语法（a[0]、a[*]）
 
-// Complete lightweight paths only; incomplete bracket input belongs to autocomplete.
+// 仅匹配完整的轻量路径；未闭合的括号输入交由自动补全处理。
 export const isValidJsonPath = (path: string): boolean => !path || /^(?:[^.\[\]]+(?:\[(?:\d+|\*)\])*|(?:\[(?:\d+|\*)\])+)(?:\.[^.\[\]]+(?:\[(?:\d+|\*)\])*)*$/.test(path);
 
 export interface PathPart {
@@ -31,9 +31,9 @@ export const parsePathToParts = (path: string): PathPart[] => {
         } else if (char === ']') {
             if (inBrackets) {
                 if (bracketContent === '*' || /^\d+$/.test(bracketContent)) {
-                    // A bracket belongs to the preceding property only once.
-                    // Further brackets are separate array steps: a[0][1] must
-                    // retain both indexes rather than replacing 0 with 1.
+                    // 方括号仅归属于紧邻的前置属性一次。
+                    // 后续方括号作为独立数组步进处理：a[0][1] 必须
+                    // 保留两个索引，而不能用 1 覆盖 0。
                     let part = parts[parts.length - 1];
                     if (!part || part.isArray) {
                         part = { key: '' };

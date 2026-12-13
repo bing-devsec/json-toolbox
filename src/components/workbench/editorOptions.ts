@@ -204,7 +204,7 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         folding: true,
         foldingStrategy: getFoldingStrategyForLanguage(language),
         ...getLargeFileOptions(enableLargeFileFolding, thresholds.foldingMaximumRegions),
-        // Viewport HTTP/HTTPS links are handled by editorHttpLinkController without spawning editor.worker.
+        // 视口内的 HTTP/HTTPS 链接由 editorHttpLinkController 处理，无需拉起 editor.worker。
         links: false,
         tabSize: size,
         indentSize: size,
@@ -261,7 +261,7 @@ export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsPar
         minimap: { enabled: !isLargeEditor && showMinimap },
         smoothScrolling: !isLargeEditor,
         stickyScroll: { enabled: !disableStickyScroll && stickyScroll },
-        // Viewport HTTP/HTTPS links are handled by editorHttpLinkController without spawning editor.worker.
+        // 视口内的 HTTP/HTTPS 链接由 editorHttpLinkController 处理，无需拉起 editor.worker。
         links: false,
         ...getJsonToolLongLineViewOptions(singleLineDisplay),
         maxTokenizationLineLength: isLargeEditor ? 200000 : 20000000,

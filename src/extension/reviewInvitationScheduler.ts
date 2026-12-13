@@ -13,7 +13,7 @@ export interface ReviewInvitationSchedulerOptions {
     clearTimer?: (timer: unknown) => void;
 }
 
-/** One local UI session, with an independent backend lease for cross-tab exclusion. */
+/** 对应单个本地 UI 会话，并借助独立的后端租约实现跨标签页互斥。 */
 export function createReviewInvitationScheduler(options: ReviewInvitationSchedulerOptions) {
     const now = options.now ?? Date.now;
     const setTimer = options.setTimer ?? ((callback, delay) => setTimeout(callback, delay));

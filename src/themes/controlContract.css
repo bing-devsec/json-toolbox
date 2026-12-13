@@ -1,8 +1,7 @@
-/* Unified control role & state contract for the 4 non-default themes
-   (ide, glass, brutal, paper). Each theme variant only assigns its own
-   --control-*, --collapse-*, --archive-btn-*, and --dialog-* slot tokens. */
+/* 4 个非默认主题（ide、glass、brutal、paper）的统一控件角色与状态契约。
+   各主题变体只需自行赋值 --control-*、--collapse-*、--archive-btn-* 与 --dialog-* 槽位 token。 */
 @layer themes-contract {
-/* Default slot values scoped to non-default themes so variants remain concise. */
+/* 限定在非默认主题下的默认槽位值，使各变体保持精简。 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) {
     --control-focus-width: 2px;
     --control-focus-color: var(--theme-accent);
@@ -63,7 +62,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --json-menu-keybinding-fg: var(--json-tool-text-muted);
 }
 
-/* ---------- 1. Shared Buttons & Actions ---------- */
+/* 1. 共享按钮与操作 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action) {
     --control-bg: var(--control-neutral-bg);
     --control-fg: var(--control-neutral-fg);
@@ -193,7 +192,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     border-left-color: var(--control-seam-border, var(--json-tool-border));
 }
 
-/* Diff nav cluster & error readout */
+/* 差异导航簇与错误读数 */
 body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-group {
     flex-shrink: 0;
     margin-left: 10px;
@@ -250,7 +249,7 @@ body:is([data-interface-style="glass"], [data-interface-style="brutal"], [data-i
     color: var(--theme-danger);
 }
 
-/* ---------- 2. Inputs, Selects & Menus ---------- */
+/* 2. 输入框、选择器与菜单 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) :is(.el-select__wrapper, .el-input__wrapper, .el-textarea__inner) {
     background: var(--control-input-bg);
     color: var(--json-tool-text);
@@ -294,7 +293,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     color: var(--control-option-hover-fg);
 }
 
-/* ---------- 3. Selection Controls & Settings Pills ---------- */
+/* 3. 选择控件与设置胶囊 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-checkbox__inner {
     background: var(--control-check-bg);
     border-color: var(--control-check-border);
@@ -387,7 +386,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     border-color: var(--control-pill-checked-border);
 }
 
-/* ---------- 4. Joined .collapse-control ---------- */
+/* 4. 组合式折叠控件 .collapse-control */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control {
     height: 32px;
     box-sizing: border-box;
@@ -454,7 +453,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     outline-offset: -3px;
 }
 
-/* ---------- 5. Archive Header Utility Actions ---------- */
+/* 5. 归档栏顶部工具操作 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action {
     border-radius: var(--archive-action-radius);
     background: transparent;
@@ -482,7 +481,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     opacity: 1;
 }
 
-/* ---------- 6. Path-Help Text Link, Dialog Cards & Diff Sync ---------- */
+/* 6. 路径帮助文本链接、对话框卡片与差异同步 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn,
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn:is(:hover, :active, :focus):not(:disabled):not(.is-disabled) {
     background: transparent;

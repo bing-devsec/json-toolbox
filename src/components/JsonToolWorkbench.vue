@@ -33,7 +33,6 @@
             <JsonToolNormalPane v-else></JsonToolNormalPane>
         </div>
 
-        <!-- 数据脱敏对话框 -->
         <DataMaskingDialog
             v-if="dataMaskingDialogVisible"
             v-model="dataMaskingDialogVisible"
@@ -42,7 +41,6 @@
             @apply="handleDataMaskingApply">
         </DataMaskingDialog>
 
-        <!-- 存档名称输入对话框 -->
         <ArchiveNameDialog
             v-if="archiveNameDialogVisible"
             v-model="archiveNameDialogVisible"
@@ -187,7 +185,7 @@ const emit = defineEmits<{
 }>();
 
 const editorRuntime = loadMonacoRuntime();
-void editorRuntime.catch(() => {}); // Mounted initialization owns the visible error state.
+void editorRuntime.catch(() => {}); // 可见错误状态由挂载后的初始化流程统一管理。
 
 const runtime = shallowReactive<WorkbenchRuntimeState>({
     inputEditor: null,
@@ -220,7 +218,7 @@ watch(() => props.locale, async (nextLocale) => {
 const settingsTxt = computed<SettingsTxt>(() => getLoadedWorkbenchTxt(props.locale) ?? resolvedTxt.value);
 const appendErrorDetail = (base: string, detail?: string): string => (detail ? `${base}: ${detail}` : base);
 
-// ==================== 常量与共享状态 ====================
+// 常量与共享状态
 const complexityThresholds = getRuntimeJsonComplexityThresholds();
 const MAX_FILE_SIZE = JSON_MAX_FILE_SIZE;
 const LARGE_EDITOR_LINE_THRESHOLD = complexityThresholds.hugeLines;
@@ -560,7 +558,7 @@ shellFeaturesApi = useWorkbenchShellFeatures({
     },
 });
 
-// Format captured responses independently; preserve edits made while the worker runs.
+// 独立格式化捕获的响应；保留 worker 运行期间用户进行的编辑。
 externalImportController = createFormattedImportController({
     readEditor: () => {
         const model = runtime.inputEditor?.getModel() ?? null;
@@ -588,7 +586,7 @@ externalImportController = createFormattedImportController({
                 runtime.inputEditor?.setPosition({ lineNumber: 1, column: 1 });
                 runtime.inputEditor?.revealLine(1);
             } catch {
-                // The input write succeeded; presentation cleanup must not strand its acknowledgement.
+                // 输入区写入已成功；视图状态清理失败不应阻断确认回执。
             }
         }
         return result;

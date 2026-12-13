@@ -2,12 +2,12 @@ import { parseCompatJson } from '../jsonEngine/parseCompatJson';
 
 import { BOOLEAN_VALUE_PATTERN, canonicalPunctuation, COMPLETE_PRIMITIVE_PATTERN, getClosingQuote, NULLISH_VALUE_PATTERN } from './repairLexicon';
 
-/** Source slices remain authoritative; profiles describe relationships and never regenerate values. */
+/** 源码切片始终具有权威性；画像（profile）仅描述关系，绝不重新生成值。 */
 export interface RepairRootCandidate {
     text: string;
     start: number;
     end: number;
-    /** Contextually repaired text is used for classification only. */
+    /** 经上下文修复的文本仅用于分类。 */
     profileText?: string;
 }
 type Role = 'record' | 'collection' | 'atomic-wrapper' | 'empty-object' | 'value-list' | 'value';
@@ -71,7 +71,7 @@ function profile(input: string): Profile | undefined {
             if (!closed) return undefined;
             if (stack.length === 1 && kind === 'object') {
                 if (canonicalPunctuation(input[triviaEnd(input, index)]) === ':') {
-                    // Decode key identity only. Numeric values and encoded payload strings stay opaque.
+                    // 仅解码键标识；数值和编码后的负载字符串保持不透明。
                     try {
                         const decoded: unknown = parseCompatJson(input.slice(start, index), {
                             encodingMode: true,
@@ -105,7 +105,7 @@ function profile(input: string): Profile | undefined {
     }
     if (stack.length || pendingKey !== undefined || !hasValue) return undefined;
     const hasContextValue = [...fields.values()].some(type => type !== 'atom');
-    // These are categorical shapes, not a size score. Repeated keys do not create extra attributes.
+    // 这些是分类形态，而非大小评分；重复的键不会产生额外属性。
     const role: Role = kind === 'object'
         ? hasContextValue || keys.size > 1 ? 'record' : keys.size ? 'atomic-wrapper' : 'empty-object'
         : kind === 'array' ? hasArrayChild ? 'collection' : 'value-list' : 'value';
@@ -115,7 +115,7 @@ function profile(input: string): Profile | undefined {
 function hasLogFrame(input: string, root: RepairRootCandidate, previousEnd: number): boolean {
     let start = root.start;
     while (start > previousEnd && !/[\r\n\u2028\u2029]/.test(input[start - 1])) start--;
-    // A preceding JSON value on this same line cannot become a log prefix for its neighbour.
+    // 同一行中前导的 JSON 值不能成为其相邻项的日志前缀。
     if (start === previousEnd && previousEnd > 0 && !/[\r\n\u2028\u2029]/.test(input[start - 1])) return false;
     const prefix = input.slice(start, root.start).trimStart();
     return /^(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\b/i.test(prefix)
@@ -124,10 +124,10 @@ function hasLogFrame(input: string, root: RepairRootCandidate, previousEnd: numb
 const isDocument = (item: Profile): boolean => item.role === 'record' || item.role === 'collection';
 const signature = (item: Profile): string => JSON.stringify([...item.keys].sort());
 
-/** Identify record relationships first, then omit only unassociated value fragments. */
+/** 先识别记录间的关系，再仅省略无关联的值片段。 */
 export function selectRepairRootCandidates(input: string, roots: readonly RepairRootCandidate[]): RepairRootSelection {
     if (roots.length < 2) return { roots, reason: 'single-root' };
-    // One linear lexical pass; long strings never add semantic weight or disable classification.
+    // 单次线性词法扫描；长字符串绝不增加语义权重或禁用分类。
     const profiles = roots.map(root => profile(root.profileText ?? root.text));
     if (profiles.some(item => item === undefined)) return { roots, reason: 'unknown-syntax' };
     const known = profiles as Profile[];
@@ -148,7 +148,7 @@ export function selectRepairRootCandidates(input: string, roots: readonly Repair
         if (framed[index] || isDocument(item)) return true;
         if (item.primitiveKind) return (valueFamilies.get(item.primitiveKind) ?? 0) > 1;
         if (item.kind !== 'object' || !item.keys.size) return false;
-        // A repeated field family or a direct field relation is evidence of a parallel record.
+        // 重复的字段族或直接的字段关联可作为平行记录的依据。
         return (families.get(signature(item)) ?? 0) > 1 || [...item.keys].every(key => fields.has(key));
     });
     return { roots: selected, reason: selected.length === 1 ? 'primary-document' : 'peer-records' };

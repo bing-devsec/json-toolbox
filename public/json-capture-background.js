@@ -8,20 +8,20 @@ const ACTION_TITLE = '打开 JSON 工具箱 / Open JSON Toolbox';
 
 async function clearCaptureAction(api, tabId) {
     const target = Number.isInteger(tabId) ? { tabId } : {};
-    // A closed tab or an unavailable badge API must not block title cleanup or import.
+    // 标签页已关闭或徽标 API 不可用时，不得阻塞标题清理或导入流程。
     await Promise.allSettled([
         (async () => api.action.setBadgeText({ ...target, text: '' }))(),
         (async () => api.action.setTitle({ ...target, title: ACTION_TITLE }))(),
     ]);
 }
 
-/** Remove legacy warnings when the worker starts, including existing per-tab overrides. */
+/** Worker 启动时清理遗留警告状态，包括已存在的按标签页覆盖设置。 */
 export async function resetCaptureToolbar(api) {
     await clearCaptureAction(api);
     try {
         const tabs = await api.tabs.query({});
         await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab => clearCaptureAction(api, tab.id)));
-    } catch { /* Browser shutdown must not prevent the local toolbox from opening. */ }
+    } catch { /* 浏览器关闭过程不应阻止本地工具箱打开。 */ }
 }
 
 const TRANSIENT_KEY = 'json-tool-capture-transient-v1';
@@ -43,12 +43,12 @@ export function createCaptureController({ chrome: api, store, now = Date.now, ra
     };
     async function configuration() {
         const value = (await api.storage.local.get(CAPTURE_SETTINGS_KEY))[CAPTURE_SETTINGS_KEY];
-        // Absence or invalid legacy values use the default; preserve an explicit user opt-out.
+        // 缺失或无效的旧值沿用默认开启；保留用户显式关闭的设置。
         return { enabled: value?.enabled !== false };
     }
     async function grants() {
         const result = await api.permissions.getAll();
-        // Normalize Chrome's combined scheme grants without registering non-web documents.
+        // 规范化 Chrome 合并协议的来源权限，避免注册到非网页文档。
         return [...new Set((result.origins ?? []).flatMap(webOriginPatterns))].sort();
     }
     async function state() {
@@ -137,8 +137,8 @@ export function createCaptureController({ chrome: api, store, now = Date.now, ra
             if (manual) { delete t.manual[key]; await saveTransient(t); }
             const existing = await store.findByDocument?.(sender.tab.id, sender.documentId, now());
             if (existing) {
-                // Returning through browser history may restore the same source document from BFCache.
-                // A deliberate icon click may replace its abandoned ready ticket, never an active upload.
+                // 通过浏览器历史返回时，同一来源文档可能从 BFCache 恢复。
+                // 主动点击扩展图标可替换已放弃的 ready 凭据，但绝不替换进行中的上传。
                 if (manual && existing.stage === 'ready') await store.remove(existing.id);
                 else throw captureError('BUSY', 'This JSON response is already being imported.');
             }
@@ -171,7 +171,7 @@ export function createCaptureController({ chrome: api, store, now = Date.now, ra
             const tab = await api.tabs.get(ticket.tabId);
             if (tab.pendingUrl || !isHttpUrl(tab.url) || withoutHash(tab.url) !== withoutHash(ticket.sourceUrl))
                 throw captureError('SOURCE', 'The source tab navigated before import completed.');
-            // A same-URL reload has a different documentId. URL equality alone is insufficient.
+            // 同 URL 刷新会产生新的 documentId，仅比较 URL 相等并不足够。
             const documents = await api.scripting.executeScript({
                 target: { tabId: ticket.tabId, documentIds: [ticket.documentId] },
                 func: () => ({ top: window.top === window, url: location.href, mime: document.contentType }),
@@ -255,7 +255,7 @@ export function createCaptureController({ chrome: api, store, now = Date.now, ra
                 await api.scripting.executeScript({ target: { tabId: tab.id }, func: token => { globalThis.__JSON_TOOL_CAPTURE_REQUEST__ = { mode: 'manual', manualToken: token }; }, args: [token] });
                 await api.scripting.executeScript({ target: { tabId: tab.id }, files: ['json-capture-content.js'] });
             } catch (error) {
-                // A rapid successful automatic navigation also invalidates the activeTab injection.
+                // 快速完成自动导航跳转时，同样会使 activeTab 注入失效。
                 const current = await api.tabs.get(tab.id).catch(() => null);
                 if (current?.url?.startsWith(api.runtime.getURL('index.html'))) return;
                 await api.tabs.create({ url: api.runtime.getURL('index.html') });

@@ -36,8 +36,8 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
     const isLongLineWrapLocked = ref(false);
     const inputHasUnsafeLongLine = ref(false);
     const outputHasUnsafeLongLine = ref(false);
-    // Detection alone keeps Monaco's native single-line + Show more behavior.
-    // Wrapping is requested only when the user explicitly expands an unsafe line.
+    // 仅检测到超长行时保持 Monaco 原生单行 + Show more 行为。
+    // 只有当用户显式展开危险超长行时才请求开启换行保护。
     const inputLongLineWrapRequested = ref(false);
     const outputLongLineWrapRequested = ref(false);
     // wordWrap=true 的历史语义是“单行显示”。保护状态只覆盖被展开的一侧，
@@ -52,8 +52,8 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
         const shouldLock = inputLongLineWrapRequested.value || outputLongLineWrapRequested.value;
         const wasLocked = isLongLineWrapLocked.value;
         isLongLineWrapLocked.value = shouldLock;
-        // Even when the global lock was already on, the newly requested side still
-        // needs its own forced-wrap options applied. Only the warning is transition-based.
+        // 即使全局锁定此前已开启，新请求的一侧仍需单独应用强制换行选项。
+        // 只有提示警告本身仅在状态首次切换时触发。
         onSyncWordWrap();
 
         if (shouldLock && !wasLocked) {
@@ -159,18 +159,17 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
         const mouseTarget = editor.getTargetAtClientPoint(event.clientX, event.clientY);
         const lineNumber = mouseTarget?.position?.lineNumber;
         const lineLength = lineNumber ? model.getLineLength(lineNumber) : model.getLineCount() === 1 ? model.getLineLength(1) : model.getValueLength();
-        // Monaco's longLinesHelper does not expand only this line: it sets the
-        // editor-wide stopRenderingLineAfter option. If any line in this editor is
-        // unsafe, clicking *any* Show more must be intercepted; otherwise a short
-        // line's button can expand an unsafe line elsewhere without protection.
+        // Monaco 的 longLinesHelper 并非仅展开当前行，而是会修改整个编辑器的
+        // stopRenderingLineAfter 选项。只要编辑器中存在任意危险超长行，
+        // 就必须拦截所有 Show more 点击，否则短行按钮也会在无保护状态下展开他处超长行。
         const editorHasUnsafeLine = side === 'input' ? inputHasUnsafeLongLine.value : outputHasUnsafeLongLine.value;
         if (!editorHasUnsafeLine && lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
 
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        // Expanding this line is the explicit opt-in to wrapping. Until this click,
-        // the editor keeps Monaco's native single-line preview + Show more control.
+        // 展开该行即表示用户显式选择开启换行。在此点击之前，
+        // 编辑器保持 Monaco 原生的单行预览与 Show more 控件。
         setUnsafeLongLinePresence(side, true);
         requestLongLineWrap(side);
     };

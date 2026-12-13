@@ -1,6 +1,6 @@
-/* Shared dialog & guide popover chrome. Element Plus teleports .el-dialog into
-   body outside component scopes, so shared geometry and header/footer
-   primitives belong here rather than duplicated inside individual dialog SFCs. */
+/* 共享对话框与引导浮层外观样式。Element Plus 会将 .el-dialog 传送至
+   组件作用域之外的 body 中，因此共享尺寸及页眉/页脚基础样式应统一放在此处，
+   而不是在各个对话框 SFC 中重复定义。 */
 @layer dialogs {
 body :is(.el-dialog, .el-message-box) {
     --el-text-color-primary: var(--json-tool-text);

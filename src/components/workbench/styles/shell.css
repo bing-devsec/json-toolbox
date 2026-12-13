@@ -1,4 +1,4 @@
-/* The service teleports this dialog to body; scope motion to this repair prompt only. */
+/* 服务将该弹窗挂载到 body 下；动画作用域仅限此修复成功提示弹窗。 */
 @layer workbench {
 :global(.json-repair-success-overlay.fade-in-linear-leave-active) {
     transition: opacity 240ms ease;
@@ -118,9 +118,8 @@
     background-color: var(--json-tool-border);
 }
 
-/* Monaco's inline Show more pill is normally taller than the editor line.
-   When two adjacent long lines are truncated, the pills overlap. Keep the
-   editor typography intact and fit only the overflow control to the line. */
+/* Monaco 的行内 Show more 胶囊通常高于编辑器行高。
+   当相邻两行超长行同时被截断时，胶囊会相互重叠。保持编辑器排版不变，仅将溢出控件高度适配到行高内。 */
 :global(.monaco-editor .mtkoverflow) {
     display: inline-flex;
     align-items: center;

@@ -1,4 +1,4 @@
-// Quick input (Ctrl+G / command palette) uses an input, unlike the editor and find widgets.
+// 与编辑器和查找挂件不同，快捷输入框（Ctrl+G / 命令面板）使用的是 input 元素。
 const fieldSelector = 'textarea, .quick-input-box input.input';
 type MonacoInputField = HTMLTextAreaElement | HTMLInputElement;
 
@@ -14,7 +14,7 @@ const normalizeIdSegment = (value: string) => {
 
 const getFieldRole = (textarea: MonacoInputField, index: number) => {
     if (textarea.matches('.quick-input-box input.input')) {
-        // The quick-input label and value change as commands/line numbers change.
+        // 快捷输入框的标签和值会随命令或行号变化而动态改变。
         return 'quick-input';
     }
 
@@ -49,7 +49,7 @@ const applyFieldAttrs = (container: HTMLElement, prefix: string) => {
         let attrValue = `${prefix}-${uniqueRole}`;
 
         if (!textarea.id) {
-            // Existing widgets keep their IDs; inserting/replacing a sibling must not reuse one.
+            // 保留现有挂件的 ID；插入或替换兄弟节点时不得复用已有 ID。
             const baseValue = attrValue;
             let suffix = 2;
             while (container.ownerDocument.getElementById(attrValue)) {

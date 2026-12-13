@@ -108,7 +108,7 @@ export interface UseDiffEditorsOptions {
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     /** 内容变化时计算缩进，返回 tab 大小 */
     detectIndentSize: (content: string) => number;
-    /** Opt into the built-in detector/cache with this live fallback; omitted for custom detectors. */
+    /** 传入该实时回退值以启用内置缩进检测与缓存；使用自定义检测器时省略。 */
     getBuiltinIndentFallback?: () => number;
     /** 销毁 editor 前的钩子，让主文件清理诸如 lastFocusedEditor 的引用 */
     exactComparison?: Ref<boolean>;
@@ -188,12 +188,12 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         onBeforeDisposeEditor,
     } = opts;
 
-    // ==================== 内部状态 ====================
+    // 内部状态
     let diffLeftEditor: monaco.editor.IStandaloneCodeEditor | null = null;
     let diffRightEditor: monaco.editor.IStandaloneCodeEditor | null = null;
 
     let diffLineChanges: DiffLineChange[] = [];
-    // Character alignment can split a block; counting/navigation retain the original contiguous blocks.
+    // 字符对齐可能拆分块；计数与跳转保留原始连续块。
     let diffNavigationChanges: DiffLineChange[] = [];
     let diffLeftDecorations: string[] = [];
     let diffRightDecorations: string[] = [];
@@ -304,7 +304,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         });
     };
 
-    // ==================== view zones / decoration ====================
+    // 视图区（view zones）与装饰（decoration）
     const clearDiffViewZones = () => {
         diffLeftViewZoneIds = replaceDiffViewZones(diffLeftEditor, diffLeftViewZoneIds, []);
         diffRightViewZoneIds = replaceDiffViewZones(diffRightEditor, diffRightViewZoneIds, []);
@@ -318,7 +318,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
     };
 
     const rebuildDiffViewZones = (changes: DiffLineChange[]) => {
-        // Avoid creating thousands of DOM view zones when either normal or repair Diff has huge changes.
+        // 普通或修复 Diff 变更量巨大时，避免创建数千个 DOM view zone。
         if (isLargeDiffMode()) { clearDiffViewZones(); return; }
         if (!diffLeftEditor || !diffRightEditor) {
             diffLeftViewZoneIds = [];
@@ -385,7 +385,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         });
     };
 
-    // ==================== 布局调度 ====================
+    // 布局调度
     const layoutDiffEditors = () => {
         layoutOneDiffEditor(diffLeftEditor, leftContainerRef.value);
         layoutOneDiffEditor(diffRightEditor, rightContainerRef.value);
@@ -405,7 +405,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         });
     };
 
-    // ==================== diff 重算 ====================
+    // diff 重算
     const scheduleDiffRecompute = () => {
         clearScheduledRecompute();
         const totalChars =
@@ -582,9 +582,8 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         inlineDiffCache.clear();
         lastViewportDecorationKey = '';
 
-        // Removing alignment gaps briefly shrinks the shorter editor and clamps
-        // its scroll position. Keep that intermediate layout out of scroll sync,
-        // then restore both viewports once the final alignment is in place.
+        // 移除对齐空白会短暂缩小较短一侧编辑器的高度并夹断滚动位置。
+        // 此中间布局期间暂停滚动同步，待最终对齐完成后再恢复两侧视口。
         const wasSyncingScroll = diffSyncingScroll;
         diffSyncingScroll = true;
         try {
@@ -653,7 +652,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         diffSyncButtons.value = buttons;
     }
 
-    // ==================== 跳转 / 同步 ====================
+    // 跳转 / 同步
     /** 把指定差异块从一侧同步到另一侧，并将整次操作包成独立 undo step。 */
     const handleDiffSync = (changeIndex: number, direction: 'left' | 'right') => {
         if (opts.exactComparison?.value) return;
@@ -736,7 +735,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         revealDiffChange(activeDiffIndex.value);
     };
 
-    // ==================== 草稿持久化 ====================
+    // 草稿持久化
     const saveDiffDraft = drafts.saveDiffDraft;
     const loadDiffDraftSnapshot = drafts.loadDiffDraftSnapshot;
     const restoreDiffDraftIntoEditors = async () => {
@@ -744,7 +743,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         await drafts.restoreDiffDraftIntoEditors();
     };
 
-    // ==================== 创建 / 销毁 ====================
+    // 创建 / 销毁
     const createDiffEditor = () => {
         if (diffLeftEditor || diffRightEditor || !leftContainerRef.value || !rightContainerRef.value) return;
 
@@ -1037,7 +1036,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         diffCount.value = 0;
     };
 
-    // ==================== 选项透传 ====================
+    // 选项透传
     const updateDiffEditorOptions = (options: monaco.editor.IEditorOptions) => {
         diffLeftEditor?.updateOptions(options);
         diffRightEditor?.updateOptions(options);

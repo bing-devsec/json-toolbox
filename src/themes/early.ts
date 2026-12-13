@@ -3,16 +3,16 @@ import { getInterfaceVariables, normalizeInterfaceStyle } from './registry';
 
 const appliedVariables = new Set<string>();
 
-/** Releases the variables written by the early boot phase.
- * Called when the workbench takes over, so a later theme switch never restores them. */
+/** 释放早期启动阶段写入的变量。
+ * 在工作台接管时调用，确保后续切换主题不会恢复这些变量。 */
 export function clearEarlyTheme(): void {
     if (typeof document === 'undefined') return;
     for (const key of appliedVariables) document.body.style.removeProperty(key);
     appliedVariables.clear();
 }
 
-/** Applies the persisted theme before the async workbench (and its skeleton) renders.
- * This is application plumbing only; it contains no colors. */
+/** 在异步工作台（及其骨架屏）渲染前应用持久化的主题。
+ * 仅用于应用初始化衔接，不包含任何颜色值。 */
 export function applyStoredTheme(): void {
     clearEarlyTheme();
     if (typeof document === 'undefined' || typeof localStorage === 'undefined') return;
@@ -25,7 +25,7 @@ export function applyStoredTheme(): void {
             mode = raw.themeMode === 'dark' ? 'dark' : 'light';
         }
     } catch {
-        // Unreadable preferences fall back to the default appearance.
+        // 无法解析的配置回退到默认外观。
     }
     const body = document.body;
     body.dataset.interfaceStyle = style;

@@ -12,7 +12,7 @@ export interface UnescapeTask { promise: Promise<UnescapeWorkerResult>; cancel: 
 export const FORMAT_WORKER_TRANSFERABLE_MIN_CHARS = BASE_JSON_COMPLEXITY_THRESHOLDS.largeChars;
 const SURROGATE_CHAR_RE = /[\uD800-\uDFFF]/;
 
-/** Detect unpaired UTF-16 surrogates so Transferable UTF-8 encoding never corrupts them to U+FFFD. */
+/** 检测未配对的 UTF-16 代理项，避免 Transferable UTF-8 编码将其损坏为 U+FFFD。 */
 export const hasLoneSurrogate = (text: string): boolean => {
     if (!SURROGATE_CHAR_RE.test(text)) return false;
     for (let i = 0; i < text.length; i++) {
@@ -114,7 +114,7 @@ function runFormatWorkerTask(input: string, options: JsonFormatterOptions, repai
     return runRawWorkerTask(input, options, repairEnabled, mode, onStage, (formatted, data) => ({ formatted, comparisonId: data.comparisonId }), {}, createWorker);
 }
 
-// Factory injection also allows testing real cancellation/stale delivery without a browser.
+// 注入工厂函数也便于在无浏览器环境下测试真实的取消与过期结果投递逻辑。
 export function startFormatTask(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void, createWorker: () => Worker = defaultCreateFormatWorker): FormatTask {
     return runFormatWorkerTask(input, options, repairEnabled, 'format', onStage, createWorker);
 }

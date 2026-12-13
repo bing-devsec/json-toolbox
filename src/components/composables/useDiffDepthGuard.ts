@@ -62,7 +62,7 @@ const createSideState = (): SideState => ({
 });
 
 /**
- * Enforces the 99-level JSON nesting limit independently on Diff Left/Right editors.
+ * 在 Diff 左/右编辑器上独立强制执行 99 层 JSON 嵌套深度限制。
  */
 export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
     let disposed = false;

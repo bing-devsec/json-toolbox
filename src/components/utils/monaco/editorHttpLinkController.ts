@@ -23,7 +23,7 @@ const DEFAULT_HTTP_LINK_LABELS: EditorHttpLinkLabels = {
     tooltipHintOther: 'Ctrl+Click',
 };
 
-/** Maps SettingsTxt (or partial fallback) into the compact label object used by the link controller. */
+/** 将 SettingsTxt（或部分回退配置）映射为链接控制器所需的精简文案对象。 */
 export const pickEditorHttpLinkLabels = (txt?: WorkbenchLinkLabelSource): EditorHttpLinkLabels => txt ? { openLink: txt.ctxOpenLink, tooltipOpen: txt.linkTooltipOpen, tooltipHintMac: txt.linkTooltipHintMac, tooltipHintOther: txt.linkTooltipHintOther } : DEFAULT_HTTP_LINK_LABELS;
 
 export interface AttachEditorHttpLinksOptions {
@@ -62,8 +62,8 @@ const createLineLinkRange = (lineNumber: number, link: DetectedHttpLink): monaco
 });
 
 /**
- * Attaches lightweight viewport-scoped HTTP/HTTPS link decorations, Cmd/Ctrl+Click opening,
- * hover open-link pill, and right-click Open Link context menu action to a Monaco editor.
+ * 为 Monaco 编辑器挂载视口级轻量 HTTP/HTTPS 链接装饰、Cmd/Ctrl+点击打开、
+ * 悬停打开链接浮标以及右键菜单中的“打开链接”操作。
  */
 export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEditor, options: AttachEditorHttpLinksOptions): monaco.IDisposable => {
     if (typeof editor?.createDecorationsCollection !== 'function') return { dispose: () => {} };

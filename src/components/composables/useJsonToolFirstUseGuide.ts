@@ -15,12 +15,12 @@ interface GuideOptions {
     restoreDemo: () => void;
     prepareStep: (step: number, isCurrent: () => boolean) => void | Promise<void>;
     autoPlayStep?: (step: number) => boolean;
-    // Returning false pauses this step until the user explicitly continues.
+    // 返回 false 会暂停当前步骤，直至用户显式点击继续。
     performStep: (step: number, isCurrent: () => boolean) => void | false | Promise<void | false>;
     getTarget: (step: number) => HTMLElement | null;
 }
 
-/** A user-controlled walkthrough. Async actions belong to one step/session only. */
+/** 由用户控制的引导演示流程；异步动作仅归属于单个步骤或会话。 */
 export const useJsonToolFirstUseGuide = (options: GuideOptions) => {
     const getStepCount = () => (typeof options.stepCount === 'number' ? options.stepCount : options.stepCount?.value ?? 7);
     const dismissed = ref(true);

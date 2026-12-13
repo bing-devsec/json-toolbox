@@ -11,6 +11,7 @@
     "build": "vue-tsc --noEmit && vite build && node scripts/check-local-only.mjs && node scripts/write-build-info.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "vue-tsc --noEmit",
+    "check:comments": "node scripts/check-comments.mjs",
     "check:imports": "node scripts/check-imports.mjs",
     "check:signatures": "node scripts/check-signatures.mjs",
     "check:template": "node scripts/check-template.mjs",

@@ -1,21 +1,19 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-// Cache only numeric results, never a snapshot, selected string or model text.
-// Versions change on edits, undo/redo and EOL changes; weak keys do not keep a
-// replaced model alive, and no disposal/content listeners are needed.
+// 仅缓存数值结果，绝不持有 snapshot、选区字符串或 model 文本。
+// 编辑、撤销/重做与 EOL 变更都会更新版本号；弱引用键不会阻止已替换的 model 被回收，因此无需注册销毁或内容监听器。
 const byteLengths = new WeakMap<monaco.editor.ITextModel, { version: number; bytes: number }>();
 
-/** UTF-8 size of the model's selectable text, matching new Blob([text]).size. */
+/** 计算 model 可选文本的 UTF-8 字节大小，与 new Blob([text]).size 一致。 */
 export function getModelUtf8ByteLength(model: monaco.editor.ITextModel): number {
     if (model.isDisposed()) throw new Error('Cannot count bytes of a disposed text model');
     const version = model.getVersionId();
     const cached = byteLengths.get(model);
     if (cached?.version === version) return cached.bytes;
 
-    // The status previously used getValueInRange, which excludes a file BOM.
-    // Preserve the current EOL without getValue/getValueInRange, substring
-    // slicing or TextEncoder.encodeInto (whose WebIDL USVString conversion in
-    // Chromium copies the full tail string on every call for huge chunks).
+    // 状态栏此前使用 getValueInRange，会排除文件 BOM；此处保留当前 EOL，同时避免
+    // getValue/getValueInRange、子串切片或 TextEncoder.encodeInto（在 Chromium 中其 WebIDL USVString
+    // 转换会在每次调用时拷贝大块文本的完整尾部字符串）。
     const snapshot = model.createSnapshot(false);
     let bytes = 0;
     let trailingHighSurrogate = false;
@@ -26,8 +24,8 @@ export function getModelUtf8ByteLength(model: monaco.editor.ITextModel): number 
         if (trailingHighSurrogate) {
             trailingHighSurrogate = false;
             const first = chunk.charCodeAt(0);
-            // Previous chunk's trailing high surrogate was counted as 3 bytes
-            // (U+FFFD). Paired with this low surrogate it is one 4-byte scalar.
+            // 上一块末尾的单独高代理此前已按 3 字节（U+FFFD）计入；
+            // 与当前低代理配对后整体为一个 4 字节标量。
             if (first >= 0xdc00 && first <= 0xdfff) {
                 bytes += 1;
                 i = 1;

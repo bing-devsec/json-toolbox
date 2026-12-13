@@ -2,7 +2,7 @@ import type { AppearanceMode, InterfaceStyle } from './ids';
 
 export type { AppearanceMode, InterfaceStyle } from './ids';
 
-/** Shared shape consumed by the runtime and editor colors. Values stay in each theme. */
+/** 运行时与编辑器配色共用的调色板结构定义；具体色值由各主题自行维护。 */
 export interface Palette {
     bg: string;
     surface: string;

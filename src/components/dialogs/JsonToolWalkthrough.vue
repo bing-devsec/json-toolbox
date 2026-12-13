@@ -1,5 +1,5 @@
 <template>
-    <!-- Visual cues live outside modal focus traps; controls remain in the real dialog footer. -->
+    <!-- 视觉引导层位于模态焦点陷阱之外；控制按钮保留在实际弹窗页脚中。 -->
     <Teleport v-if="active" :to="overlayTarget">
         <div class="walkthrough-visuals" aria-hidden="true">
             <svg v-if="geometry && visibleRect" class="walkthrough-arrow-layer" :viewBox="`0 0 ${viewport.width} ${viewport.height}`">
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
 .walkthrough-error { flex-basis: 100%; text-align: center; color: var(--json-tool-text, var(--el-text-color-primary)); }
 .walkthrough-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .walkthrough-demo-pointer { position: absolute; top: 0; left: 0; width: 24px; height: 30px; line-height: 0; transition: transform 500ms cubic-bezier(.2,.65,.3,1); }
-/* The SVG tip at (2, 2) and the click ring share the playback hotspot. */
+/* 位于 (2, 2) 的 SVG 指针尖端与点击波纹环共享同一个回放热点坐标。 */
 .walkthrough-pointer-icon { position: absolute; display: block; left: -2px; top: -2px; overflow: visible; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 20%)); }
 .walkthrough-pointer-label { position: absolute; top: 27px; left: 18px; color: #fff; background: #17202e; padding: 1px 5px; font: 11px/1.5 system-ui,sans-serif; white-space: nowrap; border-radius: 2px; }
 .walkthrough-click-ring { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid white; border-radius: 50%; opacity: 0; transform: scale(.4); transition: opacity 120ms, transform 250ms; }

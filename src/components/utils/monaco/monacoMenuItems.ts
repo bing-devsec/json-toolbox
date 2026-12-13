@@ -1,6 +1,6 @@
 const MENU_ITEM_SELECTOR = '.monaco-menu-container [role="menuitem"]';
 
-/** Monaco may render its menu in an open shadow-root-host outside the editor. */
+/** Monaco 可能会把菜单渲染在编辑器外部的开放 shadow-root-host 中。 */
 export function getMonacoMenuItems(): HTMLElement[] {
     if (typeof document === 'undefined') return [];
     const items = new Set<HTMLElement>(document.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR));

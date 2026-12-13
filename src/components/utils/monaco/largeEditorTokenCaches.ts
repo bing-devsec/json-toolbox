@@ -28,12 +28,12 @@ export interface LargeEditorGrammarLike {
     };
 }
 
-/** Adapt Monaco 0.52's dense token caches without changing their default values or edit semantics. */
+/** 适配 Monaco 0.52 的稠密 token 缓存，同时保持其默认值与编辑语义不变。 */
 export const optimizeLargeEditorTokenCaches = (grammar: LargeEditorGrammarLike | null | undefined, adapted: WeakSet<object>) => {
     const tokens = grammar?._tokens;
     const supportsTokens = tokens && Array.isArray(tokens._lineTokens) && typeof tokens._len === 'number'
         && typeof tokens._insertLines === 'function' && typeof tokens._ensureLine === 'function';
-    // flush() and a large native insertion can replace the backing array on an already adapted store.
+    // flush() 和大规模原生插入可能会在已适配的存储上替换底层数组。
     if (supportsTokens && !isChunkedArray(tokens._lineTokens)) {
         tokens._lineTokens = createChunkedArray(tokens._lineTokens, null);
     }
@@ -50,8 +50,8 @@ export const optimizeLargeEditorTokenCaches = (grammar: LargeEditorGrammarLike |
             if (!isChunkedArray(this._lineTokens) || !Number.isInteger(lineIndex) || lineIndex < 0
                 || this._lineTokens.length !== this._len) return ensureLine.call(this, lineIndex);
             if (lineIndex >= this._len) {
-                // Monaco normally fills this gap one index at a time. A far-away visible line can
-                // otherwise perform a million Proxy writes after a large array has been folded.
+                // Monaco 通常会逐索引填充这段空隙；在大型数组被折叠后，
+                // 访问远处的可见行否则可能触发上百万次 Proxy 写入。
                 this._lineTokens.length = lineIndex + 1;
                 this._len = lineIndex + 1;
             }
@@ -79,7 +79,7 @@ export const optimizeLargeEditorTokenCaches = (grammar: LargeEditorGrammarLike |
     };
     states.set = function (index: number, value: unknown) {
         if (!isChunkedArray(this._store) || !Number.isInteger(index) || index < 0) return set.call(this, index, value);
-        // ChunkedArray.set fills a gap with _default in bulk, including the target before writing it.
+        // ChunkedArray.set 会先用 _default 批量填充间隙（包括目标索引），再写入目标值。
         this._store[index] = value;
     };
 };

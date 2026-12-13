@@ -5,7 +5,7 @@ export interface ObserveWorkbenchViewportOptions {
     onFirstWide: () => void;
 }
 
-/** Start the desktop workbench once, retaining its models when the window shrinks. */
+/** 仅在首次达到桌面宽度时启动工作台，窗口缩窄后仍保留其编辑器模型。 */
 export function observeWorkbenchViewport(view: Pick<Window, 'matchMedia'>, options: ObserveWorkbenchViewportOptions): () => void {
     const media = view.matchMedia(WORKBENCH_MEDIA_QUERY);
     let started = false;

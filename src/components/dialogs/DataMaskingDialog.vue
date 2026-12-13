@@ -315,7 +315,6 @@
             </template>
         </el-dialog>
 
-        <!-- 已保存规则管理对话框 -->
         <DataMaskingManageRulesDialog
             v-model="manageRulesDialogVisible"
             :saved-rules-list="savedRulesList"
@@ -324,7 +323,6 @@
             @delete="executeDelete">
         </DataMaskingManageRulesDialog>
 
-        <!-- 字段路径匹配语法说明对话框 -->
         <DataMaskingPathHelpDialog v-model="pathHelpDialogVisible" :mask-txt="maskTxt"></DataMaskingPathHelpDialog>
     </div>
 </template>
@@ -952,8 +950,8 @@ onBeforeUnmount(() => {
     overflow: hidden;
 }
 
-/* Element creates the teleported dialog shell without this component scope id.
-   Target only our dialog class; keep specificity below themed title bars. */
+/* Element 创建的 teleport 弹窗外壳不带当前组件作用域 ID。
+   仅针对当前弹窗类名设置样式，并保持选择器权重低于主题标题栏规则。 */
 :global(.el-dialog.data-masking-dialog-wrapper > :where(.el-dialog__header, .el-dialog__footer)) {
     flex: 0 0 auto;
 }

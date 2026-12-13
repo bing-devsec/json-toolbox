@@ -185,7 +185,7 @@ const {
 
 <style scoped>
 @layer dialogs {
-/* Keep teleported dialog spacing local, below the themed title-bar rules. */
+/* 将 teleport 弹窗内边距保留在局部作用域中，优先级低于主题标题栏规则。 */
 :global(.el-dialog.field-sort-dialog-wrapper > :where(.el-dialog__header)) {
     padding: 12px 20px;
 }
@@ -273,7 +273,7 @@ const {
     padding: 0;
     max-width: calc(100vw - 24px);
     box-sizing: border-box;
-    /* The native arrow extends beyond this shell. Only the inner content scrolls. */
+    /* 原生箭头会超出此容器边界，仅内部内容区域滚动。 */
     overflow: visible;
     background: var(--json-tool-surface);
     color: var(--json-tool-text);
@@ -452,7 +452,7 @@ const {
     line-height: 1.6;
 }
 
-/* Animate only the frame, never scale or shift editor text. */
+/* 仅对边框做动画，不缩放或移动编辑器文本。 */
 :global(.demo-highlight-target::after) {
     content: '';
     position: absolute;
@@ -473,7 +473,7 @@ const {
 }
 
 @layer roles {
-/* Keep the demo shell square even when the theme rounds other floating panels. */
+/* 即使主题为其他浮动面板设置了圆角，也保持演示弹窗外壳为直角。 */
 :global(body[data-interface-style] .demo-guide-popover.el-popover.el-popper) {
     border-radius: 0;
 }

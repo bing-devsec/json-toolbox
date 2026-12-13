@@ -6,7 +6,7 @@ import ideTheme from './ide';
 import { INTERFACE_STYLE_IDS, normalizeInterfaceStyle, type AppearanceMode, type InterfaceStyle } from './ids';
 import paperTheme from './paper';
 
-/** Registry only dispatches. It contains no colors and no visual rules. */
+/** 注册表仅负责主题分发，不包含任何颜色或视觉规则。 */
 export const themes: readonly ThemeDefinition[] = [defaultTheme, ideTheme, glassTheme, brutalTheme, paperTheme];
 
 export const interfaceStyles = themes.map(({ id, zh, en, descriptionZh, descriptionEn }) => ({

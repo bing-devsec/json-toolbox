@@ -21,7 +21,7 @@ const readStoredLocale = (): JsonToolLocale => {
 const resolveRuntimeLocale = (locale?: JsonToolLocale): JsonToolLocale =>
     locale === undefined ? readStoredLocale() : locale === 'en' ? 'en' : 'zh';
 
-/** Share the download and wait for the workbench module, stored theme CSS, and active locale copy concurrently. */
+/** 复用同一加载请求，并发等待工作台模块、已保存主题 CSS 与当前语言文案就绪。 */
 export const loadJsonToolWorkbench = (locale?: JsonToolLocale): Promise<WorkbenchComponent> => {
     const resolvedLocale = resolveRuntimeLocale(locale);
     const existing = pendingByLocale.get(resolvedLocale);

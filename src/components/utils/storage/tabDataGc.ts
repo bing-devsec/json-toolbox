@@ -2,9 +2,8 @@ import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, 
 import { isTabDataRetained } from './tabRetention';
 
 /**
- * A liveness probe is only a hint: a frozen page can resume while the probe runs.
- * Recheck the candidate and delete its four buckets in one transaction so a
- * resumed page's new heartbeat cannot be interleaved with stale GC deletes.
+ * 存活探针仅作提示：被冻结的页面可能在探测期间恢复活跃。
+ * 在同一事务中重新校验候选标签页并删除其四个存储桶，确保恢复后的页面新心跳不会与过期 GC 删除交错执行。
  */
 export const purgeTabDataIfUnchanged = async (tabId: string, expectedHeartbeat: TabHeartbeatRecord | null, expireMs: number, isCurrent: () => boolean): Promise<boolean> => {
     const db = await openJsonToolDb();

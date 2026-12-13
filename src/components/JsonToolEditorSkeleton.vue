@@ -69,7 +69,7 @@ const lineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
     --sk-lineno: var(--json-tool-border, #e8eaed);
     --sk-code-bar: color-mix(in srgb, var(--json-tool-border, #e4e7ed) 78%, var(--json-tool-surface, #ffffff));
     --sk-code-mid: var(--json-tool-surface-soft, #f6f8fa);
-    /* Keep the border inside the shell during lazy workbench loading. */
+    /* 在工作台懒加载期间将边框保留在外壳尺寸内部。 */
     box-sizing: border-box;
     width: 100%;
     height: 100%;

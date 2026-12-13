@@ -11,7 +11,7 @@ export const detectIndentSize = (content: string, fallback: number = 4): number 
         let cursor = start;
         while (cursor < end && cursor - start <= 16 && content.charCodeAt(cursor) === 32) cursor++;
         const indent = cursor - start;
-        // Preserve the original /^( +)\S/ semantics: tabs and other whitespace do not count.
+        // 保留原有的 /^( +)\S/ 语义：制表符和其他空白字符不计入缩进。
         if (indent > 0 && indent <= 16 && cursor < end && /\S/.test(content[cursor])) {
             minIndent = Math.min(minIndent, indent);
             if (minIndent === 1) return 1;
@@ -25,7 +25,7 @@ export const detectIndentSize = (content: string, fallback: number = 4): number 
 // 重新格式化JSON字符串的缩进，保持内容不变（不解析转义序列）
 export const reformatJsonIndentation = (jsonString: string, newIndentSize: number): string => {
     // 目标：仅调整缩进显示，不解析或改变字符串中的转义序列
-    // Find the minimum leading whitespace without retaining one string per line.
+    // 查找最小前导空白宽度，避免为每一行保留单独的字符串。
     const whitespace = /\s/;
     let currentIndentSize = Infinity;
     let lineStart = 0;
@@ -34,7 +34,7 @@ export const reformatJsonIndentation = (jsonString: string, newIndentSize: numbe
         const lineEnd = newline < 0 ? jsonString.length : newline;
         let cursor = lineStart;
         while (cursor < lineEnd && (jsonString.charCodeAt(cursor) === 32 || whitespace.test(jsonString[cursor]))) cursor++;
-        // Whitespace-only lines do not contribute to the minimum indentation.
+        // 纯空白行不参与最小缩进计算。
         if (cursor > lineStart && cursor < lineEnd) {
             currentIndentSize = Math.min(currentIndentSize, cursor - lineStart);
             if (currentIndentSize === 1) break;
@@ -49,13 +49,13 @@ export const reformatJsonIndentation = (jsonString: string, newIndentSize: numbe
     // 使用最小缩进作为当前缩进单位
     if (currentIndentSize === newIndentSize) return jsonString;
 
-    // Match trim() whitespace, with an ASCII fast path for ordinary JSON lines.
+    // 保持与 trim() 一致的空白判定，并为常规 JSON 行提供 ASCII 快速路径。
     const isWhitespace = (index: number): boolean => {
         const code = jsonString.charCodeAt(index);
         return code === 32 || (code >= 9 && code <= 13)
             || (code > 127 && whitespace.test(jsonString[index]));
     };
-    // Join small batches instead of retaining a string/rope for every input line.
+    // 分小批拼接结果，避免为每个输入行长期持有字符串或绳状结构。
     const chunks: string[] = [];
     const parts: string[] = [];
     const indentCache: string[] = [];
@@ -70,7 +70,7 @@ export const reformatJsonIndentation = (jsonString: string, newIndentSize: numbe
         if (start < end) {
             const originalIndentLen = start - lineStart;
             const level = Math.floor(originalIndentLen / currentIndentSize);
-            // Bound the cache; non-number callers must retain per-line coercion.
+            // 限制缓存上限；当传入非 number 类型时仍保留按行强转行为。
             const cacheable = typeof newIndentSize === 'number' && level < 64;
             let newIndent = cacheable ? indentCache[level] : undefined;
             if (newIndent === undefined) {

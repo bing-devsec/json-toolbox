@@ -59,21 +59,21 @@ function looksLikeCompatibleToken(input: string, start: number): boolean {
     let index = character.end;
     while ((character = identifierCharacter(input, index)) && IDENTIFIER_CONTINUE.test(character.char)) index = character.end;
     const next = skipCompatibleTrivia(input, index);
-    // A bare key, bare value, or wrapper call after an ordinary close belongs to
-    // the outer repair grammar. Never fold such tokens into an inner string.
+    // 普通闭合之后出现的裸键、裸值或包装调用属于外层修复语法，
+    // 绝不能将这类 token 并入内层字符串。
     return next === input.length || ':,]}('.includes(input[next]);
 }
 
 function looksLikeOuterEnd(input: string, end: number): boolean {
-    // The caller's compatible parser accepts more trivia than strict JSON. Such
-    // trivia must protect an existing close, even though this helper will later
-    // decline the entire non-strict document rather than move it into a string.
+    // 调用方的兼容解析器比严格 JSON 接受更多琐碎语法（trivia）。这类 trivia
+    // 必须能保护既有的闭合引号，即便该辅助函数稍后会拒绝整份非严格文档，
+    // 也不会将其移入字符串内部。
     let next = end;
     while (next < input.length && /\s/.test(input[next])) next++;
     if (input[next] === '#' || input.startsWith('//', next) || input.startsWith('/*', next)) return true;
     const char = input[next];
-    // Protect existing strings before looking for embedded JSON. Even a complete
-    // inner/outer parse could otherwise merge ["[", true, "]", damagedPayload].
+    // 在查找内嵌 JSON 前先保护现有字符串。否则即使是完整的
+    // 内/外层解析也可能把 ["[", true, "]", damagedPayload] 错误合并。
     return next === input.length || char === ',' || char === '}' || char === ']'
         || char === ':' || char === ';' || char === '/' || char === '"' || char === "'" || char === '“' || char === '‘' || char === '{' || char === '['
         || /[\d+\-]/.test(char || '') || (char === '.' && /\d/.test(input[next + 1] || ''))
@@ -81,7 +81,7 @@ function looksLikeOuterEnd(input: string, end: number): boolean {
         || looksLikeCompatibleToken(input, next);
 }
 
-/** Read one OUTER escape. The resulting character belongs to the inner JSON lexer. */
+/** 读取一个 OUTER 转义，所得字符归属于内层 JSON 词法分析器。 */
 function decodedCharacter(input: string, index: number): { char: string; end: number } | undefined {
     const char = input[index];
     if (char !== '\\') return { char, end: index + 1 };
@@ -125,8 +125,8 @@ function embeddedString(input: string, start: number): { end: number; positions:
             started = true;
         }
         if (input[index] === '"') {
-            // A first missing escape at an inner string's END can also be a real
-            // outer end followed by sibling fields. Do not infer that boundary.
+            // 内层字符串末尾首个缺失的转义，也可能是真正的外层结尾且后跟同级字段，
+            // 因此不要贸然推断该边界。
             if (!positions.length && inString) return undefined;
             positions.push(index);
         }
@@ -139,8 +139,8 @@ function embeddedString(input: string, start: number): { end: number; positions:
         else if (char === '}' || char === ']') {
             if (containers.pop() !== (char === '}' ? '{' : '[')) return undefined;
             if (!containers.length) {
-                // The FIRST complete container must finish this outer value.
-                // Never search later closers or discard a suffix to make it parse.
+                // 首个完整容器必须结束该外层值；
+                // 绝不向后搜索更晚的闭合符或丢弃后缀来强行通过解析。
                 index = end;
                 while (index < input.length && input[index] !== '"') {
                     const trailing = decodedCharacter(input, index);
@@ -156,8 +156,8 @@ function embeddedString(input: string, start: number): { end: number; positions:
                     if (!(error instanceof SyntaxError)) throw error;
                     return undefined;
                 }
-                // Validation only: reserializing would change whitespace, large
-                // numbers, duplicate keys, and the payload's encoding layers.
+                // 仅用于校验：重新序列化会改变空白符、大数字、
+                // 重复键以及负载自身的编码层。
                 if (!parsesStrictJson(inner)) return undefined;
                 return { end: outerEnd, positions };
             }
@@ -168,10 +168,10 @@ function embeddedString(input: string, start: number): { end: number; positions:
 }
 
 /**
- * Add missing quote escapes only in complete JSON-container STRING values of a
- * strict outer object/array. All other tokens and existing escapes stay verbatim.
- * Reject the entire edit if either container syntax or any outer token is unclear.
- * This helper is called only after the existing compatible parser has failed.
+ * 仅在严格外层对象/数组中完整 JSON 容器字符串值内补全缺失的引号转义。
+ * 其余所有 token 与既有转义均原样保留。
+ * 若容器语法或任意外层 token 不明确，则拒绝整组编辑。
+ * 该辅助函数仅在现有兼容解析器失败后才被调用。
  */
 export function findEmbeddedJsonStringRepair(input: string): string | undefined {
     const stack: Frame[] = [];
@@ -229,8 +229,8 @@ export function findEmbeddedJsonStringRepair(input: string): string | undefined 
             else {
                 const repair = embeddedString(input, index);
                 if (!repair) return undefined;
-                // A large payload can contain more quote edits than a JS call's
-                // argument limit; append iteratively rather than spreading them.
+                // 大型负载包含的引号编辑数可能超过 JS 调用的参数数量上限；
+                // 改为逐项追加，而非使用展开运算符。
                 for (const position of repair.positions) positions.push(position);
                 index = repair.end;
             }

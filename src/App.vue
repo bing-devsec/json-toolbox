@@ -78,11 +78,11 @@ const captureSession = captureId ? createCaptureImportSession({
     id: captureId, read: readImport, acknowledge: ackImport,
     onChange: state => {
         captureState.value = state;
-        // Once shown, keep the workbench mounted during retries so existing edits survive.
+        // 工作台一旦显示，在重试期间保持挂载以保留已有编辑内容。
         if (state.phase !== 'reading') captureReadSettled.value = true;
     },
     onAcknowledged: () => {
-        // Refresh follows the normal workbench lifecycle instead of re-reading a consumed ticket.
+        // 刷新后遵循常规工作台生命周期，避免重复读取已消费的捕获凭证。
         const url = new URL(window.location.href);
         url.searchParams.delete('capture');
         window.history.replaceState(window.history.state, '', url);
@@ -158,7 +158,7 @@ const loader = createJsonToolLoadController({
         workbench.value = state.component ? markRaw(state.component) : null;
     },
 });
-// A new document also clears the browser's failed module-import graph.
+// 重新加载文档同时清除浏览器中失败的模块导入依赖图缓存。
 const reloadPage = () => window.location.reload();
 const stopViewport = observeWorkbenchViewport(window, {
     onChange: wide => { viewportEligible.value = wide; },
@@ -181,7 +181,7 @@ watch(locale, (value) => {
     try {
         localStorage.setItem(LOCALE_KEY, value);
     } catch {
-        // Language switching remains usable if storage is unavailable.
+        // 即使存储不可用，语言切换功能仍可正常使用。
     }
 }, { immediate: true });
 </script>

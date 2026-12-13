@@ -1,5 +1,5 @@
-// Bound intermediate string nodes when a large document is assembled from small fragments.
-// Keep only a small batch of fragments, then flatten it before collecting the next batch.
+// 当大文档由大量小片段拼接而成时，限制中间字符串节点数量。
+// 仅保留一小批片段并及时扁平化合并，再继续收集下一批。
 export class ChunkedStringBuilder {
     private readonly chunks: string[] = [];
     private parts: string[] = [];

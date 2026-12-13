@@ -108,7 +108,7 @@ export const formatDisplayEscapeSequence = (escape: string): string => {
     return '\\\\' + escapeJsonContent(escape.slice(1));
 };
 
-/** Resolve internal escape placeholders back to visible JSON escape text (for comparison/sorting only). */
+/** 将内部转义占位符还原为可见的 JSON 转义文本（仅用于比较和排序）。 */
 export const restoreDisplayEscapeText = (text: string, escapeMap?: ReadonlyMap<string, string>): string => {
     if (!escapeMap?.size || !text.includes(ESCAPE_PLACEHOLDER_START)) return text;
     let output = '';
@@ -234,7 +234,7 @@ export class JsonPlusFormatter {
 
     // 格式化数字
     private formatNumber(num: number): string {
-        // Parsing keeps the sign of -0, but Number#toString would discard it.
+        // 解析会保留 -0 的符号，但 Number#toString 会将其丢弃。
         return Object.is(num, -0) ? '-0' : num.toString();
     }
 
@@ -365,7 +365,7 @@ export class JsonPlusFormatter {
         return out.toString();
     }
 
-    // Values may carry a protected numeric literal; object keys never do.
+    // 值可能携带受保护的数字字面量；对象键名绝不会携带。
     private formatString(str: string, escapeMap: Map<string, string>): string {
         const highPrecisionLiteral = tryParseHighPrecisionWrapper(str);
         if (highPrecisionLiteral !== null) {
@@ -375,7 +375,7 @@ export class JsonPlusFormatter {
         return this.quoteString(str, escapeMap);
     }
 
-    // Shared JSON string escaping for keys and ordinary values. No decoding or numeric coercion.
+    // 对象键与普通值的共用 JSON 字符串转义逻辑，不做解码或数字强转。
     private quoteString(key: string, escapeMap?: Map<string, string>): string {
         if (!JsonPlusFormatter.SIMPLE_STRING_ESCAPE_RE.test(key)) {
             return '"' + key + '"';

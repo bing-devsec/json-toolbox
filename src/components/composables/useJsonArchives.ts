@@ -150,7 +150,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         if (disposed) return false;
         snapshotReady = true;
         loadedTabId = tabId;
-        ++loadSequence; // An earlier read must not overwrite a user edit or a restored snapshot.
+        ++loadSequence; // 较早发起的读取不得覆盖用户编辑或已恢复的快照。
         const generation = tabGeneration;
         return enqueueWrite(async () => {
             if (disposed || generation !== tabGeneration || tabId !== options.tabId.value) return false;

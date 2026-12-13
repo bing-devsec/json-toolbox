@@ -14,7 +14,7 @@ const partition = (values: number[]) => {
     return chunks;
 };
 
-/** Mutable model-to-view line counts. Edits rebuild one small block, not the entire document suffix. */
+/** 可变的 model-to-view 行计数；编辑时仅重建单个小块，而非整个文档后缀。 */
 export class ChunkedLineSums {
     private chunks: Chunk[];
     private offsets: number[] = [];
@@ -127,8 +127,8 @@ export class ChunkedLineSums {
         const last = this.findChunk(start + removed - 1);
         const retained = this.chunks[first].values.slice(0, start - this.offsets[first])
             .concat(this.chunks[last].values.slice(start + removed - this.offsets[last]));
-        // Delete the entire covered block range at once. Rebuilding offsets once per
-        // removed block makes clearing a multi-million-line model quadratic in block count.
+        // 一次性删除被覆盖的整段块范围；若每移除一个块都重建一次偏移量，
+        // 在清理数百万行的 model 时开销会随块数量呈平方级增长。
         this.chunks.splice(first, last - first + 1, ...partition(retained));
         this.rebuildOffsets();
     }

@@ -1,4 +1,4 @@
-/** Keep optional tokenizers out of the editor bootstrap and retry failed imports. */
+/** 将可选语言分词器移出编辑器启动路径，并支持失败导入的重试。 */
 export function createOptionalLanguageLoader<T>(runtime: () => T, loaders: Record<string, () => Promise<{ register: (api: T) => void }>>) {
     const ready = new Set<string>();
     const pending = new Map<string, Promise<void>>();
@@ -24,7 +24,7 @@ interface LanguageModel {
     getLanguageId(): string;
 }
 
-/** New language requests, including synchronous JSON resets, supersede pending loads. */
+/** 新的语言请求（包括同步的 JSON 重置）会覆盖并使进行中的加载失效。 */
 export function createModelLanguageSetter<T extends LanguageModel>(isReady: (language: string) => boolean, load: (language: string) => Promise<void>, setLanguage: (model: T, language: string) => void) {
     const requests = new WeakMap<T, object>();
     let disposed = false;

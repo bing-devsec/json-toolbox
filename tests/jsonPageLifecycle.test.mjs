@@ -8,7 +8,8 @@ import { createLatestOperationGuard } from '../src/components/utils/asyncOperati
 
 const source = await readFile('src/components/workbench/useWorkbenchLayoutAndTabs.ts', 'utf8');
 const start = source.indexOf('let tabInitialization:');
-const end = source.indexOf('// End page lifecycle', start);
+const end = source.indexOf('// 页面生命周期结束', start);
+assert.ok(start >= 0 && end > start, 'Expected page lifecycle slice markers');
 const code = (await transform(source.slice(start, end), { loader: 'ts' })).code;
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture() {

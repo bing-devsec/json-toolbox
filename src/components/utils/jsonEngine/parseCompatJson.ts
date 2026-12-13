@@ -79,7 +79,7 @@ export const parseCompatJson = (input: string, options: CompatJsonParseOptions):
                     while (lookahead < len && (input[lookahead] === ' ' || input[lookahead] === '\t')) lookahead++;
                     const term = lookahead < len ? input[lookahead]! : '';
                     if (term && isLineTerminator(term)) {
-                        // Line continuation keeps adjacent \xHH UTF-8 sequences intact across wrapped lines.
+                        // 行继续符可使跨换行折行的相邻 \xHH UTF-8 字节序列保持完整。
                         pos = lookahead + (term === '\r' && input[lookahead + 1] === '\n' ? 2 : 1);
                         spanStart = pos;
                         continue;
@@ -157,7 +157,7 @@ export const parseCompatJson = (input: string, options: CompatJsonParseOptions):
                         break;
                     }
                     default: {
-                        // Non-standard escapes (including \0, \v, \q, \😀, \<TAB>) preserve surrogate pairs and literal backslash.
+                        // 非标准转义（包括 \0、\v、\q、\😀、\<TAB>）会保留代理对与字面反斜杠。
                         const nextCode = next.charCodeAt(0);
                         const hasSurrogatePair = isHighSurrogateCode(nextCode) && pos + 2 < len && isLowSurrogateCode(input.charCodeAt(pos + 2));
                         const escapedChar = hasSurrogatePair ? input.slice(pos + 1, pos + 3) : next;

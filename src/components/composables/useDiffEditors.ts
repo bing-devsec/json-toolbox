@@ -10,7 +10,7 @@ export type { UseDiffEditorsOptions, UseDiffEditorsReturn } from './diffEditorRu
 type RuntimeModule = typeof import('./diffEditorRuntime');
 const loadRuntime = () => import('./diffEditorRuntime');
 
-/** Synchronous state/lifecycle facade; Monaco rendering is only loaded by the Diff pane. */
+/** 同步状态与生命周期门面；Monaco 渲染逻辑仅由 Diff 面板按需加载。 */
 export const useDiffEditors = (opts: UseDiffEditorsOptions, load: () => Promise<RuntimeModule> = loadRuntime): UseDiffEditorsReturn => {
     const state = createDiffEditorState(opts.localeState);
     let runtime: UseDiffEditorsReturn | undefined;

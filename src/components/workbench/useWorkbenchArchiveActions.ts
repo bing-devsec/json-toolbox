@@ -166,7 +166,7 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
             return;
         }
 
-        // Saving is direct: use the next number, then let the existing rename action edit it.
+        // 直接保存：先分配下一个序号作为名称，再由现有重命名操作按需修改。
         const nextNum = findNextArchiveNumber();
         const name = normalizeArchiveName(`${nextNum}`) || '1';
         const archive: JsonArchive = { id: createArchiveId(), name, size };

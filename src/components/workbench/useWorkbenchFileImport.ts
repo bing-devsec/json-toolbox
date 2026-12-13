@@ -137,14 +137,14 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
     const openInputFilePicker = () => {
         const input = inputFilePicker.value;
         if (!input || repair.repairing.value || isTabPageClosing.value) return;
-        // Keep the browser picker in the original click/keyboard activation gesture.
+        // 保持浏览器文件选择器在原始点击或键盘激活手势内触发。
         input.value = '';
         input.click();
     };
     const handleFileUpload = async (event: Event) => {
         const input = event.currentTarget as HTMLInputElement | null;
         const file = input?.files?.[0];
-        // Release the FileList and allow choosing the same file after success or failure.
+        // 释放 FileList 引用，并确保无论成功或失败后都可再次选择同一个文件。
         if (input) input.value = '';
         if (!file || repair.repairing.value || isTabPageClosing.value) return;
         await processInputFileUpload(file);

@@ -70,8 +70,8 @@ const hasRegionsShape = (regions: unknown): regions is FoldingRegionsLike => {
     );
 };
 
-/** Record only folding that was awaited and checked against the current model version.
- * A later native region replacement or text change invalidates this stamp automatically.
+/** 仅记录已等待就绪并校验过当前 model 版本的折叠状态；
+ * 后续原生的区域替换或文本修改会自动使该标记失效。
  */
 export const rememberCurrentTransferFolding = (editor: Editor, folding: unknown): void => {
     const model = editor.getModel();
@@ -114,8 +114,8 @@ const cloneRegions = (regions: FoldingRegionsLike): FoldingRegionsLike => {
         ends[i] = regions.getEndLineNumber(i);
         if (types) types[i] = regions.getType(i);
     }
-    // Use the already loaded, source-guarded Monaco constructor. Importing folding runtime
-    // here would move Monaco evaluation into the workbench's startup dependency graph.
+    // 复用已加载且经过来源校验的 Monaco 构造函数；若在此处引入 folding 运行时，
+    // 会把 Monaco 的求值拉入工作台的启动依赖图中。
     const copy = new regions.constructor(starts, ends, types);
     for (let i = 0; i < regions.length; i++) {
         copy.setCollapsed(i, regions.isCollapsed(i));
@@ -131,7 +131,7 @@ interface TransferFoldingSnapshot {
     readonly topology: FoldingRegionsLike | null;
 }
 
-/** The view state must have just been saved from this editor, before its content changes. */
+/** 视图状态必须是在内容变更前刚从该编辑器保存的。 */
 export const captureTransferFolding = (editor: Editor, viewState: ViewState | null, unchangedText = true): TransferFoldingSnapshot | null => {
     const model = editor.getModel(), state = viewState?.contributionsState?.[FOLDING_ID];
     if (!model || model.isDisposed() || !state || state.lineCount !== model.getLineCount()) return null;
@@ -146,7 +146,7 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
     if (unchangedText && stamp && controller && stamp.version === model.getVersionId() && stamp.language === model.getLanguageId()
         && stamp.controller === controller && stamp.promise === controller.getFoldingModel?.() && stamp.folding === folding
         && stamp.regions === folding?.regions && hasRegionsShape(stamp.regions)) {
-        try { topology = cloneRegions(stamp.regions); } catch { /* Unsupported runtime stays on the native memento path. */ }
+        try { topology = cloneRegions(stamp.regions); } catch { /* 不支持的运行时回退到原生 memento 路径。 */ }
     } else if (stamp) {
         clearTransferFolding(model);
     }
@@ -164,16 +164,16 @@ const getRestoredRanges = (snapshot: TransferFoldingSnapshot, folding: FoldingMo
     const ranges: FoldRange[] = [];
     for (const range of snapshot.ranges) {
         const checksum = folding._getLinesChecksum?.(range.startLineNumber + 1, range.endLineNumber);
-        // A trusted indentation-only transformation preserves logical line numbers. Rebase
-        // its endpoint checksum; unchanged text retains Monaco's original validation.
+        // 仅调整缩进的可信转换会保留逻辑行号，因此重算端点校验和；
+        // 未变更的文本保留 Monaco 原有的校验结果。
         if (!unchangedText || !range.checksum || range.checksum === checksum) ranges.push({ ...range, checksum });
     }
     return ranges;
 };
 
-/** Replace stale destination folds in one event, without an intermediate unfoldAll.
- * The caller proves that the transfer is current and its transform preserves line numbers.
- * Native provider computation is deliberately left running.
+/** 在单次事件中替换目标侧过期的折叠状态，避免中间触发一次 unfoldAll。
+ * 调用方需保证迁移是当前有效的且转换保持行号不变；
+ * 原生折叠 provider 的计算仍按原有流程继续执行。
  */
 export const restoreTransferFolding = (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean, runViewRestore: (callback: () => void) => void = callback => callback()): boolean => {
     if (!isCurrent()) return false;
@@ -193,8 +193,8 @@ export const restoreTransferFolding = (editor: Editor, snapshot: TransferFolding
     return true;
 };
 
-/** Small models may recreate their folding controller on nextTick. An unknown adapter
- * stays on native restoration, but no old completion may affect a newer editor/model.
+/** 小型 model 可能在 nextTick 重建其折叠控制器；未知的适配器保持原生恢复路径，
+ * 但旧任务完成时不得影响更新后的编辑器或 model。
  */
 export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: TransferFoldingSnapshot | null, viewState: ViewState, unchangedText: boolean, isCurrent: () => boolean, runViewRestore: (callback: () => void) => void = callback => callback()): Promise<void> => {
     if (!isCurrent()) return;
@@ -202,8 +202,8 @@ export const restoreTransferFoldingWhenReady = async (editor: Editor, snapshot: 
     const folding = await controller?.getFoldingModel?.();
     if (!isCurrent() || !controller || getController(editor) !== controller || (folding && controller.foldingModel !== folding)) return;
     if (restoreTransferFolding(editor, snapshot, viewState, unchangedText, isCurrent, runViewRestore)) return;
-    // setValue destroys the old fold decorations. The native update awaited above therefore
-    // already discarded those old collapsed ranges; an extra asynchronous unfold is unsafe.
+    // setValue 会销毁旧的折叠装饰，因此上方已等待的原生更新已经丢弃了旧折叠范围；
+    // 再额外执行异步展开是不安全的。
     let restoredState = viewState;
     const model = editor.getModel();
     if (!unchangedText && snapshot && model?.getLineCount() === snapshot.lineCount

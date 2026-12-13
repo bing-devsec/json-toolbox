@@ -128,8 +128,8 @@ export const convertJsonToCpp = (input: unknown): string => {
                     forwardDeclared.add(target);
                 }
 
-                // In C++17, direct value, std::optional<T>, and std::unordered_map<std::string, T>
-                // require a complete T, whereas std::vector<T> allows an incomplete T.
+                // 在 C++17 中，直接值、std::optional<T> 以及 std::unordered_map<std::string, T>
+                // 均要求 T 为完整类型，而 std::vector<T> 允许使用不完整类型 T。
                 let nearestContainer: 'array' | 'map' | undefined;
                 let hasNullableInsideNearestContainer = false;
                 for (let i = layers.length - 1; i >= 0; i--) {

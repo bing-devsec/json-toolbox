@@ -36,8 +36,8 @@ interface VisibleViewModelLike {
     _toModelVisibleRanges?: (range: Range) => Range[];
 }
 
-// These adapters preserve Monaco 0.52's operations but avoid whole-array copies for small edits.
-// The insertion algorithm follows Microsoft Monaco's MIT-licensed viewModelLines implementation.
+// 这些适配器保留 Monaco 0.52 的原有操作语义，但避免了小规模编辑时的整数组拷贝。
+// 插入算法参考 Microsoft Monaco（MIT 协议）的 viewModelLines 实现。
 const optimizeProjectedInsert = (lines: ProjectedLinesAdapterLike) => {
     const original = lines.onModelLinesInserted;
     if (typeof original !== 'function' || !Array.isArray(lines.modelLineProjections) || typeof lines._validModelVersionId !== 'number') return;
@@ -69,17 +69,16 @@ const optimizeVisibleRanges = (view: VisibleViewModelLike) => {
     };
 };
 
-/** Scoped adapters for Monaco 0.52's line mapping, token caches and fold markers.
- * Private API guards keep unsupported layouts on Monaco's default implementation.
+/** 针对 Monaco 0.52 行映射、token 缓存与折叠标记的局部适配器。
+ * 通过私有 API 守卫，确保不支持的内部结构回退到 Monaco 默认实现。
  */
 export const optimizeLargeEditorLineMapping = (editor: monaco.editor.IStandaloneCodeEditor) => {
     setupLargeEditorFoldTokenRefresh(editor);
     let disposed = false;
     let scheduled = false;
     const adapted = new WeakSet<object>();
-    // A fulfilled folding promise owns its FoldingModel, even after the editor replaces
-    // and disposes that model. Dedupe weakly so an empty/small replacement cannot keep
-    // the previous large fold topology alive through this editor's event listeners.
+    // 已兑现的折叠 Promise 会持有其 FoldingModel，即使编辑器随后替换并销毁了该 model。
+    // 使用 WeakSet 去重，避免空白或小型替换模型通过编辑器的事件监听器一直引用旧的大型折叠拓扑。
     const observedFoldingPromises = new WeakSet<object>();
     const install = () => {
         scheduled = false;
@@ -87,7 +86,7 @@ export const optimizeLargeEditorLineMapping = (editor: monaco.editor.IStandalone
         const model = editor.getModel();
         if (!model || model.isDisposed() || model.getLineCount() < 300000) return;
         optimizeLargeEditorInputContext(editor);
-        // Keep all access to Monaco internals in this guarded, editor-scoped adapter.
+        // 将所有对 Monaco 内部字段的访问集中在这套受保护且限定于当前编辑器的适配器中。
         const view = (editor as unknown as { _modelData?: { viewModel?: VisibleViewModelLike } })._modelData?.viewModel;
         const lines = view?._lines;
         const counts = lines?.projectedModelLineLineCounts;
@@ -112,7 +111,7 @@ export const optimizeLargeEditorLineMapping = (editor: monaco.editor.IStandalone
                     || editor.getContribution('editor.contrib.folding') !== foldingController) return;
                 adapted.add(folding);
                 optimizeLargeEditorFolding(folding);
-            }, () => { /* A cancelled/disposed native folding task needs no adapter. */ });
+            }, () => { /* 已取消或已销毁的原生折叠任务无需适配。 */ });
         }
     };
     const schedule = () => {

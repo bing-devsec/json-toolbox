@@ -180,7 +180,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         }
     };
 
-    // ==================== Tab/Storage（IndexedDB + 标签页隔离） ====================
+    // Tab/Storage（IndexedDB + 标签页隔离）
     const { tabId, runtimeInstanceId, isTabPageClosing, setupTabIdChannel, ensureUniqueTabIdForThisPage, disposeTabIdChannel } = useTabId();
 
     const { setupTabGcChannel, startTabHeartbeat, stopTabHeartbeat, refreshTabHeartbeat, suspendTabLifecycle, garbageCollectClosedTabs, disposeTabGcChannel } = useTabLifecycle({
@@ -208,8 +208,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         });
     };
 
-    // Hidden is also reached when a tab is closed on platforms without beforeunload.
-    // It only saves drafts: a cancelled navigation must not disable the workbench.
+    // 在不支持 beforeunload 的平台上，关闭标签页也会触发 hidden。
+    // 此处仅保存草稿：被取消的页面跳转不得让工作台进入禁用状态。
     const persistPageDraft = () => {
         if (!isPageActive()) return;
         diffMode.captureDiffDraftFromEditors();
@@ -232,8 +232,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         isTabPageClosing.value = !event.persisted;
         if (event.persisted) {
             retainTabData(tabId.value, runtimeInstanceId);
-            // Keep editor models, undo stacks and snapshots in the cached JS heap.
-            // Do not turn a suspended document into a permanently closed tab.
+            // 将编辑器模型、撤销栈和快照保留在缓存的 JS 堆内存中。
+            // 切勿把挂起进入往返缓存的文档标记为永久关闭的标签页。
             suspendJsonToolDb();
         } else {
             releaseRetainedTabData(runtimeInstanceId);
@@ -251,13 +251,13 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         setupTabIdChannel();
         setupTabGcChannel();
         void (async () => {
-            // Protect the existing ID immediately, before asynchronous identity probing.
+            // 在异步探测标签页身份之前，立即刷新心跳以保护现有 ID。
             await refreshTabHeartbeat();
             if (!current()) return;
             await tabInitialization?.catch(() => {});
             if (!current()) return;
-            // If initial loading was interrupted, verify ownership before reading any
-            // bucket. A duplicated tab must never adopt another live tab's archives.
+            // 若首次加载曾被中断，读取任何存储桶前都必须校验归属权；
+            // 复制出的标签页绝不能接管另一个存活标签页的存档。
             await ensureUniqueTabIdForThisPage();
             if (!current()) return;
             retainTabData(tabId.value, runtimeInstanceId);
@@ -270,8 +270,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
                 await loadArchives(true);
             }
             if (!current()) return;
-            // A long-frozen page may have had its persisted bucket reclaimed. Restore
-            // the in-memory snapshot under the verified ID, never reload over editors.
+            // 长时间冻结的页面可能已被回收持久化存储桶；
+            // 请在已校验的 ID 下写回内存快照，绝不能从存储重新加载并覆盖当前编辑器。
             if (!comparisonMode.value) {
                 await saveArchives(true);
                 if (!current()) return;
@@ -318,7 +318,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         disposeTabGcChannel();
     });
 
-    // End page lifecycle
+    // 页面生命周期结束
     // 拖动相关状态（提升到外层作用域，避免每次拖动创建新变量）
     let resizeState: {
         initialX: number;
@@ -809,8 +809,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
                 formattedContent = '';
                 return;
             }
-            // Native setValue increments once; the prepared-small-model branch starts at version 1.
-            // Reject synchronous content listeners that changed/replaced this transfer's text.
+            // 原生 setValue 会使版本号递增 1；预构建小模型分支则从版本 1 起步。
+            // 拒绝已被同步内容监听器修改或替换掉本次传送文本的场景。
             const isCurrent = () => isTransferSequenceCurrent() && runtime.inputEditor === targetEditor
                 && targetEditor.getModel() === transferredModel && Boolean(transferredModel && !transferredModel.isDisposed()
                     && transferredModel.getVersionId() === transferredVersion) && inputContentLanguage.value === targetInputLanguage;
@@ -851,7 +851,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         }
     };
 
-    // End transferToInput
+    // transferToInput 结束
 
     const cancelPendingTransfer = () => {
         transferRequestGuard.cancel();

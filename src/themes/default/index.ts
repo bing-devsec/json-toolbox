@@ -2,7 +2,7 @@ import type { ThemeDefinition } from '../contract';
 
 import { getDefaultVariables } from './tokens';
 
-/** Preserve the original layout and editor palette, with readable action colors. */
+/** 保留原有布局与编辑器调色板，并提供清晰可读的操作按钮配色。 */
 const defaultTheme: ThemeDefinition = {
     id: 'default',
     zh: '经典默认',

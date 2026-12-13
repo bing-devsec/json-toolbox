@@ -28,19 +28,19 @@ interface Options {
     getMessages?: () => DiffDraftMessages | undefined;
 }
 
-/** Draft IO remains available in normal mode without downloading Diff rendering. */
+/** 普通模式下仍保持草稿读写可用，无需下载 Diff 渲染模块。 */
 export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
     let generation = 0;
     let readRequest = 0;
     let writeRequest = 0;
     let disposed = false;
-    // A locale handoff is authoritative even when the user deliberately cleared both sides.
+    // 语言切换接力传入的状态具有最高权威性，即便用户刻意清空了两侧内容也是如此。
     let leftReady = Boolean(opts.localeState);
     let rightReady = Boolean(opts.localeState);
     const invalidate = () => { generation++; readRequest++; writeRequest++; };
     const enabled = () => !disposed && !opts.exactComparison?.value && typeof window !== 'undefined' && Boolean(opts.tabId.value);
-    // Monaco creates empty models at version 1 before the asynchronous draft restore.
-    // A user edit (including typing then clearing/undoing) advances that version.
+    // 在异步草稿恢复完成前，Monaco 创建的空模型版本号为 1。
+    // 任何用户编辑（包括输入后再清空或撤销）都会推进该版本号。
     const isEmptyPlaceholder = (editor: Editor, text: string) => text === '' && editor.getModel()?.getVersionId() === 1;
     const captureDiffDraftFromEditors = (): boolean => {
         if (!enabled()) return false;
@@ -66,14 +66,14 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         const tabId = opts.tabId.value;
         const left = state.diffDraftLeftText.value ?? '';
         const right = state.diffDraftRightText.value ?? '';
-        // Do not persist an unread default empty state during navigation.
+        // 导航切换期间不要将未读取的默认空状态持久化写入。
         leftReady ||= left !== '';
         rightReady ||= right !== '';
         if (!leftReady && !rightReady) return true;
         const [leftEditor, rightEditor] = opts.getEditors();
         const leftModel = leftEditor?.getModel(), rightModel = rightEditor?.getModel();
         const leftVersion = leftModel?.getVersionId(), rightVersion = rightModel?.getVersionId();
-        // Saving untouched placeholders must not cancel the restore that will fill them.
+        // 保存未修改的空占位符时，不得取消即将填充它们的恢复请求。
         if (captured || (!leftEditor && !rightEditor)) ++readRequest;
         const current = () => {
             const [nextLeft, nextRight] = opts.getEditors();
@@ -111,7 +111,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                     return false;
                 }
             }
-            // The other editor may still be a placeholder while its first restore is in flight.
+            // 在首次恢复仍在进行时，另一侧编辑器可能仍处于空占位状态。
             await idbPut(IDB_STORE_DIFF_DRAFTS, {
                 tabId,
                 leftText: leftReady ? left : existing?.leftText ?? '',
@@ -185,8 +185,8 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         const currentGeneration = generation;
         if (!onlyIfMissing || !leftReady || !rightReady) await readSnapshot(false, onlyIfMissing);
         if (!onlyIfMissing || !leftReady || !rightReady || !enabled() || generation !== currentGeneration) return;
-        // A page can freeze after model creation but before its first restore completes.
-        // Refill only untouched placeholders; never replace edits, selections or undo history.
+        // 页面可能在模型创建后、首次恢复完成前发生冻结。
+        // 仅回填未触碰的空占位符，绝不覆盖已有编辑、选区或撤销历史。
         const [left, right] = opts.getEditors();
         for (const [editor, text] of [[left, state.diffDraftLeftText.value], [right, state.diffDraftRightText.value]] as const) {
             if (editor && text && isEmptyPlaceholder(editor, editor.getValue() ?? '')) editor.getModel()?.setValue(text);

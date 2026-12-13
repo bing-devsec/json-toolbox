@@ -1,6 +1,5 @@
-/* Shared action semantics. Theme tokens own colors; theme controls retain geometry,
-   shadows and focus. Living in @layer roles ensures action semantics sit above
-   generic button skins without priority flags. */
+/* 共享操作语义样式。颜色由主题 token 负责，几何尺寸、阴影与焦点样式由主题控件保留。
+   置于 @layer roles 中可确保操作语义样式无需依赖高优先级标记即可覆盖通用按钮皮肤。 */
 @layer roles {
 .json-tool-root .panel-actions [data-action-role="primary"] { --action-fg: var(--action-primary-fg); }
 .json-tool-root .panel-actions [data-action-role="secondary"] { --action-fg: var(--action-secondary-fg); }

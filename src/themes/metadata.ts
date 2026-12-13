@@ -13,7 +13,7 @@ export interface ThemeMetadata {
     descriptionEn: string;
 }
 
-/** Lightweight theme metadata + palettes without importing heavy control token tables. */
+/** 轻量主题元数据与调色板导出，避免引入体积较大的控件 token 表。 */
 export const interfaceStyles: readonly ThemeMetadata[] = [
     {
         id: 'default',

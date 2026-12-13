@@ -176,7 +176,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const exitComparisonMode = async () => {
         if (comparisonMode.value) {
             comparisonLoadId++;
-            // Keep audit mode active while exiting so the original snapshot is never saved as an ordinary Diff draft.
+            // 退出期间保持审计模式开启，避免将原始快照误存为普通 Diff 草稿。
             await diffMode.exitDiffMode();
             diffMode.diffDraftLeftText.value = '';
             diffMode.diffDraftRightText.value = '';
@@ -196,7 +196,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         url.searchParams.delete('repairDiff');
         url.searchParams.delete('maskingDiff');
         url.searchParams.set(paramName, comparisonId);
-        // Open synchronously from the user's click; input and result are never included in the URL.
+        // 在用户点击的同步上下文中打开新标签页；输入与结果绝不写入 URL。
         const tab = window.open(url.href, '_blank');
         if (tab) {
             tab.opener = null;
@@ -308,7 +308,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         return jsonSortPromise;
     };
 
-    // The dialog only opens after ensureJsonSort has resolved. Keep queries synchronous.
+    // 对话框仅在 ensureJsonSort 解析完成后才打开，保持路径查询同步即可。
     const queryRootPaths = (query: string, cb: PathSuggestionCallback) => {
         if (!fieldSortDialogVisible.value || !jsonSort) return cb([]);
         jsonSort.queryRootPaths(query, cb);
@@ -403,7 +403,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const { settingsDialogVisible, settingsCollapseActiveNames, updateWordWrap, updateFontSize, updateMinimap, updateStickyScroll, openSettingsDialog } =
         jsonToolSettingsDialog;
 
-    // The walkthrough owns temporary models; the user's actual models keep their undo history.
+    // 引导演示仅持有临时模型，用户真实模型仍保留各自的撤销历史。
     const walkthroughViewportAvailable = ref(typeof window !== 'undefined' && window.innerWidth > 900);
     const updateWalkthroughViewport = () => { walkthroughViewportAvailable.value = window.innerWidth > 900; };
     onMounted(() => window.addEventListener('resize', updateWalkthroughViewport, { passive: true }));
@@ -440,7 +440,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         cancelPendingExtraction();
         walkthroughLiveTarget.value = null;
         walkthroughCaption.value = '';
-        // Closing via Monaco's focused menu preserves its own cleanup/focus handling.
+        // 通过聚焦的 Monaco 菜单关闭可保留其自身的清理与焦点恢复逻辑。
         const menu = getMonacoMenuItems()[0];
         menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
     };
@@ -535,7 +535,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             try {
                 if (topic.action === 'format') {
                     if (!walkthroughAwaitingFold.value) {
-                        // Replay starts with the original demo, before any folding or transfer.
+                        // 重放从尚未执行折叠或传送的原始示例开始。
                         loadWalkthroughSource();
                         const button = document.querySelector<HTMLElement>(topic.target);
                         if (!button) throw new Error('Format button unavailable');
@@ -571,8 +571,8 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
                     await playback.point(foldButton);
                     await playback.press(() => foldButton.click());
 
-                    // Both toolbar actions finish asynchronously. Observe the actual folds,
-                    // rather than treating the click or an animation delay as completion.
+                    // 两个工具栏操作均为异步完成，应观察实际的折叠区域状态，
+                    // 而不是把点击事件或固定动画延迟当作完成标志。
                     const foldedRanges = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
                         const ranges = editor?.saveViewState()?.contributionsState?.['editor.contrib.folding']?.collapsedRegions;
                         return Array.isArray(ranges) ? ranges.map((range: { startLineNumber: number; endLineNumber: number }) =>
@@ -610,7 +610,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
                     await playback.pause(450);
                     await playback.point(item);
                     await playback.press(() => {
-                        // Use Monaco's synchronous activation path so cancellation owns the action immediately.
+                        // 使用 Monaco 的同步激活路径，确保取消操作能立即接管当前动作。
                         item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window }));
                         item.focus({ preventScroll: true });
                         item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, view: window }));

@@ -1,4 +1,4 @@
-/* Glass controls. Every color comes from glass tokens; shared rules live in controlContract.css. */
+/* Glass 控件。所有颜色均来自 glass token；共享规则位于 controlContract.css。 */
 @layer themes-variant {
 body[data-interface-style="glass"] {
     --control-focus-color: var(--glass-focus);
@@ -143,7 +143,7 @@ body[data-interface-style="glass"] .el-switch.is-disabled .el-switch__action { o
 body[data-interface-style="glass"] .el-dialog.settings-dialog-wrapper .switch-card {
     transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
-/* Nested path group: border only, so it does not stack a second milky fill. */
+/* 嵌套路径分组：仅保留边框，避免叠加第二层乳白填充。 */
 body[data-interface-style="glass"] .field-path-item {
     background: transparent;
 }

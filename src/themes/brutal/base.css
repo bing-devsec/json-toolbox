@@ -1,6 +1,6 @@
-/* brutal: Neo-Brutalism editorial shell with zero layout shift. All colors come from tokens.ts. */
+/* brutal：零布局偏移的新粗野主义编辑外壳，所有颜色均来自 tokens.ts。 */
 @layer themes-variant {
-/* Teleported poppers and the demo guide follow the theme surface in dark mode. */
+/* 传送挂载的弹出框与示例引导在深色模式下跟随主题表面。 */
 body[data-interface-style="brutal"].json-tool-theme-dark .el-popper__arrow::before {
     background: var(--json-tool-surface);
     border-color: var(--brutal-ink);
@@ -26,7 +26,7 @@ body[data-interface-style="brutal"].json-tool-theme-dark .demo-guide-popover .de
     color: var(--json-tool-text-muted);
 }
 
-/* Neo-Brutalism canvas & structured ink partitions (preserve 1px box metrics; add visual thickness via box-shadow) */
+/* 新粗野主义画布与结构化墨线分区（保持 1px 盒模型尺寸，通过 box-shadow 增加视觉厚度） */
 body[data-interface-style="brutal"] {
     background: var(--brutal-bg);
 }
@@ -92,7 +92,7 @@ body[data-interface-style="brutal"] .monaco-editor .margin {
     background: var(--json-tool-gutter-bg);
 }
 
-/* Floating sheets: crisp ink/chalk outlines + zero-blur hard offset shadows via non-layout box-shadow */
+/* 浮动面板：利落的墨线/粉笔描边 + 通过非布局 box-shadow 实现无模糊硬偏移阴影 */
 body[data-interface-style="brutal"] :is(.el-dialog, .el-message-box) {
     overflow: hidden;
 }
@@ -149,7 +149,7 @@ body[data-interface-style="brutal"] .diff-editor-container {
     border-radius: 0;
 }
 
-/* Extension review invitation (ExtensionReviewInvitation.vue lives in @layer dialogs). */
+/* 扩展评价邀请（ExtensionReviewInvitation.vue 位于 @layer dialogs）。 */
 body[data-interface-style="brutal"] .review-invitation {
     background: var(--brutal-surface);
     border-color: var(--brutal-ink);
@@ -184,7 +184,7 @@ body[data-interface-style="brutal"] .review-invitation .review-close {
 }
 }
 
-/* Unlayered: SHA-locked App.vue scoped styles for .capture-notice are unlayered. */
+/* 未分层：受 SHA 锁定的 App.vue scoped 样式中的 .capture-notice 未放入层级。 */
 body[data-interface-style="brutal"] .capture-notice {
     background: var(--brutal-header);
     border-bottom-color: var(--brutal-ink);

@@ -1,4 +1,4 @@
-/* Shared editor status bar, long-line preview restore action, and inline error navigation. */
+/* 共用编辑器状态栏、长行预览恢复按钮与内联错误定位。 */
 @layer workbench {
 .json-tool-root .editor-status-bar {
     height: 22px;

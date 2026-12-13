@@ -297,7 +297,7 @@ export const runExtractValuesByKey = async (ctx: EditorContextMenuCtx, editor: m
         targetKey = (value || '').trim();
     } catch (error) {
         if (!isCurrent()) return;
-        // Dialog cancellation is expected; failed imports should remain visible and retryable.
+        // 弹窗取消属于预期行为；加载失败时仍需提示错误以便重试。
         if (error !== 'cancel' && error !== 'close') ctx.showMessageError(ctx.settingsTxt.value.msgUnknownError);
         return;
     }
@@ -450,7 +450,7 @@ export const runDecodeJwt = (ctx: EditorContextMenuCtx, editor: monaco.editor.IC
         nextText = ctx.formatJsonValueForContextAction(reparsed.data, reparsed.escapeMap);
         outputKind = 'json';
     } catch {
-        // Keep literal merged text when surrounding document is non-JSON or partially malformed.
+        // 当周围文档不是有效 JSON 或存在局部语法错误时，保留字面合并文本。
     }
     if (!ctx.writeProcessingResultToOutput(nextText, outputKind)) return;
     ctx.showMessageSuccess(ctx.settingsTxt.value.msgDecodeJwtSuccess);

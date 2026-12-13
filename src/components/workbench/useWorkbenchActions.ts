@@ -220,7 +220,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             let parsed;
             let numberConversion: ReturnType<typeof prepareHighPrecisionConversion> | undefined;
             try {
-                // TypeScript only needs the number primitive. Go/Java/Python/C++ infer widths/precision from the exact literal.
+                // TypeScript 仅需基础 number 类型，Go/Java/Python/C++ 则根据精确字面量推断位宽与精度。
                 const result = preprocessJSON(value, { preserveNumberLiterals: command !== 'typescript', encodingMode: true });
                 if (command !== 'go' && command !== 'typescript' && command !== 'java' && command !== 'python' && command !== 'cpp') {
                     numberConversion = prepareHighPrecisionConversion(result.data);
@@ -416,8 +416,8 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                     customClass: 'json-repair-success-dialog',
                     modalClass: 'json-repair-success-overlay',
                     beforeClose: (action, _instance, done) => {
-                        // Keep opening the comparison in the click's user gesture, before the exit animation.
-                        // If pop-ups are blocked, retain this sole Diff entry so the user can retry.
+                        // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
+                        // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
                         if (action === 'confirm' && !openRepairComparisonById(comparisonId)) return;
                         done();
                     },
@@ -589,7 +589,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
         const outputModel = runtime.outputEditor.getModel();
         if (outputType.value === 'json' && outputModel && !outputModel.isDisposed()) {
-            // Folding an unchanged preview must not flatten its full piece tree on every click.
+            // 折叠未变化的预览时，不能每次点击都把整棵 piece tree 拍平重写。
             for (let line = 1; line <= outputModel.getLineCount(); line++) {
                 if (!outputModel.getLineContent(line).trim()) continue;
                 updateOutputEditorConfig('json', true, undefined, { skipTokenization: true, skipRefreshFoldableLevel: true });
@@ -659,7 +659,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         return true;
     };
 
-    // Fold timers belong to this workbench; never keep disposed editors alive.
+    // 折叠定时器归属于当前工作台；绝不让已销毁的编辑器实例继续存活。
     const foldRequestGuard = createLatestOperationGuard();
     const foldTimers = new Set<ReturnType<typeof setTimeout>>();
     const scheduleFoldTask = (callback: () => void, delay: number) => {
@@ -768,7 +768,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 } catch (error: unknown) {
                     if (isCurrentRequest()) showMessageError(settingsTxt.value.msgCollapseFail(getErrorMessage(error)));
                 } finally {
-                    // A stale task must never unlock a newer operation.
+                    // 过期任务绝不能解除更新操作的锁。
                     if (activeSequence === foldRequestGuard.getSequence()) runtime.isFoldOperationLocked = false;
                 }
             };
@@ -872,8 +872,8 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                     customClass: 'json-repair-success-dialog',
                     modalClass: 'json-repair-success-overlay',
                     beforeClose: (action, _instance, done) => {
-                        // Keep opening the comparison in the click's user gesture, before the exit animation.
-                        // If pop-ups are blocked, retain this sole Diff entry so the user can retry.
+                        // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
+                        // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
                         if (action === 'confirm' && !openMaskingComparisonById(comparisonId)) return;
                         done();
                     },

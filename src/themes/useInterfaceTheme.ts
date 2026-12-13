@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, watch, type Ref } from 'vue';
 import type { AppearanceMode, InterfaceStyle } from './ids';
 import { getLoadedInterfaceVariables } from './lazyRegistry';
 
-/** Applies only the variables a theme returns. It owns no colors or rules. */
+/** 仅应用主题返回的变量，本身不持有任何颜色或规则。 */
 export function useInterfaceTheme(style: Ref<InterfaceStyle>, mode: Ref<AppearanceMode>) {
     const variables = computed(() => getLoadedInterfaceVariables(style.value, mode.value));
     const body = document.body;

@@ -137,8 +137,8 @@
     scrollbar-color: transparent transparent;
 }
 
-/* Scroll containers may retain :focus-visible after a pointer click.
-   Keep the list keyboard-scrollable, but show its ring only for keyboard use. */
+/* 滚动容器在鼠标点击后可能会保留 :focus-visible。
+   保持列表支持键盘滚动，但仅在键盘导航时显示焦点外框。 */
 .archive-list:focus {
     outline: none;
 }

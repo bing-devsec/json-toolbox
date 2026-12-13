@@ -16,7 +16,7 @@ const stripVueProperties = (element: Element) => {
                             element.removeEventListener(eventName, invoker, false);
                             element.removeEventListener(eventName, invoker, true);
                         } catch {
-                            // Ignore mock/detached DOM elements without removeEventListener.
+                            // 忽略缺少 removeEventListener 的模拟或已脱离文档的 DOM 元素。
                         }
                     }
                     invoker.value = null;
@@ -36,27 +36,26 @@ const clearSingleControl = (element: Element) => {
         element.removeAttribute('id');
         element.removeAttribute('name');
     } catch {
-        // Ignore read-only/mock nodes.
+        // 忽略只读或模拟节点。
     }
     if ('value' in element) {
         try {
             (element as HTMLInputElement).value = '';
         } catch {
-            // Some controls (e.g. restricted mocks) may throw on value assignment.
+            // 部分控件（例如受限模拟节点）在赋值 value 时可能抛错。
         }
     }
     stripVueProperties(element);
     try {
         element.remove();
     } catch {
-        // Ignore nodes without remove().
+        // 忽略不支持 remove() 的节点。
     }
 };
 
 /**
- * Strip form identifiers, Vue event invoker closures, and DOM parentage from
- * unmounted form controls so Chromium's Blink HistoryItem -> DocumentState cache
- * cannot retain old editor subtrees or Vue component closures.
+ * 从已卸载的表单控件中剥离表单标识、Vue 事件调用器闭包和父级 DOM 引用，
+ * 避免 Chromium 的 Blink HistoryItem -> DocumentState 缓存继续持有旧编辑器子树或 Vue 组件闭包。
  */
 export const detachFormControlsForUnmount = (root: ParentNode | null | undefined, options: { clearRoot?: boolean } = {}): void => {
     if (!root || typeof (root as Element).querySelectorAll !== 'function') return;
@@ -73,7 +72,7 @@ export const detachFormControlsForUnmount = (root: ParentNode | null | undefined
                 return;
             }
         } catch {
-            // Ignore selector errors.
+            // 忽略选择器异常。
         }
     }
 
@@ -81,7 +80,7 @@ export const detachFormControlsForUnmount = (root: ParentNode | null | undefined
         try {
             (root as HTMLElement).textContent = '';
         } catch {
-            // Ignore read-only nodes.
+            // 忽略只读节点。
         }
     }
 };

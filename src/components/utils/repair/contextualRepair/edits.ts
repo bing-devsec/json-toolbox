@@ -2,7 +2,7 @@ import { ChunkedStringBuilder } from '../../jsonEngine/stringBuilder';
 
 import type { RepairEdit } from './types';
 
-/** Apply non-overlapping source edits once, preserving every untouched code unit. */
+/** 一次性应用互不重叠的源码编辑，同时保留所有未修改的码元。 */
 export function applyRepairEdits(input: string, edits: readonly RepairEdit[]): string {
     if (!edits.length) return input;
     const ordered = edits.map((edit, index) => ({ edit, index }))

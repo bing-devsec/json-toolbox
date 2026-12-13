@@ -139,7 +139,7 @@ test('actual fold handler locks before its timer, rejects stale output and relea
     selectedLevel:{value:1},maxFoldableLevel:{value:null},resolveMaxFoldableLevel:()=>pending.promise,
     foldByIndentation:async()=>{folds++;return {targetRegionCount:1,firstTargetLevelLine:10};},showMessageWarning:()=>{},
     shouldPrecomputeFoldingInfo:()=>false});
-  const run=await handler('// Fold timers belong','// 打开数据脱敏对话框','handleLevelAction',ctx);
+  const run=await handler('// 折叠定时器归属于当前工作台','// 打开数据脱敏对话框','handleLevelAction',ctx);
   run();run();assert.equal(timers.length,1,'second click must not enqueue another fold');assert.equal(ctx.isFoldOperationLocked,true);
   timers.shift()();await Promise.resolve();
   if(scenario==='changed')ctx.outputEditor.model.version++;
@@ -159,7 +159,7 @@ test('actual fold preparation reuses JSON output without flattening text and pre
   Object.assign(ctx.outputEditor.model,{getLineCount:()=>lines.length,getLineContent:line=>{lineReads++;return lines[line-1];}});
   ctx.updateOutputEditorConfig=(...args)=>configs.push(args);
   ctx.jsonEngine={formatInput:()=>{formats++;return {formatted:'{}'};},formatText:()=>{formats++;return '{}';}};
-  const prepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',ctx);
+  const prepare=await handler('const prepareJsonOutputForFolding =','// 折叠定时器归属于当前工作台','prepareJsonOutputForFolding',ctx);
   assert.equal(await prepare(),true);
   const blank=lines.every(line=>!line.trim());
   assert.equal(formats,blank?1:0);
@@ -178,7 +178,7 @@ test('actual fold preparation formats empty preview asynchronously via worker an
   repair:{busy:{value:false},format:async()=>formattedPayload},
  });
  ctx.inputEditor.text='{"a":1}';
- const prepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',ctx);
+ const prepare=await handler('const prepareJsonOutputForFolding =','// 折叠定时器归属于当前工作台','prepareJsonOutputForFolding',ctx);
  assert.equal(await prepare(),true);
  assert.equal(formattedPayload.formatted,'');
  assert.deepEqual(ctx.writes,[['{\n  "a": 1\n}','json']]);
@@ -190,7 +190,7 @@ test('actual fold preparation formats empty preview asynchronously via worker an
   repair:{busy:{value:false},format:async()=>{const err=new Error('aborted');err.name='AbortError';throw err;}},
  });
  abortedCtx.inputEditor.text='{"a":1}';
- const abortedPrepare=await handler('const prepareJsonOutputForFolding =','// Fold timers belong','prepareJsonOutputForFolding',abortedCtx);
+ const abortedPrepare=await handler('const prepareJsonOutputForFolding =','// 折叠定时器归属于当前工作台','prepareJsonOutputForFolding',abortedCtx);
  assert.equal(await abortedPrepare(),false);
  assert.deepEqual(abortedCtx.errors,[]);
 });
@@ -202,7 +202,7 @@ test('actual fold handler does not schedule summary work when a level has no tar
   selectedLevel:{value:7},maxFoldableLevel:{value:null},resolveMaxFoldableLevel:async()=>10,
   foldByIndentation:async()=>({targetRegionCount:0}),showMessageWarning:()=>{},
   precomputeFoldingInfo:()=>assert.fail('a targetless fold must not start summary work')});
- const run=await handler('// Fold timers belong','// 打开数据脱敏对话框','handleLevelAction',ctx);
+ const run=await handler('// 折叠定时器归属于当前工作台','// 打开数据脱敏对话框','handleLevelAction',ctx);
  run();timers.shift()();await new Promise(r=>setImmediate(r));
  assert.equal(timers.length,0);
  assert.equal(ctx.isFoldOperationLocked,false);

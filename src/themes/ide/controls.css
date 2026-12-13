@@ -1,5 +1,5 @@
-/* Minimal IDE: editor chrome is neutral; color is reserved for actions and state.
-   All colors are owned by ideTokens.ts. Shared rules live in controlContract.css. */
+/* 极简 IDE：编辑器边框保持中性；颜色仅保留给操作与状态。
+   所有颜色均由 ideTokens.ts 维护；共享规则位于 controlContract.css。 */
 @layer themes-variant {
 body[data-interface-style="ide"] {
     --control-focus-width: 1px;
@@ -90,7 +90,7 @@ body[data-interface-style="ide"] {
     --diff-sync-active-fg: var(--ide-on-primary);
 }
 
-/* IDE-specific rules & states */
+/* IDE 专属规则与状态 */
 body[data-interface-style="ide"] .el-select-dropdown__item.is-selected.is-hovering:not(.is-disabled) {
     background: var(--ide-primary-hover);
 }

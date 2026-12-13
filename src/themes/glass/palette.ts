@@ -1,6 +1,6 @@
 import type { AppearanceMode, Palette } from '../contract';
 
-/** Opaque representatives are used for contrast tests, Monaco and fallbacks. */
+/** 不透明代表色用于对比度校验、Monaco 主题及兜底回退。 */
 export const glassPalettes: Record<AppearanceMode, Palette> = {
     light: {
         bg: 'radial-gradient(900px 620px at 12% 4%, rgba(255,255,255,.95), transparent 62%), radial-gradient(760px 520px at 88% 10%, rgba(206,220,255,.92), transparent 66%), radial-gradient(980px 720px at 52% 104%, rgba(198,240,232,.82), transparent 62%), linear-gradient(135deg, #d8e4fa, #ecebff 48%, #d8f1ec)',
@@ -20,5 +20,5 @@ export const glassPalettes: Record<AppearanceMode, Palette> = {
     },
 };
 
-// The page uses this stronger light-mode blue for small text.
+// 页面小字号文本在浅色模式下使用这种更深饱和度的蓝色。
 export const glassPageAccent = '#3054a5';

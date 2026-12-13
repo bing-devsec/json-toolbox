@@ -31,7 +31,7 @@ export function useJsonRepair(createTask: typeof startFormatTask = startFormatTa
         try {
             task = createTask(input, options, repairEnabled, (next) => {
                 if (id !== requestId) return;
-                // Only a failed compatible parse can enter repair. Keep this state through reparse/format/save.
+                // 仅兼容解析失败后才可进入修复阶段；在重新解析/格式化/保存期间保持该状态。
                 if (repairEnabled && next === 'repairing' && !repairing.value) {
                     repairing.value = true;
                     progressTimer = setTimeout(() => {

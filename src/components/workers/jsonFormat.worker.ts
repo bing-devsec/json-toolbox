@@ -165,7 +165,7 @@ self.onmessage = async ({ data }: MessageEvent<FormatWorkerRequest>) => {
         } else {
             inputForRepair = '';
         }
-        // Parsed objects and intermediate repair text stay in the Worker; terminate after delivery.
+        // 解析对象与中间修复文本均保留在 Worker 内；结果回传后即销毁。
         postFormattedResult(result, comparisonId);
     } catch (error) {
         const location = error instanceof JsonInputParseError && error.lineNumber !== undefined

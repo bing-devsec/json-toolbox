@@ -76,7 +76,7 @@ const compareDiffSortValues = (a: unknown, b: unknown, escapeMap?: ReadonlyMap<s
         case 1:
             return a === b ? 0 : a ? 1 : -1;
         case 2:
-            // Native finite numbers already have their represented numeric value.
+            // 原生有限数字已自带其表示的数值。
             if (typeof a === 'number' && typeof b === 'number') return a - b;
             return compareJsonNumberLiterals(getNumberLiteralForDiffSort(a), getNumberLiteralForDiffSort(b));
         case 3:
@@ -183,7 +183,7 @@ const normalizeNodeForDiffSort = (value: unknown, options: DiffSortOptions, seen
             const childVisits: DiffSortTask[] = [];
             for (const key of sortedKeys) {
                 const info = createNormalizedShell(record[key]);
-                // JSON keys are data, including __proto__; never invoke inherited setters.
+                // JSON 键均视为纯数据（包括 __proto__）；绝不触发继承的 setter。
                 defineOwnJsonProperty(targetRecord, key, info.resolved);
                 if (info.expand) childVisits.push({ kind: 'visit', source: record[key] as object, target: info.resolved });
             }

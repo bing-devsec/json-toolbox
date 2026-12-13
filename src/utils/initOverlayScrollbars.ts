@@ -6,7 +6,7 @@ type IdleWindow = Window & {
     cancelIdleCallback?: (handle: number) => void;
 };
 
-// Explicit containers avoid walking Monaco's virtual rows on each keystroke.
+// 显式指定容器列表，避免每次按键时遍历 Monaco 的虚拟行节点。
 const selector = [
     '[data-overlay-scrollbar]', '.scrollable-content', '.mobile-seo-nav',
     '.shortcuts-table-wrapper',
@@ -60,7 +60,7 @@ export function initOverlayScrollbars(): () => void {
                 native?: boolean;
             }> = [];
 
-            // Phase 1: Pure reads across candidates before mutating any DOM attributes.
+            // 阶段 1：在修改任何 DOM 属性之前，先对所有候选元素执行纯读取。
             for (const element of new Set(elements)) {
                 if (stopped || loading.has(element) || !element.isConnected || element.closest(ignored)) continue;
                 const previous = attached.get(element);
@@ -95,13 +95,13 @@ export function initOverlayScrollbars(): () => void {
 
             if (!candidates.length) return;
 
-            // Phase 2: Read author scrollbar styles together before DOM writes.
+            // 阶段 2：在写入 DOM 之前集中读取作者定义的滚动条样式。
             for (const item of candidates) {
                 item.presentation = readNativeScrollbarPresentation(item.element, item.style);
                 item.native = shouldKeepNativeScrollbar(overlaid, item.presentation);
             }
 
-            // Phase 3: Batch DOM attribute writes and scrollbar attachment.
+            // 阶段 3：批量执行 DOM 属性写入并挂载滚动条。
             let needsCompatibilityLoad = false;
             const toAttach: typeof candidates = [];
             for (const item of candidates) {
@@ -235,7 +235,7 @@ export function initOverlayScrollbars(): () => void {
                 }
             }
         });
-        // Retain lazy discovery after UI updates and when a dialog opens.
+        // 在 UI 更新及对话框打开后持续进行懒发现。
         mutationObserver.observe(document.body, {
             childList: true,
             subtree: true,

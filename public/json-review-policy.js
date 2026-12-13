@@ -27,7 +27,7 @@ export const reviewDayKey = now => {
 const ownerFields = value => value && typeof value === 'object' && isReviewId(value.token) && isReviewId(value.sessionId)
     && Number.isSafeInteger(value.tabId) && value.tabId >= 0;
 
-/** Only local counters and invitation decisions survive; never retain processing content or URLs. */
+/** 仅保留本地计数与邀请决策；绝不保存处理内容或 URL。 */
 export function normalizeReviewState(value, now) {
     if (!validTime(now)) throw new Error('Invalid review clock.');
     const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -56,7 +56,7 @@ export function normalizeReviewState(value, now) {
     if (usable && ownerFields(decision) && ['later', 'never', 'rate'].includes(decision.choice) && validTime(decision.at)) {
         state.lastDecision = { token: decision.token, sessionId: decision.sessionId, tabId: decision.tabId, choice: decision.choice, at: decision.at };
     }
-    // Missing cooldown metadata must not cause a previously displayed invitation to reappear early.
+    // 缺失冷却期元数据时，不得导致已展示过的邀请提前再次出现。
     if (state.lastShownAt) state.cooldownUntil = Math.max(state.cooldownUntil, state.lastShownAt + REVIEW_COOLDOWN_MS);
     return state;
 }
@@ -68,7 +68,7 @@ export function isReviewEligible(state, now) {
         && now >= state.cooldownUntil;
 }
 
-/** One successful user operation per minute, shared across editor tabs. */
+/** 跨编辑器标签页共享每分钟至多计入一次成功用户操作。 */
 export function recordReviewUsage(state, eventId, kind, now) {
     if (!isReviewId(eventId) || !REVIEW_USAGE_KINDS.includes(kind)) throw new Error('Invalid successful usage event.');
     if (state.suppressed || state.shownCount >= REVIEW_MAX_SHOWS || state.recentEventIds.includes(eventId)) return state;

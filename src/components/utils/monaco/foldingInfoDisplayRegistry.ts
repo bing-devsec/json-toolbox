@@ -4,7 +4,7 @@ export interface JsonFoldingInfoController {
     dispose: () => void;
 }
 
-// Keep folding display controllers out-of-band instead of attaching private `.__*` properties onto Monaco editor instances.
+// 将折叠信息显示控制器保存在外部映射中，避免在 Monaco 编辑器实例上挂载私有 `.__*` 属性。
 const foldingInfoControllers = new WeakMap<object, JsonFoldingInfoController>();
 
 export const registerFoldingInfoController = (editor: object, controller: JsonFoldingInfoController): void => {

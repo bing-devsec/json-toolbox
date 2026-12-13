@@ -1,5 +1,5 @@
-/* OverlayScrollbars makes hosts relative by default. Element's dialog viewport
-   must stay fixed to the browser viewport, including after lazy CSS loads. */
+/* OverlayScrollbars 默认将宿主元素设为 relative。Element 的对话框视口
+   必须保持固定于浏览器视口，即使在懒加载 CSS 之后也是如此。 */
 @layer base {
 .el-overlay-dialog[data-overlayscrollbars] {
     position: fixed;
@@ -7,16 +7,16 @@
 }
 }
 
-/* Keep !important overflow overrides in @layer vendor after OverlayScrollbars' own
-   stylesheet so CSS Cascade Level 5 !important inversion never lets vendor defaults win. */
+/* 将带 !important 的 overflow 覆盖放在 @layer vendor 中且位于 OverlayScrollbars 自身样式之后，
+   这样 CSS Cascade Level 5 的 !important 反转规则绝不会让第三方默认样式胜出。 */
 @layer vendor {
-/* Applied only after a scrollbar has initialized successfully. */
+/* 仅在滚动条成功初始化后应用。 */
 [data-portal-scrollbar][data-overlayscrollbars-viewport] {
     overflow-x: var(--os-viewport-overflow-x) !important;
     overflow-y: var(--os-viewport-overflow-y) !important;
     scrollbar-gutter: auto !important;
 }
-/* Let the library remove this flag when real native overlay bars are used. */
+/* 当使用真正的原生悬浮滚动条时，允许库移除该标记。 */
 [data-portal-scrollbar][data-overlayscrollbars-viewport~="scrollbarHidden"] {
     scrollbar-width: none !important;
 }

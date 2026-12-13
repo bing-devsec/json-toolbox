@@ -3,8 +3,8 @@ export interface DiffNavigationBounds {
     bottom: number;
 }
 
-// Include alignment spacers: a repair block may start with an inserted bracket
-// before the first actual line on the original side.
+// 纳入对齐占位间隙：修复差异块可能在原始侧第一行之前
+// 就包含一个新插入的括号。
 export const getAlignedDiffNavigationBounds = (left: DiffNavigationBounds | null, right: DiffNavigationBounds | null): DiffNavigationBounds | null => {
     if (!left) return right;
     if (!right) return left;

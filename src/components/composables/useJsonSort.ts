@@ -293,8 +293,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         const suggestions = kind === 'root'
             ? getRootPathSuggestions(data, query)
             : getFieldPathSuggestions(data, sortRootPath.value, query);
-        // Protected escape placeholders are internal and change on each parse.
-        // Never offer them as user-editable paths; keep the sort/escape contract intact.
+        // 受保护的转义占位符为内部实现且每次解析都会变化；
+        // 绝不将其作为可编辑路径提供给用户，确保排序与转义契约不被破坏。
         return escapeMap?.size ? suggestions.filter((item) => !containsEscapeToken(item.value, escapeMap)) : suggestions;
     };
 
@@ -438,8 +438,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         showDemoStep(0);
     };
 
-    // The four foundational usages are independent examples. Selecting one
-    // prepares its real input and parameters; one click performs the real sort.
+    // 四种基础用法相互独立：选中任意示例即可准备真实输入与参数，点击一次即可执行真实排序。
     const showDemoStep = (example: number, completed = false) => {
         if (disposed || !isDemoMode.value || example < 0 || example > 3) return;
         currentDemoStep.value = example;
@@ -545,8 +544,8 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
         stopDemoTextWatch();
         endDemoMode();
     };
-    // The workbench lazy-loads this composable after setup; it also calls dispose
-    // explicitly. Scope cleanup covers synchronous consumers and test fixtures.
+    // 工作台会在 setup 之后懒加载此 composable 并在卸载时显式调用 dispose；
+    // 作用域清理用于兜底同步调用方及测试夹具。
     if (getCurrentScope()) onScopeDispose(dispose);
 
     /** 执行字段排序并写回预览编辑器。小数据同步直排，中/大数据自动卸载到 Worker。 */

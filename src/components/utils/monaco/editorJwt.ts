@@ -44,7 +44,7 @@ const isEscapedQuote = (text: string, index: number): boolean => {
 
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
-/** Normalizes optional quotes and Bearer prefix, validating 3-segment Base64URL syntax. */
+/** 规范化可选引号和 Bearer 前缀，并校验 3 段式 Base64URL 语法。 */
 export const extractJwtCandidate = (raw: string): string | null => {
     if (!raw) return null;
     let text = raw.trim();
@@ -56,7 +56,7 @@ export const extractJwtCandidate = (raw: string): string | null => {
     return JWT_SEGMENT_RE.test(text) ? text : null;
 };
 
-/** Decodes one Base64URL segment as strict UTF-8 text. */
+/** 将单个 Base64URL 分段严格按 UTF-8 解码为文本。 */
 export const decodeBase64UrlUtf8 = (segment: string): string | null => {
     if (!segment) return null;
     const mod = segment.length % 4;
@@ -72,7 +72,7 @@ export const decodeBase64UrlUtf8 = (segment: string): string | null => {
     }
 };
 
-/** Parses and validates JWT header/payload JSON objects (requires alg or typ string in header). */
+/** 解析并校验 JWT header/payload JSON 对象（要求 header 中包含 alg 或 typ 字符串）。 */
 export const parseJwtParts = (raw: string): ParsedJwtParts | null => {
     const token = extractJwtCandidate(raw);
     if (!token) return null;
@@ -100,10 +100,10 @@ export const parseJwtParts = (raw: string): ParsedJwtParts | null => {
     }
 };
 
-/** Returns true when raw text resolves to a syntactically valid JWT structure. */
+/** 当原始文本可解析为语法有效的 JWT 结构时返回 true。 */
 export const isJwtToken = (raw: string): boolean => Boolean(parseJwtParts(raw));
 
-/** Expands a JWT selection span to include enclosing quotes (and optional Bearer prefix) for object replacement. */
+/** 将 JWT 选区范围扩展至包含外层引号（及可选 Bearer 前缀），以便进行对象替换。 */
 export const resolveJwtReplacementSpan = (fullText: string, startOffset: number, endOffset: number): JwtReplacementSpan => {
     if (startOffset > 0 && endOffset < fullText.length) {
         const leftQuote = fullText[startOffset - 1];
@@ -129,7 +129,7 @@ export const resolveJwtReplacementSpan = (fullText: string, startOffset: number,
     return { startOffset, endOffset };
 };
 
-/** Formats Unix epoch seconds into local wall-clock time with explicit UTC offset. */
+/** 将 Unix 纪元秒数格式化为带显式 UTC 偏移的本地时间字符串。 */
 export const formatLocalJwtTimestamp = (unixSeconds: number, tzOffsetMinutes?: number): string => {
     const offset = tzOffsetMinutes ?? -new Date(unixSeconds * 1000).getTimezoneOffset();
     const localDate = new Date(unixSeconds * 1000 + offset * 60_000);
@@ -141,7 +141,7 @@ export const formatLocalJwtTimestamp = (unixSeconds: number, tzOffsetMinutes?: n
     return `${datePart} ${timePart} (${offsetPart})`;
 };
 
-/** Decodes a JWT into structured { header, payload, signature, meta? } preserving numeric lexemes. */
+/** 将 JWT 解码为结构化的 { header, payload, signature, meta? }，并保留原始数字字面量。 */
 export const buildJwtDecodeResult = (raw: string, options: JwtDecodeOptions = {}): JwtDecodeResult | null => {
     const parts = parseJwtParts(raw);
     if (!parts) return null;
@@ -159,7 +159,7 @@ export const buildJwtDecodeResult = (raw: string, options: JwtDecodeOptions = {}
                 escapeMap = combined.escapeMap;
             }
         } catch {
-            // Fall back to standard JSON.parse objects if precision parser rejects an edge token.
+            // 若高精度解析器拒绝了边界 token，则回退到标准 JSON.parse 解析结果。
         }
     }
 

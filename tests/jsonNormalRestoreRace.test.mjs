@@ -8,8 +8,8 @@ import { transform } from 'esbuild';
 // Execute the real workbench lifecycle and mode state machine, not a mirrored implementation.
 const workbench = readFileSync('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
 const mode = readFileSync('src/components/composables/useDiffMode.ts', 'utf8').replace(/^import[\s\S]*?;\n/gm, '');
-const lifecycle = workbench.slice(workbench.indexOf('const getOutputEditorLanguage ='), workbench.indexOf('// ==================== Diff 模式 composable'));
-const state = workbench.slice(workbench.indexOf('let normalModeInputSnapshot ='), workbench.indexOf('// ==================== Tab/Storage'));
+const lifecycle = workbench.slice(workbench.indexOf('const getOutputEditorLanguage ='), workbench.indexOf('// Diff 模式 composable'));
+const state = workbench.slice(workbench.indexOf('let normalModeInputSnapshot ='), workbench.indexOf('// Tab/Storage（IndexedDB + 标签页隔离）'));
 const code = (await transform(`${mode}\n${state}\n${lifecycle}\n
 const diffMode = useDiffMode({ isFullscreen: ref(false), isTabPageClosing, cacheNormalEditorsState, destroyNormalEditors, restoreNormalEditors });
 globalThis.api = { diffMode, cacheNormalEditorsState, restoreNormalEditors,

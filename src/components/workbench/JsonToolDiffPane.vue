@@ -303,7 +303,7 @@ const setDiffLongLineUnsafe = (side: DiffSide, unsafe: boolean) => {
     if (target.value === unsafe) return;
     target.value = unsafe;
     if (!unsafe && requested.value) {
-        // The line was removed or shortened: leave protection automatically.
+        // 超长行已被移除或缩短：自动退出保护模式。
         requested.value = false;
         applyDiffLongLineWrap(side, false);
     }
@@ -471,8 +471,8 @@ const handleDiffLongLineMouseDown = (event: MouseEvent, side: DiffSide) => {
         ? model.getLineLength(lineNumber)
         : model.getValueLength();
     const hasUnsafeLine = side === 'left' ? leftLongLineUnsafe.value : rightLongLineUnsafe.value;
-    // Monaco expands all lines in the editor on any Show more click. Intercept
-    // when this side has any unsafe line, even if the clicked line is short.
+    // 点击任意 Show more 时 Monaco 会展开编辑器中的全部行。
+    // 只要当前侧存在任意超长行，即使本次点击的只是短行也必须拦截。
     if (!hasUnsafeLine && lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
     event.preventDefault();
     event.stopPropagation();
@@ -573,7 +573,7 @@ onUnmounted(() => {
     --json-tool-diff-sync-btn-active-color: #f0b84a;
 }
 
-/* ==================== Diff 模式样式 ==================== */
+/* Diff 模式样式 */
 .diff-editor-container {
     display: flex;
     flex-direction: column;
@@ -622,7 +622,7 @@ onUnmounted(() => {
     position: relative;
 }
 
-/* ---------------- 顶部 header 行 ---------------- */
+/* 顶部 header 行 */
 .diff-header-row {
     flex: 0 0 35px;
     height: 35px;
@@ -650,7 +650,7 @@ onUnmounted(() => {
     pointer-events: auto;
 }
 
-/* ---------------- 中部编辑器行 ---------------- */
+/* 中部编辑器行 */
 .diff-editor-row {
     flex: 1;
     min-height: 0;
@@ -726,7 +726,7 @@ onUnmounted(() => {
     background: var(--json-tool-diff-insert-bg);
 }
 
-/* ---------------- 当前差异定位标记 ---------------- */
+/* 当前差异定位标记 */
 .diff-editor-row :deep(.diff-navigation-marker) {
     width: 4px;
     pointer-events: none;
@@ -752,7 +752,7 @@ onUnmounted(() => {
     background: #ff8a8a;
 }
 
-/* ---------------- 行内字符级差异高亮 ---------------- */
+/* 行内字符级差异高亮 */
 .diff-editor-row :deep(.diff-inline-delete) {
     background: var(--json-tool-diff-inline-delete);
     border-radius: 2px;
@@ -763,12 +763,12 @@ onUnmounted(() => {
     border-radius: 2px;
 }
 
-/* ---------------- 缺失行占位区 ---------------- */
+/* 缺失行占位区 */
 .diff-editor-row :deep(.diff-view-zone-spacer) {
     width: 100%;
     box-sizing: border-box;
     box-shadow: var(--json-tool-diff-spacer-shadow);
-    /* Keep the hatch in the content area and a plain diff color under the track. */
+    /* 斜线纹理仅绘制在内容区，滚动条轨道下方保留纯色 diff 背景。 */
     background-size:
         calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,
         calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,
@@ -801,7 +801,7 @@ onUnmounted(() => {
     linear-gradient(var(--json-tool-diff-insert-bg), var(--json-tool-diff-insert-bg));
 }
 
-/* ---------------- 底部 status 行 ---------------- */
+/* 底部 status 行 */
 .diff-status-row {
     flex: 0 0 22px;
     min-height: 22px;

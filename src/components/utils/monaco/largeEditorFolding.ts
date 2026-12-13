@@ -36,8 +36,8 @@ interface FoldingModelAdapterLike {
     updatePost?(regions: FoldingRegionsAdapterLike): void;
 }
 
-/** Reuse tracked fold decorations after local edits instead of replacing every region's marker.
- * Decoration construction follows Monaco FoldingModel.updatePost (Copyright Microsoft, MIT).
+/** 局部编辑后复用已追踪的折叠装饰，避免替换所有区域的标记。
+ * 装饰构造逻辑参考 Monaco FoldingModel.updatePost（Copyright Microsoft, MIT）。
  */
 export const optimizeLargeEditorFolding = (folding: FoldingModelAdapterLike | null | undefined) => {
     const original = folding?.updatePost;

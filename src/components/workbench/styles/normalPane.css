@@ -251,7 +251,7 @@
     background-color: var(--json-tool-editor-bg);
 }
 
-/* Status bar base, error navigation, and restore button rules live in ./statusBar.css */
+/* 状态栏基础样式、错误导航与恢复按钮规则位于 ./statusBar.css */
 .editor-status-bar--output {
     justify-content: space-between;
     gap: 10px;
@@ -347,7 +347,7 @@
 }
 
 @layer roles {
-/* Keep panel action buttons free of button-wide transitions or +button margin even above Element/theme skins. */
+/* 保持面板操作按钮无按钮级过渡动画且无 +button 左边距，即使优先级高于 Element/主题皮肤也一样。 */
 .panel-actions :deep(.el-button),
 .panel-actions :deep(.el-button *),
 .panel-actions :deep(.el-button span) {

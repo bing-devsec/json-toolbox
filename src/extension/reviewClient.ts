@@ -34,12 +34,12 @@ export interface CreateReviewClientOptions {
     timeoutMs?: number;
 }
 
-/** Local metadata only: operation kind and random ids, never editor content. */
+/** 仅包含本地元数据：操作类型与随机 ID，绝不含编辑器内容。 */
 export function createReviewClient(options: CreateReviewClientOptions = {}): ReviewClient {
     const runtime = options.runtime ?? detectRuntime();
     const newId = options.newId ?? (() => crypto.randomUUID());
     let sessionId = '';
-    try { if (runtime?.id) sessionId = options.sessionId ?? newId(); } catch { /* Keep ordinary previews inert. */ }
+    try { if (runtime?.id) sessionId = options.sessionId ?? newId(); } catch { /* 保持普通预览环境静默无副作用。 */ }
     const available = Boolean(runtime?.id && isId(sessionId) && typeof runtime.sendMessage === 'function');
     const timeoutMs = options.timeoutMs ?? 15_000;
     const send = (action: string, details: Record<string, unknown> = {}, request: ReviewRequestOptions = {}, onLate?: (value: Record<string, unknown>) => void): Promise<Record<string, unknown>> => new Promise((resolve, reject) => {

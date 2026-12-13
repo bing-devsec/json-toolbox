@@ -10,10 +10,10 @@ const MAX_FORMATTED_CHARS = 64 * 1024 * 1024;
 const FORMAT_TIMEOUT_MS = 30_000;
 const abortError = () => Object.assign(new Error('Cancelled'), { name: 'AbortError' });
 
-/** Conservative output budget, without parsing/copying the body on the UI thread.
- * Six output characters per input character covers escaped string/code units;
- * each structural token additionally reserves a line and its indentation.
- * Quotes and comments must be skipped so string contents cannot invent nesting.
+/** 在不在 UI 线程解析或复制正文的条件下给出保守输出预算。
+ * 每个输入字符按 6 个输出字符预估，以覆盖转义字符串与码元；
+ * 每个结构符号还会额外预留一行及对应缩进。
+ * 必须跳过引号与注释，防止字符串内容伪造嵌套层级。
  */
 export function fitsResponseFormatBudget(input: string, indentSize: number, maxChars = MAX_FORMATTED_CHARS): boolean {
     let estimate = input.length * 6 + 2;
@@ -42,7 +42,7 @@ export function fitsResponseFormatBudget(input: string, indentSize: number, maxC
     return true;
 }
 
-/** Independent from manual Format/Repair: imported responses never trigger repair. */
+/** 独立于手动格式化/修复：导入的响应绝不会触发自动修复。 */
 export function startImportedResponseFormat(input: string, settings: JsonFormatterOptions, dependencies: { start?: typeof startFormatTask; maxChars?: number; timeoutMs?: number } = {}): ResponseFormatTask {
     let cancelled = false;
     let timedOut = false;
@@ -50,7 +50,7 @@ export function startImportedResponseFormat(input: string, settings: JsonFormatt
     let timer: ReturnType<typeof setTimeout> | undefined;
     const options = { ...settings, preserveNumberLiterals: true };
     const maxChars = dependencies.maxChars ?? MAX_FORMATTED_CHARS;
-    // Defer starting so cancellation also works before worker creation/preflight.
+    // 延迟启动任务，确保在 Worker 创建或预检前也能响应取消。
     const promise = Promise.resolve().then(async (): Promise<PreparedResponse> => {
         if (cancelled) throw abortError();
         if (!fitsResponseFormatBudget(input, options.indentSize, maxChars)) {
@@ -85,7 +85,7 @@ export interface FormattedImportControllerOptions {
     format?: (text: string, options: JsonFormatterOptions) => ResponseFormatTask;
 }
 
-/** Keeps asynchronous formatting outside Monaco and commits only to the untouched model. */
+/** 将异步格式化保持在 Monaco 之外，仅向未修改的模型提交结果。 */
 export function createFormattedImportController(options: FormattedImportControllerOptions) {
     let disposed = false;
     let active: { id: string; task: ResponseFormatTask } | undefined;

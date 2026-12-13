@@ -26,7 +26,7 @@ function skipTrivia(input: string, start: number): number {
 }
 
 function skipEscape(input: string, start: number): number {
-    // The compatible parser also accepts backslash + spaces + a line break as a continuation.
+    // 兼容解析器同样接受“反斜杠 + 空格 + 换行符”作为续行符。
     let next = start + 1;
     while (input[next] === ' ' || input[next] === '\t') next++;
     if (input[next] === '\r' || input[next] === '\n') {
@@ -95,16 +95,16 @@ function closingBoundary(input: string, newline: number, stack: string[]): { end
 function looksLikeExistingEndQuote(input: string, quote: number): boolean {
     const next = skipTrivia(input, quote + 1);
     const char = input[next];
-    // A real close must survive even if a comma is missing before the next value/key.
+    // 即使在下一个值或键之前缺少逗号，真正的闭合引号也必须保留。
     return next === input.length || char === ',' || char === '}' || char === ']'
         || char === ':' || getClosingQuote(char) !== undefined || /[\d+\-\[{]/.test(char || '')
         || VALUE_KEYWORD_PREFIX_PATTERN.test(input.slice(next, next + 12)) || isObjectKey(input, next);
 }
 
 /**
- * Find at most one quote insertion before matching container closers. This is only a
- * candidate: the caller must parse the ENTIRE input successfully before applying it.
- * Looking ahead through a closing run once keeps large multiline strings linear.
+ * 在匹配的容器闭合符之前查找至多一处引号插入位置。这仅作为候选方案：
+ * 调用方在应用前必须完整解析整段输入。
+ * 通过对闭合符片段只前瞻一次，使大型多行字符串保持线性复杂度。
  */
 export function findStringBoundaryRepair(input: string): string | undefined {
     const stack: string[] = [];
@@ -133,7 +133,7 @@ export function findStringBoundaryRepair(input: string): string | undefined {
                 if (isValue && boundary < 0 && (input[index] === '\n' || input[index] === '\r')) {
                     const candidate = closingBoundary(input, index, stack);
                     if (candidate.matches) boundary = index;
-                    // Runs contain only closers, commas and whitespace; no escapes or quotes are skipped.
+                    // 该连续片段仅包含闭合符、逗号与空白；不会跳过任何转义或引号。
                     if (candidate.end > index) { index = candidate.end; continue; }
                 }
                 index++;
@@ -169,10 +169,9 @@ function closedStringEnd(input: string, start: number): number | undefined {
 }
 
 /**
- * Complete object separators only between an already finished value and a definite
- * next key. All other syntax is left to the existing repair parser. If token/state
- * recognition fails, discard every insertion; the caller still validates the full
- * quote + comma candidate before using it.
+ * 仅在已结束的值与确定的下一个键之间补全对象分隔符。
+ * 其余语法均交由现有修复解析器处理。若 token 或状态识别失败，
+ * 则丢弃所有插入；调用方在使用前仍会校验完整的“引号 + 逗号”候选结果。
  */
 export function insertMissingObjectCommas(input: string): string {
     const stack: Container[] = [];
@@ -236,7 +235,7 @@ export function insertMissingObjectCommas(input: string): string {
             index = end;
         } else {
             const tokenStart = index;
-            // Unknown values (including expressions/regex/URLs) are deliberately not split.
+            // 未知值（包括表达式、正则和 URL）刻意不作拆分。
             while (index < input.length && !isWhitespace(input[index]) && !/[{}\[\],:"'“‘/#]/.test(input[index])) index++;
             if (!COMPLETE_PRIMITIVE_PATTERN.test(input.slice(tokenStart, index))) return input;
         }

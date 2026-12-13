@@ -1,6 +1,6 @@
 import { resolveJsonToolLocale } from './types';
 
-/** Settings dialog section navigation and appearance preferences copy. */
+/** 设置对话框分区导航与外观偏好文案。 */
 export const SETTINGS_SECTION_TXT_ZH = {
     themeTitle: '界面设置',
     browserTitle: '浏览器设置',

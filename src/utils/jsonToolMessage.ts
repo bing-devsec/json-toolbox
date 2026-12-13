@@ -33,7 +33,7 @@ let messageStack: HTMLElement | undefined;
 
 const getOwnerDocument = (): Document | undefined => messageDocument ?? (typeof document === 'undefined' ? undefined : document);
 
-/** Keep fading DOM nodes in flow until the leave transition completes. */
+/** 在离开过渡完成前，让淡出中的 DOM 节点保留在文档流内。 */
 const getMessageStack = (): HTMLElement | undefined => {
     if (messageStack) return messageStack;
     const ownerDocument = getOwnerDocument();
@@ -63,7 +63,7 @@ const createMessageIconNode = (ownerDocument: Document, type: MessageType): HTML
 
 const prefersReducedMotion = (ownerDocument: Document): boolean => Boolean(ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-/** Release only this workbench's messages immediately when the toolbar tears down or rebinds. */
+/** 工具栏销毁或重新绑定时，立即仅释放当前工作台的消息。 */
 const closeActiveMessages = (): void => {
     const previous = [...activeMessages];
     activeMessages.clear();
@@ -73,9 +73,9 @@ const closeActiveMessages = (): void => {
     fades.forEach(cleanup => cleanup());
 };
 
-/** Keep messages on body (above dialogs), anchored to the toolbar's viewport bounds.
- * Ancestor size changes cover the import notice appearing, wrapping and closing.
- * No polling or editor-scroll listener is needed. */
+/** 将消息栈挂载在 body 上（置于对话框之上），并锚定到工具栏的视口边界。
+ * 祖先元素尺寸变化已覆盖导入提示出现、换行与关闭的场景。
+ * 无需轮询或监听编辑器滚动事件。 */
 export const bindJsonToolMessageToolbar = (toolbar: HTMLElement): (() => void) => {
     releaseToolbar?.();
     const document = toolbar.ownerDocument;
@@ -92,7 +92,7 @@ export const bindJsonToolMessageToolbar = (toolbar: HTMLElement): (() => void) =
         if (disposed) return;
         const rect = toolbar.getBoundingClientRect();
         if (rect.height <= 0 || rect.width <= 0) return;
-        // Match the buttons' centering area; the bottom separator is outside it.
+        // 对齐按钮居中区域；底部分隔线不计入其中。
         const toolbarStyle = view.getComputedStyle(toolbar);
         const borderTop = parseFloat(toolbarStyle.borderTopWidth) || 0;
         const borderBottom = parseFloat(toolbarStyle.borderBottomWidth) || 0;
@@ -101,7 +101,7 @@ export const bindJsonToolMessageToolbar = (toolbar: HTMLElement): (() => void) =
         write(POSITION_VARIABLES[2], Math.max(0, rect.width - MESSAGE_INSET * 2));
     };
     const observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(update) : undefined;
-    // The toolbar can move without resizing when its flex ancestors shrink for a notice.
+    // 当弹性祖先容器为提示条收缩时，工具栏可能在不改变自身尺寸的情况下发生位移。
     let element: HTMLElement | null = toolbar;
     while (element && element !== document.body) {
         observer?.observe(element);

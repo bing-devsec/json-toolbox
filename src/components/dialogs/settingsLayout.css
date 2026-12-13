@@ -1,4 +1,4 @@
-/* Shared layout for card-based settings. Theme files continue to own colors. */
+/* 卡片式设置的共享布局，颜色仍由各主题文件控制。 */
 @layer dialogs {
 .el-dialog.settings-dialog-wrapper,
 .el-dialog.settings-dialog-wrapper *,
@@ -8,7 +8,7 @@
 }
 .el-dialog.settings-dialog-wrapper {
     display: flex; flex-direction: column; max-width: calc(100vw - 32px);
-    /* Align the dialog top with the editor header boundary (toolbar height 43px). */
+    /* 使弹窗顶部与编辑器标题栏边界对齐（工具栏高度为 43px）。 */
     max-height: calc(100dvh - 67px); margin: 43px auto 24px;
 }
 .el-dialog.settings-dialog-wrapper > :is(.el-dialog__header, .el-dialog__footer) { flex: 0 0 auto; }
@@ -24,7 +24,7 @@
 .el-dialog.settings-dialog-wrapper > .el-dialog__footer {
     padding: 12px 20px 16px;
 }
-/* Reserve a real flex column for the title and a fixed slot for the arrow. */
+/* 为标题保留实际的 flex 列，并为展开箭头预留固定槽位。 */
 .el-dialog.settings-dialog-wrapper .el-collapse-item__title {
     flex: 1 1 0%;
     min-width: 0;

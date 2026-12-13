@@ -3,17 +3,16 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 const MAX_SEARCH_RESULTS = 1073741824;
 const MAX_CACHED_NEEDLE_LENGTH = 8192;
 const LARGE_QUERY_THRESHOLD = 1024 * 1024;
-// A fixed window amortizes Monaco range/line-index lookups without growing with
-// the selection or document. 64 KiB windows regressed whole-document scans.
+// 固定窗口用于均摊 Monaco 范围与行索引查询开销，避免随选区或文档增大而膨胀；64 KiB 窗口曾导致全文档扫描退化。
 const SEARCH_BLOCK_LENGTH = 1024 * 1024;
 
-// One result per live model, never a document-wide match/range index. Version IDs
-// change on edits, undo/redo and EOL changes, so stale counts cannot be reused.
+// 每个存活 model 仅缓存一条结果，绝不建立全文档级的匹配/范围索引；
+// 编辑、撤销/重做与 EOL 变更都会改变版本号，从而避免复用过期计数。
 const counts = new WeakMap<monaco.editor.ITextModel, { version: number; text: string; count: number }>();
 
 const hasLoneSurrogate = (text: string) => {
-    // Monaco uses Unicode regex search within pieces, but its line-boundary
-    // fallback uses indexOf. Preserve its behavior for lone surrogate queries.
+    // Monaco 在片段内使用 Unicode 正则搜索，但在跨行边界回退时使用 indexOf；
+    // 此处为孤立代理查询保留一致行为。
     for (let i = 0; i < text.length; i++) {
         const code = text.charCodeAt(i);
         if (code >= 0xd800 && code <= 0xdbff) {
@@ -26,17 +25,15 @@ const hasLoneSurrogate = (text: string) => {
     return false;
 };
 
-// Random access through one bounded range, including on fragmented models.
-// Retaining every createSnapshot() chunk would not be bounded: Monaco joins
-// edited pieces into fresh strings, so their aggregate can copy the document.
+// 通过单个有界范围实现随机访问（包括碎片化 model）。
+// 持有所有 createSnapshot() 分块将导致内存无界：Monaco 会把编辑过的片段拼接成新字符串，累积后等同拷贝整份文档。
 const indexedModel = (model: monaco.editor.ITextModel, normalizeEOL: boolean) => {
     const length = model.getValueLength(normalizeEOL ? 1 : 0);
     const crlf = normalizeEOL && model.getEOL() === '\r\n';
     const positionAt = (offset: number) => {
         if (!crlf) return model.getPositionAt(offset);
-        // A CRLF model's LF-normalized line start is its native offset minus
-        // the number of preceding CRs. Reuse Monaco's line index, not a second
-        // document-sized newline index or a scan/copy of all snapshot chunks.
+        // CRLF model 按 LF 规范化后的行首位置等于原生偏移量减去前面 CR 的数量；
+        // 直接复用 Monaco 的行索引，避免再建一份文档级换行索引或扫描/拷贝所有 snapshot 分块。
         let low = 1, high = model.getLineCount();
         while (low < high) {
             const mid = Math.floor((low + high + 1) / 2);
@@ -47,8 +44,7 @@ const indexedModel = (model: monaco.editor.ITextModel, normalizeEOL: boolean) =>
         return model.getPositionAt(offset + low - 1);
     };
     const read = (offset: number, size: number) => {
-        // Guards keep the requested units inside the range when Monaco clamps
-        // an EOL boundary or expands a surrogate-pair boundary.
+        // 保护边界，避免 Monaco 钳制 EOL 边界或扩展代理对边界时超出所需单元范围。
         const start = positionAt(Math.max(0, offset - 2));
         const end = positionAt(Math.min(length, offset + size + 2));
         const range = model.validateRange({ startLineNumber: start.lineNumber, startColumn: start.column,
@@ -71,10 +67,9 @@ const indexedModel = (model: monaco.editor.ITextModel, normalizeEOL: boolean) =>
     };
 };
 
-// Use native string operations on bounded windows for ordinary selections.
-// A rare prefix lets a huge query be verified block by block without factoring
-// every query character in JS. Repetitive false candidates spend a work budget,
-// then return null to restart with Two-Way instead of becoming quadratic.
+// 常规选区在有界窗口上使用原生字符串操作。稀疏前缀使超长查询可以按块校验，
+// 无需在 JS 中对每个查询字符进行分解；若遇到大量重复误命中并耗尽工作预算，
+// 则返回 null 切换回 Two-Way 算法，避免退化为平方级复杂度。
 const countWithAnchor = (haystack: ReturnType<typeof indexedModel>, needle: string, validBoundary: (offset: number) => boolean) => {
     const anchor = needle.slice(0, MAX_CACHED_NEEDLE_LENGTH);
     let offset = 0, count = 0, compared = 0, windowStart = 0, window = '';
@@ -107,8 +102,7 @@ const countWithAnchor = (haystack: ReturnType<typeof indexedModel>, needle: stri
     return count;
 };
 
-// Critical factorization for Two-Way literal search. Unlike a KMP prefix table,
-// this preprocessing has constant auxiliary space even for a huge selection.
+// Two-Way 字面量搜索的临界分解；与 KMP 前缀表不同，即使面对超大选区，该预处理也只需常数级辅助空间。
 const maximalSuffix = (text: string, reverse: boolean) => {
     let suffix = -1, candidate = 0, compared = 1, period = 1;
     while (candidate + compared < text.length) {
@@ -131,13 +125,11 @@ const maximalSuffix = (text: string, reverse: boolean) => {
 };
 
 const countLargeOrMultiline = (model: monaco.editor.ITextModel, needle: string, multiline: boolean): number => {
-    // Native multiline search normalizes the model, not the query. In particular
-    // an actual CRLF selection still has zero matches in that LF-only haystack.
+    // 原生多行搜索只规范化 model 而不规范化查询串，因此实际包含 CRLF 的选区在该 LF-only 文本中匹配数必为 0。
     if (multiline && needle.indexOf('\r') !== -1) return 0;
     const haystack = indexedModel(model, multiline);
     if (needle.length > haystack.length) return 0;
-    // With /u, a literal lone surrogate cannot match half a Unicode pair. Only
-    // the query's outer boundaries need checking: internal units match literally.
+    // 在 /u 标志下，字面量孤立代理无法匹配半个 Unicode 代理对；只需检查查询串的外侧边界，内部码元按字面量匹配。
     const first = needle.charCodeAt(0), last = needle.charCodeAt(needle.length - 1);
     const startsWithLow = multiline && first >= 0xdc00 && first <= 0xdfff;
     const endsWithHigh = multiline && last >= 0xd800 && last <= 0xdbff;
@@ -174,7 +166,7 @@ const countLargeOrMultiline = (model: monaco.editor.ITextModel, needle: string, 
         if (i <= memory) {
             if (validBoundary(offset)) {
                 count++;
-                offset += needle.length; // Same greedy, non-overlapping matches.
+                offset += needle.length; // 保持相同的贪心、非重叠匹配语义。
                 memory = 0;
                 continue;
             }
@@ -185,9 +177,8 @@ const countLargeOrMultiline = (model: monaco.editor.ITextModel, needle: string, 
     return count;
 };
 
-// Exact, case-sensitive, non-overlapping literal matches, matching the status
-// bar's findMatches(text, false, false, true, null, false, ...) request. Snapshot
-// chunks avoid a whole-document getValue copy and allocating one Range per hit.
+// 精确、区分大小写且非重叠的字面量匹配，与状态栏的 findMatches(text, false, false, true, null, false, ...) 一致；
+// 通过 snapshot 分块避免整文档 getValue 拷贝及为每次命中分配 Range 对象。
 export const countSelectionMatches = (model: monaco.editor.ITextModel, text: string): number => {
     if (model.isDisposed()) throw new Error('Cannot search a disposed model');
     if (!text) return 0;
@@ -210,19 +201,15 @@ export const countSelectionMatches = (model: monaco.editor.ITextModel, text: str
                 count++;
                 nextStart = match + text.length;
             }
-            // Keep only the unsearched boundary, never repeat an overlapping
-            // match already consumed in a previous chunk.
+            // 仅保留未搜索的边界部分，绝不重复匹配上一分块中已消耗的重叠项。
             const tailStart = Math.max(nextStart, content.length - text.length + 1);
             tail = content.slice(tailStart);
             nextStart = 0;
         }
     } else if (needsNativeSingleLine || text.length <= LARGE_QUERY_THRESHOLD) {
-        // Preserve the existing small-query path: bounded range lookups are
-        // slower there. Large selections cause the demonstrated regex allocation
-        // spike; selecting a different algorithm does not cap the match count.
-        // Native single-line search mixes piece-level Unicode regex with a
-        // line-boundary indexOf fallback. Preserve its exceptional CR/lone-
-        // surrogate behavior instead of treating it as ordinary Unicode search.
+        // 保留现有的短查询路径：有界范围查询在该场景下反而更慢；而超长选区会触发已证实的正则内存分配峰值，
+        // 切换算法并不会限制匹配计数上限。原生单行搜索混用了片段级 Unicode 正则与行边界 indexOf 回退，
+        // 需保留其特殊的 CR/孤立代理行为，而非当作普通 Unicode 搜索处理。
         count = model.findMatches(text, false, false, true, null, false, MAX_SEARCH_RESULTS).length;
     } else {
         count = countLargeOrMultiline(model, text, multiline);
@@ -230,9 +217,8 @@ export const countSelectionMatches = (model: monaco.editor.ITextModel, text: str
 
     if (text.length <= MAX_CACHED_NEEDLE_LENGTH) {
         if (!cached) {
-            // A short getValueInRange result can still retain a huge parent
-            // string. Release it on content change even when no selection is
-            // left and the status bar never requests another count.
+            // 较短的 getValueInRange 结果仍可能引用巨大的父字符串；
+            // 内容变更时立即释放，即使选区已清空且状态栏不再请求计数也是如此。
             model.onDidChangeContent(() => {
                 const previous = counts.get(model);
                 if (previous && previous.version !== model.getVersionId()) previous.text = '';
@@ -241,8 +227,7 @@ export const countSelectionMatches = (model: monaco.editor.ITextModel, text: str
         }
         counts.set(model, { version, text, count });
     } else if (cached) {
-        // Release the previous short query without registering another model
-        // listener on the next request. Never retain a large selection string.
+        // 释放先前的短查询引用，避免下次请求时再注册新的 model 监听器；绝不保留大型选区字符串。
         cached.text = '';
     }
     return count;

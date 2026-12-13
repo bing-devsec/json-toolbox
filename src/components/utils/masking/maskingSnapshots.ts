@@ -1,4 +1,4 @@
-// Separate database: masking comparisons never overwrite normal Diff drafts, repair comparisons, or archives.
+// 独立数据库：脱敏对比绝不会覆盖普通的 Diff 草稿、修复对比或历史归档。
 const DB_NAME = 'json-tool-masking-comparisons';
 const STORE = 'snapshots';
 const TTL = 24 * 60 * 60 * 1000;
@@ -7,7 +7,7 @@ interface Snapshot { id: string; createdAt: number; original: Blob; masked: Blob
 
 function createSnapshotId(): string {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-    // HTTP LAN origins lack randomUUID, but still expose cryptographic random bytes.
+    // HTTP 局域网源缺少 randomUUID，但仍提供密码学随机字节接口。
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6]! & 0x0f) | 0x40;
     bytes[8] = (bytes[8]! & 0x3f) | 0x80;
@@ -45,7 +45,7 @@ export async function saveMaskingSnapshot(original: string, masked: string): Pro
             const now = Date.now();
             const cutoff = now - TTL;
             const activeKeys: IDBValidKey[] = [];
-            // Read only keys when expiring or trimming old snapshots; never clone their bodies for GC.
+            // 过期清理或裁剪旧快照时仅读取键名，绝不为 GC 克隆快照正文。
             const cursorReq = store.index('createdAt').openKeyCursor();
             cursorReq.onsuccess = () => {
                 const cursor = cursorReq.result;

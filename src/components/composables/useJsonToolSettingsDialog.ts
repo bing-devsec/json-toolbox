@@ -10,7 +10,7 @@ import type { ButtonVisibility } from './useToolSettings';
 
 export interface UseJsonToolSettingsDialogCtx {
     wordWrap: Ref<boolean>;
-    /** Effective single-line values per editor; optional for older callers. */
+    /** 各编辑器生效的单行显示状态；为兼容旧调用方设为可选。 */
     inputWordWrap?: Ref<boolean>;
     outputWordWrap?: Ref<boolean>;
     fontSize: Ref<number>;

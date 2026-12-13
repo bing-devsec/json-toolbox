@@ -66,9 +66,9 @@ const scanLinePrefixForString = (lineContent: string, targetIndex: number): Line
 };
 
 /**
- * Single-pass left-to-right JSON lexical scan on one formatted line.
- * Accurately tracks string escapes and inline comments so numbers/punctuation
- * between adjacent strings (e.g. `"id": 123, "name": "ok"`) never match.
+ * 在单行格式化内容上从左到右进行单遍 JSON 词法扫描。
+ * 精确跟踪字符串转义与行内注释，确保相邻字符串之间的数字或标点
+ * （如 `"id": 123, "name": "ok"`）不会被误匹配。
  */
 export const findJsonStringRangeOnLine = (lineContent: string, targetIndex: number): JsonStringOffsets | null => {
     const result = scanLinePrefixForString(lineContent, targetIndex);
@@ -167,10 +167,9 @@ const findUnescapedQuoteRight = (model: monaco.editor.ITextModel, lineNumber: nu
 };
 
 /**
- * O(lineLength) zero-document-copy JSON string lookup for large models.
- * Avoids `model.getValue()` and whole-document `parseTree()`, serving short
- * strings on minified lines from a `±64 KiB` window while chunk-expanding
- * outward when a single string spans megabytes.
+ * 面向大型 model 的 O(lineLength) 零文档拷贝 JSON 字符串查找。
+ * 避免调用 `model.getValue()` 和全量 `parseTree()`，压缩行上的短字符串直接由
+ * `±64 KiB` 窗口提供，而跨越数兆字节的单个长字符串则按块向外扩展查找。
  */
 export const findJsonStringRangeOnModelLine = (model: monaco.editor.ITextModel, position: monaco.Position): JsonLineStringRange | null => {
     const lineNumber = position.lineNumber;
@@ -308,10 +307,9 @@ export const findJsonStringRangeOnModelLine = (model: monaco.editor.ITextModel, 
     return null;
 };
 
-// Only opt into a prefix parse when a short, local line scan suggests a string.
-// Without this gate, a double-click on a number near EOF would scan the document
-// once here and again in the AST fallback. Long/minified lines stay on the
-// original path. A false negative only skips the optimization, never the lookup.
+// 仅当局部短行扫描提示处于字符串内时才启用前缀解析。
+// 若无此门控，在文件末尾附近双击数字会先在此处扫描一遍文档，然后在 AST 回退中再扫一遍。
+// 超长行/压缩行仍走原有路径；假阴性只会跳过优化，不会影响查找结果。
 const mayHitStringOnLine = (content: string, targetOffset: number): boolean => {
     const maxLinePrefix = 2048;
     let lineStart = targetOffset;
@@ -337,7 +335,7 @@ const mayHitStringOnLine = (content: string, targetOffset: number): boolean => {
         } else if (character === 34) {
             inString = true;
         } else if (character === 47) {
-            // Comment context is uncertain without parsing earlier lines.
+            // 不解析前面的行时无法确定注释上下文。
             return false;
         }
     }
@@ -345,17 +343,14 @@ const mayHitStringOnLine = (content: string, targetOffset: number): boolean => {
 };
 
 /**
- * A conservative fast path for the editor's primary UTF-16 offset. The visitor
- * uses the same parser/options as parseTree, without building a document tree.
- * A successful callback identifies the first string covering that offset,
- * including its right boundary, just like the existing depth-first AST search.
- * Later syntax errors cannot remove an already emitted string from that tree.
+ * 针对编辑器主光标 UTF-16 偏移量的保守快速路径。visitor 使用与 parseTree 相同的
+ * 解析器与选项，但不构建文档树。命中回调会找出覆盖该偏移量的首个字符串（含右边界），
+ * 与现有深度优先 AST 搜索行为一致；后续语法错误不会移除已发出的字符串。
  *
- * A parse error, non-string token, or missed offset is deliberately inconclusive:
- * callers must retain the AST search, including its offset-minus-one retry.
- * Only the first 256 Ki UTF-16 units are eligible. Truncating the visitor input
- * also bounds scanning of a huge unterminated token/comment; a truncated token
- * is inconclusive and falls back. No document tree or prefix is cached.
+ * 解析错误、非字符串 token 或未命中偏移量均视为不确定结果：调用方必须保留
+ * AST 回退搜索（包括其 offset-1 重试）。仅前 256 Ki 个 UTF-16 码元适用此路径；
+ * 截断输入也可限制超大未闭合 token/注释的扫描范围，被截断的 token 视为不确定并回退，
+ * 且不缓存任何文档树或前缀。
  */
 export const findJsonStringRangeByPrefix = (content: string, targetOffset: number): JsonStringOffsets | null => {
     if (!Number.isInteger(targetOffset) || targetOffset < 0 || targetOffset > content.length) return null;

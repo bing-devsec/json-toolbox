@@ -135,7 +135,7 @@ export const collectVisibleSyncButtonIndices = (changes: readonly DiffLineChange
         if (visibleEnd < visibleStart) return;
         const startKey = side === 'left' ? 'originalStartLineNumber' : 'modifiedStartLineNumber';
         const searchStart = Math.max(1, visibleStart - 2);
-        // Include one preceding change in case an earlier large ViewZone spans into view.
+        // 额外向前包含一个差异项，以防前方的大型 ViewZone 跨越并延伸进当前视口。
         const low = Math.max(0, findFirstIntersectingChangeIndex(changes, side, searchStart) - 1);
         for (let i = low; i < changes.length && changes[i][startKey] <= visibleEnd + 2; i++) {
             indexSet.add(i);

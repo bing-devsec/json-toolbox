@@ -9,8 +9,8 @@ const compareDigits = (a: string, b: string): number => a.length - b.length || (
 const compareIntegers = (a: SignedDigits, b: SignedDigits): number =>
     a.sign - b.sign || a.sign * compareDigits(a.digits, b.digits);
 
-// Decimal string arithmetic keeps even enormous exponents proportional to their
-// written length. Never expand exponent zeros or parse an unbounded BigInt.
+// 十进制字符串算术可确保即使指数极大，计算开销也仅与字面长度成正比。
+// 绝不展开指数零或解析无界 BigInt。
 const combineDigits = (a: string, b: string, subtract: boolean): string => {
     const reversed: string[] = [];
     let i = a.length - 1, j = b.length - 1, carry = 0;
@@ -48,8 +48,9 @@ const decimal = (literal: string): Decimal => {
     };
 };
 
-/** Compare valid normalized decimal JSON literals by value, without rounding.
- * Equal spellings (1, 1.0, 10e-1; also signed zero) return zero for stable sorting.
+/**
+ * 按数值大小比较合法且已归一化的十进制 JSON 数字字面量，不进行舍入。
+ * 等价写法（1、1.0、10e-1 以及正负零）返回 0，以保持稳定排序。
  */
 export const compareJsonNumberLiterals = (left: string, right: string): number => {
     if (left === right) return 0;

@@ -8,7 +8,7 @@ const failure = (code, message) => Object.assign(new Error(message), { code });
 const sameOwner = (value, sender, sessionId, token) => value && value.token === token
     && value.sessionId === sessionId && value.tabId === sender.tab.id;
 
-/** Serialized local policy; extension updates and worker restarts never reset participation decisions. */
+/** 串行化的本地策略；扩展更新和 Worker 重启不会重置参与决策。 */
 export function createReviewController({ chrome: api, now = Date.now, randomId = () => crypto.randomUUID() }) {
     let queue = Promise.resolve();
     const serialized = task => {
@@ -57,7 +57,7 @@ export function createReviewController({ chrome: api, now = Date.now, randomId =
         if (!['shown', 'release', 'decide'].includes(message.action)) throw failure('ACTION', 'Unsupported review operation.');
         if (!isReviewId(message.token)) throw failure('SOURCE', 'Invalid invitation token.');
         if (message.action === 'decide' && sameOwner(state.lastDecision, sender, message.sessionId, message.token)) {
-            // A timed-out callback or duplicate click never opens another store tab.
+            // 超时回调或重复点击绝不会再打开新的商店标签页。
             return { ok: true, resolved: true, choice: state.lastDecision.choice };
         }
         if (!sameOwner(state.lease, sender, message.sessionId, message.token)) {
@@ -84,12 +84,12 @@ export function createReviewController({ chrome: api, now = Date.now, randomId =
             cooldownUntil: Math.max(state.cooldownUntil, now() + REVIEW_COOLDOWN_MS),
             suppressed: message.choice !== 'later',
             suppressionReason: message.choice === 'rate' ? 'rate_clicked' : message.choice === 'never' ? 'never' : null };
-        // Persist intent before the external side effect: retries are at most once, even after a worker restart.
+        // 先持久化用户意图再执行外部副作用：即便 Worker 重启，重试也至多发生一次。
         await save(state);
         if (message.choice === 'rate') {
             try { await api.tabs.create({ url: REVIEW_STORE_URL, active: true }); }
             catch {
-                // An ordinary open failure remains retryable. A storage failure stays quiet and fails closed.
+                // 常规打开失败仍可重试；存储写入失败则保持静默并按失败关闭处理。
                 await save(previous).catch(() => {});
                 throw failure('OPEN_FAILED', 'The Chrome Web Store could not be opened. Please try again.');
             }

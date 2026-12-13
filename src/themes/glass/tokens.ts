@@ -77,7 +77,7 @@ const controls: Record<AppearanceMode, GlassControls> = {
     },
 };
 
-// Workbench action roles use readable text on every neutral control state.
+// 工作台操作角色在所有中性控件状态下均保持清晰的文本对比度。
 const actionColors = {
     light: { primary: '#3156A6', secondary: '#4A617E', success: '#276B4B', danger: '#A23831' },
     dark: { primary: '#D2DFFF', secondary: '#D5DFED', success: '#B9EFD0', danger: '#FFD6CE' },

@@ -4,8 +4,8 @@ import { createRetryableModuleLoader } from '../jsonToolLoadController';
 
 type Runtime = typeof import('./monacoRuntimeImpl');
 
-// Live bindings are published together after the full runtime and contributions load.
-// Consumers may use these only after loadMonacoRuntime() resolves.
+// 完整运行时与各 contribution 加载完成后一并发布实时绑定；
+// 调用方只能在 loadMonacoRuntime() resolve 之后使用这些绑定。
 export let monacoApi: typeof Monaco;
 export let createMonacoWorker: Runtime['createMonacoWorker'];
 export let optimizeLargeEditorLineMapping: Runtime['optimizeLargeEditorLineMapping'];
@@ -25,7 +25,7 @@ function remeasureUnseenFaces(faces: readonly unknown[], remeasure: () => void) 
 }
 
 export const loadMonacoRuntime = createRetryableModuleLoader(async () => {
-    // Keep fallback fonts usable while the web font loads; refresh cached glyph widths afterwards.
+    // Web 字体加载期间保持回退字体可用，加载完成后重新测量并刷新缓存的字形宽度。
     const fontSet = typeof document !== 'undefined' ? document.fonts : undefined;
     const fontReady = fontSet
         ? fontSet.load('12px "JetBrains Mono"').catch(() => [])

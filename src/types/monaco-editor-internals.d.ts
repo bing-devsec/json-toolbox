@@ -1,4 +1,4 @@
-// Narrow declarations for the guarded Monaco 0.52 large-editor adapter.
+// 为受保护的 Monaco 0.52 大文件编辑器适配器提供最小化内部类型声明。
 declare module 'monaco-editor/esm/vs/editor/common/viewModel/modelLineProjection.js' {
     export function createModelLineProjection(data: unknown, visible: boolean): {
         isVisible(): boolean;

@@ -48,7 +48,7 @@ const trimTrailingLinkPunctuation = (rawText: string, minLength: number): string
     return trimmed;
 };
 
-/** Normalizes JSON `\/` slashes and validates strictly `http:` or `https:` URLs. */
+/** 规范化 JSON 中的 `\/` 斜杠，并严格校验 `http:` 或 `https:` URL。 */
 export const normalizeSafeHttpUrl = (candidate: string): string | null => {
     if (!candidate) return null;
     const normalized = candidate.replaceAll('\\/', '/');
@@ -62,7 +62,7 @@ export const normalizeSafeHttpUrl = (candidate: string): string | null => {
     }
 };
 
-/** Detects HTTP/HTTPS links on a single line and returns 1-based Monaco column ranges. */
+/** 检测单行内的 HTTP/HTTPS 链接，并返回从 1 开始的 Monaco 列范围。 */
 export const detectHttpLinksInLine = (line: string, maxScanLength: number = MAX_LINE_DECORATION_SCAN_LENGTH): DetectedHttpLink[] => {
     if (!line || line.length > maxScanLength || !HTTP_SCHEME_HINT_RE.test(line)) return [];
 
@@ -103,7 +103,7 @@ export const detectHttpLinksInLine = (line: string, maxScanLength: number = MAX_
     return results;
 };
 
-/** Finds an HTTP/HTTPS link at a 1-based column using a bounded window for arbitrary line lengths. */
+/** 在任意行长下通过有界窗口查找从 1 开始列号处的 HTTP/HTTPS 链接。 */
 export const findHttpLinkAtPosition = (line: string, column: number): DetectedHttpLink | null => {
     if (!line || column < 1) return null;
     const targetIndex = column - 1;
@@ -121,7 +121,7 @@ export const findHttpLinkAtPosition = (line: string, column: number): DetectedHt
     return null;
 };
 
-/** Re-validates the protocol and opens safe HTTP/HTTPS links in a new tab with noopener,noreferrer. */
+/** 重新校验协议，并以 noopener,noreferrer 在新标签页安全打开 HTTP/HTTPS 链接。 */
 export const openHttpLinkSafely = (url: string, win: Pick<Window, 'open'> | null | undefined = typeof window !== 'undefined' ? window : null): boolean => {
     const safeUrl = normalizeSafeHttpUrl(url);
     if (!safeUrl || typeof win?.open !== 'function') return false;

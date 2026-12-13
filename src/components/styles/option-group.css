@@ -1,4 +1,4 @@
-/* Settings, field sorting, and batch affix share the same compact, keyboard-accessible options. */
+/* 设置、字段排序与批量添加前后缀共用同一套紧凑且支持键盘访问的选项样式。 */
 @layer dialogs {
 :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group {
     display: flex;
