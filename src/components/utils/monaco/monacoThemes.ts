@@ -148,10 +148,160 @@ const MENU_THEME_COLORS: Record<InterfaceStyle, Record<JsonToolThemeMode, MenuCo
 
 export const getMonacoMenuColors = (styleId: InterfaceStyle, mode: JsonToolThemeMode): MenuColorPalette => MENU_THEME_COLORS[styleId][mode];
 
+type EditorChromeColorPalette = Record<
+    | 'editorStickyScroll.background'
+    | 'editorStickyScrollHover.background'
+    | 'editorStickyScroll.border'
+    | 'editorStickyScroll.shadow'
+    | 'scrollbar.shadow'
+    | 'minimap.background'
+    | 'minimap.selectionHighlight'
+    | 'minimapSlider.background'
+    | 'minimapSlider.hoverBackground'
+    | 'minimapSlider.activeBackground',
+    string
+>;
+
+const EDITOR_CHROME_THEME_COLORS: Record<InterfaceStyle, Record<JsonToolThemeMode, EditorChromeColorPalette>> = {
+    default: {
+        light: {
+            'editorStickyScroll.background': '#FFFFFF',
+            'editorStickyScrollHover.background': '#F0F6FF',
+            'editorStickyScroll.border': '#E4E7ED',
+            'editorStickyScroll.shadow': '#1F2D3D1A',
+            'scrollbar.shadow': '#1F2D3D1A',
+            'minimap.background': '#FFFFFF',
+            'minimap.selectionHighlight': '#ADD6FF',
+            'minimapSlider.background': '#409EFF24',
+            'minimapSlider.hoverBackground': '#409EFF3D',
+            'minimapSlider.activeBackground': '#409EFF59',
+        },
+        dark: {
+            'editorStickyScroll.background': '#1E1E1E',
+            'editorStickyScrollHover.background': '#2A2D35',
+            'editorStickyScroll.border': '#33363B',
+            'editorStickyScroll.shadow': '#0000004D',
+            'scrollbar.shadow': '#0000004D',
+            'minimap.background': '#1E1E1E',
+            'minimap.selectionHighlight': '#264F78',
+            'minimapSlider.background': '#66B1FF26',
+            'minimapSlider.hoverBackground': '#66B1FF40',
+            'minimapSlider.activeBackground': '#66B1FF59',
+        },
+    },
+    ide: {
+        light: {
+            'editorStickyScroll.background': '#FFFFFF',
+            'editorStickyScrollHover.background': '#F2F2F2',
+            'editorStickyScroll.border': '#E5E5E5',
+            'editorStickyScroll.shadow': '#00000014',
+            'scrollbar.shadow': '#00000014',
+            'minimap.background': '#FFFFFF',
+            'minimap.selectionHighlight': '#ADD6FF',
+            'minimapSlider.background': '#61616124',
+            'minimapSlider.hoverBackground': '#6161613D',
+            'minimapSlider.activeBackground': '#61616157',
+        },
+        dark: {
+            'editorStickyScroll.background': '#1F1F1F',
+            'editorStickyScrollHover.background': '#2A2D2E',
+            'editorStickyScroll.border': '#2B2B2B',
+            'editorStickyScroll.shadow': '#0000004D',
+            'scrollbar.shadow': '#0000004D',
+            'minimap.background': '#1F1F1F',
+            'minimap.selectionHighlight': '#264F78',
+            'minimapSlider.background': '#9D9D9D24',
+            'minimapSlider.hoverBackground': '#9D9D9D3D',
+            'minimapSlider.activeBackground': '#9D9D9D57',
+        },
+    },
+    glass: {
+        light: {
+            'editorStickyScroll.background': '#F9FCFF',
+            'editorStickyScrollHover.background': '#E6EFFC',
+            'editorStickyScroll.border': '#C6D2E6',
+            'editorStickyScroll.shadow': '#33496E1F',
+            'scrollbar.shadow': '#33496E1F',
+            'minimap.background': '#F9FCFF',
+            'minimap.selectionHighlight': '#CFE0F8',
+            'minimapSlider.background': '#4168C824',
+            'minimapSlider.hoverBackground': '#4168C83D',
+            'minimapSlider.activeBackground': '#4168C857',
+        },
+        dark: {
+            'editorStickyScroll.background': '#121C2C',
+            'editorStickyScrollHover.background': '#1E2E46',
+            'editorStickyScroll.border': '#3A4D6B',
+            'editorStickyScroll.shadow': '#00000066',
+            'scrollbar.shadow': '#00000066',
+            'minimap.background': '#121C2C',
+            'minimap.selectionHighlight': '#2F4A72',
+            'minimapSlider.background': '#A9C1FF24',
+            'minimapSlider.hoverBackground': '#A9C1FF3D',
+            'minimapSlider.activeBackground': '#A9C1FF59',
+        },
+    },
+    brutal: {
+        light: {
+            'editorStickyScroll.background': '#FFFFFF',
+            'editorStickyScrollHover.background': '#FAF4DF',
+            'editorStickyScroll.border': '#1F1F1D',
+            'editorStickyScroll.shadow': '#00000000',
+            'scrollbar.shadow': '#1F1F1D26',
+            'minimap.background': '#FFFFFF',
+            'minimap.selectionHighlight': '#F2DF9F',
+            'minimapSlider.background': '#1F1F1D22',
+            'minimapSlider.hoverBackground': '#1F1F1D38',
+            'minimapSlider.activeBackground': '#245C424D',
+        },
+        dark: {
+            'editorStickyScroll.background': '#191917',
+            'editorStickyScrollHover.background': '#29271E',
+            'editorStickyScroll.border': '#787366',
+            'editorStickyScroll.shadow': '#00000000',
+            'scrollbar.shadow': '#00000059',
+            'minimap.background': '#191917',
+            'minimap.selectionHighlight': '#423C26',
+            'minimapSlider.background': '#B8B3A524',
+            'minimapSlider.hoverBackground': '#B8B3A53D',
+            'minimapSlider.activeBackground': '#8FD4AE4D',
+        },
+    },
+    paper: {
+        light: {
+            'editorStickyScroll.background': '#FFFCF4',
+            'editorStickyScrollHover.background': '#F4ECDC',
+            'editorStickyScroll.border': '#D6CDBD',
+            'editorStickyScroll.shadow': '#3D393118',
+            'scrollbar.shadow': '#3D393118',
+            'minimap.background': '#FFFCF4',
+            'minimap.selectionHighlight': '#E6D6B8',
+            'minimapSlider.background': '#80573524',
+            'minimapSlider.hoverBackground': '#8057353D',
+            'minimapSlider.activeBackground': '#80573557',
+        },
+        dark: {
+            'editorStickyScroll.background': '#292720',
+            'editorStickyScrollHover.background': '#3A352A',
+            'editorStickyScroll.border': '#5B5447',
+            'editorStickyScroll.shadow': '#00000040',
+            'scrollbar.shadow': '#00000040',
+            'minimap.background': '#292720',
+            'minimap.selectionHighlight': '#514634',
+            'minimapSlider.background': '#D7B88C24',
+            'minimapSlider.hoverBackground': '#D7B88C3D',
+            'minimapSlider.activeBackground': '#D7B88C59',
+        },
+    },
+};
+
+export const getMonacoEditorChromeColors = (styleId: InterfaceStyle, mode: JsonToolThemeMode): EditorChromeColorPalette => EDITOR_CHROME_THEME_COLORS[styleId][mode];
+
 const currentLineHighlightColors = {
-    'editor.lineHighlightBackground': '#EAF8EF',
+    'editor.lineHighlightBackground': '#F0F6FF',
     'editor.lineHighlightBorder': '#00000000',
     ...MENU_THEME_COLORS.default.light,
+    ...EDITOR_CHROME_THEME_COLORS.default.light,
 };
 
 const darkCurrentLineHighlightColors = {
@@ -168,6 +318,7 @@ const darkCurrentLineHighlightColors = {
     'editorIndentGuide.background1': '#404040',
     'editorIndentGuide.activeBackground1': '#707070',
     ...MENU_THEME_COLORS.default.dark,
+    ...EDITOR_CHROME_THEME_COLORS.default.dark,
 };
 
 export const getJsonToolThemeForLanguage = (language: string, mode: JsonToolThemeMode = 'light') => {
@@ -360,6 +511,7 @@ export const defineJsonToolMonacoThemes = (monacoApi: typeof Monaco) => {
                         'editorHoverWidget.background': p.surface, 'editorHoverWidget.border': p.border,
                         'input.background': p.editor, 'input.foreground': p.text,
                         ...getMonacoMenuColors(style.id, mode),
+                        ...getMonacoEditorChromeColors(style.id, mode),
                     },
                 });
             }

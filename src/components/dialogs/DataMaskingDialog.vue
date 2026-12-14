@@ -191,6 +191,7 @@
                                                     <el-autocomplete
                                                         :ref="(el: unknown) => setFieldPathAutocompleteRef(fieldPathConfig.id || String(pathIndex), el)"
                                                         :id="`mask-field-path-${pathIndex}`"
+                                                        :name="`mask-field-path-${pathIndex}`"
                                                         :aria-label="maskTxt.fieldPathLabel(pathIndex + 1)"
                                                         v-model="fieldPathConfig.fieldPath"
                                                         :fetch-suggestions="queryFieldPaths"

@@ -235,6 +235,11 @@
     width: calc(100% - 12px) !important;
 }
 
+/* 让粘性滚动左侧行号区继承主题的行号栏底色，避免与正文行号栏出现色差断层。 */
+.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget > .sticky-widget-line-numbers) {
+    background-color: var(--vscode-editorGutter-background, var(--vscode-editor-background));
+}
+
 /* Monaco 默认将滑块与概览标尺单独提升为 3D 图层。面板宽度随 CSS 实时更新时，让它们与轨道
    一起绘制，避免快速拖动分隔线或缩放窗口时独立图层位置滞后。 */
 .editor-panel :deep(.editor-scrollable > .scrollbar.vertical > .slider),

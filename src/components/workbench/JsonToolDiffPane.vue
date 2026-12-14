@@ -36,7 +36,14 @@
                                 @click="openDiffFilePicker('left')">
                                 <span>{{ settingsTxt.diffPanelUpload }}</span>
                             </el-button>
-                            <input ref="leftFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('left', $event)" />
+                            <input
+                                id="diff-left-file-upload-input"
+                                name="diff-left-file-upload"
+                                ref="leftFilePicker"
+                                type="file"
+                                accept=".json"
+                                hidden
+                                @change="handleDiffFileChange('left', $event)" />
                         </div>
                     </div>
                     <el-button class="file-transfer-button" data-action-role="secondary" @click="diffMode.diffDownload('left')" size="small" type="info" plain>
@@ -78,7 +85,14 @@
                                 @click="openDiffFilePicker('right')">
                                 <span>{{ settingsTxt.diffPanelUpload }}</span>
                             </el-button>
-                            <input ref="rightFilePicker" type="file" accept=".json" hidden @change="handleDiffFileChange('right', $event)" />
+                            <input
+                                id="diff-right-file-upload-input"
+                                name="diff-right-file-upload"
+                                ref="rightFilePicker"
+                                type="file"
+                                accept=".json"
+                                hidden
+                                @change="handleDiffFileChange('right', $event)" />
                         </div>
                     </div>
                     <el-button class="file-transfer-button" data-action-role="secondary" @click="diffMode.diffDownload('right')" size="small" type="info" plain>

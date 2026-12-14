@@ -53,6 +53,8 @@
                 </div>
                 <div class="diff-jump-control" :class="{ 'is-disabled': diffJumpDisabled }" role="group" :aria-label="settingsTxt.diffJumpAria">
                     <input
+                        id="diff-jump-input"
+                        name="diff-jump-index"
                         ref="diffJumpInputRef"
                         :value="diffJumpInput"
                         type="text"

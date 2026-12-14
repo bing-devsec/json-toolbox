@@ -54,29 +54,54 @@
                                     <div class="button-visibility-list">
                                         <!-- 本地数据处理 -->
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.compress">{{ settingsTxt.btnCompress }}</el-checkbox>
+                                            <el-checkbox
+                                                id="toolbar-visibility-compress"
+                                                name="toolbar-visibility-compress"
+                                                v-model="buttonVisibilityModel.compress">
+                                                {{ settingsTxt.btnCompress }}
+                                            </el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.escape">{{ settingsTxt.btnEscape }}</el-checkbox>
+                                            <el-checkbox id="toolbar-visibility-escape" name="toolbar-visibility-escape" v-model="buttonVisibilityModel.escape">{{ settingsTxt.btnEscape }}</el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.unescape">{{ settingsTxt.btnUnescape }}</el-checkbox>
+                                            <el-checkbox
+                                                id="toolbar-visibility-unescape"
+                                                name="toolbar-visibility-unescape"
+                                                v-model="buttonVisibilityModel.unescape">
+                                                {{ settingsTxt.btnUnescape }}
+                                            </el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.dataConvert">{{ settingsTxt.btnDataConvert }}</el-checkbox>
+                                            <el-checkbox
+                                                id="toolbar-visibility-data-convert"
+                                                name="toolbar-visibility-data-convert"
+                                                v-model="buttonVisibilityModel.dataConvert">
+                                                {{ settingsTxt.btnDataConvert }}
+                                            </el-checkbox>
                                         </div>
                                         <!-- 第二行：数据处理与管理 -->
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.masking">{{ settingsTxt.btnMasking }}</el-checkbox>
+                                            <el-checkbox
+                                                id="toolbar-visibility-masking"
+                                                name="toolbar-visibility-masking"
+                                                v-model="buttonVisibilityModel.masking">
+                                                {{ settingsTxt.btnMasking }}
+                                            </el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.sort">{{ settingsTxt.btnSort }}</el-checkbox>
+                                            <el-checkbox id="toolbar-visibility-sort" name="toolbar-visibility-sort" v-model="buttonVisibilityModel.sort">{{ settingsTxt.btnSort }}</el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.archive">{{ settingsTxt.btnArchive }}</el-checkbox>
+                                            <el-checkbox
+                                                id="toolbar-visibility-archive"
+                                                name="toolbar-visibility-archive"
+                                                v-model="buttonVisibilityModel.archive">
+                                                {{ settingsTxt.btnArchive }}
+                                            </el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox v-model="buttonVisibilityModel.diff">{{ settingsTxt.btnDiff }}</el-checkbox>
+                                            <el-checkbox id="toolbar-visibility-diff" name="toolbar-visibility-diff" v-model="buttonVisibilityModel.diff">{{ settingsTxt.btnDiff }}</el-checkbox>
                                         </div>
                                     </div>
                                 </div>

@@ -44,7 +44,13 @@
                     @keydown.enter.prevent="toggleField(item.type)">
                     <div class="builtin-field-top">
                         <div class="builtin-field-title-row">
-                            <el-checkbox :model-value="isFieldSelected(item.type)" @click.stop @change="toggleField(item.type)"></el-checkbox>
+                            <el-checkbox
+                                :id="`mask-builtin-field-${item.type}`"
+                                :name="`mask-builtin-field-${item.type}`"
+                                :model-value="isFieldSelected(item.type)"
+                                @click.stop
+                                @change="toggleField(item.type)">
+                            </el-checkbox>
                             <span class="builtin-field-name">{{ item.label }}</span>
                         </div>
                         <span v-if="scanCounts !== null" class="builtin-hit-badge" :class="{ 'is-active': scanCounts[item.type] > 0 }">

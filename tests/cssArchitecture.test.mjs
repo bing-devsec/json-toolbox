@@ -507,6 +507,10 @@ test('interactive dialog cards consume --dialog-card-* tokens and collapse-contr
     assert.match(maskingBuiltin, /\.builtin-field-example code\s*\{[^}]*background-color:\s*color-mix\(/);
     assert.match(ideControls, /\.archive-item\.is-active\s*\{[^}]*background:\s*var\(--control-pill-checked-bg\)/);
     assert.match(ideControls, /\.archive-item\.is-active\s*\{[^}]*color:\s*var\(--control-pill-checked-fg\)/);
+    assert.equal(ideControls.includes('--control-option-selected-bg: var(--control-pill-checked-bg);'), true);
+    assert.equal(ideControls.includes('--control-option-selected-fg: var(--control-pill-checked-fg);'), true);
+    assert.equal(ideControls.includes('--el-radio-button-checked-bg-color: var(--control-pill-checked-bg);'), true);
+    assert.equal(ideControls.includes('--diff-sync-active-bg: var(--control-pill-checked-bg);'), true);
 
     assert.equal(controlContract.includes('--collapse-divider-inset: 0;'), true);
     assert.equal(controlContract.includes('--collapse-divider: var(--collapse-border);'), true);

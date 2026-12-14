@@ -11,13 +11,12 @@
                 <div class="panel-title">
                     <span>{{ settingsTxt.panelEditor }}</span>
                 </div>
-                <div class="panel-actions" :inert="walkthrough.active.value">
+                <div class="panel-actions" title="" :inert="walkthrough.active.value">
                     <button
                         type="button"
                         data-action-role="danger"
                         class="el-button el-button--danger is-plain el-button--small"
                         :class="{ 'is-disabled': repair.repairing.value }"
-                        :title="settingsTxt.panelClear"
                         :aria-label="settingsTxt.panelClear"
                         @click="clearInput(true)"
                         :disabled="repair.repairing.value">
@@ -33,7 +32,6 @@
                                 data-action-role="secondary"
                                 class="el-button el-button--info is-plain el-button--small file-transfer-button"
                                 :class="{ 'is-disabled': repair.repairing.value }"
-                                :title="settingsTxt.panelUpload"
                                 :aria-label="settingsTxt.panelUpload"
                                 :disabled="repair.repairing.value"
                                 @click="openInputFilePicker">
@@ -159,13 +157,12 @@
                 :title="isDemoMode || walkthrough.active.value ? undefined : (isOutputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
                 @click="handlePanelHeaderClick('output', $event)">
                 <div class="panel-title">{{ settingsTxt.panelPreview }}</div>
-                <div class="panel-actions" :inert="walkthrough.active.value">
+                <div class="panel-actions" title="" :inert="walkthrough.active.value">
                     <button
                         type="button"
                         data-action-role="success"
                         class="el-button el-button--success is-plain el-button--small"
                         :class="{ 'is-disabled': repair.repairing.value }"
-                        :title="settingsTxt.panelCopy"
                         :aria-label="settingsTxt.panelCopy"
                         @click="copyOutput"
                         :disabled="repair.repairing.value">
@@ -179,7 +176,6 @@
                         data-action-role="secondary"
                         class="el-button el-button--info is-plain el-button--small preview-download-button file-transfer-button"
                         :class="{ 'is-disabled': repair.repairing.value }"
-                        :title="settingsTxt.panelDownload"
                         :aria-label="settingsTxt.panelDownload"
                         @click="downloadOutput"
                         :disabled="repair.repairing.value">

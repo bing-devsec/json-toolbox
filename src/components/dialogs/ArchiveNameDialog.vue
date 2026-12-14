@@ -12,6 +12,8 @@
         <div class="archive-name-dialog">
             <div class="form-item">
                 <el-input
+                    id="archive-name-input"
+                    name="archive-name"
                     ref="inputRef"
                     v-model="archiveName"
                     :placeholder="placeholder"

@@ -137,6 +137,10 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
     const openInputFilePicker = () => {
         const input = inputFilePicker.value;
         if (!input || repair.repairing.value || isTabPageClosing.value) return;
+        // 在弹出系统文件选择框前先让当前触发按钮失焦，避免弹窗关闭后焦点残留。
+        if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
         // 保持浏览器文件选择器在原始点击或键盘激活手势内触发。
         input.value = '';
         input.click();

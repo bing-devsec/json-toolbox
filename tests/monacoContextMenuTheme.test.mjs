@@ -7,7 +7,20 @@ import { build } from 'esbuild';
 
 import { importTsModule } from './helpers/importTsModule.mjs';
 
-const { defineJsonToolMonacoThemes, getMonacoMenuColors } = await importTsModule('src/components/utils/monaco/monacoThemes.ts');
+const { defineJsonToolMonacoThemes, getMonacoEditorChromeColors, getMonacoMenuColors } = await importTsModule('src/components/utils/monaco/monacoThemes.ts');
+
+const REQUIRED_EDITOR_CHROME_TOKENS = [
+    'editorStickyScroll.background',
+    'editorStickyScrollHover.background',
+    'editorStickyScroll.border',
+    'editorStickyScroll.shadow',
+    'scrollbar.shadow',
+    'minimap.background',
+    'minimap.selectionHighlight',
+    'minimapSlider.background',
+    'minimapSlider.hoverBackground',
+    'minimapSlider.activeBackground',
+];
 
 const REQUIRED_MENU_TOKENS = [
     'menu.background',
@@ -182,4 +195,47 @@ test('attachMonacoContextMenuTheme observes direct children only, injects styles
 
     disposable.dispose();
     assert.equal(observer.disconnected, true);
+});
+
+test('defineJsonToolMonacoThemes assigns Sticky Scroll and Minimap colors for all 20 themes and normalPane matches gutter background', () => {
+    const defined = new Map();
+    const fakeMonaco = {
+        editor: {
+            defineTheme(name, data) {
+                defined.set(name, data);
+            },
+        },
+    };
+    defineJsonToolMonacoThemes(fakeMonaco);
+
+    const expectedThemes = [
+        ['default', 'light', 'json-tool-light-theme'],
+        ['default', 'dark', 'json-tool-dark-theme'],
+        ['default', 'light', 'json-tool-toml-theme'],
+        ['default', 'dark', 'json-tool-toml-dark-theme'],
+    ];
+    for (const style of ['ide', 'glass', 'brutal', 'paper']) {
+        for (const mode of ['light', 'dark']) {
+            expectedThemes.push([style, mode, `json-tool-${style}-${mode}-code`]);
+            expectedThemes.push([style, mode, `json-tool-${style}-${mode}-toml`]);
+        }
+    }
+
+    assert.equal(expectedThemes.length, 20);
+    for (const [style, mode, themeName] of expectedThemes) {
+        const themeData = defined.get(themeName);
+        assert.ok(themeData, `missing Monaco theme ${themeName}`);
+        const chromeColors = getMonacoEditorChromeColors(style, mode);
+        for (const token of REQUIRED_EDITOR_CHROME_TOKENS) {
+            const value = themeData.colors[token];
+            assert.equal(value, chromeColors[token], `${themeName} ${token}`);
+            assert.match(value, /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/, `${themeName} ${token} must be hex`);
+        }
+    }
+
+    const normalPaneCss = readFileSync('src/components/workbench/styles/normalPane.css', 'utf8');
+    assert.match(
+        normalPaneCss,
+        /\.sticky-widget\s*>\s*\.sticky-widget-line-numbers\)\s*\{\s*background-color:\s*var\(--vscode-editorGutter-background,\s*var\(--vscode-editor-background\)\);/,
+    );
 });
