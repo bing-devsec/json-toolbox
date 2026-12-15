@@ -114,7 +114,7 @@ export const JSON_FORMATTER_DECODE_CASES: JsonFormatterDecodeCase[] = [
     {
         id: 'unicode-standard-control-escape-preserved',
         category: 'unicode',
-        description: '标准 JSON 控制字符 escape 被 parser 解成真实字符后，输出时仍必须恢复为 Unicode escape。',
+        description: 'C0 控制字符（如 \\u0000）始终保留为转义；DEL（\\u007F）与 C1（\\u0085）开启解码后与原生 JSON.stringify 一致按原字符输出，关闭解码保留原转义。',
         input: object([
             ['"c0"', q(`${BS}u0000`)],
             ['"del"', q(`${BS}u007F`)],
@@ -123,9 +123,9 @@ export const JSON_FORMATTER_DECODE_CASES: JsonFormatterDecodeCase[] = [
         ]),
         decodedOutput: object([
             ['"c0"', q(`${BS}u0000`)],
-            ['"del"', q(`${BS}u007F`)],
-            ['"c1"', q(`${BS}u0085`)],
-            ['"mixed"', q(`你${BS}u0085好`)],
+            ['"del"', q('\x7F')],
+            ['"c1"', q('\u0085')],
+            ['"mixed"', q('你\u0085好')],
         ]),
         nonDecodedOutput: object([
             ['"c0"', q(`${BS}u0000`)],
@@ -137,18 +137,18 @@ export const JSON_FORMATTER_DECODE_CASES: JsonFormatterDecodeCase[] = [
     {
         id: 'unicode-standard-control-key-preserved',
         category: 'unicode',
-        description: '标准 JSON 控制字符 escape 出现在对象 key 中时也必须保持转义输出。',
+        description: 'C0 控制字符在对象 key 中保持转义，C1 控制字符关闭解码时保留转义、开启解码时与原生 JSON.stringify 一致按原字符输出。',
         input: object([
-            [`"${BS}u0085"`, q('value')],
-            [`"${BS}u009F"`, q('inner')],
+            [`"${BS}u0000"`, q('value')],
+            [`"${BS}u0085"`, q('inner')],
         ]),
         decodedOutput: object([
-            [`"${BS}u0085"`, q('value')],
-            [`"${BS}u009F"`, q('inner')],
+            [`"${BS}u0000"`, q('value')],
+            ['"\u0085"', q('inner')],
         ]),
         nonDecodedOutput: object([
-            [`"${BS}u0085"`, q('value')],
-            [`"${BS}u009F"`, q('inner')],
+            [`"${BS}u0000"`, q('value')],
+            [`"${BS}u0085"`, q('inner')],
         ]),
     },
     {
@@ -314,7 +314,7 @@ export const JSON_FORMATTER_DECODE_CASES: JsonFormatterDecodeCase[] = [
             ['"slash"', q(`${BS.repeat(2)}`)],
             ['"nl"', q(`${BS}n`)],
             ['"nul"', q(`${BS}u0000`)],
-            ['"del"', q(`${BS}u007F`)],
+            ['"del"', q('\x7F')],
         ]),
         nonDecodedOutput: object([
             ['"a"', q(`${BS}u0041`)],
@@ -365,14 +365,14 @@ export const JSON_FORMATTER_DECODE_CASES: JsonFormatterDecodeCase[] = [
     {
         id: 'hex-json5-control-utf8-preserved',
         category: 'hex',
-        description: 'JSON5 Hex 解出的 C1 控制字符输出时必须恢复为 Unicode escape，关闭解码保留 \\u00HH 字节序列。',
+        description: 'JSON5 Hex 解出的 C1 字符在开启解码时与原生 JSON.stringify 一致按原字符输出，关闭解码保留 \\u00HH 字节序列。',
         input: object([
             ['"c1"', q(`${BS}xC2${BS}x85`)],
             ['"mixed"', q(`${BS}xE4${BS}xBD${BS}xA0${BS}xC2${BS}x85`)],
         ]),
         decodedOutput: object([
-            ['"c1"', q(`${BS}u0085`)],
-            ['"mixed"', q(`你${BS}u0085`)],
+            ['"c1"', q('\u0085')],
+            ['"mixed"', q('你\u0085')],
         ]),
         nonDecodedOutput: object([
             ['"c1"', q(`${BS}u00C2${BS}u0085`)],

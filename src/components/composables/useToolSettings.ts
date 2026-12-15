@@ -38,6 +38,7 @@ export interface PersistedSettings {
      * 注意其历史语义是反转的：`true` 表示启用单行横向滚动，`false` 表示在视口内自动换行。
      */
     wordWrap: boolean;
+    doubleClickSelectString: boolean;
     fontSize: number;
     syncScrollEnabled: boolean;
     showMinimap: boolean;
@@ -67,6 +68,7 @@ const defaultSettings: PersistedSettings = {
     },
     recursiveUnescape: true,
     wordWrap: true,
+    doubleClickSelectString: true,
     fontSize: 12,
     syncScrollEnabled: true,
     showMinimap: false,
@@ -112,6 +114,7 @@ const loadSettingsFromStorage = (): PersistedSettings => {
         ...defaultSettings,
         recursiveUnescape: asBoolean(parsed?.recursiveUnescape, defaultSettings.recursiveUnescape),
         wordWrap: asBoolean(parsed?.wordWrap, defaultSettings.wordWrap),
+        doubleClickSelectString: asBoolean(parsed?.doubleClickSelectString, defaultSettings.doubleClickSelectString),
         fontSize: savedFontSize === 12 || savedFontSize === 13 || savedFontSize === 14 ? savedFontSize : defaultSettings.fontSize,
         syncScrollEnabled: asBoolean(parsed?.syncScrollEnabled, defaultSettings.syncScrollEnabled),
         showMinimap: asBoolean(parsed?.showMinimap, defaultSettings.showMinimap),
@@ -138,6 +141,7 @@ export interface UseToolSettingsReturn {
     indentSize: Ref<number>;
     recursiveUnescape: Ref<boolean>;
     wordWrap: Ref<boolean>;
+    doubleClickSelectString: Ref<boolean>;
     fontSize: Ref<number>;
     arrayNewLine: Ref<boolean>;
     repairOnFormat: Ref<boolean>;
@@ -168,6 +172,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
     const indentSize = ref(savedSettings.indentSize);
     const recursiveUnescape = ref(savedSettings.recursiveUnescape ?? true);
     const wordWrap = ref(savedSettings.wordWrap);
+    const doubleClickSelectString = ref(savedSettings.doubleClickSelectString ?? defaultSettings.doubleClickSelectString);
     const fontSize = ref(savedSettings.fontSize);
     const arrayNewLine = ref(savedSettings.arrayNewLine);
     const repairOnFormat = ref(savedSettings.repairOnFormat === true);
@@ -190,6 +195,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             buttonVisibility: buttonVisibility.value,
             recursiveUnescape: recursiveUnescape.value,
             wordWrap: wordWrap.value,
+            doubleClickSelectString: doubleClickSelectString.value,
             fontSize: fontSize.value,
             syncScrollEnabled: syncScrollEnabled.value,
             showMinimap: showMinimap.value,
@@ -218,6 +224,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
             buttonVisibility.value,
             recursiveUnescape.value,
             wordWrap.value,
+            doubleClickSelectString.value,
             fontSize.value,
             syncScrollEnabled.value,
             showMinimap.value,
@@ -247,6 +254,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
         indentSize,
         recursiveUnescape,
         wordWrap,
+        doubleClickSelectString,
         fontSize,
         arrayNewLine,
         repairOnFormat,
@@ -277,6 +285,7 @@ export type SettingsDialogModel = Pick<
     | 'indentSize'
     | 'enableDiagnostics'
     | 'wordWrap'
+    | 'doubleClickSelectString'
     | 'syncScrollEnabled'
     | 'stickyScroll'
     | 'showMinimap'

@@ -148,6 +148,7 @@ test('corrupted indentSize, boolean, sort, and buttonVisibility settings fall ba
         encodingMode: 1,
         repairOnFormat: 'yes',
         wordWrap: 'no',
+        doubleClickSelectString: 'false',
         stickyScroll: 0,
         enableDiagnostics: 'true',
         diffSortArrays: 'yes',
@@ -162,6 +163,7 @@ test('corrupted indentSize, boolean, sort, and buttonVisibility settings fall ba
         assert.equal(settings.encodingMode.value, false);
         assert.equal(settings.repairOnFormat.value, false);
         assert.equal(settings.wordWrap.value, true);
+        assert.equal(settings.doubleClickSelectString.value, true);
         assert.equal(settings.stickyScroll.value, false);
         assert.equal(settings.enableDiagnostics.value, true);
         assert.equal(settings.diffSortArrays.value, false);
@@ -173,6 +175,7 @@ test('corrupted indentSize, boolean, sort, and buttonVisibility settings fall ba
         const persisted = JSON.parse(values.get('json-tool-settings'));
         assert.equal(persisted.indentSize, 4);
         assert.equal(persisted.arrayNewLine, true);
+        assert.equal(persisted.doubleClickSelectString, true);
         assert.equal(persisted.encodingMode, false);
         assert.equal(Object.hasOwn(persisted, 'isFullscreen'), false);
         assert.equal(Object.hasOwn(persisted, 'defaultFullscreen'), false);
@@ -183,4 +186,18 @@ test('corrupted indentSize, boolean, sort, and buttonVisibility settings fall ba
             assert.equal(settings.indentSize.value, 4);
         });
     }
+});
+
+test('doubleClickSelectString persists toggle across reloads', async () => {
+    await withSettings({ doubleClickSelectString: true }, async (settings, values) => {
+        assert.equal(settings.doubleClickSelectString.value, true);
+        settings.markInitialized();
+        settings.doubleClickSelectString.value = false;
+        await nextTick();
+        const saved = JSON.parse(values.get('json-tool-settings'));
+        assert.equal(saved.doubleClickSelectString, false);
+        await withSettings(saved, async reloaded => {
+            assert.equal(reloaded.doubleClickSelectString.value, false);
+        });
+    });
 });

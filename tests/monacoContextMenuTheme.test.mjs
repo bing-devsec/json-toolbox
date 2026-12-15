@@ -7,7 +7,34 @@ import { build } from 'esbuild';
 
 import { importTsModule } from './helpers/importTsModule.mjs';
 
-const { defineJsonToolMonacoThemes, getMonacoEditorChromeColors, getMonacoMenuColors } = await importTsModule('src/components/utils/monaco/monacoThemes.ts');
+const { defineJsonToolMonacoThemes, getMonacoEditorChromeColors, getMonacoEditorWidgetColors, getMonacoMenuColors } = await importTsModule('src/components/utils/monaco/monacoThemes.ts');
+
+const REQUIRED_EDITOR_WIDGET_TOKENS = [
+    'editorWidget.background',
+    'editorWidget.foreground',
+    'editorWidget.border',
+    'widget.border',
+    'focusBorder',
+    'input.background',
+    'input.foreground',
+    'input.border',
+    'input.placeholderForeground',
+    'inputOption.activeBorder',
+    'inputOption.activeBackground',
+    'inputOption.activeForeground',
+    'inputOption.hoverBackground',
+    'toolbar.hoverBackground',
+    'quickInput.background',
+    'quickInput.foreground',
+    'quickInputList.focusBackground',
+    'quickInputList.focusForeground',
+    'list.hoverBackground',
+    'list.highlightForeground',
+    'list.focusHighlightForeground',
+    'editor.findMatchBackground',
+    'editor.findMatchHighlightBackground',
+    'editor.findMatchBorder',
+];
 
 const REQUIRED_EDITOR_CHROME_TOKENS = [
     'editorStickyScroll.background',
@@ -238,4 +265,52 @@ test('defineJsonToolMonacoThemes assigns Sticky Scroll and Minimap colors for al
         normalPaneCss,
         /\.sticky-widget\s*>\s*\.sticky-widget-line-numbers\)\s*\{\s*background-color:\s*var\(--vscode-editorGutter-background,\s*var\(--vscode-editor-background\)\);/,
     );
+});
+
+test('defineJsonToolMonacoThemes assigns accessible QuickInput and FindWidget tokens for all 20 themes', () => {
+    const defined = new Map();
+    defineJsonToolMonacoThemes({
+        editor: {
+            defineTheme(name, data) {
+                defined.set(name, data);
+            },
+        },
+    });
+
+    const lum = (hex) => {
+        const channels = hex.replace('#', '').slice(0, 6).match(/../g).map(v => parseInt(v, 16) / 255)
+            .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+    for (const style of ['default', 'ide', 'glass', 'brutal', 'paper']) {
+        for (const mode of ['light', 'dark']) {
+            const widgetColors = getMonacoEditorWidgetColors(style, mode);
+            const names = style === 'default'
+                ? [mode === 'dark' ? 'json-tool-dark-theme' : 'json-tool-light-theme', mode === 'dark' ? 'json-tool-toml-dark-theme' : 'json-tool-toml-theme']
+                : [`json-tool-${style}-${mode}-code`, `json-tool-${style}-${mode}-toml`];
+            for (const themeName of names) {
+                const themeData = defined.get(themeName);
+                assert.ok(themeData, `missing Monaco theme ${themeName}`);
+                for (const token of REQUIRED_EDITOR_WIDGET_TOKENS) {
+                    const value = themeData.colors[token];
+                    assert.equal(value, widgetColors[token], `${themeName} ${token}`);
+                    assert.match(value, /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/, `${themeName} ${token} must be hex`);
+                }
+            }
+            for (const [fgKey, bgKey] of [
+                ['editorWidget.foreground', 'editorWidget.background'],
+                ['input.foreground', 'input.background'],
+                ['quickInput.foreground', 'quickInput.background'],
+                ['quickInputList.focusForeground', 'quickInputList.focusBackground'],
+                ['inputOption.activeForeground', 'inputOption.activeBackground'],
+            ]) {
+                assert.ok(
+                    ratio(widgetColors[fgKey], widgetColors[bgKey]) >= 4.5,
+                    `${style}/${mode} ${fgKey} on ${bgKey} contrast below 4.5`,
+                );
+            }
+        }
+    }
 });

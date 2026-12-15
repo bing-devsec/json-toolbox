@@ -38,6 +38,7 @@ export interface UseWorkbenchEditorsDeps {
         | 'interfaceStyle'
         | 'indentSize'
         | 'wordWrap'
+        | 'doubleClickSelectString'
         | 'stickyScroll'
         | 'fontSize'
         | 'showMinimap'
@@ -91,6 +92,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         interfaceStyle,
         indentSize,
         wordWrap,
+        doubleClickSelectString,
         stickyScroll,
         fontSize,
         showMinimap,
@@ -814,6 +816,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     // 避免 setTimeout 导致的「先选一部分再跳转全选」闪烁。
     const setupDoubleClickSelectString = (editor: monaco.editor.IStandaloneCodeEditor, enableCopy: boolean = true) => {
         return editor.onMouseDown((e: monaco.editor.IEditorMouseEvent) => {
+            if (!doubleClickSelectString.value) return;
             const currentPosition = e.target.position;
             if (!currentPosition || e.event.detail !== 2 || e.event.leftButton === false) {
                 return;

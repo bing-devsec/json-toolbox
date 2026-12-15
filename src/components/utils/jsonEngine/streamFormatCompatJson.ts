@@ -53,7 +53,7 @@ export const tryStreamFormatCompatJson = (input: string, options: JsonFormatterO
         while (fastEnd < len) {
             const code = input.charCodeAt(fastEnd);
             if (code === 34) return fastEnd;
-            if (code === 92 || code < 0x20 || code === 0x7f || (code >= 0x80 && code <= 0x9f) || (code >= 0xd800 && code <= 0xdfff)) {
+            if (code === 92 || code < 0x20 || (code >= 0xd800 && code <= 0xdfff)) {
                 return -fastEnd - 1;
             }
             fastEnd++;

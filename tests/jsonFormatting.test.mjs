@@ -395,3 +395,68 @@ test('leading-zero decimal numbers strip redundant leading zeros while preservin
     assert.equal(formatJsonInput(input, opts).formatted, expectedFormatted);
     assert.equal(compressJsonText(input, opts), expectedCompressed);
 });
+
+test('DEL and C1 control characters match native JSON.stringify across streaming and AST paths while C0 and lone surrogates stay escaped', async () => {
+    const { api: { formatJsonText, compressJsonText, parseJsonInput, stringifyJsonValue } } = await bundle('src/components/utils/jsonEngine/service.ts');
+
+    const delAndC1Chars = Array.from({ length: 33 }, (_, idx) => String.fromCharCode(idx === 0 ? 0x7f : 0x7f + idx));
+    const allDelAndC1 = delAndC1Chars.join('');
+    const c1Key = '\u0080\u0085\u009f';
+    const rawPayload = {
+        del: '\x7f',
+        nel: '\u0085',
+        allDelAndC1,
+        [c1Key]: allDelAndC1,
+        ellipsis: '…',
+        zeroWidth: '\u200b|\ufeff',
+        lineSep: '\u2028|\u2029',
+        emoji: '😀',
+    };
+    const rawFormattedInput = JSON.stringify(rawPayload, null, 2);
+    const rawCompressedInput = JSON.stringify(rawPayload);
+
+    for (const encodingMode of [false, true]) {
+        const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode };
+        for (const source of [rawFormattedInput, rawCompressedInput]) {
+            assert.equal(formatJsonText(source, opts), rawFormattedInput, `streaming format encodingMode=${encodingMode}`);
+            assert.equal(compressJsonText(source, opts), rawCompressedInput, `streaming compress encodingMode=${encodingMode}`);
+            const parsed = parseJsonInput(source, opts);
+            assert.equal(stringifyJsonValue(parsed.data, parsed.escapeMap, opts, false), rawFormattedInput, `AST format encodingMode=${encodingMode}`);
+            assert.equal(stringifyJsonValue(parsed.data, parsed.escapeMap, opts, true), rawCompressedInput, `AST compress encodingMode=${encodingMode}`);
+        }
+    }
+
+    const escapedHexList = delAndC1Chars.map((ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()}`).join('');
+    const escapedInput = `{\n  "escaped": "${escapedHexList}",\n  "\\u0085": "${escapedHexList}"\n}`;
+    const offOpts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
+    const onOpts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: true };
+    const expectedDecoded = JSON.stringify({ escaped: allDelAndC1, '\u0085': allDelAndC1 }, null, 2);
+
+    assert.equal(formatJsonText(escapedInput, offOpts), escapedInput);
+    const offParsed = parseJsonInput(escapedInput, offOpts);
+    assert.equal(stringifyJsonValue(offParsed.data, offParsed.escapeMap, offOpts, false), escapedInput);
+
+    assert.equal(formatJsonText(escapedInput, onOpts), expectedDecoded);
+    const onParsed = parseJsonInput(escapedInput, onOpts);
+    assert.equal(stringifyJsonValue(onParsed.data, onParsed.escapeMap, onOpts, false), expectedDecoded);
+
+    const c0All = Array.from({ length: 32 }, (_, code) => String.fromCharCode(code)).join('');
+    const c0AndSurrogatePayload = { c0: c0All, high: '\uD800', low: '\uDC00' };
+    const c0AndSurrogateInput = JSON.stringify(c0AndSurrogatePayload);
+    for (const encodingMode of [false, true]) {
+        const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode };
+        const formatted = formatJsonText(c0AndSurrogateInput, opts);
+        const compressed = compressJsonText(c0AndSurrogateInput, opts);
+        const parsed = parseJsonInput(c0AndSurrogateInput, opts);
+        const astFormatted = stringifyJsonValue(parsed.data, parsed.escapeMap, opts, false);
+        for (const out of [formatted, compressed, astFormatted]) {
+            assert.deepEqual(JSON.parse(out), c0AndSurrogatePayload);
+            for (let i = 0; i < out.length; i++) {
+                const code = out.charCodeAt(i);
+                assert.equal(code <= 0x1f && code !== 0x0a, false, `raw C0 leaked: 0x${code.toString(16)}`);
+            }
+        }
+        assert.match(formatted, /\\uD800/i);
+        assert.match(formatted, /\\uDC00/i);
+    }
+});

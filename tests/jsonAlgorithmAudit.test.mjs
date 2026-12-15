@@ -44,7 +44,7 @@ test('escape level matching uses the nearest preceding structural quote', () => 
 const formatDecoded = (input) => formatJsonText(input, { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: false, encodingMode: true });
 test('long unreadable hex runs remain safe escapes and later readable runs still decode', () => {
     const run = String.raw`\x00\xFF\xC2\x80`.repeat(12000);
-    const expectedRun = String.raw`\u0000\u00FF\u0080`.repeat(12000);
+    const expectedRun = (String.raw`\u0000\u00FF` + '\u0080').repeat(12000);
     assert.equal(formatDecoded(`"${run}"`), `"${expectedRun}"`);
     assert.equal(formatDecoded(`"${run}${String.raw`\x41`}"`), `"${expectedRun}A"`);
 });

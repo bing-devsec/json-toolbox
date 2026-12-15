@@ -260,7 +260,7 @@ const editorRuntimeError = ref(false);
 
 const toolSettings = useToolSettings();
 const {
-    indentSize, recursiveUnescape, wordWrap, fontSize, arrayNewLine, repairOnFormat,
+    indentSize, recursiveUnescape, wordWrap, doubleClickSelectString, fontSize, arrayNewLine, repairOnFormat,
     preserveNumberLiterals, showMinimap, enableDiagnostics,
     encodingMode, sortMethod, sortOrder, diffSortArrays, stickyScroll,
     themeMode, interfaceStyle, buttonVisibility, syncScrollEnabled,
@@ -386,6 +386,7 @@ const workbenchSettings = {
     indentSize,
     recursiveUnescape,
     wordWrap,
+    doubleClickSelectString,
     fontSize,
     arrayNewLine,
     repairOnFormat,

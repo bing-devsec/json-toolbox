@@ -44,6 +44,7 @@ export interface WorkbenchSettingsState {
     indentSize: Ref<number>;
     recursiveUnescape: Ref<boolean>;
     wordWrap: Ref<boolean>;
+    doubleClickSelectString: Ref<boolean>;
     fontSize: Ref<number>;
     arrayNewLine: Ref<boolean>;
     repairOnFormat: Ref<boolean>;

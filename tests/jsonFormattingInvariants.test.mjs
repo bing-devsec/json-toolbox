@@ -20,8 +20,8 @@ const { hasLoneSurrogate } = await bundle('src/components/utils/formatWorkerClie
 function containsControlCharOrLoneSurrogate(text) {
     for (let i = 0; i < text.length; i++) {
         const code = text.charCodeAt(i);
-        // Pretty-printed JSON only uses '\n' (0x0A) as layout whitespace; all other C0/DEL/C1 controls must be escaped.
-        if ((code <= 0x1f && code !== 0x0a) || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
+        // Pretty-printed JSON only uses '\n' (0x0A) as layout whitespace; all other C0 controls (0x00-0x1F) must be escaped (DEL/C1 match native JSON.stringify).
+        if (code <= 0x1f && code !== 0x0a) {
             return true;
         }
         if (code >= 0xd800 && code <= 0xdbff) {

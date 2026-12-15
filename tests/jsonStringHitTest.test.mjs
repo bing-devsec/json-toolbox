@@ -223,9 +223,11 @@ test('seeded deletion/insertion/truncation differential covers partial and malfo
 
 test('existing double-click selects/copies exact UTF-16 source text synchronously on mousedown', async () => {
     const copied = [], selections = [], messages = [];
+    const doubleClickSelectString = { value: true };
     const Position = class { constructor(lineNumber, column) { this.lineNumber = lineNumber; this.column = column; } };
     const runtime = await vueDeclarations(workbench, ['setupDoubleClickSelectString'], {
         ...globals, monacoApi: { Range: api.Range, Position }, findStringRange: actual.findStringRange,
+        doubleClickSelectString,
         settingsTxt: { value: { msgStringCopied: 'copied' } },
         copyToClipboard: value => copied.push(value), showMessageSuccess: value => messages.push(value),
     });
@@ -247,10 +249,20 @@ test('existing double-click selects/copies exact UTF-16 source text synchronousl
         assert.equal(model.getValueInRange(selections[0]), '😀\\u0041\\\"中');
         assert.deepEqual(copied, ['😀\\u0041\\\"中']);
         assert.equal(messages.length, 1);
+        doubleClickSelectString.value = false;
+        mouseDown({ target: { position }, event: { detail: 2, leftButton: true } });
+        assert.equal(selections.length, 1);
+        assert.equal(copied.length, 1);
+        assert.equal(messages.length, 1);
+        doubleClickSelectString.value = true;
+        mouseDown({ target: { position }, event: { detail: 2, leftButton: true } });
+        assert.equal(selections.length, 2);
+        assert.equal(copied.length, 2);
+        assert.equal(messages.length, 2);
         runtime.setupDoubleClickSelectString(editor, false);
         mouseDown({ target: { position }, event: { detail: 2 } });
-        assert.equal(selections.length, 2);
-        assert.equal(copied.length, 1, 'copy-disabled editor still selects without writing clipboard');
+        assert.equal(selections.length, 3);
+        assert.equal(copied.length, 2, 'copy-disabled editor still selects without writing clipboard');
     } finally { model.dispose(); }
 });
 

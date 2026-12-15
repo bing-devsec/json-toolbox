@@ -136,15 +136,6 @@
                                 <div class="switch-card">
                                     <div class="switch-card-head">
                                         <span class="switch-card-title">
-                                            {{ enableDiagnosticsModel ? settingsTxt.diagnosticsTitleOn : settingsTxt.diagnosticsTitleOff }}
-                                        </span>
-                                        <el-switch class="switch-card-toggle" v-model="enableDiagnosticsModel" size="default"></el-switch>
-                                    </div>
-                                    <span class="switch-card-desc">{{ settingsTxt.diagnosticsStaticDesc }}</span>
-                                </div>
-                                <div class="switch-card">
-                                    <div class="switch-card-head">
-                                        <span class="switch-card-title">
                                             {{ wordWrapModel ? settingsTxt.wordWrapTitleOff : settingsTxt.wordWrapTitleOn }}
                                         </span>
                                         <el-switch
@@ -156,6 +147,24 @@
                                         </el-switch>
                                     </div>
                                     <span class="switch-card-desc">{{ settingsTxt.wordWrapStaticDesc }}</span>
+                                </div>
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ enableDiagnosticsModel ? settingsTxt.diagnosticsTitleOn : settingsTxt.diagnosticsTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="enableDiagnosticsModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.diagnosticsStaticDesc }}</span>
+                                </div>
+                                <div class="switch-card">
+                                    <div class="switch-card-head">
+                                        <span class="switch-card-title">
+                                            {{ doubleClickSelectStringModel ? settingsTxt.doubleClickSelectStringTitleOn : settingsTxt.doubleClickSelectStringTitleOff }}
+                                        </span>
+                                        <el-switch class="switch-card-toggle" v-model="doubleClickSelectStringModel" size="default"></el-switch>
+                                    </div>
+                                    <span class="switch-card-desc">{{ settingsTxt.doubleClickSelectStringStaticDesc }}</span>
                                 </div>
                                 <div v-if="!isDiffMode" class="switch-card">
                                     <div class="switch-card-head">
@@ -409,6 +418,7 @@ const {
     indentSize: indentSizeModel,
     enableDiagnostics: enableDiagnosticsModel,
     wordWrap: wordWrapModel,
+    doubleClickSelectString: doubleClickSelectStringModel,
     syncScrollEnabled: syncScrollEnabledModel,
     stickyScroll: stickyScrollModel,
     showMinimap: showMinimapModel,

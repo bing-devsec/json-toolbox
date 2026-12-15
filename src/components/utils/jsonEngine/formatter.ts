@@ -9,7 +9,7 @@ const ESCAPE_PLACEHOLDER_ID_LENGTH = 3;
 export const ESCAPE_PLACEHOLDER_LENGTH = ESCAPE_PLACEHOLDER_PREFIX_LENGTH + ESCAPE_PLACEHOLDER_ID_LENGTH;
 
 const isSurrogateCode = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
-const isJsonControlCodePoint = (code: number): boolean => code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f);
+const isJsonControlCodePoint = (code: number): boolean => code <= 0x1f;
 const formatUnicodeEscapeCode = (code: number): string => '\\u' + code.toString(16).padStart(4, '0').toUpperCase();
 const VALID_SHORT_JSON_ESCAPES = new Set(['\\"', '\\\\', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t']);
 
@@ -136,7 +136,7 @@ export class JsonPlusFormatter {
     private escapePlaceholderCounter: number;
     private escapePlaceholderPrefix: string;
     private indentCache: string[];
-    private static readonly SIMPLE_STRING_ESCAPE_RE = /["\\\u0000-\u001f\u007f-\u009f\uD800-\uDFFF\uE000]/;
+    private static readonly SIMPLE_STRING_ESCAPE_RE = /["\\\u0000-\u001f\uD800-\uDFFF\uE000]/;
     private static readonly NUMBER_LITERAL_PROTECTION_CANDIDATE_RE = /(?:\d\.|\.\d|\d[eE][+-]?\d|\d{16,}|0[xX][\da-fA-F]{14})/;
 
     constructor(encodingMode: boolean, indentSize: number, arrayNewLine: boolean, preserveNumberLiterals: boolean = false) {
