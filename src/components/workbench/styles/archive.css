@@ -17,18 +17,13 @@
     transition: none;
 }
 
-.archive-sidebar.collapsed .archive-name {
-    text-align: center;
-}
-
 .archive-sidebar-header {
     display: flex;
     align-items: center;
-    justify-content: space-evenly;
-    gap: 4px;
+    justify-content: center;
     height: 35px;
     min-height: 35px;
-    padding: 0 4px;
+    padding: 0 5px;
     box-sizing: border-box;
     margin-bottom: 4px;
     background: var(--json-tool-surface-header, transparent);
@@ -37,18 +32,13 @@
     user-select: none;
 }
 
-.archive-header-action-wrap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
 .archive-header-action {
     --archive-action-radius: 4px;
-    --archive-action-size: 30px;
-    width: var(--archive-action-size);
+    --archive-action-size: 26px;
+    width: 100%;
     height: var(--archive-action-size);
-    padding: 0;
+    padding: 0 6px;
+    gap: 4px;
     box-sizing: border-box;
     border: none;
     border-radius: var(--archive-action-radius);
@@ -57,16 +47,19 @@
     justify-content: center;
     background: transparent;
     color: var(--json-tool-text-muted);
+    font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
     transition:
         background-color 0.12s ease,
         color 0.12s ease,
         opacity 0.12s ease;
-    overflow: visible;
+    overflow: hidden;
+    white-space: nowrap;
 }
 
 .archive-header-action :deep(.el-icon) {
-    font-size: 17px;
+    font-size: 13px;
     line-height: 1;
 }
 
@@ -94,20 +87,16 @@
 
 @container (max-width: 114px) {
     .archive-sidebar-header {
-        gap: 2px;
-        padding: 0 2px;
+        padding: 0 4px;
     }
     .archive-sidebar-header .archive-header-action {
         --archive-action-size: 26px;
-    }
-    .archive-header-action :deep(.el-icon) {
-        font-size: 15px;
+        padding: 0 4px;
     }
 }
 @container (max-width: 90px) {
     .archive-sidebar-header {
-        gap: 1px;
-        padding: 0;
+        padding: 0 3px;
     }
 }
 
@@ -182,9 +171,10 @@
 .archive-item {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 4px;
     width: 100%;
-    padding: 4px 6px;
+    padding: 4px 4px 4px 8px;
     box-sizing: border-box;
     border-radius: 2px;
     cursor: pointer;
@@ -217,15 +207,79 @@
 }
 
 .archive-name {
-    flex: 0 1 auto;
-    display: block;
-    max-width: 100%;
+    flex: 1 1 auto;
     min-width: 0;
-    text-align: center;
+    text-align: left;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
     user-select: none;
+}
+
+.archive-item-delete {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--theme-danger, #f56c6c);
+    opacity: 0.78;
+    cursor: pointer;
+    transition:
+        opacity 0.12s ease,
+        color 0.12s ease,
+        background-color 0.12s ease;
+}
+
+.archive-item-delete :deep(.el-icon) {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.archive-item-delete:hover:not(:disabled) {
+    opacity: 1;
+    background: color-mix(in srgb, var(--theme-danger, #f56c6c) 14%, transparent);
+}
+
+.archive-item-delete:disabled {
+    color: var(--json-tool-text-muted);
+    opacity: 0.32;
+    cursor: not-allowed;
+}
+
+.archive-item-delete:focus-visible {
+    outline: 2px solid var(--theme-accent, #409eff);
+    outline-offset: 1px;
+}
+
+.archive-context-menu {
+    position: fixed;
+    z-index: 3000;
+    min-width: 132px;
+    margin: 0;
+}
+
+.archive-context-menu .el-dropdown-menu__item {
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.archive-context-menu-item-icon {
+    display: inline-flex;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.archive-context-menu .el-dropdown-menu__item.is-danger:not(:disabled):hover,
+.archive-context-menu .el-dropdown-menu__item.is-danger:not(:disabled):focus-visible {
+    color: #f56c6c;
+    background: color-mix(in srgb, #f56c6c 12%, transparent);
 }
 
 .archive-item.dragging {

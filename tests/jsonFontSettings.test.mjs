@@ -53,7 +53,7 @@ test('fresh settings use the same fixed manual default on every platform and do 
 
 test('changing another preference preserves saved font sizes and unrelated options', async () => {
     for (const platform of [MAC, WINDOWS]) for (const size of [12, 13, 14]) {
-        await withFixture({ fontSize: size, indentSize: 4, repairOnFormat: true, buttonVisibility: { archive: false } }, platform, async f => {
+        await withFixture({ fontSize: size, indentSize: 4, repairOnFormat: true, buttonVisibility: { sort: false } }, platform, async f => {
             assert.equal(f.settings.fontSize.value, size);
             f.settings.markInitialized();
             f.settings.themeMode.value = 'dark';
@@ -62,7 +62,7 @@ test('changing another preference preserves saved font sizes and unrelated optio
             assert.equal(saved.fontSize, size);
             assert.equal(saved.indentSize, 4);
             assert.equal(saved.repairOnFormat, true);
-            assert.equal(saved.buttonVisibility.archive, false);
+            assert.equal(saved.buttonVisibility.sort, false);
             assert.equal(saved.buttonVisibility.compress, true);
         });
     }
@@ -150,12 +150,12 @@ test('manual size changes update both normal editors, Diff options and layout wi
 test('local extension settings keep supported fields and discard website-only or obsolete preferences', async () => {
     for (const interfaceStyle of [undefined, 'paper', 'ide', 'glass', 'brutal', 'default', 'retro', 'unknown']) {
         await withFixture({ interfaceStyle, themeMode: 'dark', defaultFullscreen: true, isFullscreen: true, fontSize: 14, fontSizePreference: 'auto',
-            buttonVisibility: { archive: false, fetchJson: true, share: true, fullscreen: true, compress: 'false' } }, MAC, async f => {
+            buttonVisibility: { sort: false, archive: false, fetchJson: true, share: true, fullscreen: true, compress: 'false' } }, MAC, async f => {
             assert.equal(f.settings.interfaceStyle.value, interfaceStyle && interfaceStyle !== 'unknown' && interfaceStyle !== 'retro' ? interfaceStyle : 'default');
             assert.equal(f.settings.fontSize.value, 14);
-            assert.equal(f.settings.buttonVisibility.value.archive, false);
+            assert.equal(f.settings.buttonVisibility.value.sort, false);
             assert.equal(f.settings.buttonVisibility.value.compress, true);
-            for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, key), false);
+            for (const key of ['archive', 'share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, key), false);
             f.settings.markInitialized();
             f.settings.interfaceStyle.value = 'glass';
             await vue.nextTick();
@@ -164,16 +164,16 @@ test('local extension settings keep supported fields and discard website-only or
             assert.equal(saved.interfaceStyle, 'glass');
             assert.equal(saved.themeMode, 'dark');
             for (const key of ['fontSizePreference', 'defaultFullscreen', 'isFullscreen']) assert.equal(Object.hasOwn(saved, key), false);
-            for (const key of ['share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(saved.buttonVisibility, key), false);
+            for (const key of ['archive', 'share', 'fetchJson', 'fullscreen']) assert.equal(Object.hasOwn(saved.buttonVisibility, key), false);
         });
     }
 });
 
 test('malformed saved button maps and corrupted settings fall back safely to supported local defaults', async () => {
-    for (const buttonVisibility of [null, [], ['archive'], 'text', 14, true]) {
+    for (const buttonVisibility of [null, [], ['sort'], 'text', 14, true]) {
         await withFixture({ fontSize: 13, buttonVisibility }, MAC, async f => {
             assert.equal(f.settings.fontSize.value, 13);
-            assert.equal(f.settings.buttonVisibility.value.archive, true);
+            assert.equal(f.settings.buttonVisibility.value.sort, true);
             assert.equal(f.settings.buttonVisibility.value.compress, true);
             assert.equal(Object.hasOwn(f.settings.buttonVisibility.value, '0'), false);
         });

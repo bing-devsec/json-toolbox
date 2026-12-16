@@ -93,14 +93,6 @@
                                             <el-checkbox id="toolbar-visibility-sort" name="toolbar-visibility-sort" v-model="buttonVisibilityModel.sort">{{ settingsTxt.btnSort }}</el-checkbox>
                                         </div>
                                         <div class="button-visibility-item">
-                                            <el-checkbox
-                                                id="toolbar-visibility-archive"
-                                                name="toolbar-visibility-archive"
-                                                v-model="buttonVisibilityModel.archive">
-                                                {{ settingsTxt.btnArchive }}
-                                            </el-checkbox>
-                                        </div>
-                                        <div class="button-visibility-item">
                                             <el-checkbox id="toolbar-visibility-diff" name="toolbar-visibility-diff" v-model="buttonVisibilityModel.diff">{{ settingsTxt.btnDiff }}</el-checkbox>
                                         </div>
                                     </div>

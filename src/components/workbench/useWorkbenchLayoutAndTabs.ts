@@ -24,7 +24,9 @@ type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
 export interface WorkbenchArchivesState {
     archives: Ref<JsonArchive[]>;
+    hasPersistedArchives?: Ref<boolean>;
     archiveSidebarWidth: Ref<number>;
+    isArchiveSidebarCollapsed?: Ref<boolean>;
     loadArchives: (onlyWhenMissing?: boolean) => Promise<void>;
     saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
 }
@@ -49,6 +51,8 @@ export interface UseWorkbenchLayoutAndTabsDeps {
         onRefreshEditorStatus: EditorsApi['refreshEditorStatus'];
         inputEditorStatus: Ref<string>;
         onClearOutputFoldingInfo: () => void;
+        onFlushActiveArchive?: () => Promise<boolean> | boolean;
+        onArchivesRestored?: () => Promise<void> | void;
     };
 }
 
@@ -79,6 +83,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         onRefreshEditorStatus,
         inputEditorStatus,
         onClearOutputFoldingInfo,
+        onFlushActiveArchive,
+        onArchivesRestored,
     } = deps.callbacks;
 
     const comparisonMode = {
@@ -190,7 +196,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     });
 
     const hasTabPersistedContent = () =>
-        (archives.value?.length ?? 0) > 0 || Boolean(diffMode.diffDraftLeftText?.value || diffMode.diffDraftRightText?.value);
+        Boolean(getArchives().hasPersistedArchives?.value) || Boolean(diffMode.diffDraftLeftText?.value || diffMode.diffDraftRightText?.value);
 
     let tabInitialization: Promise<void> | null = null;
     let startupGcScheduled = false;
@@ -246,6 +252,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     // 此处仅保存草稿：被取消的页面跳转不得让工作台进入禁用状态。
     const persistPageDraft = () => {
         if (!isPageActive()) return;
+        if (typeof onFlushActiveArchive === 'function') void onFlushActiveArchive();
         diffMode.captureDiffDraftFromEditors();
         void diffMode.saveDiffDraft('页面隐藏');
     };
@@ -254,6 +261,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     };
     const handlePageHide = (event: PageTransitionEvent) => {
         pageLifecycleGuard.cancel();
+        if (!event.persisted && typeof onFlushActiveArchive === 'function') void onFlushActiveArchive();
         diffMode.captureDiffDraftFromEditors();
         if (cancelStartupGc) {
             cancelStartupGc();
@@ -319,6 +327,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             if (!current()) return;
             await loadArchives(true);
             if (!current()) return;
+            if (typeof onArchivesRestored === 'function') await onArchivesRestored();
+            if (!current()) return;
             // 长时间冻结的页面可能已被回收持久化存储桶；
             // 请在已校验的 ID 下写回内存快照，绝不能从存储重新加载并覆盖当前编辑器。
             await saveArchives(true);
@@ -353,6 +363,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             startTabHeartbeat();
             if (!runtime.restoringLocaleDiff) await diffMode.loadDiffDraftSnapshot();
             if (initializationIsCurrent()) await loadArchives();
+            if (!initializationIsCurrent()) return;
+            if (typeof onArchivesRestored === 'function') await onArchivesRestored();
             if (!initializationIsCurrent()) return;
             if (!hasTabPersistedContent()) deactivateTabPersistence();
         })();
@@ -426,7 +438,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         const rect = container.getBoundingClientRect();
         const resizerWidth = resizerEl?.offsetWidth || (container.querySelector('.resizer') as HTMLElement | null)?.offsetWidth || 22;
         let archiveOffset = 0;
-        if (archives.value.length > 0) {
+        if (archives.value.length > 0 && !getArchives().isArchiveSidebarCollapsed?.value) {
             const sidebarEl = container.querySelector('.archive-sidebar') as HTMLElement | null;
             const archiveResizerEl = container.querySelector('.archive-resizer') as HTMLElement | null;
             archiveOffset = sidebarEl

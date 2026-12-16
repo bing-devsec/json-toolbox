@@ -343,7 +343,10 @@ const diffMode = useDiffMode({
     fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
     showMessageSuccess, showMessageWarning, showMessageError,
     getInputEditor: () => runtime.inputEditor,
-    cacheNormalEditorsState: () => editorsApi.cacheNormalEditorsState(),
+    cacheNormalEditorsState: () => {
+        void actionsApi?.flushActiveArchive({ silent: true });
+        editorsApi.cacheNormalEditorsState();
+    },
     destroyNormalEditors: () => editorsApi.destroyNormalEditors(),
     restoreNormalEditors: () => editorsApi.restoreNormalEditors(),
     trackEditorFocus: (editor) => editorsApi.trackEditorFocus(editor),
@@ -481,6 +484,8 @@ layoutApi = useWorkbenchLayoutAndTabs({
         onRefreshEditorStatus: (ed, statusRef) => editorsApi.refreshEditorStatus(ed, statusRef),
         inputEditorStatus: computed({ get: () => editorsApi.inputEditorStatus.value, set: (v) => { editorsApi.inputEditorStatus.value = v; } }),
         onClearOutputFoldingInfo: () => editorsApi.clearOutputFoldingInfo(),
+        onFlushActiveArchive: () => actionsApi.flushActiveArchive({ silent: true }),
+        onArchivesRestored: () => actionsApi.restorePendingArchiveIfNeeded(),
     },
 });
 watch(layoutApi.tabId, (id) => { tabId.value = id; }, { immediate: true });
@@ -513,7 +518,15 @@ editorsApi = useWorkbenchEditors({
         onSetInputHasContent: (next) => { shellFeaturesApi.inputHasContent.value = next; },
         onSyncWordWrap: () => shellFeaturesApi.updateWordWrap(),
         onInputModelOrContentChanged: () => externalImportController?.editorChanged(),
-        onAfterEditorsInitialized: () => { externalEditorReady.value = true; },
+        onAfterNormalEditorsRestored: () => actionsApi.markEditorSyncedWithActiveArchive(),
+        onInputContentChanged: () => actionsApi.scheduleActiveArchiveAutoSave(),
+        onAfterEditorsInitialized: async () => {
+            await actionsApi.restorePendingArchiveIfNeeded();
+            if (!runtime.inputEditor?.getValue()?.length) {
+                actionsApi.markEditorSyncedWithActiveArchive();
+            }
+            externalEditorReady.value = true;
+        },
     },
 });
 
@@ -526,12 +539,14 @@ actionsApi = useWorkbenchActions({
     archives: {
         archives: archivesApi.archives,
         activeArchiveId: archivesApi.activeArchiveId,
+        pendingRestoreArchiveId: archivesApi.pendingRestoreArchiveId,
         dragEnabledArchiveId: archivesApi.dragEnabledArchiveId,
         createArchive: archivesApi.createArchive,
         updateArchiveContent: archivesApi.updateArchiveContent,
         renameArchive: archivesApi.renameArchive,
         deleteArchive: archivesApi.deleteArchive,
         readArchiveContent: archivesApi.readArchiveContent,
+        persistActiveArchiveSelection: archivesApi.persistActiveArchiveSelection,
         getArchivesTotalSizeInfo: archivesApi.getArchivesTotalSizeInfo,
     },
     editors: editorsApi,
@@ -630,7 +645,8 @@ provide(WORKBENCH_CONTEXT_KEY, {
     draggingArchiveId: archivesApi.draggingArchiveId, dragOverArchiveId: archivesApi.dragOverArchiveId,
     dragEnabledArchiveId: archivesApi.dragEnabledArchiveId, dropIndicatorIndex: archivesApi.dropIndicatorIndex,
     archiveListRef: archivesApi.archiveListRef, archiveSidebarWidth: archivesApi.archiveSidebarWidth,
-    isArchiveResizing: archivesApi.isArchiveResizing,
+    isArchiveSidebarCollapsed: archivesApi.isArchiveSidebarCollapsed,
+    isArchiveResizing: archivesApi.isArchiveResizing, toggleArchiveSidebar: archivesApi.toggleArchiveSidebar,
     comparisonMode: shellFeaturesApi.comparisonMode, comparisonKind: shellFeaturesApi.comparisonKind, comparisonLoading: shellFeaturesApi.comparisonLoading,
     isDemoMode: shellFeaturesApi.isDemoMode, walkthrough: shellFeaturesApi.walkthrough,
     scrollToolBar: layoutApi.scrollToolBar, handleToolBarScroll: layoutApi.handleToolBarScroll,
@@ -638,13 +654,14 @@ provide(WORKBENCH_CONTEXT_KEY, {
     formatJSON: actionsApi.formatJSON,
     compressJSON: actionsApi.compressJSON, compressAndEscapeJSON: actionsApi.compressAndEscapeJSON,
     unescapeJSON: () => actionsApi.unescapeJSON(), openDataMaskingDialog: actionsApi.openDataMaskingDialog,
-    handleAdvancedCommand: actionsApi.handleAdvancedCommand, handleSaveArchive: actionsApi.handleSaveArchive,
+    handleAdvancedCommand: actionsApi.handleAdvancedCommand,
     handleConvert: actionsApi.handleConvert,
     isFoldLevelDisabled: editorsApi.isFoldLevelDisabled,
     isSelectedFoldLevelDisabled: editorsApi.isSelectedFoldLevelDisabled, handleLevelAction: actionsApi.handleLevelAction,
     calculateArchiveMinWidth: archivesApi.calculateArchiveMinWidth,
-    handleRenameActiveArchive: actionsApi.handleRenameActiveArchive, handleRefreshActiveArchive: actionsApi.handleRefreshActiveArchive,
-    handleDeleteActiveArchive: actionsApi.handleDeleteActiveArchive, startArchiveResize: archivesApi.startArchiveResize,
+    handleCreateArchiveTab: actionsApi.handleCreateArchiveTab,
+    handleRenameArchive: actionsApi.handleRenameArchive, handleDuplicateArchive: actionsApi.handleDuplicateArchive,
+    handleDeleteArchive: actionsApi.handleDeleteArchive, startArchiveResize: archivesApi.startArchiveResize,
     handleArchiveCommand: actionsApi.handleArchiveCommand, onArchivePressStart: archivesApi.onArchivePressStart,
     onArchiveDragStart: archivesApi.onArchiveDragStart, onArchiveDragEnter: archivesApi.onArchiveDragEnter,
     onArchiveDragEnd: archivesApi.onArchiveDragEnd, onArchiveListDragOver: archivesApi.onArchiveListDragOver,
@@ -711,6 +728,7 @@ onMounted(async () => {
 let unmountingRootEl: HTMLElement | null = null;
 onBeforeUnmount(() => {
     unmountingRootEl = workbenchRootRef.value;
+    actionsApi.disposeArchiveAutoSave();
     disposeMessageToolbar();
     editorsApi.disposeEditors();
 });

@@ -8,6 +8,13 @@ import type { SettingsTxt } from '../utils/i18n';
 import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbDelete, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey } from '../utils/storage/idb';
 
 export const MAX_ARCHIVE_COUNT = 30;
+export const DEFAULT_ARCHIVE_NAME = '1';
+
+let fallbackArchiveIdSeq = 0;
+export const createArchiveId = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return `${Date.now()}-${++fallbackArchiveIdSeq}`;
+};
 
 export interface JsonArchive {
     id: string;
@@ -18,6 +25,7 @@ export interface JsonArchive {
 interface ArchiveBucketRecord {
     tabId: string;
     archives: JsonArchive[];
+    activeArchiveId?: string;
     updatedAt: number;
     version: number;
 }
@@ -38,23 +46,39 @@ interface UseJsonArchivesOptions {
 
 const ARCHIVE_SIDEBAR_HORIZONTAL_PADDING = 10;
 const ARCHIVE_ITEM_HORIZONTAL_PADDING = 12;
+const ARCHIVE_ITEM_ACTION_RESERVE = 24;
 const ARCHIVE_MAX_WIDTH_EXTRA_BUFFER = 4;
 
+const createDefaultArchive = (): JsonArchive => ({
+    id: createArchiveId(),
+    name: DEFAULT_ARCHIVE_NAME,
+    size: 0,
+});
+
 /**
- * 管理 JSON 存档的标签页隔离存储（元数据与正文分离）、串行持久化、选择/拖拽状态及侧边栏尺寸。
- * options 提供当前标签页、文案和布局回调；返回存档状态、原子持久化原语与侧栏交互方法。
+ * 管理 JSON 标签页（原存档）的页内隔离存储（元数据与正文分离）、串行持久化、选择/拖拽状态及侧边栏尺寸。
+ * options 提供当前标签页、文案和布局回调；返回状态、原子持久化原语与侧栏交互方法。
  */
 export const useJsonArchives = (options: UseJsonArchivesOptions) => {
-    const archives = ref<JsonArchive[]>([]);
-    const activeArchiveId = ref<string | null>(null);
+    const initialDefaultArchive = createDefaultArchive();
+    const archives = ref<JsonArchive[]>([initialDefaultArchive]);
+    const activeArchiveId = ref<string | null>(initialDefaultArchive.id);
+    const hasPersistedArchives = ref(false);
+    const pendingRestoreArchiveId = ref<string | null>(null);
     const draggingArchiveId = ref<string | null>(null);
     const dragOverArchiveId = ref<string | null>(null);
     const dragEnabledArchiveId = ref<string | null>(null);
     const dropIndicatorIndex = ref<number | null>(null);
     const archiveListRef = ref<HTMLElement | null>(null);
 
-    const archiveSidebarWidth = ref(150);
+    const archiveSidebarWidth = ref(84);
+    const isArchiveSidebarCollapsed = ref(false);
     const isArchiveResizing = ref(false);
+
+    const toggleArchiveSidebar = () => {
+        isArchiveSidebarCollapsed.value = !isArchiveSidebarCollapsed.value;
+        nextTick(() => options.updateEditorLayouts(true));
+    };
     let resizeState: {
         initialX: number;
         initialWidth: number;
@@ -86,6 +110,18 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         pendingContentWrites.clear();
     }, { flush: 'sync' });
 
+    const ensureDefaultArchive = () => {
+        if (archives.value.length === 0) {
+            const fallback = createDefaultArchive();
+            archives.value = [fallback];
+            activeArchiveId.value = fallback.id;
+            return;
+        }
+        if (!activeArchiveId.value || !archives.value.some((archive) => archive.id === activeArchiveId.value)) {
+            activeArchiveId.value = archives.value[0].id;
+        }
+    };
+
     const enqueueWrite = <T>(task: () => Promise<T>): Promise<T> => {
         const next = writeQueue.then(task, task);
         writeQueue = next.catch(() => {});
@@ -95,6 +131,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     const buildPlainBucketRecord = (tabId: string): ArchiveBucketRecord => ({
         tabId,
         archives: archives.value.map(({ id, name, size }) => ({ id, name, size })),
+        activeArchiveId: activeArchiveId.value ?? undefined,
         updatedAt: Date.now(),
         version: 2,
     });
@@ -113,7 +150,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         );
     };
 
-    /** 从当前标签页的 IndexedDB 存储桶读取存档元数据。 */
+    /** 从当前标签页的 IndexedDB 存储桶读取标签页元数据；无记录时保持纯内存默认标签页。 */
     const loadArchives = async (onlyIfMissing: boolean = false): Promise<void> => {
         const tabId = options.tabId.value;
         if (onlyIfMissing && snapshotReady && loadedTabId === tabId) return;
@@ -125,15 +162,35 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             const record = await idbGet<ArchiveBucketRecord>(IDB_STORE_ARCHIVES, tabId);
             if (!isCurrent()) return;
             const rawArchives = Array.isArray(record?.archives) ? record.archives : [];
-            archives.value = rawArchives.map(({ id, name, size }) => ({ id, name, size }));
-            hasPersistedBucket = Boolean(record);
+            if (rawArchives.length > 0) {
+                const loaded = rawArchives.map(({ id, name, size }) => ({ id, name, size }));
+                archives.value = loaded;
+                const restoredActiveId = record?.activeArchiveId && loaded.some((item) => item.id === record.activeArchiveId)
+                    ? record.activeArchiveId
+                    : loaded[0].id;
+                activeArchiveId.value = restoredActiveId;
+                pendingRestoreArchiveId.value = restoredActiveId;
+                hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
+                snapshotReady = true;
+                loadedTabId = tabId;
+                options.onPersistenceChange?.(true);
+                return;
+            }
+            ensureDefaultArchive();
+            pendingRestoreArchiveId.value = null;
+            hasPersistedBucket = false;
+            hasPersistedArchives.value = false;
             snapshotReady = true;
             loadedTabId = tabId;
-            options.onPersistenceChange?.(archives.value.length > 0);
+            options.onPersistenceChange?.(false);
         } catch (error) {
             const errorName = getErrorName(error);
             if (!isCurrent() || errorName === 'AbortError') return;
-            archives.value = [];
+            ensureDefaultArchive();
+            pendingRestoreArchiveId.value = null;
+            hasPersistedBucket = false;
+            hasPersistedArchives.value = false;
             if (errorName === 'IndexedDbUnavailableError') {
                 snapshotReady = true;
                 loadedTabId = tabId;
@@ -147,10 +204,11 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         }
     };
 
-    /** 把当前存档元数据桶串行写入 IndexedDB；成功返回 true，失败提示用户并返回 false。 */
+    /** 把当前标签页元数据桶串行写入 IndexedDB；未产生真实修改的默认空标签页不触发落盘。 */
     const saveArchives = async (onlyIfLoaded: boolean = false): Promise<boolean> => {
         const tabId = options.tabId.value;
         if (onlyIfLoaded && (!snapshotReady || loadedTabId !== tabId)) return false;
+        if (!hasPersistedArchives.value && !hasPersistedBucket && archives.value.length <= 1) return true;
         if (typeof window === 'undefined') return true;
         if (disposed) return false;
         snapshotReady = true;
@@ -165,11 +223,13 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                         await idbDelete(IDB_STORE_ARCHIVES, tabId);
                         hasPersistedBucket = false;
                     }
+                    hasPersistedArchives.value = false;
                     options.onPersistenceChange?.(false);
                     return true;
                 }
                 await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
                 hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
                 options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
@@ -179,19 +239,33 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 新建存档：乐观插入元数据并将正文原子写入 archiveContents，失败时精确回滚本项。 */
-    const createArchive = async (archive: JsonArchive, content: string): Promise<boolean> => {
+    /** 仅更新当前激活项的元数据记录，供切换标签页后保留激活态（未落盘时不写入 IDB）。 */
+    const persistActiveArchiveSelection = async (): Promise<boolean> => {
+        if (disposed || typeof window === 'undefined' || (!hasPersistedBucket && !hasPersistedArchives.value)) return true;
+        return saveArchives(false);
+    };
+
+    /** 新建或复制标签页：支持指定插入位置并原子写入正文，首次落盘时补写已有未持久化空标签正文。 */
+    const createArchive = async (archive: JsonArchive, content: string, insertIndex?: number): Promise<boolean> => {
         if (disposed) return false;
         const list = archives.value;
-        list.unshift(archive);
+        const tabId = options.tabId.value;
+        const unpersistedEmptyTabs = !hasPersistedBucket
+            ? list
+                .filter((item) => item.size === 0)
+                .map((item) => ({ id: item.id, key: makeArchiveContentKey(tabId, item.id) }))
+            : [];
+        const wasPersistedBefore = hasPersistedBucket || hasPersistedArchives.value;
+        const targetIndex = typeof insertIndex === 'number' && insertIndex >= 0 && insertIndex <= list.length ? insertIndex : list.length;
+        list.splice(targetIndex, 0, archive);
         activeArchiveId.value = archive.id;
         if (typeof window === 'undefined') return true;
 
-        const tabId = options.tabId.value;
         const generation = tabGeneration;
         const key = makeArchiveContentKey(tabId, archive.id);
         const seq = ++pendingWriteSeq;
         pendingContentWrites.set(key, { content, seq });
+        hasPersistedArchives.value = true;
         snapshotReady = true;
         loadedTabId = tabId;
         ++loadSequence;
@@ -200,17 +274,27 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             try {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
-                    tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archive.id, content } satisfies ArchiveContentRecord);
+                    const contentsStore = tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS);
+                    for (const existing of unpersistedEmptyTabs) {
+                        if (!pendingContentWrites.has(existing.key)) {
+                            contentsStore.put({ key: existing.key, tabId, id: existing.id, content: '' } satisfies ArchiveContentRecord);
+                        }
+                    }
+                    contentsStore.put({ key, tabId, id: archive.id, content } satisfies ArchiveContentRecord);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
                 hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
                 options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list) {
                     const failedIndex = list.indexOf(archive);
                     if (failedIndex >= 0) list.splice(failedIndex, 1);
-                    if (activeArchiveId.value === archive.id) activeArchiveId.value = null;
+                    if (activeArchiveId.value === archive.id) activeArchiveId.value = list[0]?.id ?? null;
+                    if (!wasPersistedBefore && !hasPersistedBucket && list.length === 1 && list[0].size === 0) {
+                        hasPersistedArchives.value = false;
+                    }
                 }
                 handleSaveError(error, tabId, generation);
                 return false;
@@ -221,12 +305,16 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 更新已有存档正文与大小；带版本防并发覆盖与队列内回滚保护。 */
-    const updateArchiveContent = async (archiveId: string, content: string, size: number): Promise<boolean> => {
+    /** 更新已有标签页正文与大小；带版本防并发覆盖、队列内回滚与静默后台自动保存保护。 */
+    const updateArchiveContent = async (archiveId: string, content: string, size: number, updateOptions?: { silent?: boolean }): Promise<boolean> => {
         if (disposed) return false;
         const list = archives.value;
         const item = list.find((archive) => archive.id === archiveId);
         if (!item) return false;
+        const wasPersistedBefore = hasPersistedBucket || hasPersistedArchives.value;
+        if (!wasPersistedBefore && size === 0 && list.length === 1 && item.size === 0 && item.name === DEFAULT_ARCHIVE_NAME) {
+            return true;
+        }
 
         const oldSize = item.size;
         item.size = size;
@@ -239,6 +327,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         contentMutationVersions.set(archiveId, version);
         const seq = ++pendingWriteSeq;
         pendingContentWrites.set(key, { content, seq });
+        hasPersistedArchives.value = true;
         snapshotReady = true;
         loadedTabId = tabId;
         ++loadSequence;
@@ -252,13 +341,18 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
                 hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
+                options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
                     && contentMutationVersions.get(archiveId) === version && list.includes(item)) {
                     item.size = oldSize;
                 }
-                handleSaveError(error, tabId, generation);
+                if (!wasPersistedBefore && !hasPersistedBucket) {
+                    hasPersistedArchives.value = false;
+                }
+                handleSaveError(error, tabId, generation, Boolean(updateOptions?.silent));
                 return false;
             } finally {
                 content = '';
@@ -267,21 +361,24 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 重命名存档：仅写轻量元数据桶（零正文读写），失败按版本回滚名称。 */
+    /** 重命名标签页：已落盘时仅写元数据桶，首次落盘时补写空正文，失败按版本回滚名称。 */
     const renameArchive = async (archiveId: string, name: string): Promise<boolean> => {
         if (disposed) return false;
         const list = archives.value;
         const item = list.find((archive) => archive.id === archiveId);
         if (!item) return false;
 
+        const wasPersistedBefore = hasPersistedBucket || hasPersistedArchives.value;
         const oldName = item.name;
         item.name = name;
         if (typeof window === 'undefined') return true;
 
         const tabId = options.tabId.value;
         const generation = tabGeneration;
+        const key = makeArchiveContentKey(tabId, archiveId);
         const version = (renameMutationVersions.get(archiveId) ?? 0) + 1;
         renameMutationVersions.set(archiveId, version);
+        hasPersistedArchives.value = true;
         snapshotReady = true;
         loadedTabId = tabId;
         ++loadSequence;
@@ -290,13 +387,27 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             try {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 if (!list.includes(item)) return false;
-                await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
+                if (!hasPersistedBucket) {
+                    await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
+                        if (!pendingContentWrites.has(key)) {
+                            tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archiveId, content: '' } satisfies ArchiveContentRecord);
+                        }
+                        tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
+                    });
+                } else {
+                    await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
+                }
                 hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
+                options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
                     && renameMutationVersions.get(archiveId) === version && list.includes(item)) {
                     item.name = oldName;
+                }
+                if (!wasPersistedBefore && !hasPersistedBucket) {
+                    hasPersistedArchives.value = false;
                 }
                 handleSaveError(error, tabId, generation);
                 return false;
@@ -304,10 +415,11 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 删除存档：单事务删除正文与更新元数据桶，失败按相邻项相对位置安全回插。 */
+    /** 删除标签页：至少保留 1 个标签页；单事务删除正文与更新元数据桶，失败按相邻项位置回插。 */
     const deleteArchive = async (archiveId: string): Promise<boolean> => {
         if (disposed) return false;
         const list = archives.value;
+        if (list.length <= 1) return false;
         const index = list.findIndex((archive) => archive.id === archiveId);
         if (index === -1) return false;
 
@@ -317,7 +429,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         const tabId = options.tabId.value;
         const key = makeArchiveContentKey(tabId, archiveId);
         if (typeof window === 'undefined') {
-            if (activeArchiveId.value === archiveId) activeArchiveId.value = null;
+            if (activeArchiveId.value === archiveId) activeArchiveId.value = list[index]?.id ?? list[index - 1]?.id ?? null;
             return true;
         }
 
@@ -331,12 +443,14 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).delete(key);
-                    if (archives.value.length === 0) tx.objectStore(IDB_STORE_ARCHIVES).delete(tabId);
-                    else tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
+                    tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
-                hasPersistedBucket = archives.value.length > 0;
-                if (activeArchiveId.value === archiveId) activeArchiveId.value = null;
-                options.onPersistenceChange?.(hasPersistedBucket);
+                hasPersistedBucket = true;
+                hasPersistedArchives.value = true;
+                if (activeArchiveId.value === archiveId) {
+                    activeArchiveId.value = list[Math.min(index, list.length - 1)]?.id ?? null;
+                }
+                options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
@@ -352,7 +466,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         });
     };
 
-    /** 按需读取单条存档正文（优先命中在途写入缓存，否则按复合键读取 IDB）。 */
+    /** 按需读取单个标签页正文（优先命中在途写入缓存，空标签安全兜底返回空字符串）。 */
     const readArchiveContent = async (archiveId: string): Promise<string | null> => {
         if (disposed) return null;
         const tabId = options.tabId.value;
@@ -360,12 +474,15 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         const key = makeArchiveContentKey(tabId, archiveId);
         const pending = pendingContentWrites.get(key);
         if (pending !== undefined) return pending.content;
-        if (typeof window === 'undefined') return null;
+        const currentItem = archives.value.find((archive) => archive.id === archiveId);
+        if (typeof window === 'undefined') return currentItem?.size === 0 ? '' : null;
 
         try {
             const record = await idbGet<ArchiveContentRecord>(IDB_STORE_ARCHIVE_CONTENTS, key);
             if (disposed || generation !== tabGeneration || tabId !== options.tabId.value) return null;
-            return typeof record?.content === 'string' ? record.content : null;
+            if (typeof record?.content === 'string') return record.content;
+            const liveItem = archives.value.find((archive) => archive.id === archiveId);
+            return liveItem?.size === 0 ? '' : null;
         } catch (error) {
             if (getErrorName(error) === 'AbortError' || disposed || generation !== tabGeneration || tabId !== options.tabId.value) {
                 return null;
@@ -392,6 +509,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             const totalWidth =
                 ARCHIVE_SIDEBAR_HORIZONTAL_PADDING +
                 ARCHIVE_ITEM_HORIZONTAL_PADDING +
+                ARCHIVE_ITEM_ACTION_RESERVE +
                 textWidth +
                 ARCHIVE_MAX_WIDTH_EXTRA_BUFFER;
             maxWidth = Math.max(maxWidth, totalWidth);
@@ -422,10 +540,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     watch(
         () => archives.value.map((archive) => `${archive.id}:${archive.name}`).join('\n'),
         () => {
-            if (activeArchiveId.value && !archives.value.some((item) => item.id === activeArchiveId.value)) {
-                activeArchiveId.value = null;
-            }
             if (archives.value.length === 0) return;
+            if (!activeArchiveId.value || !archives.value.some((item) => item.id === activeArchiveId.value)) {
+                activeArchiveId.value = archives.value[0].id;
+            }
             const currentMax = Math.max(calculateArchiveMaxWidth(), calculateArchiveMinWidth());
             if (archiveSidebarWidth.value > currentMax) archiveSidebarWidth.value = currentMax;
         },
@@ -614,6 +732,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         const tabId = options.tabId.value;
         const generation = tabGeneration;
         const sequence = ++moveSequence;
+        const wasPersistedBefore = hasPersistedBucket || hasPersistedArchives.value;
         const previous = list[sourceIndex - 1];
         const next = list[sourceIndex + 1];
         const [moved] = list.splice(sourceIndex, 1);
@@ -628,6 +747,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             const previousIndex = previous ? list.indexOf(previous) : -1;
             const restoreIndex = nextIndex >= 0 ? nextIndex : previousIndex >= 0 ? previousIndex + 1 : Math.min(sourceIndex, list.length);
             list.splice(restoreIndex, 0, moved);
+            if (!wasPersistedBefore && !hasPersistedBucket) hasPersistedArchives.value = false;
         }
     };
 
@@ -660,15 +780,20 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     return {
         archives,
         activeArchiveId,
+        hasPersistedArchives,
+        pendingRestoreArchiveId,
         draggingArchiveId,
         dragOverArchiveId,
         dragEnabledArchiveId,
         dropIndicatorIndex,
         archiveListRef,
         archiveSidebarWidth,
+        isArchiveSidebarCollapsed,
         isArchiveResizing,
+        toggleArchiveSidebar,
         loadArchives,
         saveArchives,
+        persistActiveArchiveSelection,
         createArchive,
         updateArchiveContent,
         renameArchive,

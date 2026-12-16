@@ -120,12 +120,15 @@ export interface WorkbenchDialogsState {
 export interface WorkbenchArchiveBridge {
     archives: Ref<JsonArchive[]>;
     activeArchiveId: Ref<string | null>;
+    hasPersistedArchives?: Ref<boolean>;
+    pendingRestoreArchiveId?: Ref<string | null>;
     dragEnabledArchiveId: Ref<string | null>;
-    createArchive: (archive: JsonArchive, content: string) => Promise<boolean>;
-    updateArchiveContent: (archiveId: string, content: string, size: number) => Promise<boolean>;
+    createArchive: (archive: JsonArchive, content: string, insertIndex?: number) => Promise<boolean>;
+    updateArchiveContent: (archiveId: string, content: string, size: number, options?: { silent?: boolean }) => Promise<boolean>;
     renameArchive: (archiveId: string, name: string) => Promise<boolean>;
     deleteArchive: (archiveId: string) => Promise<boolean>;
     readArchiveContent: (archiveId: string) => Promise<string | null>;
+    persistActiveArchiveSelection?: () => Promise<boolean>;
     getArchivesTotalSizeInfo: () => string;
 }
 
@@ -164,7 +167,9 @@ export interface WorkbenchContext {
     dropIndicatorIndex: Ref<number | null>;
     archiveListRef: Ref<HTMLElement | null>;
     archiveSidebarWidth: Ref<number>;
+    isArchiveSidebarCollapsed: Ref<boolean>;
     isArchiveResizing: Ref<boolean>;
+    toggleArchiveSidebar: () => void;
     comparisonMode: Ref<boolean>;
     comparisonKind: Ref<ComparisonKind | null>;
     comparisonLoading: Ref<boolean>;
@@ -180,15 +185,15 @@ export interface WorkbenchContext {
     unescapeJSON: () => Promise<void>;
     openDataMaskingDialog: () => void;
     handleAdvancedCommand: (command: string) => void;
-    handleSaveArchive: () => void;
     handleConvert: (command: string) => Promise<void>;
     isFoldLevelDisabled: (level: number) => boolean;
     isSelectedFoldLevelDisabled: ComputedRef<boolean>;
     handleLevelAction: () => void;
     calculateArchiveMinWidth: () => number;
-    handleRenameActiveArchive: () => void;
-    handleRefreshActiveArchive: () => void;
-    handleDeleteActiveArchive: () => void;
+    handleCreateArchiveTab: () => void;
+    handleRenameArchive: (archive: JsonArchive) => void;
+    handleDuplicateArchive: (archive: JsonArchive) => void;
+    handleDeleteArchive: (archive: JsonArchive) => void;
     startArchiveResize: (event: MouseEvent | TouchEvent) => void;
     handleArchiveCommand: (id: string) => void;
     onArchivePressStart: (id: string, event: MouseEvent | TouchEvent) => void;

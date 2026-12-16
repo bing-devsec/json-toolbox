@@ -89,6 +89,19 @@
                     <WorkbenchIcon name="setting"></WorkbenchIcon>
                 </i>
             </button>
+            <button
+                type="button"
+                class="el-button el-button--info settings-tool-button sidebar-toggle-button"
+                :class="{ 'is-disabled': repair.repairing.value }"
+                :title="isArchiveSidebarCollapsed ? settingsTxt.archiveSidebarExpand : settingsTxt.archiveSidebarCollapse"
+                :aria-label="isArchiveSidebarCollapsed ? settingsTxt.archiveSidebarExpand : settingsTxt.archiveSidebarCollapse"
+                :aria-pressed="!isArchiveSidebarCollapsed"
+                :disabled="repair.repairing.value"
+                @click="toggleArchiveSidebar">
+                <i class="el-icon" aria-hidden="true">
+                    <WorkbenchIcon :name="isArchiveSidebarCollapsed ? 'sidebar-closed' : 'sidebar-open'"></WorkbenchIcon>
+                </i>
+            </button>
 
             <!-- 演示模式下，除"设置"按钮外的所有功能暂时禁用，避免用户误操作打断引导流程 -->
             <div class="toolbar-actions" :class="{ 'demo-locked-area': isDemoMode }" :inert="repair.repairing.value">
@@ -154,16 +167,6 @@
                         :disabled="repair.repairing.value"
                         @click="handleAdvancedCommand('sort')">
                         {{ settingsTxt.toolSort }}
-                    </button>
-                    <button
-                        v-if="buttonVisibility.archive"
-                        type="button"
-                        data-guide-tool="archive"
-                        class="el-button el-button--primary"
-                        :class="{ 'is-disabled': repair.repairing.value }"
-                        :disabled="repair.repairing.value"
-                        @click="handleSaveArchive">
-                        {{ settingsTxt.toolArchive }}
                     </button>
                     <button
                         v-if="buttonVisibility.diff"
@@ -268,6 +271,8 @@ const {
     scrollToolBar,
     handleToolBarScroll,
     openSettingsDialog,
+    isArchiveSidebarCollapsed,
+    toggleArchiveSidebar,
     exitComparisonMode,
     formatJSON,
     compressJSON,
@@ -275,7 +280,6 @@ const {
     unescapeJSON,
     openDataMaskingDialog,
     handleAdvancedCommand,
-    handleSaveArchive,
     handleConvert,
     isFoldLevelDisabled,
     isSelectedFoldLevelDisabled,

@@ -75,7 +75,9 @@ export interface UseWorkbenchEditorsDeps {
         onSetInputHasContent: (hasContent: boolean) => void;
         onSyncWordWrap: () => void;
         onAfterEditorsInitialized: () => Promise<void> | void;
+        onAfterNormalEditorsRestored?: () => void;
         onInputModelOrContentChanged?: () => void;
+        onInputContentChanged?: () => void;
     };
 }
 
@@ -143,7 +145,9 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         onSetInputHasContent,
         onSyncWordWrap,
         onAfterEditorsInitialized,
+        onAfterNormalEditorsRestored,
         onInputModelOrContentChanged,
+        onInputContentChanged,
     } = deps.callbacks;
 
     const walkthrough = {
@@ -294,6 +298,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         initializeEditorLayout();
         setupResizeObservers();
         refreshInputEditorErrors();
+        if (typeof onAfterNormalEditorsRestored === 'function') onAfterNormalEditorsRestored();
 
         // 创建辅助函数会赋值给外部引用，TypeScript 无法追踪这些跨函数写入。
         const restoredInput = runtime.inputEditor as monaco.editor.IStandaloneCodeEditor | null;
@@ -1193,6 +1198,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             const hasModelContent = Boolean(currentInputLength > 0);
             inputHasContent.value = hasModelContent;
             if (!suppressContentLevelAnalysis) scheduleInputLevelAnalysis(hasModelContent);
+            if (!isWalkthroughActive() && typeof onInputContentChanged === 'function') onInputContentChanged();
             if (isWholeDocReplaced && !suppressContentLevelAnalysis && !isWalkthroughActive() && runtime.outputEditor) {
                 if (getEditorValueLength(runtime.outputEditor) > 0 || outputType.value !== 'json') {
                     clearOutputFoldingInfo();

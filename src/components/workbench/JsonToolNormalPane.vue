@@ -1,6 +1,6 @@
 <template>
     <div ref="mainEditorContainer" class="editor-container" :class="{ 'is-resizing': isResizing }">
-        <JsonToolArchiveSidebar v-if="archives.length"></JsonToolArchiveSidebar>
+        <JsonToolArchiveSidebar v-if="!isArchiveSidebarCollapsed"></JsonToolArchiveSidebar>
 
         <div class="editor-panel editor-panel-input" :inert="!editorsInitialized || isOutputMaximized" :style="{ width: `${leftPanelWidth}%` }">
             <div
@@ -248,7 +248,7 @@ const {
     outputEditorContainer,
     mainEditorContainer,
     inputFilePicker,
-    archives,
+    isArchiveSidebarCollapsed,
     isDemoMode,
     walkthrough,
     togglePanelMaximize,

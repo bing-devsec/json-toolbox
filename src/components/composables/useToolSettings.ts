@@ -24,7 +24,6 @@ export interface ButtonVisibility {
     dataConvert: boolean;
     masking: boolean;
     sort: boolean;
-    archive: boolean;
     diff: boolean;
     format?: boolean;
     collapse?: boolean;
@@ -63,7 +62,6 @@ const defaultSettings: PersistedSettings = {
         dataConvert: true,
         masking: true,
         sort: true,
-        archive: true,
         diff: true,
     },
     recursiveUnescape: true,

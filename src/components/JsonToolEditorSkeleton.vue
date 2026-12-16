@@ -2,6 +2,7 @@
     <div class="editor-skeleton" role="status" :aria-label="label">
         <div class="sk-toolbar" aria-hidden="true">
             <span class="sk-btn sk-btn--icon"></span>
+            <span class="sk-btn sk-btn--icon"></span>
             <span class="sk-btn sk-btn--wide"></span>
             <span class="sk-btn"></span>
             <span class="sk-btn"></span>
@@ -11,6 +12,15 @@
             <span class="sk-btn"></span>
         </div>
         <div class="sk-panes" aria-hidden="true">
+            <div class="sk-sidebar">
+                <div class="sk-sidebar-header">
+                    <span class="sk-sidebar-btn"></span>
+                </div>
+                <div class="sk-sidebar-list">
+                    <span class="sk-sidebar-item"></span>
+                </div>
+            </div>
+            <div class="sk-sidebar-resizer"></div>
             <div class="sk-pane">
                 <div class="sk-pane-header">
                     <span class="sk-pane-title"></span>
@@ -119,6 +129,55 @@ const lineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
     flex: 1;
     display: flex;
     min-height: 0;
+}
+
+.sk-sidebar {
+    box-sizing: border-box;
+    flex: 0 0 84px;
+    width: 84px;
+    display: flex;
+    flex-direction: column;
+    background: var(--sk-gutter-bg);
+}
+
+.sk-sidebar-header {
+    box-sizing: border-box;
+    flex: 0 0 35px;
+    height: 35px;
+    padding: 0 5px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sk-header-bg);
+    border-bottom: 1px solid var(--sk-border);
+}
+
+.sk-sidebar-btn {
+    width: 100%;
+    height: 26px;
+    border-radius: 4px;
+    background: var(--sk-bar);
+}
+
+.sk-sidebar-list {
+    flex: 1;
+    padding: 0 5px;
+}
+
+.sk-sidebar-item {
+    display: block;
+    width: 100%;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--sk-bar);
+}
+
+.sk-sidebar-resizer {
+    box-sizing: border-box;
+    flex: 0 0 3px;
+    width: 3px;
+    background: var(--sk-border);
 }
 
 .sk-pane {

@@ -231,13 +231,17 @@ test('an interrupted initial archive read cannot clear memory or persist an unre
     assert.equal(c.api.archives.value[0].id, 'restored');
 });
 
-test('unavailable IndexedDB silently clears startup archives and keeps background saves silent', async () => {
+test('unavailable IndexedDB keeps one in-memory default tab cleanly and keeps background saves silent', async () => {
     const c = setup();
     const unavailable = Object.assign(Error('IndexedDB unavailable'), { name: 'IndexedDbUnavailableError' });
+    assert.equal(c.api.archives.value.length, 1);
+    assert.equal(c.api.hasPersistedArchives.value, false);
+
     const load = c.api.loadArchives();
     c.reads[0].reject(unavailable);
     await load;
-    assert.equal(c.api.archives.value.length, 0);
+    assert.equal(c.api.archives.value.length, 1);
+    assert.equal(c.api.hasPersistedArchives.value, false);
     assert.equal(c.errors.length, 0);
     assert.equal(await c.api.saveArchives(true), true);
     assert.equal(c.writes.length, 0);
@@ -267,9 +271,11 @@ test('loadArchives reads metadata without triggering migration write transaction
 
 test('serial write queue executes FIFO, prevents stale rollback from clobbering newer updates, and serves pending reads', async () => {
     const c = setup();
-    const a1 = { id: 'a1', name: '1', size: 5 };
+    const a1 = { id: 'a1', name: '2', size: 5 };
     const createP = c.api.createArchive(a1, '{"v":1}');
-    // Pending content write is immediately readable even before the IDB transaction finishes.
+    // Appends below default tab '1' and serves pending content before commit.
+    assert.equal(c.api.archives.value[1].id, 'a1');
+    assert.equal(c.api.activeArchiveId.value, 'a1');
     assert.equal(await c.api.readArchiveContent('a1'), '{"v":1}');
 
     // Queue a rename + second content update while createArchive is still in flight.
@@ -289,8 +295,8 @@ test('serial write queue executes FIFO, prevents stale rollback from clobbering 
     assert.equal(c.writes.length, 1);
     c.writes[0].reject(Error('rename 1 failed'));
     assert.equal(await renameFailP, false);
-    // Versioned guard must NOT restore old '1' over 'final-name'.
-    assert.equal(c.api.archives.value[0].name, 'final-name');
+    // Versioned guard must NOT restore old '2' over 'final-name'.
+    assert.equal(c.api.archives.value[1].name, 'final-name');
 
     await tick();
     c.writes[1].resolve();
@@ -301,19 +307,31 @@ test('serial write queue executes FIFO, prevents stale rollback from clobbering 
     c.txs[1].reject(Error('refresh 1 failed'));
     assert.equal(await refresh1P, false);
     // Versioned guard must NOT restore size 5 over size 8 from refresh2.
-    assert.equal(c.api.archives.value[0].size, 8);
+    assert.equal(c.api.archives.value[1].size, 8);
     assert.equal(await c.api.readArchiveContent('a1'), '{"v":33}');
 
     await tick();
     c.txs[2].resolve();
     assert.equal(await refresh2P, true);
 
-    // After settle, readArchiveContent falls back to IDB archiveContents store.
+    // Insert below target slot via insertIndex works properly.
+    const dup = { id: 'a1-dup', name: 'final-name_copy', size: 0 };
+    const dupP = c.api.createArchive(dup, '', 1);
+    assert.equal(c.api.archives.value[1].id, 'a1-dup');
+    await tick();
+    c.txs[3].resolve();
+    assert.equal(await dupP, true);
+
+    // After settle, readArchiveContent falls back to IDB archiveContents store (and '' for empty tabs).
     const readP = c.api.readArchiveContent('a1');
     assert.equal(c.reads.at(-1).store, 'archiveContents');
     assert.equal(c.reads.at(-1).key, 'one:a1');
     c.reads.at(-1).resolve({ key: 'one:a1', content: '{"v":33}' });
     assert.equal(await readP, '{"v":33}');
+
+    const emptyReadP = c.api.readArchiveContent('a1-dup');
+    c.reads.at(-1).resolve(undefined);
+    assert.equal(await emptyReadP, '');
 });
 
 test('deleteArchive rollback restores at neighbor position and handles press/resize edge boundaries cleanly', async () => {
@@ -348,26 +366,31 @@ test('deleteArchive rollback restores at neighbor position and handles press/res
     assert.equal(c.api.isArchiveResizing.value, false);
 });
 
-test('deleting the last archive deletes the bucket instead of writing an empty shell', async () => {
+test('last remaining archive tab cannot be deleted and untouched default tab writes zero IDB records', async () => {
     const c = setup();
-    const createP = c.api.createArchive(item('a1'), '{"a":1}');
+    assert.equal(c.api.archives.value.length, 1);
+    const lastId = c.api.archives.value[0].id;
+    assert.equal(await c.api.deleteArchive(lastId), false);
+    assert.equal(c.api.archives.value.length, 1);
+    assert.equal(c.txs.length, 0);
+    assert.equal(c.writes.length, 0);
+    assert.deepEqual(c.persistenceEvents, []);
+
+    const createP = c.api.createArchive(item('a2'), '{"a":1}');
     await tick();
     assert.equal(c.txs.length, 1);
     c.txs[0].resolve();
     assert.equal(await createP, true);
     assert.deepEqual(c.persistenceEvents, [true]);
 
-    const delP = c.api.deleteArchive('a1');
+    const delSecondP = c.api.deleteArchive('a2');
     await tick();
     assert.equal(c.txs.length, 2);
-    assert.deepEqual(c.txs[1].ops.puts.map(x => ({ ...x })), []);
-    assert.deepEqual(c.txs[1].ops.deletes.map(x => ({ ...x })), [
-        { store: 'archiveContents', key: 'one:a1' },
-        { store: 'archivesByTab', key: 'one' },
-    ]);
     c.txs[1].resolve();
-    assert.equal(await delP, true);
-    assert.deepEqual(c.persistenceEvents, [true, false]);
+    assert.equal(await delSecondP, true);
+    assert.equal(c.api.archives.value.length, 1);
+    assert.equal(await c.api.deleteArchive(lastId), false);
+    assert.equal(c.txs.length, 2);
 });
 
 test('deleting one of multiple archives updates the bucket and keeps persistence active', async () => {
@@ -388,14 +411,20 @@ test('mixed-script 20-char archive names expand sidebar past min width with padd
     const c = setup();
     const minWidth = c.api.calculateArchiveMinWidth();
     assert.equal(minWidth, 84);
+    assert.equal(c.api.isArchiveSidebarCollapsed.value, false);
+    c.api.toggleArchiveSidebar();
+    assert.equal(c.api.isArchiveSidebarCollapsed.value, true);
+    c.api.toggleArchiveSidebar();
+    assert.equal(c.api.isArchiveSidebarCollapsed.value, false);
+
     c.api.archives.value = [{ id: 'a1', name: '中文名称_Test-01+ABC/99', size: 128 }];
 
     c.api.startArchiveResize({ clientX: 100, preventDefault() {}, stopPropagation() {} });
     c.document.dispatch('mousemove', { clientX: 600 });
     c.document.dispatch('mouseup');
     assert.ok(
-        c.api.archiveSidebarWidth.value >= 188 && c.api.archiveSidebarWidth.value <= 200,
-        `expected expanded width in [188, 200], got ${c.api.archiveSidebarWidth.value}`,
+        c.api.archiveSidebarWidth.value >= 210 && c.api.archiveSidebarWidth.value <= 224,
+        `expected expanded width in [210, 224], got ${c.api.archiveSidebarWidth.value}`,
     );
 
     c.api.startArchiveResize({ clientX: 200, preventDefault() {}, stopPropagation() {} });

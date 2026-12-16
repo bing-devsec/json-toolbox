@@ -1,9 +1,9 @@
 import { showMessageError, showMessageSuccess } from '@/utils/jsonToolMessage';
 
-import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
+import { createArchiveId, MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
 import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
 import { calculateByteSize } from '../utils/byteUtils';
-import { detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../utils/common';
+import { ARCHIVE_NAME_MAX_LENGTH, detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../utils/common';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
 import { MAX_SINGLE_ARCHIVE_SIZE } from '../utils/storage/idb';
@@ -38,14 +38,10 @@ export interface UseWorkbenchArchiveActionsDeps {
     >;
 }
 
-let archiveIdSeq = 0;
-const createArchiveId = (): string => {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-    return `${Date.now()}-${++archiveIdSeq}`;
-};
-
 // 按 0.1 MB 向上取整展示超限大小，避免 50.1 MB 被四舍五入成 “50MB 超过 50MB”。
 const formatOverLimitMb = (size: number): number => Math.ceil((size / (1024 * 1024)) * 10) / 10;
+
+const AUTO_SAVE_DEBOUNCE_MS = 1000;
 
 // 零拷贝扫描前 64 KB 检测首行缩进样式，避免对大文本 split('\n') 产生峰值数组。
 const detectArchiveIndentStyle = (text: string): { size: number; insertSpaces: boolean } | null => {
@@ -90,12 +86,14 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
     const {
         archives,
         activeArchiveId,
+        pendingRestoreArchiveId,
         dragEnabledArchiveId,
         createArchive,
         updateArchiveContent,
         renameArchive,
         deleteArchive,
         readArchiveContent,
+        persistActiveArchiveSelection,
         getArchivesTotalSizeInfo,
     } = deps.archives;
     const {
@@ -126,6 +124,23 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         return nextNum;
     };
 
+    const findDuplicateArchiveName = (sourceName: string): string => {
+        const usedNames = new Set(archives.value.map((archive) => archive.name));
+        const suffix = settingsTxt.value.archiveDuplicateSuffix || '副本';
+        const base = normalizeArchiveName(sourceName) || '1';
+        const buildCandidate = (tag: string): string => {
+            const maxBaseLength = Math.max(1, ARCHIVE_NAME_MAX_LENGTH - tag.length);
+            return normalizeArchiveName(`${base.slice(0, maxBaseLength)}${tag}`);
+        };
+        const directCandidate = buildCandidate(`_${suffix}`);
+        if (directCandidate && !usedNames.has(directCandidate)) return directCandidate;
+        for (let idx = 2; idx <= MAX_ARCHIVE_COUNT + 2; idx++) {
+            const indexedCandidate = buildCandidate(`_${suffix}${idx}`);
+            if (indexedCandidate && !usedNames.has(indexedCandidate)) return indexedCandidate;
+        }
+        return normalizeArchiveName(String(findNextArchiveNumber())) || '1';
+    };
+
     const handleArchiveNameConfirm = (name: string) => {
         if (archiveNameDialogCallback.value) {
             archiveNameDialogCallback.value(name);
@@ -137,62 +152,123 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         archiveNameDialogCallback.value = null;
     };
 
-    const getActiveArchive = (): JsonArchive | null => {
-        if (!activeArchiveId.value) return null;
-        return archives.value.find((item) => item.id === activeArchiveId.value) || null;
+    let syncedArchiveId: string | null = activeArchiveId.value;
+    let syncedModelVersionId: number | null = null;
+    let syncedModelRef: unknown = null;
+    let isApplyingArchiveContent = false;
+    let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+    let oversizeAlertedForArchiveId: string | null = null;
+
+    const cancelPendingAutoSave = () => {
+        if (autoSaveTimer !== null) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+        }
     };
 
-    const handleSaveArchive = () => {
-        if (repair?.busy?.value || !ensureProcessingFeatureAvailable()) return;
-        if (!runtime.inputEditor) {
-            showMessageError(settingsTxt.value.msgEditorNotInit);
-            return;
+    const markEditorSyncedWithActiveArchive = () => {
+        const model = runtime.inputEditor?.getModel() ?? null;
+        syncedArchiveId = activeArchiveId.value;
+        syncedModelRef = model;
+        syncedModelVersionId = model ? model.getAlternativeVersionId() : null;
+        oversizeAlertedForArchiveId = null;
+    };
+
+    const isActiveArchiveDirty = (): boolean => {
+        const currentId = activeArchiveId.value;
+        const model = runtime.inputEditor?.getModel() ?? null;
+        if (!currentId || !model) return false;
+        if (syncedArchiveId !== currentId || syncedModelRef !== model) {
+            return model.getValueLength() > 0;
         }
+        return syncedModelVersionId !== model.getAlternativeVersionId();
+    };
+
+    const flushActiveArchive = async (flushOptions?: { silent?: boolean }): Promise<boolean> => {
+        cancelPendingAutoSave();
+        const currentId = activeArchiveId.value;
+        if (!currentId || !runtime.inputEditor || !isActiveArchiveDirty()) return true;
 
         let content = runtime.inputEditor.getValue() || '';
-        if (!content.trim()) {
-            showMessageError(settingsTxt.value.msgArchiveNoContent);
-            return;
-        }
-
-        if (archives.value.length >= MAX_ARCHIVE_COUNT) {
-            showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
-            return;
-        }
-
         const size = calculateByteSize(content);
         if (size > MAX_SINGLE_ARCHIVE_SIZE) {
-            showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
-            return;
+            if (!flushOptions?.silent || oversizeAlertedForArchiveId !== currentId) {
+                oversizeAlertedForArchiveId = currentId;
+                showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
+            }
+            return false;
         }
 
-        // 直接保存：先分配下一个序号作为名称，再由现有重命名操作按需修改。
-        const nextNum = findNextArchiveNumber();
-        const name = normalizeArchiveName(`${nextNum}`) || '1';
-        const archive: JsonArchive = { id: createArchiveId(), name, size };
-
-        const savePromise = createArchive(archive, content);
-        content = '';
-        void savePromise.then((saveSuccess) => {
-            if (saveSuccess && !isTabPageClosing.value) {
-                showMessageSuccess(settingsTxt.value.msgArchiveSavedWithSize(getArchivesTotalSizeInfo()));
+        oversizeAlertedForArchiveId = null;
+        try {
+            const ok = await updateArchiveContent(currentId, content, size, { silent: Boolean(flushOptions?.silent) });
+            content = '';
+            if (ok && activeArchiveId.value === currentId) {
+                markEditorSyncedWithActiveArchive();
             }
-        });
+            return ok;
+        } catch (error: unknown) {
+            content = '';
+            if (!flushOptions?.silent) {
+                showMessageError(settingsTxt.value.msgArchiveUpdateFail(getErrorMessage(error)));
+            }
+            return false;
+        }
+    };
+
+    const scheduleActiveArchiveAutoSave = () => {
+        if (isApplyingArchiveContent || repair?.busy?.value || isTabPageClosing.value) return;
+        if (!activeArchiveId.value || !runtime.inputEditor) return;
+        cancelPendingAutoSave();
+        autoSaveTimer = setTimeout(() => {
+            autoSaveTimer = null;
+            if (!isTabPageClosing.value) {
+                void flushActiveArchive({ silent: true });
+            }
+        }, AUTO_SAVE_DEBOUNCE_MS);
     };
 
     const archiveLoadGuard = createLatestOperationGuard();
-    const handleArchiveCommand = async (command: string) => {
-        if (repair?.busy?.value) return;
+    const applyArchiveContentToEditors = (content: string) => {
+        if (!runtime.inputEditor) return;
+        const language = detectInputLanguage(content);
+        const detectedIndent = detectArchiveIndentStyle(content);
+        maxLevel.value = 0;
+        selectedLevel.value = 0;
+        maxFoldableLevel.value = null;
+
+        isApplyingArchiveContent = true;
+        try {
+            setInputEditorValue(content, language);
+            if (detectedIndent) {
+                const model = runtime.inputEditor.getModel();
+                if (model) {
+                    updateModelDisplayOptions(model, detectedIndent.size, detectedIndent.insertSpaces);
+                }
+                updateEditorDisplayIndentOptions(runtime.inputEditor, detectedIndent.size);
+            }
+            if (runtime.outputEditor) {
+                clearOutputFoldingInfo();
+                outputType.value = 'json';
+                setOutputEditorValue('', 'json', true);
+            }
+            markEditorSyncedWithActiveArchive();
+        } finally {
+            isApplyingArchiveContent = false;
+        }
+    };
+
+    const loadArchiveIntoEditors = async (targetId: string, loadOptions?: { focusInput?: boolean }): Promise<boolean> => {
+        if (repair?.busy?.value) return false;
         dragEnabledArchiveId.value = null;
-        const archive = archives.value.find((item) => item.id === command);
+        const archive = archives.value.find((item) => item.id === targetId);
         if (!archive) {
             showMessageError(settingsTxt.value.msgArchiveNotFound);
-            return;
+            return false;
         }
-
         if (!runtime.inputEditor) {
             showMessageError(settingsTxt.value.msgEditorNotInit);
-            return;
+            return false;
         }
 
         const inputIsCurrent = captureEditorSnapshot(() => runtime.inputEditor);
@@ -204,110 +280,177 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         try {
             content = await readArchiveContent(archive.id);
         } catch (error: unknown) {
-            if (!isCurrent()) return;
+            if (!isCurrent()) return false;
             showMessageError(settingsTxt.value.msgArchiveLoadFail(getErrorMessage(error, settingsTxt.value.msgArchiveStorageError)));
-            return;
+            return false;
         }
         if (!isCurrent()) {
             content = null;
-            return;
+            return false;
         }
         if (content === null) {
-            await deleteArchive(archive.id);
-            showMessageError(settingsTxt.value.msgArchiveNotFound);
-            return;
-        }
-
-        const language = detectInputLanguage(content);
-        maxLevel.value = 0;
-        selectedLevel.value = 0;
-        maxFoldableLevel.value = null;
-
-        setInputEditorValue(content, language);
-
-        const detectedIndent = detectArchiveIndentStyle(content);
-        content = null;
-        if (detectedIndent) {
-            const model = runtime.inputEditor.getModel();
-            if (model) {
-                updateModelDisplayOptions(model, detectedIndent.size, detectedIndent.insertSpaces);
+            if (archive.size === 0) {
+                content = '';
+            } else {
+                await deleteArchive(archive.id);
+                showMessageError(settingsTxt.value.msgArchiveNotFound);
+                return false;
             }
-            updateEditorDisplayIndentOptions(runtime.inputEditor, detectedIndent.size);
-        }
-
-        if (runtime.outputEditor) {
-            clearOutputFoldingInfo();
-            outputType.value = 'json';
-            setOutputEditorValue('', 'json', true);
         }
 
         activeArchiveId.value = archive.id;
-        showMessageSuccess(settingsTxt.value.msgArchiveLoaded(archive.name));
+        applyArchiveContentToEditors(content);
+        content = null;
+        if (loadOptions?.focusInput) runtime.inputEditor?.focus?.();
+        return true;
     };
 
-    const handleRefreshArchive = async (item: JsonArchive) => {
+    const restorePendingArchiveIfNeeded = async () => {
+        const targetId = pendingRestoreArchiveId?.value ?? null;
+        if (!targetId) return;
+        pendingRestoreArchiveId!.value = null;
+        if (!runtime.inputEditor) return;
+        const model = runtime.inputEditor.getModel();
+        if (model && model.getValueLength() > 0) return;
+        await loadArchiveIntoEditors(targetId);
+    };
+
+    const handleArchiveCommand = async (command: string) => {
         if (repair?.busy?.value) return;
+        dragEnabledArchiveId.value = null;
+        if (command === activeArchiveId.value) return;
+        if (!(await flushActiveArchive())) return;
+        const loaded = await loadArchiveIntoEditors(command);
+        if (loaded) void persistActiveArchiveSelection?.();
+    };
+
+    const handleCreateArchiveTab = async () => {
+        if (repair?.busy?.value || !ensureProcessingFeatureAvailable()) return;
         if (!runtime.inputEditor) {
             showMessageError(settingsTxt.value.msgEditorNotInit);
             return;
         }
-
-        let newContent = runtime.inputEditor.getValue() || '';
-        if (!newContent.trim()) {
-            showMessageError(settingsTxt.value.msgArchiveRefreshNoContent);
+        if (archives.value.length >= MAX_ARCHIVE_COUNT) {
+            showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
+            return;
+        }
+        if (!(await flushActiveArchive())) return;
+        if (archives.value.length >= MAX_ARCHIVE_COUNT) {
+            showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
             return;
         }
 
-        const newSize = calculateByteSize(newContent);
-        if (newSize > MAX_SINGLE_ARCHIVE_SIZE) {
-            showMessageError(settingsTxt.value.msgArchiveRefreshTooLarge(formatOverLimitMb(newSize)));
+        archiveLoadGuard.cancel();
+        const nextNum = findNextArchiveNumber();
+        const name = normalizeArchiveName(`${nextNum}`) || '1';
+        const archive: JsonArchive = { id: createArchiveId(), name, size: 0 };
+
+        const createPromise = createArchive(archive, '');
+        applyArchiveContentToEditors('');
+        runtime.inputEditor?.focus?.();
+        void createPromise;
+    };
+
+    const handleDuplicateArchive = async (item: JsonArchive) => {
+        if (repair?.busy?.value || !ensureProcessingFeatureAvailable()) return;
+        if (!runtime.inputEditor) {
+            showMessageError(settingsTxt.value.msgEditorNotInit);
+            return;
+        }
+        if (archives.value.length >= MAX_ARCHIVE_COUNT) {
+            showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
             return;
         }
 
-        if (!archives.value.some((archive) => archive.id === item.id)) {
+        const isSourceActive = item.id === activeArchiveId.value;
+        if (!(await flushActiveArchive())) return;
+        if (archives.value.length >= MAX_ARCHIVE_COUNT) {
+            showMessageError(settingsTxt.value.msgArchiveCountReached(MAX_ARCHIVE_COUNT));
+            return;
+        }
+
+        const sourceIndex = archives.value.findIndex((archive) => archive.id === item.id);
+        if (sourceIndex === -1) {
             showMessageError(settingsTxt.value.msgArchiveNotFound);
             return;
         }
 
-        try {
-            const savePromise = updateArchiveContent(item.id, newContent, newSize);
-            newContent = '';
-            const saveSuccess = await savePromise;
-            if (saveSuccess && !isTabPageClosing.value) {
-                showMessageSuccess(settingsTxt.value.msgArchiveRefreshSuccess(getArchivesTotalSizeInfo()));
+        let content: string | null = isSourceActive
+            ? (runtime.inputEditor.getValue() || '')
+            : await readArchiveContent(item.id);
+        if (content === null) {
+            if (item.size === 0) content = '';
+            else {
+                showMessageError(settingsTxt.value.msgArchiveNotFound);
+                return;
             }
-        } catch (error: unknown) {
-            showMessageError(settingsTxt.value.msgArchiveUpdateFail(getErrorMessage(error)));
         }
+        const size = calculateByteSize(content);
+        if (size > MAX_SINGLE_ARCHIVE_SIZE) {
+            showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
+            return;
+        }
+
+        archiveLoadGuard.cancel();
+        const name = findDuplicateArchiveName(item.name);
+        const duplicate: JsonArchive = { id: createArchiveId(), name, size };
+        const createPromise = createArchive(duplicate, content, sourceIndex + 1);
+        applyArchiveContentToEditors(content);
+        content = null;
+        runtime.inputEditor?.focus?.();
+        void createPromise;
     };
 
     const handleDeleteArchive = async (item: JsonArchive) => {
-        if (repair?.busy?.value) return;
-        let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
-        try {
-            messageBox = await loadJsonToolMessageBox();
-        } catch (error: unknown) {
-            if (!isTabPageClosing.value) {
-                showMessageError(settingsTxt.value.msgArchiveUpdateFail(error instanceof Error ? error.message : settingsTxt.value.msgUnknownError));
+        if (repair?.busy?.value || archives.value.length <= 1) return;
+        const isTargetActive = item.id === activeArchiveId.value;
+        const isNonEmpty = isTargetActive
+            ? Boolean((runtime.inputEditor?.getModel()?.getValueLength() ?? runtime.inputEditor?.getValue()?.length ?? 0) > 0)
+            : item.size > 0;
+
+        if (isNonEmpty) {
+            let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
+            try {
+                messageBox = await loadJsonToolMessageBox();
+            } catch (error: unknown) {
+                if (!isTabPageClosing.value) {
+                    showMessageError(settingsTxt.value.msgArchiveUpdateFail(error instanceof Error ? error.message : settingsTxt.value.msgUnknownError));
+                }
+                return;
             }
-            return;
-        }
-        if (isTabPageClosing.value || !archives.value.some((archive) => archive.id === item.id)) return;
-        try {
-            await messageBox.confirm(settingsTxt.value.confirmDeleteArchiveContent(item.name), settingsTxt.value.confirmDeleteArchiveTitle, {
-                confirmButtonText: settingsTxt.value.confirmDeleteArchiveBtn,
-                cancelButtonText: settingsTxt.value.confirmDeleteArchiveCancelBtn,
-                customClass: 'delete-archive-message-box',
-                dangerouslyUseHTMLString: false,
-            });
-        } catch {
-            return;
+            if (isTabPageClosing.value || archives.value.length <= 1 || !archives.value.some((archive) => archive.id === item.id)) return;
+            try {
+                await messageBox.confirm(settingsTxt.value.confirmDeleteArchiveContent(item.name), settingsTxt.value.confirmDeleteArchiveTitle, {
+                    confirmButtonText: settingsTxt.value.confirmDeleteArchiveBtn,
+                    cancelButtonText: settingsTxt.value.confirmDeleteArchiveCancelBtn,
+                    customClass: 'delete-archive-message-box',
+                    dangerouslyUseHTMLString: false,
+                });
+            } catch {
+                return;
+            }
         }
 
-        if (isTabPageClosing.value || repair?.busy?.value) return;
-        const saveSuccess = await deleteArchive(item.id);
-        if (saveSuccess && !isTabPageClosing.value) {
+        if (isTabPageClosing.value || repair?.busy?.value || archives.value.length <= 1) return;
+        const deleteIndex = archives.value.findIndex((archive) => archive.id === item.id);
+        if (deleteIndex === -1) return;
+        const nextActiveCandidate = isTargetActive
+            ? (archives.value[deleteIndex + 1] ?? archives.value[deleteIndex - 1] ?? null)
+            : null;
+        if (isTargetActive) {
+            cancelPendingAutoSave();
+            archiveLoadGuard.cancel();
+        }
+
+        const deleteSuccess = await deleteArchive(item.id);
+        if (!deleteSuccess || isTabPageClosing.value) return;
+        if (isNonEmpty) {
             showMessageSuccess(settingsTxt.value.msgArchiveDeletedWithSize(getArchivesTotalSizeInfo()));
+        }
+
+        if (isTargetActive && nextActiveCandidate) {
+            await loadArchiveIntoEditors(nextActiveCandidate.id);
+            void persistActiveArchiveSelection?.();
         }
     };
 
@@ -337,31 +480,18 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         archiveNameDialogVisible.value = true;
     };
 
-    const handleRenameActiveArchive = () => {
-        const archive = getActiveArchive();
-        if (!archive) return;
-        handleRenameArchive(archive);
-    };
-
-    const handleRefreshActiveArchive = async () => {
-        const archive = getActiveArchive();
-        if (!archive) return;
-        await handleRefreshArchive(archive);
-    };
-
-    const handleDeleteActiveArchive = async () => {
-        const archive = getActiveArchive();
-        if (!archive) return;
-        await handleDeleteArchive(archive);
-    };
-
     return {
         handleArchiveNameConfirm,
         handleArchiveNameCancel,
-        handleSaveArchive,
+        handleCreateArchiveTab,
+        handleDuplicateArchive,
         handleArchiveCommand,
-        handleRenameActiveArchive,
-        handleRefreshActiveArchive,
-        handleDeleteActiveArchive,
+        handleRenameArchive,
+        handleDeleteArchive,
+        scheduleActiveArchiveAutoSave,
+        flushActiveArchive,
+        markEditorSyncedWithActiveArchive,
+        restorePendingArchiveIfNeeded,
+        disposeArchiveAutoSave: cancelPendingAutoSave,
     };
 }

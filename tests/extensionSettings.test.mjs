@@ -51,7 +51,7 @@ test('fresh installs default to four-space formatting indent while explicit choi
 test('extension update preserves valid older preferences and starts with repair disabled', async () => {
     await withSettings({
         fontSize: 14, indentSize: 4, wordWrap: false, themeMode: 'dark', sortMethod: 'length',
-        buttonVisibility: { compress: false, fetchJson: true, share: true, fullscreen: true },
+        buttonVisibility: { compress: false, archive: false, fetchJson: true, share: true, fullscreen: true },
         defaultFullscreen: true,
     }, async (settings, values) => {
         assert.equal(settings.repairOnFormat.value, false);
@@ -70,7 +70,7 @@ test('extension update preserves valid older preferences and starts with repair 
         assert.equal(persisted.indentSize, 4);
         assert.equal(persisted.themeMode, 'dark');
         assert.equal(persisted.buttonVisibility.compress, false);
-        for (const name of ['fetchJson', 'share', 'fullscreen']) {
+        for (const name of ['archive', 'fetchJson', 'share', 'fullscreen']) {
             assert.equal(Object.hasOwn(persisted.buttonVisibility, name), false);
         }
         assert.equal(Object.hasOwn(persisted, 'defaultFullscreen'), false);
