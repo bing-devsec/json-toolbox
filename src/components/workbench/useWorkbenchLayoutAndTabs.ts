@@ -40,7 +40,6 @@ export interface UseWorkbenchLayoutAndTabsDeps {
     callbacks: {
         isComparisonMode: () => boolean;
         getIsDemoMode: () => boolean;
-        isWalkthroughActive: () => boolean;
         isRepairBusy?: () => boolean;
         onExitComparisonMode: () => Promise<void>;
         onHandleResize: () => void;
@@ -72,7 +71,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     const {
         isComparisonMode,
         getIsDemoMode,
-        isWalkthroughActive,
         isRepairBusy: onIsRepairBusy,
         onExitComparisonMode,
         onHandleResize,
@@ -95,13 +93,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     const isDemoMode = {
         get value() {
             return getIsDemoMode();
-        },
-    };
-    const walkthrough = {
-        active: {
-            get value() {
-                return isWalkthroughActive();
-            },
         },
     };
     const archives = {
@@ -165,7 +156,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
     const togglePanelMaximize = (side: 'input' | 'output') => {
         // 演示模式下禁用面板最大化（双击/偶次连击面板头），避免 Popover 锚点突变导致引导错位
-        if (isDemoMode.value || walkthrough.active.value) return;
+        if (isDemoMode.value) return;
         const alreadyMaximized = side === 'input' ? isInputMaximized.value : isOutputMaximized.value;
         leftPanelWidth.value = alreadyMaximized ? 50 : side === 'input' ? 100 : 0;
         schedulePanelLayout(alreadyMaximized ? null : side);
@@ -173,14 +164,13 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
     // 双击中间分割线复位均分比例
     const resetSplitRatio = () => {
-        if (isDemoMode.value || walkthrough.active.value) return;
+        if (isDemoMode.value) return;
         leftPanelWidth.value = 50;
         schedulePanelLayout(null);
     };
 
     // 监听 ESC 键退出 Diff 模式
     const handleEscapeKey = (event: KeyboardEvent) => {
-        if (walkthrough.active.value) return;
         if (event.key === 'Escape' && diffMode.isDiffMode.value) {
             void exitComparisonMode();
         }
@@ -694,7 +684,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     // 分割线拖动实现
     const startResize = (e: PointerEvent) => {
         // 演示模式下锁定分割线，防止 Popover 锚点抖动导致引导卡片位置乱跳
-        if (isDemoMode.value || walkthrough.active.value) {
+        if (isDemoMode.value) {
             e.preventDefault();
             return;
         }

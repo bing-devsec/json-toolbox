@@ -1,5 +1,5 @@
 <template>
-    <div class="tool-bar-wrapper" ref="messageToolbarRef" :inert="!editorRuntimeReady || walkthrough.active.value">
+    <div class="tool-bar-wrapper" ref="messageToolbarRef" :inert="!editorRuntimeReady">
         <!-- 左侧渐变遮罩和滚动按钮 -->
         <div v-if="canScrollLeft" class="scroll-indicator scroll-indicator-left">
             <button
@@ -107,9 +107,8 @@
             <div class="toolbar-actions" :class="{ 'demo-locked-area': isDemoMode }" :inert="repair.repairing.value">
                 <div class="el-button-group main-action-group" role="group">
                     <button
-                        v-if="buttonVisibility.format || walkthrough.active.value"
+                        v-if="buttonVisibility.format"
                         type="button"
-                        data-guide-tool="format"
                         class="el-button el-button--primary json-format-button"
                         :class="{ 'is-loading': repair.showLoading.value, 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -121,7 +120,6 @@
                     <button
                         v-if="buttonVisibility.compress"
                         type="button"
-                        data-guide-tool="compress"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -131,7 +129,6 @@
                     <button
                         v-if="buttonVisibility.escape"
                         type="button"
-                        data-guide-tool="escape"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -141,7 +138,6 @@
                     <button
                         v-if="buttonVisibility.unescape"
                         type="button"
-                        data-guide-tool="unescape"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -151,7 +147,6 @@
                     <button
                         v-if="buttonVisibility.masking"
                         type="button"
-                        data-guide-tool="masking"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -161,7 +156,6 @@
                     <button
                         v-if="buttonVisibility.sort"
                         type="button"
-                        data-guide-tool="sort"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -171,7 +165,6 @@
                     <button
                         v-if="buttonVisibility.diff"
                         type="button"
-                        data-guide-tool="diff"
                         class="el-button el-button--primary"
                         :class="{ 'is-disabled': repair.repairing.value }"
                         :disabled="repair.repairing.value"
@@ -181,7 +174,6 @@
 
                     <WorkbenchDropdown
                         v-if="buttonVisibility.dataConvert"
-                        data-guide-tool="convert"
                         class="data-convert-dropdown"
                         :disabled="repair.repairing.value"
                         @command="handleConvert">
@@ -202,7 +194,6 @@
 
                 <div
                     v-if="buttonVisibility.collapse"
-                    data-guide-tool="fold"
                     class="collapse-control"
                     role="group"
                     :aria-disabled="repair.repairing.value || maxLevel === 0"
@@ -267,7 +258,6 @@ const {
     comparisonKind,
     comparisonLoading,
     isDemoMode,
-    walkthrough,
     scrollToolBar,
     handleToolBarScroll,
     openSettingsDialog,

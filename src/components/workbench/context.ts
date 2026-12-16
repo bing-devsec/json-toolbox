@@ -16,7 +16,6 @@ import type { JsonParseResult } from '../utils/jsonEngine';
 import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
 
 import type { useWorkbenchLayoutAndTabs } from './useWorkbenchLayoutAndTabs';
-import type { useWorkbenchShellFeatures } from './useWorkbenchShellFeatures';
 
 export type ComparisonKind = 'repair' | 'masking';
 
@@ -174,7 +173,6 @@ export interface WorkbenchContext {
     comparisonKind: Ref<ComparisonKind | null>;
     comparisonLoading: Ref<boolean>;
     isDemoMode: Ref<boolean>;
-    walkthrough: ReturnType<typeof useWorkbenchShellFeatures>['walkthrough'];
     scrollToolBar: (direction: 'left' | 'right') => void;
     handleToolBarScroll: () => void;
     openSettingsDialog: () => void;

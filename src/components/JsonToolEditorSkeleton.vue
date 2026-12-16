@@ -133,8 +133,8 @@ const lineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
 
 .sk-sidebar {
     box-sizing: border-box;
-    flex: 0 0 84px;
-    width: 84px;
+    flex: 0 0 108px;
+    width: 108px;
     display: flex;
     flex-direction: column;
     background: var(--sk-gutter-bg);

@@ -38,6 +38,8 @@ const diffModeBundle = await build({
         setup(pluginBuild) {
             pluginBuild.onResolve({ filter: /\/utils\/byteUtils$/ }, () => ({ path: 'byteUtils', namespace: 'stub' }));
             pluginBuild.onLoad({ filter: /^byteUtils$/, namespace: 'stub' }, () => ({ contents: 'export const calculateHash = async () => "hash";', loader: 'js' }));
+            pluginBuild.onResolve({ filter: /\/utils\/loadJsonToolMessageBox$/ }, () => ({ path: 'loadMessageBox', namespace: 'stub' }));
+            pluginBuild.onLoad({ filter: /^loadMessageBox$/, namespace: 'stub' }, () => ({ contents: 'export const loadJsonToolMessageBox = async () => globalThis.__diffMessageBox ?? { confirm: async () => "confirm" };', loader: 'js' }));
             pluginBuild.onResolve({ filter: /\/useDiffEditors$/ }, () => ({ path: 'diffEditors', namespace: 'stub' }));
             pluginBuild.onLoad({ filter: /^diffEditors$/, namespace: 'stub' }, () => ({
                 contents: `
@@ -302,7 +304,11 @@ test('useDiffMode format, sort, upload and sendContentToDiff reject >99 levels a
             msgFileUploadSuccess: 'uploaded',
             diffSideLeft: '左',
             diffSideRight: '右',
-            msgSendToDiffTargetNotEmpty: (s) => s,
+            confirmOverwriteDiffTitle: '确认覆盖对比内容',
+            confirmOverwriteDiffContent: (s) => `confirm:${s}`,
+            confirmOverwriteDiffBtn: '确认覆盖',
+            confirmOverwriteDiffCancelBtn: '取消',
+            msgUnknownError: 'unknown',
             msgSendToDiffSuccess: (s) => `success:${s}`,
             msgInputContentRequired: 'input req',
             msgDiffEngineLoadFail: (e) => e,
@@ -394,7 +400,11 @@ test('diffHandleUpload allows 60 MB files and rejects files over 100 MB', async 
             msgJsonLevelTooDeep: 'too-deep-99',
             diffSideLeft: '左',
             diffSideRight: '右',
-            msgSendToDiffTargetNotEmpty: (s) => s,
+            confirmOverwriteDiffTitle: '确认覆盖对比内容',
+            confirmOverwriteDiffContent: (s) => `confirm:${s}`,
+            confirmOverwriteDiffBtn: '确认覆盖',
+            confirmOverwriteDiffCancelBtn: '取消',
+            msgUnknownError: 'unknown',
             msgSendToDiffSuccess: (s) => `success:${s}`,
             msgInputContentRequired: 'input req',
             msgFormatSuccess: 'formatted',
@@ -467,6 +477,8 @@ test('sendContentToDiff rolls back draft when saveDiffDraft fails, diffHandleUpl
             setup(pb) {
                 pb.onResolve({ filter: /\/utils\/byteUtils$/ }, () => ({ path: 'byteUtils', namespace: 'stub' }));
                 pb.onLoad({ filter: /^byteUtils$/, namespace: 'stub' }, () => ({ contents: 'export const calculateHash = async () => "hash";', loader: 'js' }));
+                pb.onResolve({ filter: /\/utils\/loadJsonToolMessageBox$/ }, () => ({ path: 'loadMessageBox', namespace: 'stub' }));
+                pb.onLoad({ filter: /^loadMessageBox$/, namespace: 'stub' }, () => ({ contents: 'export const loadJsonToolMessageBox = async () => globalThis.__diffMessageBox ?? { confirm: async () => "confirm" };', loader: 'js' }));
                 pb.onResolve({ filter: /\/useDiffEditors$/ }, () => ({ path: 'diffEditors', namespace: 'stub' }));
                 pb.onLoad({ filter: /^diffEditors$/, namespace: 'stub' }, () => ({
                     contents: `
@@ -519,7 +531,9 @@ test('sendContentToDiff rolls back draft when saveDiffDraft fails, diffHandleUpl
     const diffMode = mod.exports.useDiffMode({
         settingsTxt: vue.ref({
             diffSideLeft: '左', diffSideRight: '右',
-            msgSendToDiffTargetNotEmpty: (s) => s, msgSendToDiffSuccess: (s) => `success:${s}`,
+            confirmOverwriteDiffTitle: '确认覆盖', confirmOverwriteDiffContent: (s) => `confirm:${s}`,
+            confirmOverwriteDiffBtn: '确认覆盖', confirmOverwriteDiffCancelBtn: '取消',
+            msgUnknownError: 'unknown', msgSendToDiffSuccess: (s) => `success:${s}`,
             msgInputContentRequired: 'req', msgInputJsonRequired: 'req', msgNoSortableContent: 'req',
             msgJsonLevelTooDeep: 'deep', msgFormatSuccess: 'formatted', msgFormatFail: (e) => e,
             msgFileGetFail: 'fail', msgFileOnlyJson: 'only-json', msgFileTooLarge: 'too-large',
@@ -582,4 +596,151 @@ test('sendContentToDiff rolls back draft when saveDiffDraft fails, diffHandleUpl
     diffMode.goToDiff(49999.9);
     diffMode.goToDiff(999999);
     assert.deepEqual(revealed, [0, 49999, 74257]);
+});
+
+test('sendContentToDiff keeps context keys active in normal mode and prompts before overwriting occupied diff side', async () => {
+    const errors = [];
+    const warnings = [];
+    const successes = [];
+    const confirmCalls = [];
+    let draftSaveShouldFail = false;
+    let shouldConfirmOverwrite = false;
+
+    const customBundle = await build({
+        stdin: { contents: `export { useDiffMode } from './src/components/composables/useDiffMode';`, resolveDir: process.cwd() },
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        write: false,
+        external: ['vue', './useDiffEditors', '../utils/monaco/editorEdits'],
+        plugins: [{
+            name: 'overwrite-diff-stubs',
+            setup(pb) {
+                pb.onResolve({ filter: /\/utils\/byteUtils$/ }, () => ({ path: 'byteUtils', namespace: 'stub' }));
+                pb.onLoad({ filter: /^byteUtils$/, namespace: 'stub' }, () => ({ contents: 'export const calculateHash = async () => "hash";', loader: 'js' }));
+                pb.onResolve({ filter: /\/utils\/loadJsonToolMessageBox$/ }, () => ({ path: 'loadMessageBox', namespace: 'stub' }));
+                pb.onLoad({ filter: /^loadMessageBox$/, namespace: 'stub' }, () => ({ contents: 'export const loadJsonToolMessageBox = async () => globalThis.__diffMessageBox;', loader: 'js' }));
+                pb.onResolve({ filter: /\/useDiffEditors$/ }, () => ({ path: 'diffEditors', namespace: 'stub' }));
+                pb.onLoad({ filter: /^diffEditors$/, namespace: 'stub' }, () => ({
+                    contents: `
+                        const { ref } = require('vue');
+                        export const useDiffEditors = () => ({
+                            comparisonBusy: ref(false), diffCount: ref(0), activeDiffIndex: ref(-1),
+                            diffSyncButtons: ref([]), diffDraftLeftText: ref(''), diffDraftRightText: ref(''),
+                            getDiffLeftEditor: () => null, getDiffRightEditor: () => null, getDiffSideEditor: () => null,
+                            createDiffEditor: async () => {}, destroyDiffEditor: () => {},
+                            scheduleDiffEditorLayout: () => {}, scheduleDiffRecompute: () => {},
+                            goToNextDiff: () => {}, goToPrevDiff: () => {}, revealDiffChange: () => {}, handleDiffSync: () => {},
+                            captureDiffDraftFromEditors: () => false,
+                            saveDiffDraft: async () => !globalThis.__draftFail(),
+                            loadDiffDraftSnapshot: async () => {}, restoreDiffDraftIntoEditors: async () => {},
+                            updateDiffEditorOptions: () => {}, layoutDiffEditors: () => {},
+                            isDiffEditorReady: () => false, cancelComparison: () => {},
+                        });
+                    `,
+                    loader: 'js',
+                }));
+                pb.onResolve({ filter: /\/editorEdits$/ }, () => ({ path: 'editorEdits', namespace: 'stub' }));
+                pb.onLoad({ filter: /^editorEdits$/, namespace: 'stub' }, () => ({ contents: 'export const replaceEditorValuePreservingUndo = () => {};', loader: 'js' }));
+            },
+        }],
+    });
+    const mod = { exports: {} };
+    runInNewContext(customBundle.outputFiles[0].text, {
+        module: mod,
+        exports: mod.exports,
+        TextDecoder,
+        TextEncoder,
+        __draftFail: () => draftSaveShouldFail,
+        __diffMessageBox: {
+            confirm: async (message, title, options) => {
+                confirmCalls.push({ message, title, options });
+                if (!shouldConfirmOverwrite) throw new Error('cancel');
+                return 'confirm';
+            },
+        },
+        require: (name) => {
+            if (name === 'vue') return vue;
+            throw new Error(`Unexpected require: ${name}`);
+        },
+    });
+
+    const diffMode = mod.exports.useDiffMode({
+        settingsTxt: vue.ref({
+            diffSideLeft: '左', diffSideRight: '右',
+            confirmOverwriteDiffTitle: '确认覆盖对比内容', confirmOverwriteDiffContent: (s) => `confirm:${s}`,
+            confirmOverwriteDiffBtn: '确认覆盖', confirmOverwriteDiffCancelBtn: '取消',
+            msgUnknownError: 'unknown', msgSendToDiffSuccess: (s) => `success:${s}`,
+            msgInputContentRequired: 'req', msgInputJsonRequired: 'req', msgNoSortableContent: 'req',
+            msgJsonLevelTooDeep: 'too-deep-99', msgFormatSuccess: 'formatted', msgFormatFail: (e) => e,
+            msgFileGetFail: 'fail', msgFileOnlyJson: 'only-json', msgFileTooLarge: 'too-large',
+            msgFileReadError: 'read-err', msgFileUploadSuccess: 'uploaded', msgDiffEngineLoadFail: (e) => e,
+        }),
+        tabId: vue.ref('tab-1'),
+        isFullscreen: vue.ref(false),
+        isTabPageClosing: vue.ref(false),
+        fontSize: vue.ref(12),
+        wordWrap: vue.ref(true),
+        themeMode: vue.ref('light'),
+        diffSortArrays: vue.ref(false),
+        sortOrder: vue.ref('asc'),
+        showMessageSuccess: (msg) => successes.push(msg),
+        showMessageWarning: (msg) => warnings.push(msg),
+        showMessageError: (msg) => errors.push(msg),
+        getInputEditor: () => null,
+        cacheNormalEditorsState: () => {}, destroyNormalEditors: () => {}, restoreNormalEditors: async () => {},
+        trackEditorFocus: () => {}, setupDoubleClickSelectString: () => {},
+        registerClipboardActions: () => {}, registerEncodingActions: () => {},
+        filterBuiltinContextMenuActions: () => {}, setupSelectionListener: () => [],
+        updateLineNumberWidth: () => {}, detectIndentSize: () => 2,
+        formatJsonValue: async (v) => v, sortJsonForDiffValue: async (v) => v,
+    });
+
+    const keyStates = { left: null, right: null };
+    diffMode.setInputSendToDiffContextKeys(
+        { set: (val) => { keyStates.left = val; } },
+        { set: (val) => { keyStates.right = val; } },
+    );
+    assert.deepEqual(keyStates, { left: true, right: true });
+
+    // Empty target side sends directly without confirmation.
+    await diffMode.sendContentToDiff('left', '{"old":1}');
+    await vue.nextTick();
+    assert.equal(confirmCalls.length, 0);
+    assert.equal(diffMode.diffDraftLeftText.value, '{"old":1}');
+    assert.deepEqual(keyStates, { left: true, right: true }, 'context key remains active when target side already has data');
+    assert.deepEqual(successes, ['success:左']);
+
+    // Empty / oversized-depth source fails before prompting for overwrite.
+    await diffMode.sendContentToDiff('left', '   ', 'empty-msg');
+    await diffMode.sendContentToDiff('left', nestedJson(100));
+    assert.equal(confirmCalls.length, 0);
+    assert.deepEqual(warnings, ['empty-msg']);
+    assert.deepEqual(errors, ['too-deep-99']);
+    assert.equal(diffMode.diffDraftLeftText.value, '{"old":1}');
+
+    // Cancelling overwrite confirmation keeps original diff draft intact.
+    await diffMode.sendContentToDiff('left', '{"new":2}');
+    assert.equal(confirmCalls.length, 1);
+    assert.equal(confirmCalls[0].message, 'confirm:左');
+    assert.equal(confirmCalls[0].title, '确认覆盖对比内容');
+    assert.equal(diffMode.diffDraftLeftText.value, '{"old":1}');
+
+    // Confirming overwrite replaces and clears old draft completely.
+    shouldConfirmOverwrite = true;
+    await diffMode.sendContentToDiff('left', '{"new":2}');
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(diffMode.diffDraftLeftText.value, '{"new":2}');
+    assert.deepEqual(successes, ['success:左', 'success:左']);
+
+    // Save failure after overwrite confirmation rolls back cleanly.
+    draftSaveShouldFail = true;
+    await diffMode.sendContentToDiff('left', '{"newer":3}');
+    assert.equal(diffMode.diffDraftLeftText.value, '{"new":2}');
+    assert.equal(successes.length, 2);
+
+    // Diff mode hides normal send-to-diff context keys.
+    diffMode.enterDiffMode();
+    await vue.nextTick();
+    assert.deepEqual(keyStates, { left: false, right: false });
 });

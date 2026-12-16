@@ -71,7 +71,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     const dropIndicatorIndex = ref<number | null>(null);
     const archiveListRef = ref<HTMLElement | null>(null);
 
-    const archiveSidebarWidth = ref(84);
+    const archiveSidebarWidth = ref(108);
     const isArchiveSidebarCollapsed = ref(false);
     const isArchiveResizing = ref(false);
 
@@ -498,11 +498,11 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     };
 
     /** 计算侧边栏允许的最小宽度；无输入参数，返回像素值。 */
-    const calculateArchiveMinWidth = (): number => 84;
+    const calculateArchiveMinWidth = (): number => 108;
 
     /** 根据最长存档名估算侧栏最大宽度，仅保留贴合文本的左右内边距与微小裕量。 */
     const calculateArchiveMaxWidth = (): number => {
-        if (archives.value.length === 0) return 100;
+        if (archives.value.length === 0) return 108;
         let maxWidth = 0;
         for (const item of archives.value) {
             const textWidth = Math.ceil(measureTextWidth(item.name || ''));
@@ -518,7 +518,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     };
 
     const initializeSidebarWidth = () => {
-        archiveSidebarWidth.value = archives.value.length === 0 ? 100 : calculateArchiveMinWidth();
+        archiveSidebarWidth.value = archives.value.length === 0 ? 108 : calculateArchiveMinWidth();
     };
 
     watch(

@@ -7,7 +7,7 @@ import { INTERFACE_STYLE_IDS, normalizeInterfaceStyle, type AppearanceMode, type
 import paperTheme from './paper';
 
 /** 注册表仅负责主题分发，不包含任何颜色或视觉规则。 */
-export const themes: readonly ThemeDefinition[] = [defaultTheme, ideTheme, glassTheme, brutalTheme, paperTheme];
+export const themes: readonly ThemeDefinition[] = [defaultTheme, ideTheme, paperTheme, glassTheme, brutalTheme];
 
 export const interfaceStyles = themes.map(({ id, zh, en, descriptionZh, descriptionEn }) => ({
     id, zh, en, descriptionZh, descriptionEn,

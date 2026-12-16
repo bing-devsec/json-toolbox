@@ -3,22 +3,21 @@
         append-to-body
         v-model="visibleModel"
         class="settings-dialog-wrapper"
-        :class="{ 'has-guide': walkthroughActive }"
         :close-on-click-modal="false"
         :show-close="false"
         :align-center="false"
-        :top="walkthroughActive ? '6vh' : '12vh'"
-        :width="walkthroughActive ? 'min(850px, calc(100vw - 360px))' : '850px'">
+        top="12vh"
+        width="850px">
         <template #header>
             <div class="dialog-header-with-close">
                 <span class="dialog-title-with-close">{{ settingsTxt.dialogTitle }}</span>
                 <DialogCloseButton :aria-label="settingsTxt.closeAria" @click="visibleModel = false"></DialogCloseButton>
             </div>
         </template>
-        <div class="settings-dialog-layout" :class="{ 'has-guide': walkthroughActive }">
-            <div class="settings-dialog-content" :inert="walkthroughActive">
+        <div class="settings-dialog-layout">
+            <div class="settings-dialog-content">
                 <el-collapse v-model="activeNameModel" accordion>
-                    <el-collapse-item name="theme" data-guide-section="theme">
+                    <el-collapse-item name="theme">
                         <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Brush></Brush></el-icon><span>{{ sectionCopy.themeTitle }}</span><span class="settings-section-current">{{ currentThemeSummary }}</span></div></template>
                         <div class="settings-collapse-content interface-settings-content">
                             <div class="switch-card">
@@ -43,7 +42,7 @@
                         </div>
                     </el-collapse-item>
 
-                    <el-collapse-item v-if="!isDiffMode" name="settings" data-guide-section="settings">
+                    <el-collapse-item v-if="!isDiffMode" name="settings">
                         <template #title>
                             <div class="settings-collapse-title"><el-icon class="column-title-icon"><Operation></Operation></el-icon><span>{{ settingsTxt.sectionGeneral }}</span></div>
                         </template>
@@ -101,7 +100,7 @@
                         </div>
                     </el-collapse-item>
 
-                    <el-collapse-item name="browser" data-guide-section="browser">
+                    <el-collapse-item name="browser">
                         <template #title>
                             <div class="settings-collapse-title"><el-icon class="column-title-icon"><Compass></Compass></el-icon><span>{{ sectionCopy.browserTitle }}</span></div>
                         </template>
@@ -110,7 +109,7 @@
                         </div>
                     </el-collapse-item>
 
-                    <el-collapse-item name="editor" data-guide-section="editor">
+                    <el-collapse-item name="editor">
                         <template #title><div class="settings-collapse-title"><el-icon class="column-title-icon"><Edit></Edit></el-icon><span>{{ sectionCopy.editorTitle }}</span></div></template>
                         <div class="settings-collapse-content">
                             <div class="settings-switch-grid">
@@ -190,7 +189,7 @@
                     </el-collapse-item>
 
                     <!-- 格式化设置 -->
-                    <el-collapse-item name="format" data-guide-section="format">
+                    <el-collapse-item name="format">
                         <template #title>
                             <div class="settings-collapse-title">
                                 <el-icon class="column-title-icon">
@@ -252,7 +251,7 @@
                     </el-collapse-item>
 
                     <!-- 去除转义设置 -->
-                    <el-collapse-item v-if="!isDiffMode" name="unescape" data-guide-section="unescape">
+                    <el-collapse-item v-if="!isDiffMode" name="unescape">
                         <template #title>
                             <div class="settings-collapse-title">
                                 <el-icon class="column-title-icon">
@@ -278,7 +277,7 @@
                     </el-collapse-item>
 
                     <!-- 排序设置 -->
-                    <el-collapse-item name="sort" data-guide-section="sort">
+                    <el-collapse-item name="sort">
                         <template #title>
                             <div class="settings-collapse-title">
                                 <el-icon class="column-title-icon">
@@ -354,8 +353,8 @@
             </div>
         </div>
         <template #footer>
-            <slot v-if="walkthroughActive" name="walkthrough"></slot>
-            <div v-if="!walkthroughActive" class="dialog-footer">
+            <div class="dialog-footer settings-dialog-footer">
+                <el-button class="settings-tips-btn" @click="handleOpenTips">{{ sectionCopy.tipsEntry }}</el-button>
                 <el-button @click="visibleModel = false">{{ settingsTxt.btnClose }}</el-button>
             </div>
         </template>
@@ -390,7 +389,6 @@ import '../styles/option-group.css';
 import './settingsLayout.css';
 
 interface Props {
-    walkthroughActive?: boolean;
     locale?: 'zh' | 'en';
     settings: SettingsDialogModel;
     settingsTxt: SettingsTxt;
@@ -400,7 +398,12 @@ interface Props {
 const props = defineProps<Props>();
 const visibleModel = defineModel<boolean>('visible', { required: true });
 const activeNameModel = defineModel<string | number>('activeName', { required: true });
-defineEmits<{ switchLocale: [] }>();
+const emit = defineEmits<{ switchLocale: []; openTips: [] }>();
+
+const handleOpenTips = () => {
+    visibleModel.value = false;
+    emit('openTips');
+};
 
 const {
     buttonVisibility: buttonVisibilityModel,
@@ -452,6 +455,16 @@ const sortMethodDynamicDesc = computed(() => {
 
 .dialog-footer .el-button:first-child {
     margin-left: 20px;
+}
+
+.settings-dialog-footer {
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+}
+
+.settings-dialog-footer .el-button:first-child {
+    margin-left: 0;
 }
 
 .settings-dialog-content {
@@ -699,15 +712,5 @@ const sortMethodDynamicDesc = computed(() => {
     }
 
 }
-
-/* 焦点仍归属于真实的设置弹窗；引导控制按钮位于其页脚中。 */
-:global(.el-dialog.settings-dialog-wrapper.has-guide) {
-    max-width: calc(100vw - 48px);
-    height: min(760px, 84dvh);
-    max-height: 84dvh;
-    margin: 6vh 0 0 max(24px, calc((100vw - 1180px) / 2));
-}
-:global(.el-dialog.settings-dialog-wrapper.has-guide > .el-dialog__body) { min-height: 0; overflow-y: auto; }
-.settings-dialog-layout.has-guide { display: block; }
 }
 </style>

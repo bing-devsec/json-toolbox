@@ -4,11 +4,15 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 import { getFirstUseRegressionSampleJson } from './fixtures/firstUseRegressionSample.ts';
+import { getRecursiveUnescapeSampleJson } from './fixtures/recursiveUnescapeSample.ts';
 
 const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/index.ts');
 const { unescapeJsonText } = await bundleModule('src/components/utils/convert/jsonUnescape.ts');
 
 for (const locale of ['zh', 'en']) {
+    const message = locale === 'en' ? 'Hello, JSON!' : '你好，JSON！';
+    const decodedGuideExample = { payload: { details: { message, tags: ['json', 'demo'] } } };
+
     test(`preserved ${locale} full regression fixture retains JSON5 edge-case coverage`, () => {
         const formatted = formatJsonInput(getFirstUseRegressionSampleJson(locale), options).formatted;
         const data = JSON.parse(formatted);
@@ -37,5 +41,24 @@ for (const locale of ['zh', 'en']) {
         assert.equal(decoded.recursiveEscapedJson.payload.english, 'hello recursive escape');
         assert.equal(decoded.recursiveEscapedJson.payload.unicode, '你好');
         assert.equal(decoded.recursiveEscapedJsonArray[0].message, 'English text');
+    });
+
+    test(`recursive ${locale} fixture covers three-layer decoding independently`, () => {
+        const source = getRecursiveUnescapeSampleJson(locale);
+        const outer = JSON.parse(source);
+        assert.equal(typeof outer.payload, 'string');
+        const middle = JSON.parse(outer.payload);
+        assert.equal(typeof middle.details, 'string');
+        const inner = JSON.parse(middle.details);
+        assert.equal(inner.message, message);
+        assert.equal(typeof inner.tags, 'string');
+        assert.deepEqual(JSON.parse(inner.tags), ['json', 'demo']);
+
+        const recursive = unescapeJsonText(source, { ...options, recursive: true });
+        assert.equal(recursive.ok, true);
+        assert.deepEqual(JSON.parse(recursive.text), decodedGuideExample);
+        const shallow = unescapeJsonText(source, { ...options, recursive: false });
+        assert.equal(shallow.ok, true);
+        assert.equal(typeof JSON.parse(shallow.text).payload.details, 'string');
     });
 }

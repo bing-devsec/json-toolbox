@@ -289,8 +289,8 @@ export function useEditorContextMenu(ctx: EditorContextMenuCtx) {
 
     /**
      * 「发送当前内容到 Diff 左 / 右」两项菜单：仅在普通模式 inputEditor 注册。
-     * 仅在目标 diff 草稿为空时展示对应菜单项，避免覆盖已有对比内容。
-     * ContextKey 只依赖 diff 草稿状态，不读取输入区全文，避免大文件编辑卡顿。
+     * 普通模式下始终显示；若目标 diff 草稿已有内容，执行时由 useDiffMode 弹窗确认是否覆盖并清除原数据。
+     * ContextKey 仅依赖是否处于 Diff 模式，不读取输入区全文，避免大文件编辑卡顿。
      */
     const registerInputDiffTransferActions = (editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable[] => {
         const { disposables, addAction } = createActionRegistrar(editor);

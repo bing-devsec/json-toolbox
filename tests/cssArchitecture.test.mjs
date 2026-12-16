@@ -189,7 +189,6 @@ test('dialog chrome is owned by its own stylesheet', () => {
     const entryCss = readFileSync('src/style.css', 'utf8');
     const defaultWorkbench = readFileSync('src/themes/default/workbench.css', 'utf8');
     const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
-    const welcomeDialog = readFileSync('src/components/dialogs/JsonToolWelcome.vue', 'utf8');
     const dialogsCss = readFileSync('src/components/styles/dialogs.css', 'utf8');
     assert.equal(entryCss.includes('.json-tool-dialog'), false);
     assert.equal(entryCss.includes('.el-dialog__headerbtn'), false, 'src/style.css must defer dialog close button styling to dialogs.css');
@@ -198,7 +197,6 @@ test('dialog chrome is owned by its own stylesheet', () => {
     assert.equal(defaultWorkbench.includes('.dialog-close-btn'), false, 'default/workbench.css must not duplicate .dialog-close-btn');
     assert.equal(defaultWorkbench.includes('.el-dialog__headerbtn'), false, 'default/workbench.css must not duplicate .el-dialog__headerbtn');
     assert.equal(controlContract.includes('.dialog-close-btn'), false, 'controlContract.css must not treat .dialog-close-btn as a boxed .el-button');
-    assert.equal(welcomeDialog.includes('.el-dialog__headerbtn'), false, 'JsonToolWelcome.vue must inherit unified close button geometry');
     assert.equal(dialogsCss.includes('.json-tool-dialog'), true);
     assert.equal(dialogsCss.includes('.dialog-close-btn'), true);
     assert.equal(dialogsCss.includes('.el-dialog__headerbtn'), true);
@@ -222,7 +220,6 @@ test('dialog chrome is owned by its own stylesheet', () => {
         'src/components/dialogs/ArchiveNameDialog.vue',
         'src/components/dialogs/BatchAffixDialog.vue',
         'src/components/dialogs/JsonSortFeature.vue',
-        'src/components/dialogs/JsonToolWelcome.vue',
     ]) {
         const src = readFileSync(file, 'utf8');
         assert.equal(src.includes('align-center'), true, `${file} must center small dialogs in viewport`);

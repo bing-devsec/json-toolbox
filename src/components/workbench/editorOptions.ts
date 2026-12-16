@@ -39,7 +39,6 @@ export interface BuildWorkbenchEditorOptionsParams {
     isFocused: boolean;
     singleLineDisplay: boolean;
     themeMode: JsonToolThemeMode;
-    walkthroughActive: boolean;
     settingsTxt: Pick<SettingsTxt, 'previewEditorAriaLabel' | 'inputEditorAriaLabel'>;
     showMinimap: boolean;
     stickyScroll: boolean;
@@ -154,7 +153,6 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         isFocused,
         singleLineDisplay,
         themeMode,
-        walkthroughActive,
         settingsTxt,
         showMinimap,
         stickyScroll,
@@ -172,8 +170,8 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
         value: '',
         language,
         theme: getJsonToolThemeForLanguage(language, themeMode),
-        readOnly: isReadOnly || walkthroughActive,
-        domReadOnly: isReadOnly || walkthroughActive,
+        readOnly: isReadOnly,
+        domReadOnly: isReadOnly,
         ariaLabel: isReadOnly ? settingsTxt.previewEditorAriaLabel : settingsTxt.inputEditorAriaLabel,
         cursorBlinking: 'blink' as const,
         cursorStyle: 'line' as const,

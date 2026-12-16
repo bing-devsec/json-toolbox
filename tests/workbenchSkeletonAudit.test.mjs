@@ -103,7 +103,7 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     assert.match(normalPaneVue, /panelHeaderDoubleClickExpand/);
     assert.match(normalPaneVue, /panelHeaderDoubleClickRestore/);
     assert.match(normalPaneVue, /panel-header--locked/);
-    assert.equal((normalPaneVue.match(/<div class="panel-actions" title="" :inert="walkthrough\.active\.value">/g) ?? []).length, 2);
+    assert.equal((normalPaneVue.match(/<div class="panel-actions" title="">/g) ?? []).length, 2);
     assert.match(normalPaneVue, /:aria-label="settingsTxt\.panelClear"/);
     assert.match(normalPaneVue, /:aria-label="settingsTxt\.panelUpload"/);
     assert.match(normalPaneVue, /:aria-label="settingsTxt\.panelCopy"/);
@@ -236,7 +236,6 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
             callbacks: {
                 isComparisonMode: () => false,
                 getIsDemoMode: () => false,
-                isWalkthroughActive: () => false,
                 onExitComparisonMode: async () => {},
                 onHandleResize() {},
                 onUpdateEditorLayout() { updateLayoutCount++; },
@@ -406,7 +405,6 @@ test('split resizer defers wrapped large editor layout until pointerup while non
             callbacks: {
                 isComparisonMode: () => false,
                 getIsDemoMode: () => false,
-                isWalkthroughActive: () => false,
                 onExitComparisonMode: async () => {},
                 onHandleResize() {},
                 onUpdateEditorLayout() {},
@@ -525,7 +523,7 @@ test('split resizer self-calibrates on slow wrapped layout and resets when model
             },
             getArchives: () => ({ archives: ref([]), archiveSidebarWidth: ref(150), loadArchives: async () => {}, saveArchives: async () => true }),
             callbacks: {
-                isComparisonMode: () => false, getIsDemoMode: () => false, isWalkthroughActive: () => false,
+                isComparisonMode: () => false, getIsDemoMode: () => false,
                 onExitComparisonMode: async () => {}, onHandleResize() {}, onUpdateEditorLayout() {},
                 onSetInputEditorValue: () => true, onSetOutputEditorValue() {}, onRefreshEditorStatus() {},
                 inputEditorStatus: ref(''), onClearOutputFoldingInfo() {},

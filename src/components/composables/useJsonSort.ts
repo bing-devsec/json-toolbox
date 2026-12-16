@@ -6,10 +6,10 @@ import { startFieldSortTask, startSortSchemaSampleTask, startSortTask, type Form
 import type { SettingsTxt } from '../utils/i18n';
 import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
+import { createEditorDemoSession } from '../utils/sort/editorDemoSession';
 import { exceedsJsonNestingLimit, exceedsJsonNestingLimitAsync } from '../utils/sort/jsonLevelAnalysis';
 import { applyFieldSortToData, sortJsonObject, type SortMethod, type SortOrder } from '../utils/sort/jsonSort';
 import { containsEscapeToken, getFieldPathSuggestions, getRootPathSuggestions, unwrapSampledSchemaForSort, type PathSuggestion } from '../utils/sort/jsonSortSuggestions';
-import { createEditorDemoSession } from '../utils/walkthrough/editorDemoSession';
 
 export type { PathSuggestion } from '../utils/sort/jsonSortSuggestions';
 

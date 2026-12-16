@@ -410,7 +410,7 @@ test('deleting one of multiple archives updates the bucket and keeps persistence
 test('mixed-script 20-char archive names expand sidebar past min width with padding buffer and clamp when shortened', () => {
     const c = setup();
     const minWidth = c.api.calculateArchiveMinWidth();
-    assert.equal(minWidth, 84);
+    assert.equal(minWidth, 108);
     assert.equal(c.api.isArchiveSidebarCollapsed.value, false);
     c.api.toggleArchiveSidebar();
     assert.equal(c.api.isArchiveSidebarCollapsed.value, true);

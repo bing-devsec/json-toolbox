@@ -48,7 +48,6 @@
                             role="option"
                             :aria-selected="modelValue === n"
                             :aria-disabled="isOptionDisabled(n)"
-                            :data-guide-fold-level="n"
                             @mouseenter="hoveredLevel = n"
                             @mouseleave="hoveredLevel = null"
                             @click="selectLevel(n)">

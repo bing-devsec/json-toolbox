@@ -1,7 +1,7 @@
 <template>
     <div
         class="archive-sidebar"
-        :inert="!editorsInitialized || walkthrough.active.value"
+        :inert="!editorsInitialized"
         :class="{
             collapsed: archiveSidebarWidth <= calculateArchiveMinWidth(),
             resizing: isArchiveResizing,
@@ -138,7 +138,6 @@ const {
     archiveListRef,
     archiveSidebarWidth,
     isArchiveResizing,
-    walkthrough,
     calculateArchiveMinWidth,
     handleCreateArchiveTab,
     handleRenameArchive,

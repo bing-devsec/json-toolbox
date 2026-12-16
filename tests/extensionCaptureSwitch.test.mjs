@@ -138,12 +138,9 @@ test('response capture stays available in browser integration while toolbar visi
         assert.equal(matches.length, 1, 'exactly one ' + name + ' settings section');
         return matches[0];
     };
-    const attribute = (node, name) => node.props.find(prop => prop.type === 6 && prop.name === name)?.value?.content;
     const visibilityDirectives = node => node.props.filter(prop => prop.type === 7 && ['if', 'else-if', 'else', 'show'].includes(prop.name));
     const browser = item('browser'), toolbar = item('settings');
-    assert.equal(attribute(browser, 'data-guide-section'), 'browser');
     assert.deepEqual(visibilityDirectives(browser), [], 'browser integration is not conditional on Diff mode');
-    assert.equal(attribute(toolbar, 'data-guide-section'), 'settings');
     assert.equal(visibilityDirectives(toolbar).length, 1);
     assert.equal(visibilityDirectives(toolbar)[0].name, 'if');
     assert.equal(visibilityDirectives(toolbar)[0].exp.content, '!isDiffMode');

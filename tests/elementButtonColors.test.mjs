@@ -18,11 +18,10 @@ const patched = pruneUnusedElementButtonColors(original, file);
 const vue = template => `<template>${template}</template><script setup>import { ElButton, ElDropdown } from 'element-plus';</script>`;
 
 // Freeze the reviewed application evidence, rather than asserting only absence of a
-// token in the output. Native walkthrough controls do not consume Element buttons;
-// the two welcome buttons remain audited. The dependency closure includes optional dialogs.
-test('current 39 button sites and the complete 334-module closure satisfy the invariant', () => {
+// token in the output. The dependency closure includes optional dialogs.
+test('current 41 button sites and the complete 334-module closure satisfy the invariant', () => {
     const result = auditElementButtonApplication(root);
-    assert.equal(result.buttonCount, 39);
+    assert.equal(result.buttonCount, 41);
     assert.equal(result.modules, 334);
     assert.deepEqual(result.consumers, [
         'components/dropdown/src/dropdown.vue_vue_type_script_lang.mjs',

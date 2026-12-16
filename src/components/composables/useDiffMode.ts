@@ -22,6 +22,7 @@ import type { SaveDiffDraftOptions } from '../utils/diff/diffDrafts';
 import type { SettingsTxt } from '../utils/i18n';
 import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
+import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { replaceEditorValuePreservingUndo } from '../utils/monaco/editorEdits';
 import type { JsonToolThemeMode } from '../utils/monaco/monacoThemes';
 import { exceedsJsonNestingLimit, exceedsJsonNestingLimitAsync } from '../utils/sort/jsonLevelAnalysis';
@@ -172,6 +173,7 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         invalidateActionTokens();
     });
     let sendToDiffContextKeyPairs: Array<{ left: InputContextKeyHandle; right: InputContextKeyHandle }> = [];
+    let pendingOverwriteConfirm = false;
 
     const hasNonWhitespace = (text: string): boolean => {
         for (let i = 0; i < text.length; i++) {
@@ -292,47 +294,82 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
 
     // 输入区 → Diff 草稿
     const refreshInputSendToDiffContextKey = () => {
-        const canSendLeft = !isDiffMode.value && !hasNonWhitespace(diffDraftLeftText.value);
-        const canSendRight = !isDiffMode.value && !hasNonWhitespace(diffDraftRightText.value);
+        const canSend = !isDiffMode.value;
         sendToDiffContextKeyPairs.forEach(({ left, right }) => {
-            left.set(canSendLeft);
-            right.set(canSendRight);
+            left.set(canSend);
+            right.set(canSend);
         });
     };
 
-    watch([isDiffMode, diffDraftLeftText, diffDraftRightText], () => {
+    watch(isDiffMode, () => {
         refreshInputSendToDiffContextKey();
     });
 
-    const sendContentToDiff = async (side: 'left' | 'right', content: string, emptyMessage?: string) => {
-        const sideLabel = side === 'left' ? ctx.settingsTxt.value.diffSideLeft : ctx.settingsTxt.value.diffSideRight;
-        const targetDraftText = side === 'left' ? diffDraftLeftText.value : diffDraftRightText.value;
-        if (hasNonWhitespace(targetDraftText)) {
-            ctx.showMessageWarning(ctx.settingsTxt.value.msgSendToDiffTargetNotEmpty(sideLabel));
-            refreshInputSendToDiffContextKey();
-            return;
-        }
+    const isSendToDiffStale = (startedInDiffMode: boolean) => ctx.isTabPageClosing.value || (!startedInDiffMode && isDiffMode.value);
 
+    const confirmOverwriteDiffDraft = async (sideLabel: string, startedInDiffMode: boolean): Promise<boolean> => {
+        if (pendingOverwriteConfirm) return false;
+        pendingOverwriteConfirm = true;
+        try {
+            let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
+            try {
+                messageBox = await loadJsonToolMessageBox();
+            } catch (error: unknown) {
+                if (!ctx.isTabPageClosing.value) {
+                    ctx.showMessageError(getErrorMessage(error, ctx.settingsTxt.value.msgUnknownError));
+                }
+                return false;
+            }
+            if (isSendToDiffStale(startedInDiffMode)) return false;
+            try {
+                await messageBox.confirm(
+                    ctx.settingsTxt.value.confirmOverwriteDiffContent(sideLabel),
+                    ctx.settingsTxt.value.confirmOverwriteDiffTitle,
+                    {
+                        confirmButtonText: ctx.settingsTxt.value.confirmOverwriteDiffBtn,
+                        cancelButtonText: ctx.settingsTxt.value.confirmOverwriteDiffCancelBtn,
+                        customClass: 'delete-archive-message-box',
+                        closeOnClickModal: false,
+                        dangerouslyUseHTMLString: false,
+                    },
+                );
+                return !isSendToDiffStale(startedInDiffMode);
+            } catch {
+                return false;
+            }
+        } finally {
+            pendingOverwriteConfirm = false;
+        }
+    };
+
+    const sendContentToDiff = async (side: 'left' | 'right', content: string, emptyMessage?: string) => {
         if (!hasNonWhitespace(content)) {
             ctx.showMessageWarning(emptyMessage ?? ctx.settingsTxt.value.msgInputContentRequired);
             return;
         }
+        const startedInDiffMode = isDiffMode.value;
         const exceedsDepth = content.length >= getRuntimeJsonComplexityThresholds().mediumChars
             ? await exceedsJsonNestingLimitAsync(content)
             : exceedsJsonNestingLimit(content);
+        if (isSendToDiffStale(startedInDiffMode)) return;
         if (exceedsDepth) {
             ctx.showMessageError(ctx.settingsTxt.value.msgJsonLevelTooDeep);
             return;
         }
 
         const targetRef = side === 'left' ? diffDraftLeftText : diffDraftRightText;
+        const sideLabel = side === 'left' ? ctx.settingsTxt.value.diffSideLeft : ctx.settingsTxt.value.diffSideRight;
+        if (hasNonWhitespace(targetRef.value)) {
+            const confirmed = await confirmOverwriteDiffDraft(sideLabel, startedInDiffMode);
+            if (!confirmed) return;
+        }
+
         const prevDraft = targetRef.value;
         targetRef.value = content;
 
         const saved = await saveDiffDraft(`发送到 diff ${side}`);
         if (saved === false) {
             if (targetRef.value === content) targetRef.value = prevDraft;
-            refreshInputSendToDiffContextKey();
             return;
         }
         ctx.showMessageSuccess(ctx.settingsTxt.value.msgSendToDiffSuccess(sideLabel));

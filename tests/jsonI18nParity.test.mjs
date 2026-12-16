@@ -14,7 +14,7 @@ const bundled = await build({
             export { SETTINGS_TXT_ZH, SETTINGS_TXT_EN } from './src/components/utils/i18n/workbench';
             export { SETTINGS_SECTION_TXT_ZH, SETTINGS_SECTION_TXT_EN } from './src/components/utils/i18n/settings';
             export { MASK_TXT_ZH, MASK_TXT_EN } from './src/components/utils/i18n/dataMasking';
-            export { GUIDE_TXT_ZH, GUIDE_TXT_EN } from './src/components/utils/i18n/guide';
+            export { TIPS_DIALOG_TXT_ZH, TIPS_DIALOG_TXT_EN, TIP_VISUAL_TXT_ZH, TIP_VISUAL_TXT_EN } from './src/components/utils/i18n/tips';
         `,
     },
     bundle: true,
@@ -29,7 +29,8 @@ const dictionaryPairs = [
     ['SETTINGS_TXT', mod.SETTINGS_TXT_ZH, mod.SETTINGS_TXT_EN],
     ['SETTINGS_SECTION_TXT', mod.SETTINGS_SECTION_TXT_ZH, mod.SETTINGS_SECTION_TXT_EN],
     ['MASK_TXT', mod.MASK_TXT_ZH, mod.MASK_TXT_EN],
-    ['GUIDE_TXT', mod.GUIDE_TXT_ZH, mod.GUIDE_TXT_EN],
+    ['TIPS_DIALOG_TXT', mod.TIPS_DIALOG_TXT_ZH, mod.TIPS_DIALOG_TXT_EN],
+    ['TIP_VISUAL_TXT', mod.TIP_VISUAL_TXT_ZH, mod.TIP_VISUAL_TXT_EN],
 ];
 
 test('all bilingual dictionary pairs share identical keys, types, and formatter arity', () => {

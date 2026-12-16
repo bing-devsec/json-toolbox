@@ -40,7 +40,6 @@ function fixture() {
         isFocused,
         singleLineDisplay,
         themeMode: 'light',
-        walkthroughActive: false,
         settingsTxt,
         showMinimap: false,
         stickyScroll: false,
@@ -191,7 +190,7 @@ test('large-editor threshold uses strict greater-than for 3,000,000 lines and 60
     const exactBoundaryOptions = buildWorkbenchEditorOptions({
         size: 4, isReadOnly: false, language: 'json', enableLargeFileFolding: true,
         lineCount: 2000000, contentLength: 40 * 1024 * 1024, isFocused: false, singleLineDisplay: true,
-        themeMode: 'light', walkthroughActive: false,
+        themeMode: 'light',
         settingsTxt: { inputEditorAriaLabel: 'in', previewEditorAriaLabel: 'out' },
         showMinimap: true, stickyScroll: true, fontSize: 12, thresholds,
     });

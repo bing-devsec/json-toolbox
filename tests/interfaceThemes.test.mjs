@@ -27,7 +27,7 @@ const document = { body: { dataset: {} } };
 runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, document });
 const api = module.exports;
 
-const STYLE_IDS = ['default', 'ide', 'glass', 'brutal', 'paper'];
+const STYLE_IDS = ['default', 'ide', 'paper', 'glass', 'brutal'];
 const NON_DEFAULT = STYLE_IDS.filter(id => id !== 'default');
 const REQUIRED_VARIABLES = [
     '--json-tool-bg', '--json-tool-surface', '--json-tool-surface-soft', '--json-tool-surface-raised',

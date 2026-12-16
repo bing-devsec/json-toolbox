@@ -5,13 +5,13 @@
         <div class="editor-panel editor-panel-input" :inert="!editorsInitialized || isOutputMaximized" :style="{ width: `${leftPanelWidth}%` }">
             <div
                 class="panel-header"
-                :class="{ 'panel-header--locked': isDemoMode || walkthrough.active.value }"
-                :title="isDemoMode || walkthrough.active.value ? undefined : (isInputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
+                :class="{ 'panel-header--locked': isDemoMode }"
+                :title="isDemoMode ? undefined : (isInputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
                 @click="handlePanelHeaderClick('input', $event)">
                 <div class="panel-title">
                     <span>{{ settingsTxt.panelEditor }}</span>
                 </div>
-                <div class="panel-actions" title="" :inert="walkthrough.active.value">
+                <div class="panel-actions" title="">
                     <button
                         type="button"
                         data-action-role="danger"
@@ -137,7 +137,6 @@
                 type="button"
                 class="el-button el-button--primary transfer-button"
                 :class="{ 'is-disabled': isDemoMode || repair.busy.value }"
-                data-guide-tool="transfer"
                 :disabled="isDemoMode || repair.busy.value"
                 @pointerdown.stop
                 @click.stop="transferToInput"
@@ -153,11 +152,11 @@
         <div class="editor-panel editor-panel-output" :inert="!editorsInitialized || isInputMaximized" :style="{ width: `${100 - leftPanelWidth}%` }">
             <div
                 class="panel-header"
-                :class="{ 'panel-header--locked': isDemoMode || walkthrough.active.value }"
-                :title="isDemoMode || walkthrough.active.value ? undefined : (isOutputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
+                :class="{ 'panel-header--locked': isDemoMode }"
+                :title="isDemoMode ? undefined : (isOutputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
                 @click="handlePanelHeaderClick('output', $event)">
                 <div class="panel-title">{{ settingsTxt.panelPreview }}</div>
-                <div class="panel-actions" title="" :inert="walkthrough.active.value">
+                <div class="panel-actions" title="">
                     <button
                         type="button"
                         data-action-role="success"
@@ -250,7 +249,6 @@ const {
     inputFilePicker,
     isArchiveSidebarCollapsed,
     isDemoMode,
-    walkthrough,
     togglePanelMaximize,
     clearInput,
     openInputFilePicker,

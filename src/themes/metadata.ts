@@ -30,6 +30,13 @@ export const interfaceStyles: readonly ThemeMetadata[] = [
         descriptionEn: 'Neutral grays and flat controls for quiet, focused work.',
     },
     {
+        id: 'paper',
+        zh: '温润纸感',
+        en: 'Warm Paper',
+        descriptionZh: '暖纸底色与柔和对比，久看护眼，阅读轻松。',
+        descriptionEn: 'Warm paper tones and gentle contrast for long sessions.',
+    },
+    {
         id: 'glass',
         zh: '柔光玻璃',
         en: 'Soft Glass',
@@ -42,13 +49,6 @@ export const interfaceStyles: readonly ThemeMetadata[] = [
         en: 'Neo-Brutal',
         descriptionZh: '粗实线描边与硬偏移影，利落鲜明，按压带感。',
         descriptionEn: 'Bold ink borders and crisp hard shadows with tactile press.',
-    },
-    {
-        id: 'paper',
-        zh: '温润纸感',
-        en: 'Warm Paper',
-        descriptionZh: '暖纸底色与柔和对比，久看护眼，阅读轻松。',
-        descriptionEn: 'Warm paper tones and gentle contrast for long sessions.',
     },
 ];
 

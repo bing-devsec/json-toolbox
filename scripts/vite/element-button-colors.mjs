@@ -22,8 +22,8 @@ const reviewedExternalPackages = new Set([
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
-// Reviewed 1.3.0 release version bump; dependency records otherwise match the reviewed lockfile.
-const LOCK_SHA = '16630cfb0dd90c0c1f0be983da8c20c1fe299bd588bd236263f1ff67650ea276';
+// Reviewed 1.3.1 release version bump; dependency records otherwise match the reviewed lockfile.
+const LOCK_SHA = 'f06e51659354a2d2642d7c5f33a09f6dbdf3dc8ae1df5d889426e1639f0ed350';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

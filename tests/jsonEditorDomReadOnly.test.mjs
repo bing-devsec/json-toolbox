@@ -9,7 +9,6 @@ const { buildWorkbenchEditorOptions } = await importTsModule('src/components/wor
     mockMonacoRuntime: true,
 });
 const context = {
-    walkthrough: { active: { value: false } },
     props: { locale: 'en' },
     getOptions(
         size,
@@ -31,7 +30,6 @@ const context = {
             isFocused,
             singleLineDisplay,
             themeMode: 'light',
-            walkthroughActive: context.walkthrough.active.value,
             settingsTxt: { inputEditorAriaLabel: 'JSON input editor', previewEditorAriaLabel: 'JSON preview editor' },
             showMinimap: true,
             stickyScroll: true,
@@ -69,26 +67,4 @@ test('installed Monaco native readonly requires both flags and does not disable 
         assert.equal(attrs.has('readonly'), readOnly && domReadOnly);
         assert.equal(attrs.has('disabled'), false);
     }
-});
-
-
-test('walkthrough locks both input flags temporarily and normal editor behavior returns afterward', () => {
-    try {
-        context.walkthrough.active.value = true;
-        for (const locale of ['en', 'zh']) for (const language of ['json', 'yaml', 'xml', 'plaintext', 'typescript']) {
-            context.props.locale = locale;
-            for (const readOnly of [false, true]) {
-                const options = context.getOptions(2, readOnly, language);
-                assert.equal(options.readOnly, true);
-                assert.equal(options.domReadOnly, true);
-                assert.equal(options.contextmenu, true, 'the demo still exposes the real context menu');
-            }
-        }
-    } finally {
-        context.walkthrough.active.value = false;
-    }
-    assert.equal(context.getOptions(2, false).readOnly, false);
-    assert.equal(context.getOptions(2, false).domReadOnly, false);
-    assert.equal(context.getOptions(2, true).readOnly, true);
-    assert.equal(context.getOptions(2, true).domReadOnly, true);
 });

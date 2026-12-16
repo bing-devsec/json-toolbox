@@ -70,7 +70,6 @@ export interface UseWorkbenchEditorsDeps {
     callbacks: {
         isUsableLayoutSize: (value: number | undefined) => value is number;
         scheduleStartupGc: () => void;
-        isWalkthroughActive: () => boolean;
         hasInputContent: () => boolean;
         onSetInputHasContent: (hasContent: boolean) => void;
         onSyncWordWrap: () => void;
@@ -140,7 +139,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     const {
         isUsableLayoutSize,
         scheduleStartupGc,
-        isWalkthroughActive,
         hasInputContent,
         onSetInputHasContent,
         onSyncWordWrap,
@@ -150,13 +148,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         onInputContentChanged,
     } = deps.callbacks;
 
-    const walkthrough = {
-        active: {
-            get value() {
-                return isWalkthroughActive();
-            },
-        },
-    };
     const inputHasContent = {
         get value() {
             return hasInputContent();
@@ -656,7 +647,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             isFocused,
             singleLineDisplay,
             themeMode: themeMode.value,
-            walkthroughActive: walkthrough.active.value,
             settingsTxt: settingsTxt.value,
             showMinimap: showMinimap.value,
             stickyScroll: stickyScroll.value,
@@ -908,7 +898,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         registerClipboardActions,
         registerReadonlyClipboardActions,
         registerEncodingActions,
-        cancelPendingExtraction,
         filterBuiltinContextMenuActions,
         applyBatchAffix,
     } = useEditorContextMenu({
@@ -935,8 +924,8 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         formatJsonValueForContextAction: (data, escapeMap, compressed) => formatJsonValueForContextAction(data, escapeMap, compressed),
         dedupeSimpleArray: (arr, escapeMap) => dedupeSimpleArray(arr, escapeMap),
         extractValuesByKey: (data, key) => extractValuesByKey(data, key),
-        sendInputContentToDiff: (side) => { if (!walkthrough.active.value) diffMode.sendInputContentToDiff(side); },
-        sendContentToDiff: (side, content, emptyMessage) => { if (!walkthrough.active.value) diffMode.sendContentToDiff(side, content, emptyMessage); },
+        sendInputContentToDiff: (side) => { diffMode.sendInputContentToDiff(side); },
+        sendContentToDiff: (side, content, emptyMessage) => { diffMode.sendContentToDiff(side, content, emptyMessage); },
         setInputSendToDiffContextKeys: (left, right) => {
             diffMode.setInputSendToDiffContextKeys(left, right);
         },
@@ -1198,8 +1187,8 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             const hasModelContent = Boolean(currentInputLength > 0);
             inputHasContent.value = hasModelContent;
             if (!suppressContentLevelAnalysis) scheduleInputLevelAnalysis(hasModelContent);
-            if (!isWalkthroughActive() && typeof onInputContentChanged === 'function') onInputContentChanged();
-            if (isWholeDocReplaced && !suppressContentLevelAnalysis && !isWalkthroughActive() && runtime.outputEditor) {
+            if (typeof onInputContentChanged === 'function') onInputContentChanged();
+            if (isWholeDocReplaced && !suppressContentLevelAnalysis && runtime.outputEditor) {
                 if (getEditorValueLength(runtime.outputEditor) > 0 || outputType.value !== 'json') {
                     clearOutputFoldingInfo();
                     outputType.value = 'json';
@@ -1450,7 +1439,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         registerClipboardActions,
         registerReadonlyClipboardActions,
         registerEncodingActions,
-        cancelPendingExtraction,
         filterBuiltinContextMenuActions,
         applyBatchAffix,
         handleResize,

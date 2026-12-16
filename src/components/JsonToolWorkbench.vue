@@ -11,14 +11,6 @@
         <div class="json-tool-container">
             <JsonToolToolbar></JsonToolToolbar>
 
-            <JsonToolWelcome
-                v-if="shouldShowFirstUseGuide"
-                :visible="shouldShowFirstUseGuide"
-                :locale="props.locale"
-                @start="walkthrough.start"
-                @skip="dismissFirstUseGuide">
-            </JsonToolWelcome>
-
             <!-- Diff 模式编辑区域：拆分到 JsonToolDiffPane 子组件 -->
             <JsonToolDiffPane
                 v-if="diffMode.isDiffMode.value"
@@ -55,26 +47,6 @@
             @cancel="handleArchiveNameCancel">
         </ArchiveNameDialog>
 
-        <JsonToolWalkthrough
-            v-if="walkthrough.active.value && !settingsDialogVisible"
-            :active="walkthrough.active.value"
-            :step="walkthrough.step.value"
-            :busy="walkthrough.busy.value"
-            :done="walkthrough.done.value"
-            :error="walkthrough.error.value"
-            :target="walkthroughLiveTarget || walkthrough.target.value"
-            :pointer="walkthroughPointer"
-            :caption="walkthroughGuideCaption"
-            :awaiting-continue="walkthroughAwaitingFold"
-            :locale="props.locale"
-            :extension="true"
-            @action="walkthrough.action"
-            @select="walkthrough.goTo"
-            @next="walkthrough.next"
-            @back="walkthrough.back"
-            @close="walkthrough.finish()">
-        </JsonToolWalkthrough>
-
         <SettingsDialog
             v-if="settingsDialogVisible"
             v-model:visible="settingsDialogVisible"
@@ -83,29 +55,8 @@
             :locale="props.locale"
             :settings-txt="settingsTxt"
             :is-diff-mode="diffMode.isDiffMode.value"
-            :walkthrough-active="walkthrough.active.value"
+            @open-tips="tips.openTipsManual()"
             @switch-locale="switchJsonToolLocale">
-            <template v-if="walkthrough.active.value" #walkthrough>
-                <JsonToolWalkthrough
-                    embedded
-                    :active="walkthrough.active.value"
-                    :step="walkthrough.step.value"
-                    :busy="walkthrough.busy.value"
-                    :done="walkthrough.done.value"
-                    :error="walkthrough.error.value"
-                    :target="walkthroughLiveTarget || walkthrough.target.value"
-                    :pointer="walkthroughPointer"
-                    :caption="walkthroughGuideCaption"
-                    :awaiting-continue="walkthroughAwaitingFold"
-                    :locale="props.locale"
-                    :extension="true"
-                    @action="walkthrough.action"
-                    @select="walkthrough.goTo"
-                    @next="walkthrough.next"
-                    @back="walkthrough.back"
-                    @close="walkthrough.finish()">
-                </JsonToolWalkthrough>
-            </template>
         </SettingsDialog>
 
         <JsonSortFeature v-if="fieldSortDialogVisible || demoGuideVisible" :feature="sortFeature" :settings-txt="settingsTxt"></JsonSortFeature>
@@ -117,6 +68,21 @@
             :settings-txt="settingsTxt"
             @apply="applyBatchAffix">
         </BatchAffixDialog>
+
+        <JsonToolTipsDialog
+            v-if="tips.visible.value"
+            :visible="tips.visible.value"
+            :active-index="tips.activeIndex.value"
+            :dismissed="tips.dismissed.value"
+            :locale="props.locale"
+            :extension="true"
+            @close="tips.closeTips"
+            @prev="tips.prevTip"
+            @next="tips.nextTip"
+            @select="tips.goToTip"
+            @dismiss-forever="tips.dismissTipsForever"
+            @restore-auto-show="tips.restoreTipsAutoShow">
+        </JsonToolTipsDialog>
     </div>
 </template>
 
@@ -170,8 +136,7 @@ const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/DataMaski
 const JsonToolDiffPane = defineAsyncComponent(() => import('./workbench/JsonToolDiffPane.vue'));
 const JsonSortFeature = defineAsyncComponent(() => import('./dialogs/JsonSortFeature.vue'));
 const SettingsDialog = defineAsyncComponent(() => import('./dialogs/SettingsDialog.vue'));
-const JsonToolWelcome = defineAsyncComponent(() => import('./dialogs/JsonToolWelcome.vue'));
-const JsonToolWalkthrough = defineAsyncComponent(() => import('./dialogs/JsonToolWalkthrough.vue'));
+const JsonToolTipsDialog = defineAsyncComponent(() => import('./dialogs/JsonToolTipsDialog.vue'));
 
 const loadJsonDiffSortModule = createRetryableModuleLoader(() => import('./utils/sort/jsonDiffSort'));
 
@@ -327,7 +292,7 @@ let shellFeaturesApi!: ReturnType<typeof useWorkbenchShellFeatures>;
 let archivesApi!: ReturnType<typeof useJsonArchives>;
 
 const recordReviewUse = (kind: ReviewUsageKind) => {
-    if (!layoutApi.isTabPageClosing.value && !shellFeaturesApi.walkthrough.active.value && !shellFeaturesApi.isDemoMode.value) {
+    if (!layoutApi.isTabPageClosing.value && !shellFeaturesApi.isDemoMode.value) {
         emit('successful-use', kind);
     }
 };
@@ -473,7 +438,6 @@ layoutApi = useWorkbenchLayoutAndTabs({
     callbacks: {
         isComparisonMode: () => shellFeaturesApi.comparisonMode.value,
         getIsDemoMode: () => shellFeaturesApi.isDemoMode.value,
-        isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
         isRepairBusy: () => repair.busy.value,
         onExitComparisonMode: () => shellFeaturesApi.exitComparisonMode(),
         onHandleResize: () => editorsApi.handleResize(),
@@ -513,7 +477,6 @@ editorsApi = useWorkbenchEditors({
     callbacks: {
         isUsableLayoutSize: layoutApi.isUsableLayoutSize,
         scheduleStartupGc: layoutApi.scheduleStartupGc,
-        isWalkthroughActive: () => shellFeaturesApi.walkthrough.active.value,
         hasInputContent: () => shellFeaturesApi.inputHasContent.value,
         onSetInputHasContent: (next) => { shellFeaturesApi.inputHasContent.value = next; },
         onSyncWordWrap: () => shellFeaturesApi.updateWordWrap(),
@@ -566,16 +529,12 @@ shellFeaturesApi = useWorkbenchShellFeatures({
     core: workbenchCore,
     settings: workbenchSettings,
     document: workbenchDocument,
-    layoutDom: workbenchLayoutDom,
     dialogs: workbenchDialogs,
     engine: workbenchEngine,
     editors: editorsApi,
     callbacks: {
         onSwitchLocale: () => emit('switchLocale'),
-        onCancelPendingFold: actionsApi.cancelPendingFold,
-        onCancelPendingTransfer: layoutApi.cancelPendingTransfer,
         onCheckToolBarScroll: layoutApi.checkToolBarScroll,
-        formatJSON: actionsApi.formatJSON,
     },
 });
 
@@ -627,9 +586,8 @@ const reviewUiBlocked = computed(() => !externalEditorReady.value || layoutApi.i
     || diffMode.isDiffMode.value || diffMode.comparisonBusy.value || isResizing.value || isInputDragActive.value
     || shellFeaturesApi.settingsDialogVisible.value || dataMaskingDialogVisible.value || archiveNameDialogVisible.value
     || affixDialogVisible.value || shellFeaturesApi.fieldSortDialogVisible.value || shellFeaturesApi.demoGuideVisible.value
-    || shellFeaturesApi.walkthrough.active.value || shellFeaturesApi.shouldShowFirstUseGuide.value);
+    || shellFeaturesApi.tips.visible.value);
 
-watch(() => props.externalImport, () => shellFeaturesApi.walkthrough.finish(false), { flush: 'sync' });
 watch(reviewUiBlocked, blocked => emit('review-blocked', blocked), { immediate: true, flush: 'sync' });
 
 provide(WORKBENCH_CONTEXT_KEY, {
@@ -648,7 +606,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
     isArchiveSidebarCollapsed: archivesApi.isArchiveSidebarCollapsed,
     isArchiveResizing: archivesApi.isArchiveResizing, toggleArchiveSidebar: archivesApi.toggleArchiveSidebar,
     comparisonMode: shellFeaturesApi.comparisonMode, comparisonKind: shellFeaturesApi.comparisonKind, comparisonLoading: shellFeaturesApi.comparisonLoading,
-    isDemoMode: shellFeaturesApi.isDemoMode, walkthrough: shellFeaturesApi.walkthrough,
+    isDemoMode: shellFeaturesApi.isDemoMode,
     scrollToolBar: layoutApi.scrollToolBar, handleToolBarScroll: layoutApi.handleToolBarScroll,
     openSettingsDialog: shellFeaturesApi.openSettingsDialog, exitComparisonMode: shellFeaturesApi.exitComparisonMode,
     formatJSON: actionsApi.formatJSON,
@@ -679,9 +637,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
 const {
     comparisonMode, comparisonKind, fieldSortDialogVisible, demoGuideVisible,
     sortFeature, settingsDialogVisible, settingsCollapseActiveNames,
-    switchJsonToolLocale, walkthroughPointer,
-    walkthroughLiveTarget, walkthroughGuideCaption, walkthroughAwaitingFold, walkthrough,
-    shouldShowFirstUseGuide, dismissFirstUseGuide,
+    switchJsonToolLocale, tips,
 } = shellFeaturesApi;
 const { archives } = archivesApi;
 const {
