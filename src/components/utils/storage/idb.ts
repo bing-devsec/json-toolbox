@@ -40,8 +40,8 @@ export const makeArchiveContentTabRange = (tabId: string): IDBKeyRange | Archive
 };
 
 // 大小/数量限制（被归档与 diff 草稿模块复用）
-export const MAX_SINGLE_ARCHIVE_SIZE = 50 * 1024 * 1024; // 50MB（硬限制）
-export const MAX_DIFF_SIDE_SIZE = 50 * 1024 * 1024; // 50MB（硬限制）
+export const MAX_SINGLE_ARCHIVE_SIZE = 200 * 1024 * 1024; // 200MB（硬限制）
+export const MAX_DIFF_SIDE_SIZE = 200 * 1024 * 1024; // 200MB（硬限制，单侧上限）
 export const MAX_DIFF_TAB_COUNT = 30; // Diff 草稿最多保留 30 个标签页（tabId）
 
 export interface TabHeartbeatRecord {

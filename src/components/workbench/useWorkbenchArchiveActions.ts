@@ -38,7 +38,7 @@ export interface UseWorkbenchArchiveActionsDeps {
     >;
 }
 
-// 按 0.1 MB 向上取整展示超限大小，避免 50.1 MB 被四舍五入成 “50MB 超过 50MB”。
+// 按 0.1 MB 向上取整展示超限大小，避免 200.1 MB 被四舍五入成 “200MB 超过 200MB”。
 const formatOverLimitMb = (size: number): number => Math.ceil((size / (1024 * 1024)) * 10) / 10;
 
 const AUTO_SAVE_DEBOUNCE_MS = 1000;

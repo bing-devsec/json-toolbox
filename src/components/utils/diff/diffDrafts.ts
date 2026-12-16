@@ -134,7 +134,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
             opts.onError(
                 msgs?.msgDiffDraftTooLarge
                     ? msgs.msgDiffDraftTooLarge(leftMb, rightMb)
-                    : `diff 草稿保存失败：左右任一侧内容大小不能超过 50MB（当前左 ${leftMb}MB，右 ${rightMb}MB）`,
+                    : `diff 草稿保存失败：左右任一侧内容大小不能超过 200MB（当前左 ${leftMb}MB，右 ${rightMb}MB）`,
             );
             return false;
         }
