@@ -186,8 +186,6 @@ export interface WorkbenchContext {
     isSelectedFoldLevelDisabled: ComputedRef<boolean>;
     handleLevelAction: () => void;
     calculateArchiveMinWidth: () => number;
-    getArchiveHeaderGap: () => number;
-    getCollapsedArchiveName: (name: string) => string;
     handleRenameActiveArchive: () => void;
     handleRefreshActiveArchive: () => void;
     handleDeleteActiveArchive: () => void;

@@ -383,3 +383,27 @@ test('deleting one of multiple archives updates the bucket and keeps persistence
     assert.equal(await delP, true);
     assert.deepEqual(c.persistenceEvents, [true]);
 });
+
+test('mixed-script 20-char archive names expand sidebar past min width with padding buffer and clamp when shortened', () => {
+    const c = setup();
+    const minWidth = c.api.calculateArchiveMinWidth();
+    assert.equal(minWidth, 84);
+    c.api.archives.value = [{ id: 'a1', name: '中文名称_Test-01+ABC/99', size: 128 }];
+
+    c.api.startArchiveResize({ clientX: 100, preventDefault() {}, stopPropagation() {} });
+    c.document.dispatch('mousemove', { clientX: 600 });
+    c.document.dispatch('mouseup');
+    assert.ok(
+        c.api.archiveSidebarWidth.value >= 188 && c.api.archiveSidebarWidth.value <= 200,
+        `expected expanded width in [188, 200], got ${c.api.archiveSidebarWidth.value}`,
+    );
+
+    c.api.startArchiveResize({ clientX: 200, preventDefault() {}, stopPropagation() {} });
+    c.document.dispatch('mousemove', { clientX: 0 });
+    c.document.dispatch('mouseup');
+    assert.equal(c.api.archiveSidebarWidth.value, minWidth);
+
+    c.api.archives.value = [item('s1')];
+    for (const [, cb] of c.watches) cb?.();
+    assert.equal(c.api.archiveSidebarWidth.value, minWidth);
+});

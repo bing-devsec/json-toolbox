@@ -37,8 +37,8 @@ interface UseJsonArchivesOptions {
 }
 
 const ARCHIVE_SIDEBAR_HORIZONTAL_PADDING = 10;
-const ARCHIVE_ITEM_HORIZONTAL_PADDING = 8;
-const ARCHIVE_COLLAPSED_NAME_MAX_CHARS = 5;
+const ARCHIVE_ITEM_HORIZONTAL_PADDING = 12;
+const ARCHIVE_MAX_WIDTH_EXTRA_BUFFER = 4;
 
 /**
  * 管理 JSON 存档的标签页隔离存储（元数据与正文分离）、串行持久化、选择/拖拽状态及侧边栏尺寸。
@@ -383,48 +383,20 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     /** 计算侧边栏允许的最小宽度；无输入参数，返回像素值。 */
     const calculateArchiveMinWidth = (): number => 84;
 
-    /** 根据最长存档名估算侧栏最大宽度，并预留头部操作空间。 */
+    /** 根据最长存档名估算侧栏最大宽度，仅保留贴合文本的左右内边距与微小裕量。 */
     const calculateArchiveMaxWidth = (): number => {
         if (archives.value.length === 0) return 100;
-        const itemMargin = 4;
         let maxWidth = 0;
         for (const item of archives.value) {
+            const textWidth = Math.ceil(measureTextWidth(item.name || ''));
             const totalWidth =
                 ARCHIVE_SIDEBAR_HORIZONTAL_PADDING +
                 ARCHIVE_ITEM_HORIZONTAL_PADDING +
-                measureTextWidth(item.name || '') +
-                itemMargin;
+                textWidth +
+                ARCHIVE_MAX_WIDTH_EXTRA_BUFFER;
             maxWidth = Math.max(maxWidth, totalWidth);
         }
-        return Math.ceil(maxWidth) + 8;
-    };
-
-    /** 计算侧栏头部按钮间距；无输入参数，返回像素值。 */
-    const getArchiveHeaderGap = (): number => {
-        const extraWidth = Math.max(0, archiveSidebarWidth.value - calculateArchiveMinWidth());
-        return Math.min(12, Number((extraWidth * 0.3).toFixed(1)));
-    };
-
-    /** 根据当前侧栏宽度生成存档名缩略文本。 */
-    const getCollapsedArchiveName = (name: string): string => {
-        if (!name) return '##';
-        const availableWidth = Math.max(
-            16,
-            archiveSidebarWidth.value -
-                ARCHIVE_SIDEBAR_HORIZONTAL_PADDING -
-                ARCHIVE_ITEM_HORIZONTAL_PADDING -
-                2,
-        );
-        let display = '';
-        let visibleChars = 0;
-        for (const char of Array.from(name)) {
-            const next = display + char;
-            if (measureTextWidth(next) > availableWidth) break;
-            display = next;
-            visibleChars++;
-            if (visibleChars >= ARCHIVE_COLLAPSED_NAME_MAX_CHARS) break;
-        }
-        return display || Array.from(name)[0] || '##';
+        return Math.ceil(maxWidth);
     };
 
     const initializeSidebarWidth = () => {
@@ -704,8 +676,6 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         readArchiveContent,
         getArchivesTotalSizeInfo,
         calculateArchiveMinWidth,
-        getArchiveHeaderGap,
-        getCollapsedArchiveName,
         startArchiveResize,
         onArchivePressStart,
         onArchiveDragStart,

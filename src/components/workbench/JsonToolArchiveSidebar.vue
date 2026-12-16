@@ -8,7 +8,7 @@
             'archive-dragging': !!draggingArchiveId,
         }"
         :style="{ width: archiveSidebarWidth + 'px' }">
-        <div class="archive-sidebar-header" :style="{ '--archive-header-gap': `${getArchiveHeaderGap()}px` }">
+        <div class="archive-sidebar-header">
             <span class="archive-header-action-wrap" :title="settingsTxt.dialogRenameArchive">
                 <button
                     class="archive-header-action"
@@ -68,7 +68,7 @@
                         'is-active': activeArchiveId === item.id,
                     }">
                     <span class="archive-name" :title="item.name">
-                        {{ archiveSidebarWidth <= calculateArchiveMinWidth() ? getCollapsedArchiveName(item.name) : item.name }}
+                        {{ item.name || '##' }}
                     </span>
                 </div>
             </template>
@@ -98,8 +98,6 @@ const {
     isArchiveResizing,
     walkthrough,
     calculateArchiveMinWidth,
-    getArchiveHeaderGap,
-    getCollapsedArchiveName,
     handleRenameActiveArchive,
     handleRefreshActiveArchive,
     handleDeleteActiveArchive,

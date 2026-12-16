@@ -24,11 +24,11 @@
 .archive-sidebar-header {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: clamp(2px, var(--archive-header-gap, 0px), 6px);
+    justify-content: space-evenly;
+    gap: 4px;
     height: 35px;
     min-height: 35px;
-    padding: 0;
+    padding: 0 4px;
     box-sizing: border-box;
     margin-bottom: 4px;
     background: var(--json-tool-surface-header, transparent);
@@ -95,6 +95,7 @@
 @container (max-width: 114px) {
     .archive-sidebar-header {
         gap: 2px;
+        padding: 0 2px;
     }
     .archive-sidebar-header .archive-header-action {
         --archive-action-size: 26px;
@@ -106,6 +107,7 @@
 @container (max-width: 90px) {
     .archive-sidebar-header {
         gap: 1px;
+        padding: 0;
     }
 }
 
@@ -181,7 +183,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 0px;
+    width: 100%;
+    padding: 4px 6px;
+    box-sizing: border-box;
     border-radius: 2px;
     cursor: pointer;
     font-size: 12px;

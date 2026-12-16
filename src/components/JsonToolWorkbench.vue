@@ -643,7 +643,6 @@ provide(WORKBENCH_CONTEXT_KEY, {
     isFoldLevelDisabled: editorsApi.isFoldLevelDisabled,
     isSelectedFoldLevelDisabled: editorsApi.isSelectedFoldLevelDisabled, handleLevelAction: actionsApi.handleLevelAction,
     calculateArchiveMinWidth: archivesApi.calculateArchiveMinWidth,
-    getArchiveHeaderGap: archivesApi.getArchiveHeaderGap, getCollapsedArchiveName: archivesApi.getCollapsedArchiveName,
     handleRenameActiveArchive: actionsApi.handleRenameActiveArchive, handleRefreshActiveArchive: actionsApi.handleRefreshActiveArchive,
     handleDeleteActiveArchive: actionsApi.handleDeleteActiveArchive, startArchiveResize: archivesApi.startArchiveResize,
     handleArchiveCommand: actionsApi.handleArchiveCommand, onArchivePressStart: archivesApi.onArchivePressStart,

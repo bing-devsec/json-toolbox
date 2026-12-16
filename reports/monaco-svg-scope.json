@@ -3297,7 +3297,7 @@
     "sha256": "a50cc7731d99faf7f001a24c0db2a68fb9735d745f944bbce094e386e20b03ed"
   },
   "applicationFiles": {
-    "src/components/JsonToolWorkbench.vue": "14b3e12ad81c7a625e5aeac37929fa6812ccd96359f4946a0758716d25ee6080",
+    "src/components/JsonToolWorkbench.vue": "b57f2659f08b3c1740dcd192785abcb2ed5d68de951c397a82cccaeeee5bae78",
     "src/components/composables/useEditorContextMenu.ts": "30fb0275d9f084c66af3fe081fa8ca8d10b4b552da8b1e154c4ff9cec827ae45",
     "src/components/utils/i18n/workbench.ts": "91068bdda5ac786d798308d8512808e4cd93eefd40505b512a250ba06955945f",
     "src/components/composables/useMonacoLanguageRegistry.ts": "739d8518fcb25cd0b4e43b5b8841aea2c1766caa6fdf1d34b121007c654970a3",
