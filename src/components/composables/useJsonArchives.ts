@@ -5,7 +5,7 @@ import { showMessageError } from '@/utils/jsonToolMessage';
 import { formatFileSize } from '../utils/byteUtils';
 import { getErrorMessage, getErrorName, measureTextWidth } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
-import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey } from '../utils/storage/idb';
+import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbDelete, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey } from '../utils/storage/idb';
 
 export const MAX_ARCHIVE_COUNT = 30;
 
@@ -33,6 +33,7 @@ interface UseJsonArchivesOptions {
     tabId: Ref<string>;
     settingsTxt: ComputedRef<SettingsTxt>;
     updateEditorLayouts: (force?: boolean) => void;
+    onPersistenceChange?: (hasData: boolean) => void;
 }
 
 const ARCHIVE_SIDEBAR_HORIZONTAL_PADDING = 10;
@@ -66,6 +67,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
 
     let disposed = false;
     let snapshotReady = false;
+    let hasPersistedBucket = false;
     let loadedTabId: string | null = null;
     let loadSequence = 0;
     let moveSequence = 0;
@@ -79,6 +81,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     watch(() => options.tabId.value, () => {
         tabGeneration++;
         snapshotReady = false;
+        hasPersistedBucket = false;
         loadedTabId = null;
         pendingContentWrites.clear();
     }, { flush: 'sync' });
@@ -123,8 +126,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             if (!isCurrent()) return;
             const rawArchives = Array.isArray(record?.archives) ? record.archives : [];
             archives.value = rawArchives.map(({ id, name, size }) => ({ id, name, size }));
+            hasPersistedBucket = Boolean(record);
             snapshotReady = true;
             loadedTabId = tabId;
+            options.onPersistenceChange?.(archives.value.length > 0);
         } catch (error) {
             const errorName = getErrorName(error);
             if (!isCurrent() || errorName === 'AbortError') return;
@@ -155,7 +160,17 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         return enqueueWrite(async () => {
             if (disposed || generation !== tabGeneration || tabId !== options.tabId.value) return false;
             try {
+                if (archives.value.length === 0) {
+                    if (hasPersistedBucket) {
+                        await idbDelete(IDB_STORE_ARCHIVES, tabId);
+                        hasPersistedBucket = false;
+                    }
+                    options.onPersistenceChange?.(false);
+                    return true;
+                }
                 await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
+                hasPersistedBucket = true;
+                options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 handleSaveError(error, tabId, generation, onlyIfLoaded);
@@ -188,6 +203,8 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archive.id, content } satisfies ArchiveContentRecord);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
+                hasPersistedBucket = true;
+                options.onPersistenceChange?.(true);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list) {
@@ -234,6 +251,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archiveId, content } satisfies ArchiveContentRecord);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
+                hasPersistedBucket = true;
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
@@ -273,6 +291,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 if (!list.includes(item)) return false;
                 await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
+                hasPersistedBucket = true;
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list
@@ -312,9 +331,12 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).delete(key);
-                    tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
+                    if (archives.value.length === 0) tx.objectStore(IDB_STORE_ARCHIVES).delete(tabId);
+                    else tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                 });
+                hasPersistedBucket = archives.value.length > 0;
                 if (activeArchiveId.value === archiveId) activeArchiveId.value = null;
+                options.onPersistenceChange?.(hasPersistedBucket);
                 return true;
             } catch (error) {
                 if (!disposed && generation === tabGeneration && tabId === options.tabId.value && archives.value === list

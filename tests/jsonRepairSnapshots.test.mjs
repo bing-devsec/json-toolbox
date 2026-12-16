@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import test from 'node:test';
 
-import { loadRepairSnapshot, saveRepairSnapshot } from '../src/components/utils/repair/repairSnapshots.ts';
+import { deleteRepairSnapshot, loadRepairSnapshot, MAX_REPAIR_SNAPSHOTS, pruneExpiredRepairSnapshots, saveRepairSnapshot } from '../src/components/utils/repair/repairSnapshots.ts';
 
 function useSnapshotEnvironment(t, cryptoApi) {
     const records = new Map();
@@ -84,4 +84,108 @@ test('an ID generation failure does not leave an opened comparison database', as
     await assert.rejects(saveRepairSnapshot(original, repaired, formatted), /random source unavailable/);
     assert.equal(env.calls.opened, 0);
     assert.equal(env.records.size, 0);
+});
+
+function useCursorSnapshotEnvironment(t, dbNames = ['json-tool-repair-comparisons']) {
+    const records = new Map();
+    const deletedKeys = [];
+    const calls = { opened: 0, closed: 0 };
+    const req = (result) => {
+        const r = { result };
+        queueMicrotask(() => r.onsuccess?.());
+        return r;
+    };
+    const db = {
+        transaction() {
+            const tx = {
+                objectStore: () => ({
+                    index: () => ({
+                        openKeyCursor() {
+                            const entries = Array.from(records.values())
+                                .sort((a, b) => a.createdAt - b.createdAt)
+                                .map(v => ({ key: v.createdAt, primaryKey: v.id }));
+                            let pos = 0;
+                            const cursorReq = { result: null };
+                            const emitNext = () => {
+                                if (pos < entries.length) {
+                                    const current = entries[pos++];
+                                    cursorReq.result = {
+                                        key: current.key,
+                                        primaryKey: current.primaryKey,
+                                        continue: () => queueMicrotask(emitNext),
+                                    };
+                                } else {
+                                    cursorReq.result = null;
+                                    queueMicrotask(() => tx.oncomplete?.());
+                                }
+                                cursorReq.onsuccess?.();
+                            };
+                            queueMicrotask(emitNext);
+                            return cursorReq;
+                        },
+                    }),
+                    delete(id) {
+                        deletedKeys.push(id);
+                        records.delete(id);
+                        queueMicrotask(() => tx.oncomplete?.());
+                    },
+                    put(record) {
+                        records.set(record.id, record);
+                        queueMicrotask(() => tx.oncomplete?.());
+                    },
+                    get: (id) => req(records.get(id)),
+                }),
+            };
+            return tx;
+        },
+        close() { calls.closed++; },
+    };
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    t.after(() => {
+        if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+        else delete globalThis.indexedDB;
+    });
+    Object.defineProperty(globalThis, 'indexedDB', {
+        configurable: true,
+        value: {
+            databases: async () => dbNames.map(name => ({ name, version: 1 })),
+            open: () => { calls.opened++; return req(db); },
+        },
+    });
+    return { records, deletedKeys, calls };
+}
+
+test('saveRepairSnapshot caps stored records at MAX_REPAIR_SNAPSHOTS and delete/prune clean transient data', async t => {
+    const env = useCursorSnapshotEnvironment(t);
+    const createdIds = [];
+    for (let i = 0; i < 7; i++) {
+        createdIds.push(await saveRepairSnapshot(`{"i":${i}`, `{"i":${i}}`, `{\n  "i": ${i}\n}`));
+    }
+    assert.equal(env.records.size, MAX_REPAIR_SNAPSHOTS);
+    assert.deepEqual(env.deletedKeys.slice(0, 2), createdIds.slice(0, 2));
+
+    await deleteRepairSnapshot(createdIds[6]);
+    assert.equal(env.records.has(createdIds[6]), false);
+    assert.equal(env.records.size, 4);
+
+    // Inject an expired (> 10 min) entry and verify prune removes only expired records.
+    const expiredId = 'expired-repair-id';
+    env.records.set(expiredId, {
+        id: expiredId,
+        createdAt: Date.now() - 11 * 60 * 1000,
+        original: new Blob(['{']),
+        repaired: new Blob(['{}']),
+        formatted: new Blob(['{}']),
+    });
+    await pruneExpiredRepairSnapshots();
+    assert.equal(env.records.has(expiredId), false);
+    assert.equal(env.records.size, 4);
+    assert.equal(env.calls.opened, env.calls.closed);
+});
+
+test('deleteRepairSnapshot and pruneExpiredRepairSnapshots skip opening non-existent database', async t => {
+    const env = useCursorSnapshotEnvironment(t, []);
+    await deleteRepairSnapshot('missing-id');
+    await pruneExpiredRepairSnapshots();
+    assert.equal(env.calls.opened, 0);
 });

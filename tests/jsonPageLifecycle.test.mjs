@@ -12,14 +12,19 @@ const end = source.indexOf('// 页面生命周期结束', start);
 assert.ok(start >= 0 && end > start, 'Expected page lifecycle slice markers');
 const code = (await transform(source.slice(start, end), { loader: 'ts' })).code;
 const tick = () => new Promise(resolve => setImmediate(resolve));
-function fixture() {
+function fixture(opts = {}) {
     const events = new Map(), documentEvents = new Map(), mounts = [], unmounts = [], calls = [];
     const target = handlers => ({ addEventListener(name, fn) { handlers.set(name, fn); }, removeEventListener(name) { handlers.delete(name); } });
+    const persistedData = { value: opts.persisted ?? true };
     const ctx = {
         window: target(events), document: { ...target(documentEvents), visibilityState: 'visible' },
         onMounted: fn => mounts.push(fn), onBeforeUnmount: fn => unmounts.push(fn),
         createLatestOperationGuard,
-        isTabPageClosing: { value: false }, comparisonMode: { value: false }, restoringLocaleDiff: false,
+        runtime: { restoringLocaleDiff: false },
+        isTabPageClosing: { value: false }, comparisonMode: { value: false },
+        hasPersistedTabData: persistedData,
+        markTabHasPersistedData: v => { persistedData.value = v; calls.push(['mark-data', v]); },
+        hasTabPersistedContent: () => (opts.hasContent ? opts.hasContent() : persistedData.value),
         runtimeInstanceId: 'instance', retainTabData: () => calls.push('retain'), releaseRetainedTabData: () => calls.push('release'),
         tabId: { value: 'original' }, IDB_STORE_TAB_HEARTBEATS: 'heartbeat',
         setupTabIdChannel: () => calls.push('id-open'), disposeTabIdChannel: () => calls.push('id-close'),
@@ -35,11 +40,11 @@ function fixture() {
         diffMode: {
             loadDiffDraftSnapshot: async onlyMissing => calls.push(['draft-load', onlyMissing]),
             captureDiffDraftFromEditors: () => calls.push('draft-capture'),
-            saveDiffDraft: async () => calls.push('draft-save'),
+            saveDiffDraft: async (_reason, saveOpts) => calls.push(saveOpts?.force ? 'draft-save-force' : 'draft-save'),
         },
     };
-    new Function('ctx', `with(ctx) { ${code} }`)(ctx);
-    return { ctx, calls, events, documentEvents, async mount() { mounts.forEach(fn => fn()); await tick(); }, unmount() { unmounts.forEach(fn => fn()); } };
+    const lifecycle = new Function('ctx', `with(ctx) { ${code}; return { syncTabPersistence }; }`)(ctx);
+    return { ctx, calls, events, documentEvents, syncTabPersistence: lifecycle.syncTabPersistence, async mount() { mounts.forEach(fn => fn()); await tick(); }, unmount() { unmounts.forEach(fn => fn()); } };
 }
 test('cached page remains usable, retains its heartbeat, and restores storage without reloading initialized content', async () => {
     const c = fixture(); await c.mount(); c.calls.length = 0;
@@ -79,7 +84,7 @@ test('repair comparison recovery does not read or replace ordinary drafts and ar
     c.events.get('pageshow')({ persisted: true });
     await tick();
     assert(!c.calls.some(call => Array.isArray(call) || call === 'draft-save'));
-    assert(c.calls.includes('heartbeat-start'));
+    assert(!c.calls.includes('heartbeat-start'));
     c.unmount();
 });
 test('real departure closes the page, while a cancelled beforeunload leaves it active', async () => {
@@ -119,5 +124,42 @@ test('a frozen initial identity probe cannot load another tab bucket after the p
     await c.mount();c.events.get('pagehide')({persisted:true});
     c.events.get('pageshow')({persisted:true});finishInitial();await tick();
     assert.deepEqual(c.calls.filter(v=>Array.isArray(v)&&v[0]==='loaded-id'),[['loaded-id','verified-new-id']]);
+    c.unmount();
+});
+
+test('fresh tabs without persisted data never retain, start heartbeat, or query IDB across lifecycle transitions', async () => {
+    const c = fixture({ persisted: false, hasContent: () => false });
+    await c.mount();
+    c.events.get('pagehide')({ persisted: true });
+    c.events.get('pageshow')({ persisted: true });
+    await tick();
+    c.events.get('pagehide')({ persisted: false });
+    await tick();
+    c.unmount();
+    for (const forbidden of ['retain', 'release', 'heartbeat-start', 'heartbeat-refresh', 'heartbeat-delete']) {
+        assert.equal(c.calls.includes(forbidden), false, `fresh tab must not invoke ${forbidden}`);
+    }
+    assert.equal(c.calls.some(v => Array.isArray(v) && (v[0] === 'archive-load' || v[0] === 'draft-load')), false);
+});
+
+test('tab persistence activates on first persisted content and tears down when cleared', async () => {
+    let hasContent = false;
+    const c = fixture({ persisted: false, hasContent: () => hasContent });
+    await c.mount();
+    c.calls.length = 0;
+
+    hasContent = true;
+    c.syncTabPersistence();
+    assert(c.calls.includes('retain'));
+    assert(c.calls.includes('heartbeat-start'));
+    assert.equal(c.ctx.hasPersistedTabData.value, true);
+
+    c.calls.length = 0;
+    hasContent = false;
+    c.syncTabPersistence();
+    assert(c.calls.includes('heartbeat-stop'));
+    assert(c.calls.includes('release'));
+    assert(c.calls.includes('heartbeat-delete'));
+    assert.equal(c.ctx.hasPersistedTabData.value, false);
     c.unmount();
 });

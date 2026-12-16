@@ -13,7 +13,7 @@
 
 import type { Ref } from 'vue';
 
-import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, idbGetAll, idbGetAllKeys, idbPut, parseArchiveContentTabId, type TabHeartbeatRecord } from '../utils/storage/idb';
+import { hasJsonToolDb, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, IDB_STORE_DIFF_DRAFTS, IDB_STORE_TAB_HEARTBEATS, idbGetAll, idbGetAllKeys, idbPut, parseArchiveContentTabId, type TabHeartbeatRecord } from '../utils/storage/idb';
 import { purgeTabDataIfUnchanged } from '../utils/storage/tabDataGc';
 import { isTabDataRetained } from '../utils/storage/tabRetention';
 
@@ -161,6 +161,7 @@ export const useTabLifecycle = (opts: UseTabLifecycleOptions): UseTabLifecycleRe
         const currentTabId = tabId.value;
         const isCurrent = () => generation === lifecycleGeneration && !suspended && !isTabPageClosing.value && tabId.value === currentTabId;
         try {
+            if (!(await hasJsonToolDb()) || !isCurrent()) return;
             const [heartbeats, archives, archiveContentKeys, diffDrafts] = await Promise.all([
                 idbGetAll<TabHeartbeatRecord>(IDB_STORE_TAB_HEARTBEATS),
                 idbGetAllKeys(IDB_STORE_ARCHIVES),

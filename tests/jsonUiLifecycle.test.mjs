@@ -101,3 +101,33 @@ test('a restored document reasserts its session identity even without a live-tab
  const check=api.ensureUniqueTabIdForThisPage();timers.shift()();await check;
  assert.equal(saved.get('json-tool:tab-id'),api.tabId.value);api.disposeTabIdChannel();
 });
+
+test('useTabId reads persisted-data flag and resets it on duplicate-tab conflict', async () => {
+    const timers = [], saved = new Map([['json-tool:tab-id', 'copied-tab'], ['json-tool:tab-has-data', '1']]);
+    let channel;
+    const { useTabId } = evaluate(tabBundle, {
+        window: {}, crypto: { randomUUID: (() => { let count = 0; return () => `uuid-${++count}`; })() },
+        sessionStorage: {
+            getItem: key => saved.get(key) ?? null,
+            setItem: (key, value) => saved.set(key, value),
+            removeItem: key => saved.delete(key),
+        },
+        setTimeout: callback => { timers.push(callback); return timers.length; },
+        BroadcastChannel: class {
+            constructor() { channel = this; }
+            addEventListener(_event, callback) { this.listener = callback; }
+            removeEventListener() {} close() {}
+            postMessage() {}
+        },
+    });
+    const api = useTabId();
+    assert.equal(api.hasPersistedTabData.value, true);
+    api.setupTabIdChannel();
+    const pending = api.ensureUniqueTabIdForThisPage();
+    channel.listener({ data: { type: 'alive', tabId: api.tabId.value, requesterInstanceId: api.runtimeInstanceId, responderInstanceId: 'other' } });
+    timers.shift()();
+    await pending;
+    assert.equal(api.hasPersistedTabData.value, false);
+    assert.equal(saved.has('json-tool:tab-has-data'), false);
+    api.disposeTabIdChannel();
+});

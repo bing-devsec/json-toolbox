@@ -85,6 +85,8 @@ export interface UseWorkbenchActionsDeps {
         appendErrorDetail: (base: string, detail?: string) => string;
         openRepairComparisonById: (comparisonId: string) => boolean;
         openMaskingComparisonById: (comparisonId: string) => boolean;
+        deleteRepairComparisonById?: (comparisonId: string) => Promise<void> | void;
+        deleteMaskingComparisonById?: (comparisonId: string) => Promise<void> | void;
         applySort: () => Promise<void>;
         reviewConversionBusy: Ref<number>;
         recordReviewUse: (kind: ReviewUsageKind) => void;
@@ -127,6 +129,8 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         appendErrorDetail,
         openRepairComparisonById,
         openMaskingComparisonById,
+        deleteRepairComparisonById,
+        deleteMaskingComparisonById,
         applySort,
         reviewConversionBusy,
         recordReviewUse,
@@ -408,7 +412,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             if (result.comparisonId) {
                 const comparisonId = result.comparisonId;
                 const messageBox = await loadJsonToolMessageBox();
-                if (isTabPageClosing.value || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || !outputIsCurrent()) return;
+                if (isTabPageClosing.value || runtime.inputEditor?.getModel() !== model || model?.getVersionId() !== version || !outputIsCurrent()) {
+                    if (typeof deleteRepairComparisonById === 'function') void deleteRepairComparisonById(comparisonId);
+                    return;
+                }
                 void messageBox.confirm(settingsTxt.value.repairSuccessPrompt, settingsTxt.value.repairSuccessTitle, {
                     confirmButtonText: settingsTxt.value.repairViewDiff,
                     cancelButtonText: settingsTxt.value.repairSkip,
@@ -419,6 +426,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                         // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
                         // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
                         if (action === 'confirm' && !openRepairComparisonById(comparisonId)) return;
+                        if (action !== 'confirm' && typeof deleteRepairComparisonById === 'function') void deleteRepairComparisonById(comparisonId);
                         done();
                     },
                 }).catch(() => {});
@@ -846,7 +854,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
             try {
                 if (comparisonId) {
                     messageBox = await loadJsonToolMessageBox();
-                    if (!isCurrent()) return;
+                    if (!isCurrent()) {
+                        if (typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
+                        return;
+                    }
                 } else {
                     const [{ saveMaskingSnapshot }, loadedMessageBox] = await Promise.all([
                         import('../utils/masking/maskingSnapshots'),
@@ -861,7 +872,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 return;
             }
 
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+                if (comparisonId && typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
+                return;
+            }
             void messageBox.confirm(
                 settingsTxt.value.maskingSuccessPrompt(maskedCount),
                 settingsTxt.value.maskingSuccessTitle,
@@ -875,6 +889,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                         // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
                         // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
                         if (action === 'confirm' && !openMaskingComparisonById(comparisonId)) return;
+                        if (action !== 'confirm' && typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
                         done();
                     },
                 },

@@ -22,9 +22,10 @@ const bundled = await build({
             export const ref = value => ({ value });
             export const onBeforeUnmount = callback => hooks.push(callback);
         ` : path === 'idb' ? `
-            export const io = { read: async () => undefined, writes: [], count: 0 };
+            export const io = { read: async () => undefined, writes: [], deletes: [], count: 0 };
             export const idbGet = (...args) => io.read(...args);
             export const idbPut = async (store, record) => { io.writes.push(record); };
+            export const idbDelete = async (store, key) => { io.deletes.push({ store, key }); };
             export const idbCount = async () => io.count;
             export const IDB_STORE_DIFF_DRAFTS = 'drafts', MAX_DIFF_SIDE_SIZE = 30 * 1024 * 1024, MAX_DIFF_TAB_COUNT = 10;
         ` : 'export const createDiffEditorRuntime = () => { throw Error("Unexpected default runtime load"); };' }));
@@ -192,7 +193,7 @@ test('bfcache recovery preserves a loaded Diff snapshot and can re-persist a rec
     api.io.read=async()=>{reads++;return {leftText:'left draft',rightText:'right draft'};};
     const drafts=api.createDiffDrafts(state, options({getEditors:()=>[null,null]}));
     await drafts.loadDiffDraftSnapshot();await drafts.loadDiffDraftSnapshot(true);assert.equal(reads,1);
-    api.io.read=async()=>undefined;await drafts.saveDiffDraft('restore');
+    api.io.read=async()=>undefined;await drafts.saveDiffDraft('restore', { force: true });
     assert.equal(api.io.writes[0].leftText,'left draft');assert.equal(api.io.writes[0].rightText,'right draft');
 });
 test('suspension never saves an unread empty Diff draft and allows the initial load to retry', async () => {
@@ -202,7 +203,7 @@ test('suspension never saves an unread empty Diff draft and allows the initial l
     api.io.read=async()=>{throw Object.assign(Error('suspended'),{name:'AbortError'});};
     await drafts.loadDiffDraftSnapshot();assert.deepEqual(errors,[]);
     api.io.read=async()=>({leftText:'kept',rightText:''});await drafts.loadDiffDraftSnapshot(true);
-    await drafts.saveDiffDraft('restore');assert.equal(api.io.writes[0].leftText,'kept');
+    await drafts.saveDiffDraft('restore', { force: true });assert.equal(api.io.writes[0].leftText,'kept');
 });
 
 test('bfcache capture never replaces loaded drafts with untouched empty models awaiting restore', async () => {
@@ -225,7 +226,7 @@ test('bfcache capture never replaces loaded drafts with untouched empty models a
         await drafts.loadDiffDraftSnapshot(true);
         assert.equal(editors[0].model.text, 'saved left');
         assert.equal(editors[1].model.text, 'saved right');
-        await drafts.saveDiffDraft('restored');
+        await drafts.saveDiffDraft('restored', { force: true });
         assert.equal(api.io.writes[0].leftText, 'saved left');
         assert.equal(api.io.writes[0].rightText, 'saved right');
     }
@@ -258,8 +259,8 @@ test('empty locale snapshots are authoritative before editors exist', async () =
     await drafts.loadDiffDraftSnapshot(true);
     assert.equal(reads, 0);
     await drafts.saveDiffDraft('locale handoff');
-    assert.equal(api.io.writes[0].leftText, '');
-    assert.equal(api.io.writes[0].rightText, '');
+    assert.equal(api.io.writes.length, 0);
+    assert.deepEqual(Array.from(api.io.deletes, x => ({ ...x })), [{ store: 'drafts', key: 'tab' }]);
 });
 
 test('stale draft saves cannot write after exit, disposal, identity changes, edits or model replacement', async () => {
@@ -381,4 +382,51 @@ test('captureDiffDraftFromEditors is a no-op during exactComparison and saveDiff
     // Succeeding save returns true.
     api.io.count = 0;
     assert.equal(await limitDrafts.saveDiffDraft('ok'), true);
+});
+
+test('unchanged non-empty Diff drafts skip redundant saves while force re-persists', async () => {
+    const api = fixture(), state = api.createDiffEditorState();
+    const editors = [editor('alpha'), editor('beta')];
+    let readCount = 0;
+    api.io.read = async () => { readCount++; return undefined; };
+    const drafts = api.createDiffDrafts(state, options({ getEditors: () => editors }));
+    assert.equal(await drafts.saveDiffDraft('initial'), true);
+    assert.equal(api.io.writes.length, 1);
+    const readsAfterInitial = readCount;
+
+    assert.equal(await drafts.saveDiffDraft('页面隐藏'), true);
+    assert.equal(readCount, readsAfterInitial);
+    assert.equal(api.io.writes.length, 1);
+
+    assert.equal(await drafts.saveDiffDraft('往返缓存恢复', { force: true }), true);
+    assert.equal(api.io.writes.length, 2);
+});
+
+test('clearing both sides deletes existing draft record and skips subsequent empty saves', async () => {
+    const api = fixture(), state = api.createDiffEditorState();
+    const editors = [editor('left'), editor('right')];
+    const persistenceEvents = [];
+    let readCount = 0;
+    api.io.read = async () => { readCount++; return undefined; };
+    const drafts = api.createDiffDrafts(state, options({
+        getEditors: () => editors,
+        onPersistenceChange: hasData => persistenceEvents.push(hasData),
+    }));
+
+    assert.equal(await drafts.saveDiffDraft('persist'), true);
+    assert.equal(api.io.writes.length, 1);
+    assert.deepEqual(persistenceEvents, [true]);
+
+    editors[0].model.setValue('');
+    editors[1].model.setValue('');
+    const readsBeforeClear = readCount;
+    assert.equal(await drafts.saveDiffDraft('clear'), true);
+    assert.equal(readCount, readsBeforeClear);
+    assert.equal(api.io.writes.length, 1);
+    assert.deepEqual(Array.from(api.io.deletes, x => ({ ...x })), [{ store: 'drafts', key: 'tab' }]);
+    assert.deepEqual(persistenceEvents, [true, false]);
+
+    assert.equal(await drafts.saveDiffDraft('页面隐藏'), true);
+    assert.equal(api.io.deletes.length, 1);
+    assert.equal(api.io.writes.length, 1);
 });

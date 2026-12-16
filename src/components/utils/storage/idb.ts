@@ -72,6 +72,18 @@ export const isIndexedDbAvailable = (): boolean => {
     }
 };
 
+/** 检查当前源下是否已创建 json-tool-db；若浏览器不支持 databases() 枚举则返回 true。 */
+export const hasJsonToolDb = async (): Promise<boolean> => {
+    if (!isIndexedDbAvailable()) return false;
+    if (typeof indexedDB.databases !== 'function') return true;
+    try {
+        const databases = await indexedDB.databases();
+        return databases.some((db) => db.name === IDB_DB_NAME);
+    } catch {
+        return true;
+    }
+};
+
 export const isIndexedDbUnavailableError = (error: unknown): boolean =>
     error instanceof Error && error.name === INDEXED_DB_UNAVAILABLE_ERROR_NAME;
 

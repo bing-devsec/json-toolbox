@@ -10,6 +10,7 @@
 import { ref, type Ref } from 'vue';
 
 const TAB_ID_STORAGE_KEY = 'json-tool:tab-id';
+const TAB_HAS_DATA_STORAGE_KEY = 'json-tool:tab-has-data';
 const TAB_ID_CHANNEL_NAME = 'json-tool-tab-id';
 
 type TabProbeMessage =
@@ -38,10 +39,32 @@ const generateFreshTabId = (): string => {
     return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 };
 
+const readTabHasPersistedData = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    try {
+        return sessionStorage.getItem(TAB_HAS_DATA_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+};
+
+const writeTabHasPersistedData = (hasData: boolean): void => {
+    if (typeof window === 'undefined') return;
+    try {
+        if (hasData) sessionStorage.setItem(TAB_HAS_DATA_STORAGE_KEY, '1');
+        else if (typeof sessionStorage.removeItem === 'function') sessionStorage.removeItem(TAB_HAS_DATA_STORAGE_KEY);
+        else sessionStorage.setItem(TAB_HAS_DATA_STORAGE_KEY, '0');
+    } catch {
+        // 隐私模式下忽略 sessionStorage 写入错误
+    }
+};
+
 export interface UseTabIdReturn {
     tabId: Ref<string>;
     runtimeInstanceId: string;
     isTabPageClosing: Ref<boolean>;
+    hasPersistedTabData: Ref<boolean>;
+    markTabHasPersistedData: (hasData: boolean) => void;
     /** 在 onMounted 中调用：建立 BroadcastChannel，监听冲突探测消息 */
     setupTabIdChannel: () => void;
     /** 探测当前 tabId 是否被其他标签页占用，若是则重新生成 */
@@ -54,6 +77,12 @@ export const useTabId = (): UseTabIdReturn => {
     const tabId = ref(getOrCreateTabId());
     const runtimeInstanceId = createRuntimeInstanceId();
     const isTabPageClosing = ref(false);
+    const hasPersistedTabData = ref(readTabHasPersistedData());
+
+    const markTabHasPersistedData = (hasData: boolean): void => {
+        hasPersistedTabData.value = hasData;
+        writeTabHasPersistedData(hasData);
+    };
 
     let tabIdChannel: BroadcastChannel | null = null;
     let tabIdConflictResponseCount = 0;
@@ -125,6 +154,7 @@ export const useTabId = (): UseTabIdReturn => {
             const hasConflict = await probeExistingTabIdConflict();
             if (isTabPageClosing.value || generation !== channelGeneration || tabId.value !== checkedTabId) return;
             setCurrentTabId(hasConflict ? generateFreshTabId() : checkedTabId);
+            if (hasConflict) markTabHasPersistedData(false);
         })();
         uniquenessCheck = check;
         void check.finally(() => {
@@ -154,6 +184,8 @@ export const useTabId = (): UseTabIdReturn => {
         tabId,
         runtimeInstanceId,
         isTabPageClosing,
+        hasPersistedTabData,
+        markTabHasPersistedData,
         setupTabIdChannel,
         ensureUniqueTabIdForThisPage,
         disposeTabIdChannel,

@@ -5,7 +5,7 @@ import { calculateByteSize } from '../byteUtils';
 import { getErrorMessage, getErrorName } from '../common';
 import type { SettingsTxt } from '../i18n';
 import type { DiffLocaleState } from '../jsonToolLocaleTransition';
-import { IDB_STORE_DIFF_DRAFTS, idbCount, idbGet, idbPut, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT } from '../storage/idb';
+import { IDB_STORE_DIFF_DRAFTS, idbCount, idbDelete, idbGet, idbPut, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT } from '../storage/idb';
 
 import type { DiffEditorState } from './diffEditorState';
 
@@ -17,12 +17,18 @@ interface DiffDraftRecord {
     version: number;
 }
 
+export interface SaveDiffDraftOptions {
+    force?: boolean;
+}
+
 type DiffDraftMessages = Pick<SettingsTxt, 'msgDiffDraftTooLarge' | 'msgDiffDraftTabLimit' | 'msgDiffDraftSaveFail' | 'msgDiffDraftLoadFail'>;
 type Editor = monaco.editor.IStandaloneCodeEditor;
 interface Options {
     tabId: Ref<string>;
     exactComparison?: Ref<boolean>;
     localeState?: DiffLocaleState;
+    hasPersistedTabData?: Ref<boolean>;
+    onPersistenceChange?: (hasData: boolean) => void;
     onError: (message: string) => void;
     getEditors: () => readonly [Editor | null, Editor | null];
     getMessages?: () => DiffDraftMessages | undefined;
@@ -37,6 +43,8 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
     // 语言切换接力传入的状态具有最高权威性，即便用户刻意清空了两侧内容也是如此。
     let leftReady = Boolean(opts.localeState);
     let rightReady = Boolean(opts.localeState);
+    let lastSaved: { tabId: string; left: string; right: string } | null = null;
+    let mayHaveStoredRecord = Boolean(opts.localeState);
     const invalidate = () => { generation++; readRequest++; writeRequest++; };
     const enabled = () => !disposed && !opts.exactComparison?.value && typeof window !== 'undefined' && Boolean(opts.tabId.value);
     // 在异步草稿恢复完成前，Monaco 创建的空模型版本号为 1。
@@ -58,7 +66,7 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         }
         return captureLeft || captureRight;
     };
-    const saveDiffDraft = async (reason: string): Promise<boolean> => {
+    const saveDiffDraft = async (reason: string, saveOptions?: SaveDiffDraftOptions): Promise<boolean> => {
         if (!enabled()) return true;
         const request = ++writeRequest;
         const currentGeneration = generation;
@@ -85,6 +93,40 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 && leftModel?.getVersionId() === leftVersion && rightModel?.getVersionId() === rightVersion;
         };
         const msgs = opts.getMessages?.();
+        if (leftReady && rightReady) {
+            if (!saveOptions?.force && lastSaved && lastSaved.tabId === tabId && lastSaved.left === left && lastSaved.right === right) {
+                return true;
+            }
+            if (left === '' && right === '') {
+                if (!saveOptions?.force && !mayHaveStoredRecord && !opts.hasPersistedTabData?.value) {
+                    lastSaved = { tabId, left: '', right: '' };
+                    opts.onPersistenceChange?.(false);
+                    return true;
+                }
+                try {
+                    await idbDelete(IDB_STORE_DIFF_DRAFTS, tabId);
+                    if (enabled() && generation === currentGeneration && writeRequest === request && opts.tabId.value === tabId) {
+                        lastSaved = { tabId, left: '', right: '' };
+                        mayHaveStoredRecord = false;
+                        opts.onPersistenceChange?.(false);
+                    }
+                    return true;
+                } catch (error) {
+                    const errorName = getErrorName(error);
+                    const errorMessage = getErrorMessage(error, String(error));
+                    if (errorName === 'AbortError' || errorName === 'IndexedDbUnavailableError') return true;
+                    if (current()) {
+                        opts.onError(
+                            msgs?.msgDiffDraftSaveFail
+                                ? msgs.msgDiffDraftSaveFail(reason, errorMessage)
+                                : `diff 草稿保存失败（${reason}）：${errorMessage}`,
+                        );
+                        return false;
+                    }
+                    return true;
+                }
+            }
+        }
         const leftSize = calculateByteSize(left), rightSize = calculateByteSize(right);
         if (leftSize > MAX_DIFF_SIDE_SIZE || rightSize > MAX_DIFF_SIDE_SIZE) {
             const leftMb = Math.round(leftSize / (1024 * 1024));
@@ -99,6 +141,23 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
         try {
             const existing = await idbGet<DiffDraftRecord>(IDB_STORE_DIFF_DRAFTS, tabId);
             if (!current()) return true;
+            // 在首次恢复仍在进行时，另一侧编辑器可能仍处于空占位状态。
+            const effectiveLeft = leftReady ? left : existing?.leftText ?? '';
+            const effectiveRight = rightReady ? right : existing?.rightText ?? '';
+            if (effectiveLeft === '' && effectiveRight === '') {
+                if (existing) await idbDelete(IDB_STORE_DIFF_DRAFTS, tabId);
+                if (enabled() && generation === currentGeneration && writeRequest === request && opts.tabId.value === tabId) {
+                    lastSaved = { tabId, left: '', right: '' };
+                    mayHaveStoredRecord = false;
+                    opts.onPersistenceChange?.(false);
+                }
+                return true;
+            }
+            if (!saveOptions?.force && existing && existing.leftText === effectiveLeft && existing.rightText === effectiveRight) {
+                lastSaved = { tabId, left: effectiveLeft, right: effectiveRight };
+                mayHaveStoredRecord = true;
+                return true;
+            }
             if (!existing) {
                 const count = await idbCount(IDB_STORE_DIFF_DRAFTS);
                 if (!current()) return true;
@@ -111,14 +170,18 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                     return false;
                 }
             }
-            // 在首次恢复仍在进行时，另一侧编辑器可能仍处于空占位状态。
             await idbPut(IDB_STORE_DIFF_DRAFTS, {
                 tabId,
-                leftText: leftReady ? left : existing?.leftText ?? '',
-                rightText: rightReady ? right : existing?.rightText ?? '',
+                leftText: effectiveLeft,
+                rightText: effectiveRight,
                 updatedAt: Date.now(),
                 version: 1,
             });
+            if (enabled() && generation === currentGeneration && writeRequest === request && opts.tabId.value === tabId) {
+                lastSaved = { tabId, left: effectiveLeft, right: effectiveRight };
+                mayHaveStoredRecord = true;
+                opts.onPersistenceChange?.(true);
+            }
             return true;
         } catch (error) {
             const errorName = getErrorName(error);
@@ -158,9 +221,12 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                     || leftModel?.isDisposed() || rightModel?.isDisposed()
                     || leftModel?.getVersionId() !== leftVersion || rightModel?.getVersionId() !== rightVersion) return;
             }
+            lastSaved = { tabId, left: record?.leftText ?? '', right: record?.rightText ?? '' };
+            mayHaveStoredRecord = Boolean(record);
             if (!onlyIfMissing || !leftReady) state.diffDraftLeftText.value = record?.leftText ?? '';
             if (!onlyIfMissing || !rightReady) state.diffDraftRightText.value = record?.rightText ?? '';
             leftReady = rightReady = true;
+            opts.onPersistenceChange?.(Boolean(state.diffDraftLeftText.value || state.diffDraftRightText.value));
             if (restore) {
                 leftModel?.setValue(state.diffDraftLeftText.value);
                 rightModel?.setValue(state.diffDraftRightText.value);

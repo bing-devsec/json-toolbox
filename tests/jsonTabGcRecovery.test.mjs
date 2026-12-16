@@ -223,3 +223,21 @@ test('GC preserves unexpired retention and reclaims it after expiry', async (t) 
     assert.equal(records.get('diffDraftByTab').has('cached'), false);
     assert.equal(window.localStorage.getItem(key), null);
 });
+
+test('garbageCollectClosedTabs skips opening IndexedDB when json-tool-db does not exist', async (t) => {
+    const original = { window: globalThis.window, indexedDB: globalThis.indexedDB };
+    t.after(() => Object.assign(globalThis, original));
+    let opens = 0;
+    globalThis.window = { localStorage: memoryLocalStorage() };
+    globalThis.indexedDB = {
+        databases: async () => [],
+        open: () => {
+            opens++;
+            throw new Error('indexedDB.open should not be called');
+        },
+    };
+    const { useTabLifecycle } = await importLifecycle();
+    const lifecycle = useTabLifecycle({ tabId: { value: 'current' }, runtimeInstanceId: 'test-instance', isTabPageClosing: { value: false } });
+    await lifecycle.garbageCollectClosedTabs();
+    assert.equal(opens, 0);
+});

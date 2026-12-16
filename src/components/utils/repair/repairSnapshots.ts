@@ -1,7 +1,8 @@
-// 独立数据库：修复对比记录绝不会覆盖常规 Diff 草稿或归档。
+// 独立数据库：修复对比记录仅作一次性跨标签页中转，不与 Diff 草稿或历史归档混用。
 const DB_NAME = 'json-tool-repair-comparisons';
 const STORE = 'snapshots';
-const TTL = 24 * 60 * 60 * 1000;
+const TTL = 10 * 60 * 1000;
+export const MAX_REPAIR_SNAPSHOTS = 5;
 interface Snapshot { id: string; createdAt: number; original: Blob; repaired: Blob; formatted: Blob }
 
 function createSnapshotId(): string {
@@ -12,6 +13,19 @@ function createSnapshotId(): string {
     bytes[8] = (bytes[8]! & 0x3f) | 0x80;
     const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function hasSnapshotDatabase(): Promise<boolean> {
+    if (typeof indexedDB === 'undefined' || typeof indexedDB.open !== 'function') return false;
+    if (typeof indexedDB.databases === 'function') {
+        try {
+            const databases = await indexedDB.databases();
+            return databases.some(info => info.name === DB_NAME);
+        } catch {
+            return true;
+        }
+    }
+    return true;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -33,6 +47,30 @@ function openDb(): Promise<IDBDatabase> {
         }
     });
 }
+
+function pruneSnapshotsInStore(store: IDBObjectStore, cutoff: number, maxKeep: number, onCollected?: () => void): void {
+    const activeKeys: IDBValidKey[] = [];
+    // 清理或裁剪旧快照时仅读取键名，绝不为 GC 克隆快照正文。
+    const cursorReq = store.index('createdAt').openKeyCursor();
+    cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor) {
+            if (typeof cursor.key === 'number' && cursor.key <= cutoff) {
+                store.delete(cursor.primaryKey);
+            } else {
+                activeKeys.push(cursor.primaryKey);
+            }
+            cursor.continue();
+            return;
+        }
+        const excess = activeKeys.length - maxKeep;
+        for (let i = 0; i < excess; i++) {
+            store.delete(activeKeys[i]!);
+        }
+        onCollected?.();
+    };
+}
+
 export async function saveRepairSnapshot(original: string, repaired: string, formatted: string): Promise<string> {
     const id = createSnapshotId();
     const db = await openDb();
@@ -40,10 +78,10 @@ export async function saveRepairSnapshot(original: string, repaired: string, for
         await new Promise<void>((resolve, reject) => {
             const tx = db.transaction(STORE, 'readwrite');
             const store = tx.objectStore(STORE);
-            // 清理过期大型记录时仅读取键；绝不为 GC 克隆其主体内容。
-            const expired = store.index('createdAt').openKeyCursor(IDBKeyRange.upperBound(Date.now() - TTL));
-            expired.onsuccess = () => { const cursor = expired.result; if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); } };
-            store.put({ id, createdAt: Date.now(), original: new Blob([original]), repaired: new Blob([repaired]), formatted: new Blob([formatted]) } satisfies Snapshot);
+            const now = Date.now();
+            pruneSnapshotsInStore(store, now - TTL, MAX_REPAIR_SNAPSHOTS - 1, () => {
+                store.put({ id, createdAt: now, original: new Blob([original]), repaired: new Blob([repaired]), formatted: new Blob([formatted]) } satisfies Snapshot);
+            });
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error ?? new Error('Repair comparison storage failed'));
@@ -51,6 +89,7 @@ export async function saveRepairSnapshot(original: string, repaired: string, for
         return id;
     } finally { db.close(); }
 }
+
 export async function loadRepairSnapshot(id: string, view: 'repair' | 'formatted'): Promise<{ original: string; result: string }> {
     const db = await openDb();
     try {
@@ -62,4 +101,42 @@ export async function loadRepairSnapshot(id: string, view: 'repair' | 'formatted
         const [original, result] = await Promise.all([record.original.text(), record[view === 'repair' ? 'repaired' : 'formatted'].text()]);
         return { original, result };
     } finally { db.close(); }
+}
+
+export async function deleteRepairSnapshot(id: string): Promise<void> {
+    if (!id || !(await hasSnapshotDatabase())) return;
+    let db: IDBDatabase | null = null;
+    try {
+        db = await openDb();
+        await new Promise<void>((resolve, reject) => {
+            const tx = db!.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error ?? new Error('Repair comparison delete failed'));
+        });
+    } catch {
+        // 清理失败属于非关键路径，不阻塞主流程。
+    } finally {
+        db?.close();
+    }
+}
+
+export async function pruneExpiredRepairSnapshots(): Promise<void> {
+    if (!(await hasSnapshotDatabase())) return;
+    let db: IDBDatabase | null = null;
+    try {
+        db = await openDb();
+        await new Promise<void>((resolve, reject) => {
+            const tx = db!.transaction(STORE, 'readwrite');
+            pruneSnapshotsInStore(tx.objectStore(STORE), Date.now() - TTL, MAX_REPAIR_SNAPSHOTS);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error ?? new Error('Repair comparison prune failed'));
+        });
+    } catch {
+        // 清理失败属于非关键路径，不阻塞主流程。
+    } finally {
+        db?.close();
+    }
 }

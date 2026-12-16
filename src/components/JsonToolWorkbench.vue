@@ -337,6 +337,8 @@ const diffMode = useDiffMode({
     exactComparison: computed(() => shellFeaturesApi?.comparisonMode.value ?? false),
     onComparisonMounted: () => { void shellFeaturesApi.loadComparison(); },
     settingsTxt, tabId,
+    hasPersistedTabData: computed(() => layoutApi?.hasPersistedTabData.value ?? false),
+    onPersistenceChange: () => { layoutApi?.syncTabPersistence(); },
     isTabPageClosing: computed(() => layoutApi?.isTabPageClosing.value ?? false),
     fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
     showMessageSuccess, showMessageWarning, showMessageError,
@@ -491,6 +493,7 @@ const workbenchCore = {
 archivesApi = useJsonArchives({
     tabId: layoutApi.tabId, settingsTxt,
     updateEditorLayouts: (updateOutputEditor) => layoutApi.relayoutVisibleEditors(updateOutputEditor),
+    onPersistenceChange: () => { layoutApi.syncTabPersistence(); },
 });
 
 let externalImportController!: ReturnType<typeof createFormattedImportController>;
@@ -536,6 +539,8 @@ actionsApi = useWorkbenchActions({
         appendErrorDetail,
         openRepairComparisonById: (id) => shellFeaturesApi.openRepairComparisonById(id),
         openMaskingComparisonById: (id) => shellFeaturesApi.openMaskingComparisonById(id),
+        deleteRepairComparisonById: (id) => shellFeaturesApi.deleteRepairComparisonById(id),
+        deleteMaskingComparisonById: (id) => shellFeaturesApi.deleteMaskingComparisonById(id),
         applySort: () => shellFeaturesApi.applySort(),
         reviewConversionBusy,
         recordReviewUse,

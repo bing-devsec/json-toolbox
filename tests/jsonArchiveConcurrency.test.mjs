@@ -25,6 +25,7 @@ const { outputFiles } = await build({
                     'export const makeArchiveContentKey = (tabId, id) => encodeURIComponent(tabId) + ":" + encodeURIComponent(id);',
                     'export const idbGet = (...a) => get(...a);',
                     'export const idbPut = (...a) => put(...a);',
+                    'export const idbDelete = (...a) => del(...a);',
                     'export const idbRunReadwriteTransaction = (...a) => runTx(...a);',
                     'export const showMessageError = e => errors.push(e);',
                 ].join('\n'),
@@ -55,7 +56,7 @@ function createFakeEventTarget() {
 }
 
 function setup() {
-    const reads = [], writes = [], txs = [], errors = [], unmounts = [], watches = [];
+    const reads = [], writes = [], deletes = [], txs = [], errors = [], unmounts = [], watches = [], persistenceEvents = [];
     const windowTarget = createFakeEventTarget();
     const docTarget = createFakeEventTarget();
     const document = {
@@ -77,6 +78,7 @@ function setup() {
         watches,
         get: (store, key) => { const d = deferred(); reads.push({ ...d, store, key }); return d.promise; },
         put: (store, value) => { const d = deferred(); writes.push({ ...d, store, value }); return d.promise; },
+        del: (store, key) => { const d = deferred(); deletes.push({ ...d, store, key }); return d.promise; },
         runTx: (stores, op) => {
             const ops = { puts: [], deletes: [] };
             const tx = {
@@ -98,8 +100,9 @@ function setup() {
         tabId,
         settingsTxt: { value: { msgArchiveLoadFail: String, msgArchiveSaveFail: String, msgArchiveStorageError: 'storage-error', archiveUsedSize: String } },
         updateEditorLayouts() {},
+        onPersistenceChange: hasData => persistenceEvents.push(hasData),
     });
-    return { api, tabId, reads, writes, txs, errors, unmounts, watches, windowTarget, document };
+    return { api, tabId, reads, writes, deletes, txs, errors, unmounts, watches, persistenceEvents, windowTarget, document };
 }
 
 const item = id => ({ id, name: id, size: 2 });
@@ -236,6 +239,10 @@ test('unavailable IndexedDB silently clears startup archives and keeps backgroun
     await load;
     assert.equal(c.api.archives.value.length, 0);
     assert.equal(c.errors.length, 0);
+    assert.equal(await c.api.saveArchives(true), true);
+    assert.equal(c.writes.length, 0);
+
+    c.api.archives.value.push(item('a1'));
     const bgSave = c.api.saveArchives(true);
     await tick();
     c.writes[0].reject(unavailable);
@@ -339,4 +346,40 @@ test('deleteArchive rollback restores at neighbor position and handles press/res
     assert.equal(c.api.isArchiveResizing.value, true);
     c.windowTarget.dispatch('blur');
     assert.equal(c.api.isArchiveResizing.value, false);
+});
+
+test('deleting the last archive deletes the bucket instead of writing an empty shell', async () => {
+    const c = setup();
+    const createP = c.api.createArchive(item('a1'), '{"a":1}');
+    await tick();
+    assert.equal(c.txs.length, 1);
+    c.txs[0].resolve();
+    assert.equal(await createP, true);
+    assert.deepEqual(c.persistenceEvents, [true]);
+
+    const delP = c.api.deleteArchive('a1');
+    await tick();
+    assert.equal(c.txs.length, 2);
+    assert.deepEqual(c.txs[1].ops.puts.map(x => ({ ...x })), []);
+    assert.deepEqual(c.txs[1].ops.deletes.map(x => ({ ...x })), [
+        { store: 'archiveContents', key: 'one:a1' },
+        { store: 'archivesByTab', key: 'one' },
+    ]);
+    c.txs[1].resolve();
+    assert.equal(await delP, true);
+    assert.deepEqual(c.persistenceEvents, [true, false]);
+});
+
+test('deleting one of multiple archives updates the bucket and keeps persistence active', async () => {
+    const c = setup();
+    c.api.archives.value = [item('a1'), item('a2')];
+    const delP = c.api.deleteArchive('a1');
+    await tick();
+    assert.deepEqual(c.txs[0].ops.deletes.map(x => ({ ...x })), [{ store: 'archiveContents', key: 'one:a1' }]);
+    assert.equal(c.txs[0].ops.puts.length, 1);
+    assert.equal(c.txs[0].ops.puts[0].store, 'archivesByTab');
+    assert.deepEqual(Array.from(c.txs[0].ops.puts[0].val.archives, x => x.id), ['a2']);
+    c.txs[0].resolve();
+    assert.equal(await delP, true);
+    assert.deepEqual(c.persistenceEvents, [true]);
 });

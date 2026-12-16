@@ -181,7 +181,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     };
 
     // Tab/Storage（IndexedDB + 标签页隔离）
-    const { tabId, runtimeInstanceId, isTabPageClosing, setupTabIdChannel, ensureUniqueTabIdForThisPage, disposeTabIdChannel } = useTabId();
+    const { tabId, runtimeInstanceId, isTabPageClosing, hasPersistedTabData, markTabHasPersistedData, setupTabIdChannel, ensureUniqueTabIdForThisPage, disposeTabIdChannel } = useTabId();
 
     const { setupTabGcChannel, startTabHeartbeat, stopTabHeartbeat, refreshTabHeartbeat, suspendTabLifecycle, garbageCollectClosedTabs, disposeTabGcChannel } = useTabLifecycle({
         tabId,
@@ -189,21 +189,55 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         isTabPageClosing,
     });
 
+    const hasTabPersistedContent = () =>
+        (archives.value?.length ?? 0) > 0 || Boolean(diffMode.diffDraftLeftText?.value || diffMode.diffDraftRightText?.value);
+
     let tabInitialization: Promise<void> | null = null;
     let startupGcScheduled = false;
     let cancelStartupGc: (() => void) | null = null;
     let pageSuspended = false;
     const pageLifecycleGuard = createLatestOperationGuard();
     let pageLifecycleDisposed = false;
+    let tabPersistenceActive = false;
 
     const isPageActive = () => !pageLifecycleDisposed && !pageSuspended && !isTabPageClosing.value;
+    const activateTabPersistence = () => {
+        if (comparisonMode.value || !isPageActive()) return;
+        markTabHasPersistedData(true);
+        if (tabPersistenceActive) return;
+        tabPersistenceActive = true;
+        retainTabData(tabId.value, runtimeInstanceId);
+        startTabHeartbeat();
+    };
+    const deactivateTabPersistence = () => {
+        const wasActive = tabPersistenceActive || hasPersistedTabData.value;
+        tabPersistenceActive = false;
+        markTabHasPersistedData(false);
+        if (!wasActive) return;
+        stopTabHeartbeat();
+        releaseRetainedTabData(runtimeInstanceId);
+        if (tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
+    };
+    const syncTabPersistence = () => {
+        if (comparisonMode.value) return;
+        if (hasTabPersistedContent()) activateTabPersistence();
+        else deactivateTabPersistence();
+    };
     const scheduleStartupGc = () => {
         if (startupGcScheduled || !isPageActive()) return;
         startupGcScheduled = true;
         cancelStartupGc = scheduleIdleTask(() => {
             cancelStartupGc = null;
-            void tabInitialization?.then(() => {
-                if (isPageActive()) return garbageCollectClosedTabs();
+            void tabInitialization?.then(async () => {
+                if (!isPageActive()) return;
+                await garbageCollectClosedTabs();
+                if (!isPageActive()) return;
+                const [{ pruneExpiredRepairSnapshots }, { pruneExpiredMaskingSnapshots }] = await Promise.all([
+                    import('../utils/repair/repairSnapshots'),
+                    import('../utils/masking/maskingSnapshots'),
+                ]);
+                if (!isPageActive()) return;
+                await Promise.allSettled([pruneExpiredRepairSnapshots(), pruneExpiredMaskingSnapshots()]);
             }).catch(() => { /* 非关键清理不阻塞编辑 */ });
         });
     };
@@ -230,15 +264,20 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         disposeTabIdChannel();
         pageSuspended = event.persisted;
         isTabPageClosing.value = !event.persisted;
+        const hasContent = !comparisonMode.value && hasTabPersistedContent();
+        const wasPersisted = tabPersistenceActive || hasPersistedTabData.value;
+        if (hasContent) markTabHasPersistedData(true);
+        else if (!comparisonMode.value && !event.persisted) markTabHasPersistedData(false);
         if (event.persisted) {
-            retainTabData(tabId.value, runtimeInstanceId);
+            if (wasPersisted || hasContent) retainTabData(tabId.value, runtimeInstanceId);
             // 将编辑器模型、撤销栈和快照保留在缓存的 JS 堆内存中。
             // 切勿把挂起进入往返缓存的文档标记为永久关闭的标签页。
             suspendJsonToolDb();
         } else {
-            releaseRetainedTabData(runtimeInstanceId);
+            tabPersistenceActive = false;
+            if (wasPersisted) releaseRetainedTabData(runtimeInstanceId);
             void diffMode.saveDiffDraft('页面离开');
-            if (tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
+            if (wasPersisted && tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
         }
     };
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -246,43 +285,54 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         const current = pageLifecycleGuard.begin(isPageActive);
         pageSuspended = false;
         isTabPageClosing.value = false;
-        retainTabData(tabId.value, runtimeInstanceId);
+        const initiallyPersisted = !comparisonMode.value && (hasPersistedTabData.value || hasTabPersistedContent());
+        if (initiallyPersisted) retainTabData(tabId.value, runtimeInstanceId);
         resumeJsonToolDb();
         setupTabIdChannel();
         setupTabGcChannel();
         void (async () => {
             // 在异步探测标签页身份之前，立即刷新心跳以保护现有 ID。
-            await refreshTabHeartbeat();
-            if (!current()) return;
+            if (initiallyPersisted) {
+                await refreshTabHeartbeat();
+                if (!current()) return;
+            }
             await tabInitialization?.catch(() => {});
             if (!current()) return;
             // 若首次加载曾被中断，读取任何存储桶前都必须校验归属权；
             // 复制出的标签页绝不能接管另一个存活标签页的存档。
             await ensureUniqueTabIdForThisPage();
             if (!current()) return;
+            const needsPersistence = !comparisonMode.value && (hasPersistedTabData.value || hasTabPersistedContent());
+            if (!needsPersistence) {
+                tabPersistenceActive = false;
+                if (initiallyPersisted) releaseRetainedTabData(runtimeInstanceId);
+                if (current()) scheduleStartupGc();
+                return;
+            }
+            tabPersistenceActive = true;
+            markTabHasPersistedData(true);
             retainTabData(tabId.value, runtimeInstanceId);
             await refreshTabHeartbeat();
             if (!current()) return;
             startTabHeartbeat();
-            if (!comparisonMode.value) {
-                await diffMode.loadDiffDraftSnapshot(true);
-                if (!current()) return;
-                await loadArchives(true);
-            }
+            await diffMode.loadDiffDraftSnapshot(true);
+            if (!current()) return;
+            await loadArchives(true);
             if (!current()) return;
             // 长时间冻结的页面可能已被回收持久化存储桶；
             // 请在已校验的 ID 下写回内存快照，绝不能从存储重新加载并覆盖当前编辑器。
-            if (!comparisonMode.value) {
-                await saveArchives(true);
-                if (!current()) return;
-                await diffMode.saveDiffDraft('往返缓存恢复');
-            }
+            await saveArchives(true);
+            if (!current()) return;
+            await diffMode.saveDiffDraft('往返缓存恢复', { force: true });
+            if (!current()) return;
+            if (!hasTabPersistedContent()) deactivateTabPersistence();
             if (current()) scheduleStartupGc();
         })().catch(() => { /* 存储不可用时仍保留内存中的编辑内容 */ });
     };
 
     onMounted(() => {
-        retainTabData(tabId.value, runtimeInstanceId);
+        const initiallyPersisted = !comparisonMode.value && (hasPersistedTabData.value || hasTabPersistedContent());
+        if (initiallyPersisted) retainTabData(tabId.value, runtimeInstanceId);
         window.addEventListener('pagehide', handlePageHide);
         window.addEventListener('pageshow', handlePageShow);
         document.addEventListener('visibilitychange', handlePageVisibility);
@@ -292,12 +342,19 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         tabInitialization = (async () => {
             await ensureUniqueTabIdForThisPage();
             if (!initializationIsCurrent()) return;
+            const needsPersistence = !comparisonMode.value && (hasPersistedTabData.value || hasTabPersistedContent());
+            if (!needsPersistence) {
+                if (initiallyPersisted) releaseRetainedTabData(runtimeInstanceId);
+                return;
+            }
+            tabPersistenceActive = true;
+            markTabHasPersistedData(true);
             retainTabData(tabId.value, runtimeInstanceId);
             startTabHeartbeat();
-            if (!comparisonMode.value) {
-                if (!runtime.restoringLocaleDiff) await diffMode.loadDiffDraftSnapshot();
-                if (initializationIsCurrent()) await loadArchives();
-            }
+            if (!runtime.restoringLocaleDiff) await diffMode.loadDiffDraftSnapshot();
+            if (initializationIsCurrent()) await loadArchives();
+            if (!initializationIsCurrent()) return;
+            if (!hasTabPersistedContent()) deactivateTabPersistence();
         })();
         void tabInitialization.catch(() => { /* 存储不可用时仍允许编辑 */ });
     });
@@ -305,7 +362,9 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
     onBeforeUnmount(() => {
         pageLifecycleDisposed = true;
         pageLifecycleGuard.cancel();
-        releaseRetainedTabData(runtimeInstanceId);
+        const wasPersisted = tabPersistenceActive || hasPersistedTabData.value;
+        tabPersistenceActive = false;
+        if (wasPersisted) releaseRetainedTabData(runtimeInstanceId);
         isTabPageClosing.value = true;
         window.removeEventListener('pagehide', handlePageHide);
         window.removeEventListener('pageshow', handlePageShow);
@@ -313,7 +372,7 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         cancelStartupGc?.();
         cancelStartupGc = null;
         stopTabHeartbeat();
-        if (tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
+        if (wasPersisted && tabId.value) void idbDelete(IDB_STORE_TAB_HEARTBEATS, tabId.value).catch(() => {});
         disposeTabIdChannel();
         disposeTabGcChannel();
     });
@@ -905,6 +964,8 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         tabId,
         runtimeInstanceId,
         isTabPageClosing,
+        hasPersistedTabData,
+        syncTabPersistence,
         scheduleStartupGc,
         isInputMaximized,
         isOutputMaximized,

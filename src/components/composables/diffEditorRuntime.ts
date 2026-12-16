@@ -24,7 +24,7 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import type { Ref } from 'vue';
 
 import { getErrorMessage, getErrorName } from '../utils/common';
-import type { createDiffDrafts } from '../utils/diff/diffDrafts';
+import type { createDiffDrafts, SaveDiffDraftOptions } from '../utils/diff/diffDrafts';
 import type { DiffEditorState } from '../utils/diff/diffEditorState';
 import type { DiffLineChange } from '../utils/diff/diffEngine';
 import { buildDiffViewZoneSpecs, getDiffChangeTop, layoutOneDiffEditor, replaceDiffViewZones } from '../utils/diff/diffMonaco';
@@ -88,6 +88,8 @@ export interface UseDiffEditorsOptions {
 
     // 标签页隔离 & 通知
     tabId: Ref<string>;
+    hasPersistedTabData?: Ref<boolean>;
+    onPersistenceChange?: (hasData: boolean) => void;
     onError: (msg: string) => void;
     getDraftMessages?: () => Pick<SettingsTxt, 'msgDiffDraftTooLarge' | 'msgDiffDraftTabLimit' | 'msgDiffDraftSaveFail' | 'msgDiffDraftLoadFail'> | undefined;
     formatEngineLoadError?: (err: string) => string;
@@ -149,7 +151,7 @@ export interface UseDiffEditorsReturn {
 
     // 草稿
     captureDiffDraftFromEditors: () => boolean;
-    saveDiffDraft: (reason: string) => Promise<boolean>;
+    saveDiffDraft: (reason: string, options?: SaveDiffDraftOptions) => Promise<boolean>;
     loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     restoreDiffDraftIntoEditors: () => Promise<void>;
 

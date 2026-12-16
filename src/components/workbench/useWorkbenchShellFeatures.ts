@@ -145,6 +145,25 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         onSwitchLocale();
     };
 
+    const deleteRepairComparisonById = async (comparisonId: string) => {
+        if (!comparisonId) return;
+        try {
+            const { deleteRepairSnapshot } = await import('../utils/repair/repairSnapshots');
+            await deleteRepairSnapshot(comparisonId);
+        } catch {
+            // 清理失败属于非关键路径，不阻塞主流程。
+        }
+    };
+    const deleteMaskingComparisonById = async (comparisonId: string) => {
+        if (!comparisonId) return;
+        try {
+            const { deleteMaskingSnapshot } = await import('../utils/masking/maskingSnapshots');
+            await deleteMaskingSnapshot(comparisonId);
+        } catch {
+            // 清理失败属于非关键路径，不阻塞主流程。
+        }
+    };
+
     const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const repairDiffToken = searchParams?.get('repairDiff') || '';
     const maskingDiffToken = searchParams?.get('maskingDiff') || '';
@@ -167,6 +186,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
             diffMode.getDiffLeftEditor()?.setValue(result.original);
             diffMode.getDiffRightEditor()?.setValue(result.result);
             diffMode.scheduleDiffRecompute();
+            void (kind === 'masking' ? deleteMaskingComparisonById(comparisonToken) : deleteRepairComparisonById(comparisonToken));
         } catch {
             if (id === comparisonLoadId && comparisonMode.value && !isTabPageClosing.value) {
                 showMessageError(kind === 'masking' ? settingsTxt.value.maskingCompareFailed : settingsTxt.value.repairCompareFailed);
@@ -176,6 +196,14 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const exitComparisonMode = async () => {
         if (comparisonMode.value) {
             comparisonLoadId++;
+            const activeKind = comparisonKind.value;
+            if (activeKind && typeof comparisonToken === 'string' && comparisonToken) {
+                if (activeKind === 'masking' && typeof deleteMaskingComparisonById === 'function') {
+                    void deleteMaskingComparisonById(comparisonToken);
+                } else if (activeKind !== 'masking' && typeof deleteRepairComparisonById === 'function') {
+                    void deleteRepairComparisonById(comparisonToken);
+                }
+            }
             // 退出期间保持审计模式开启，避免将原始快照误存为普通 Diff 草稿。
             await diffMode.exitDiffMode();
             diffMode.diffDraftLeftText.value = '';
@@ -668,6 +696,8 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         exitComparisonMode,
         openRepairComparisonById,
         openMaskingComparisonById,
+        deleteRepairComparisonById,
+        deleteMaskingComparisonById,
         fieldSortDialogVisible,
         isDemoMode,
         demoGuideVisible,

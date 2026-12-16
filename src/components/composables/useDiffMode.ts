@@ -18,6 +18,7 @@ import { onBeforeUnmount, ref, watch, type InjectionKey, type Ref } from 'vue';
 
 import { calculateHash } from '../utils/byteUtils';
 import { getErrorMessage } from '../utils/common';
+import type { SaveDiffDraftOptions } from '../utils/diff/diffDrafts';
 import type { SettingsTxt } from '../utils/i18n';
 import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
 import type { DiffLocaleState } from '../utils/jsonToolLocaleTransition';
@@ -41,6 +42,8 @@ export interface UseDiffModeCtx {
 
     // 标签页 / 关闭状态
     tabId: Ref<string>;
+    hasPersistedTabData?: Ref<boolean>;
+    onPersistenceChange?: (hasData: boolean) => void;
     isTabPageClosing: Ref<boolean>;
 
     // 设置项（直接复用 useToolSettings 的 ref）
@@ -120,7 +123,7 @@ export interface UseDiffModeReturn {
     // 草稿
     loadDiffDraftSnapshot: (onlyIfMissing?: boolean) => Promise<void>;
     captureDiffDraftFromEditors: () => void;
-    saveDiffDraft: (reason: string) => Promise<boolean>;
+    saveDiffDraft: (reason: string, options?: SaveDiffDraftOptions) => Promise<boolean>;
 
     // 跳转 / 同步
     goToDiff: (index: number) => void;
@@ -195,6 +198,8 @@ export const useDiffMode = (ctx: UseDiffModeCtx): UseDiffModeReturn => {
         leftStatusRef: diffLeftEditorStatus,
         rightStatusRef: diffRightEditorStatus,
         tabId: ctx.tabId,
+        hasPersistedTabData: ctx.hasPersistedTabData,
+        onPersistenceChange: ctx.onPersistenceChange,
         onError: ctx.showMessageError,
         getDraftMessages: () => ctx.settingsTxt.value,
         formatEngineLoadError: (err) => ctx.settingsTxt.value.msgDiffEngineLoadFail(err),

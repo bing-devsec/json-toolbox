@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { transform } from 'esbuild';
 
 import { createLatestOperationGuard } from '../src/components/utils/asyncOperationGuard.ts';
-import { loadMaskingSnapshot, saveMaskingSnapshot } from '../src/components/utils/masking/maskingSnapshots.ts';
+import { deleteMaskingSnapshot, loadMaskingSnapshot, pruneExpiredMaskingSnapshots, saveMaskingSnapshot } from '../src/components/utils/masking/maskingSnapshots.ts';
 import { captureEditorSnapshot } from '../src/components/utils/monaco/editorSnapshot.ts';
 
 function useSnapshotEnvironment(t, cryptoApi) {
@@ -122,6 +122,7 @@ function createApplyContext(overrides = {}) {
     const confirmCalls = [];
     const savedSnapshots = [];
     const openedComparisons = [];
+    const deletedComparisons = [];
     const ctx = {
         inputModel,
         outputModel,
@@ -132,6 +133,7 @@ function createApplyContext(overrides = {}) {
         confirmCalls,
         savedSnapshots,
         openedComparisons,
+        deletedComparisons,
         inputEditor: {
             getModel: () => ctx.inputModel,
             setValue: v => inputWrites.push(v),
@@ -154,6 +156,9 @@ function createApplyContext(overrides = {}) {
         openMaskingComparisonById: id => {
             openedComparisons.push(id);
             return ctx.allowPopup;
+        },
+        deleteMaskingComparisonById: id => {
+            deletedComparisons.push(id);
         },
         loadMaskingSnapshots: async () => ({
             saveMaskingSnapshot: async (orig, res) => {
@@ -205,14 +210,17 @@ test('masking output goes to preview without altering input and prompts for Diff
     let closedCount = 0;
     options.beforeClose('confirm', null, () => { closedCount++; });
     assert.deepEqual(ctx.openedComparisons, ['mask-diff-id']);
+    assert.deepEqual(ctx.deletedComparisons, []);
     assert.equal(closedCount, 1);
 
     ctx.allowPopup = false;
     options.beforeClose('confirm', null, () => { closedCount++; });
-    assert.equal(closedCount, 1, 'blocked popup should keep the Diff prompt open for retry');
+    assert.equal(closedCount, 1, 'blocked popup should keep the Diff prompt and snapshot for retry');
+    assert.deepEqual(ctx.deletedComparisons, []);
 
     options.beforeClose('cancel', null, () => { closedCount++; });
     assert.equal(closedCount, 2);
+    assert.deepEqual(ctx.deletedComparisons, ['mask-diff-id']);
 });
 
 test('masking with zero masked fields writes preview and shows count toast without Diff prompt', async () => {
@@ -353,4 +361,97 @@ test('saveMaskingSnapshot prunes snapshots beyond MAX_MASKING_SNAPSHOTS (5)', as
     }
     assert.equal(records.size, 5);
     assert.deepEqual(deletedKeys, createdIds.slice(0, 2));
+});
+
+test('stale pre-saved Worker masking snapshot is deleted when invalidated before prompt', async () => {
+    const loader = deferred();
+    const ctx = createApplyContext({
+        loadJsonToolMessageBox: () => loader.promise,
+    });
+    const run = await createMaskingApplyHandler(ctx);
+    const pending = run(masked, { originalJson: '', maskedCount: 2, comparisonId: 'stale-worker-id' });
+    await tick();
+    ctx.inputModel.version++;
+    loader.resolve({ confirm: () => assert.fail('stale prompt should not open') });
+    await pending;
+    assert.deepEqual(ctx.deletedComparisons, ['stale-worker-id']);
+});
+
+test('deleteMaskingSnapshot and pruneExpiredMaskingSnapshots remove transient records and skip empty DB', async t => {
+    const records = new Map();
+    let opened = 0;
+    let closed = 0;
+    const req = (result) => {
+        const r = { result };
+        queueMicrotask(() => r.onsuccess?.());
+        return r;
+    };
+    const db = {
+        transaction() {
+            const tx = {
+                objectStore: () => ({
+                    index: () => ({
+                        openKeyCursor() {
+                            const entries = Array.from(records.values())
+                                .sort((a, b) => a.createdAt - b.createdAt)
+                                .map(v => ({ key: v.createdAt, primaryKey: v.id }));
+                            let pos = 0;
+                            const cursorReq = { result: null };
+                            const emitNext = () => {
+                                if (pos < entries.length) {
+                                    const current = entries[pos++];
+                                    cursorReq.result = {
+                                        key: current.key,
+                                        primaryKey: current.primaryKey,
+                                        continue: () => queueMicrotask(emitNext),
+                                    };
+                                } else {
+                                    cursorReq.result = null;
+                                    queueMicrotask(() => tx.oncomplete?.());
+                                }
+                                cursorReq.onsuccess?.();
+                            };
+                            queueMicrotask(emitNext);
+                            return cursorReq;
+                        },
+                    }),
+                    delete(id) {
+                        records.delete(id);
+                        queueMicrotask(() => tx.oncomplete?.());
+                    },
+                }),
+            };
+            return tx;
+        },
+        close() { closed++; },
+    };
+    const prevIdb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    t.after(() => {
+        if (prevIdb) Object.defineProperty(globalThis, 'indexedDB', prevIdb);
+        else delete globalThis.indexedDB;
+    });
+    let listed = [];
+    Object.defineProperty(globalThis, 'indexedDB', {
+        configurable: true,
+        value: {
+            databases: async () => listed,
+            open: () => { opened++; return req(db); },
+        },
+    });
+
+    await deleteMaskingSnapshot('missing');
+    await pruneExpiredMaskingSnapshots();
+    assert.equal(opened, 0);
+
+    listed = [{ name: 'json-tool-masking-comparisons', version: 1 }];
+    records.set('expired', { id: 'expired', createdAt: Date.now() - 11 * 60 * 1000 });
+    records.set('fresh-1', { id: 'fresh-1', createdAt: Date.now() });
+    records.set('fresh-2', { id: 'fresh-2', createdAt: Date.now() });
+    await pruneExpiredMaskingSnapshots();
+    assert.equal(records.has('expired'), false);
+    assert.equal(records.has('fresh-1'), true);
+    await deleteMaskingSnapshot('fresh-1');
+    assert.equal(records.has('fresh-1'), false);
+    assert.equal(records.has('fresh-2'), true);
+    assert.equal(opened, closed);
 });
