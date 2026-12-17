@@ -4,6 +4,8 @@ import { runInNewContext } from 'node:vm';
 
 import { build } from 'esbuild';
 
+import { formatWholeStorageSize } from '../src/components/utils/byteUtils.ts';
+
 const { outputFiles } = await build({
     entryPoints: ['src/components/composables/useJsonArchives.ts'],
     bundle: true,
@@ -16,12 +18,17 @@ const { outputFiles } = await build({
             b.onResolve({ filter: /^(vue|@\/utils\/jsonToolMessage)$|\/utils\/storage\/idb$/ }, args => ({ path: args.path, namespace: 'mock' }));
             b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({
                 contents: [
+                    'export const computed = fn => ({ get value() { return fn(); } });',
                     'export const ref = v => ({ value: v });',
                     'export const watch = (s, c, o) => { watches.push([s, c, o]); };',
                     'export const onBeforeUnmount = f => unmounts.push(f);',
                     'export const nextTick = f => Promise.resolve().then(f);',
                     "export const IDB_STORE_ARCHIVES = 'archivesByTab';",
                     "export const IDB_STORE_ARCHIVE_CONTENTS = 'archiveContents';",
+                    'export const MAX_PERSISTED_TAB_COUNT = 20;',
+                    "export const PERSISTED_TAB_LIMIT_ERROR_NAME = 'PersistedTabLimitError';",
+                    'export const createPersistedTabLimitError = (max = 20) => Object.assign(Error(`Persisted tab limit reached (${max})`), { name: PERSISTED_TAB_LIMIT_ERROR_NAME });',
+                    'export const hasReachedPersistedTabLimit = (...a) => checkTabLimit(...a);',
                     'export const makeArchiveContentKey = (tabId, id) => encodeURIComponent(tabId) + ":" + encodeURIComponent(id);',
                     'export const idbGet = (...a) => get(...a);',
                     'export const idbPut = (...a) => put(...a);',
@@ -55,9 +62,21 @@ function createFakeEventTarget() {
     };
 }
 
-function setup() {
+function createFakeSessionStorage() {
+    const data = new Map();
+    return {
+        data,
+        getItem(k) { return data.has(k) ? data.get(k) : null; },
+        setItem(k, v) { data.set(k, String(v)); },
+        removeItem(k) { data.delete(k); },
+    };
+}
+
+function setup(opts = {}) {
     const reads = [], writes = [], deletes = [], txs = [], errors = [], unmounts = [], watches = [], persistenceEvents = [];
-    const windowTarget = createFakeEventTarget();
+    const sessionStorage = opts.sessionStorage ?? createFakeSessionStorage();
+    const windowTarget = Object.assign(createFakeEventTarget(), { sessionStorage });
+    let tabLimitReached = opts.tabLimitReached ?? false;
     const docTarget = createFakeEventTarget();
     const document = {
         body: { style: {} },
@@ -76,6 +95,7 @@ function setup() {
         errors,
         unmounts,
         watches,
+        checkTabLimit: async () => tabLimitReached,
         get: (store, key) => { const d = deferred(); reads.push({ ...d, store, key }); return d.promise; },
         put: (store, value) => { const d = deferred(); writes.push({ ...d, store, value }); return d.promise; },
         del: (store, key) => { const d = deferred(); deletes.push({ ...d, store, key }); return d.promise; },
@@ -98,11 +118,11 @@ function setup() {
     const tabId = { value: 'one' };
     const api = module.exports.useJsonArchives({
         tabId,
-        settingsTxt: { value: { msgArchiveLoadFail: String, msgArchiveSaveFail: String, msgArchiveStorageError: 'storage-error', archiveUsedSize: String } },
+        settingsTxt: { value: { msgArchiveLoadFail: String, msgArchiveSaveFail: String, msgArchiveTabLimit: m => `tab-limit:${m}`, msgArchiveStorageError: 'storage-error', archiveUsedSize: String } },
         updateEditorLayouts() {},
         onPersistenceChange: hasData => persistenceEvents.push(hasData),
     });
-    return { api, tabId, reads, writes, deletes, txs, errors, unmounts, watches, persistenceEvents, windowTarget, document };
+    return { api, tabId, reads, writes, deletes, txs, errors, unmounts, watches, persistenceEvents, windowTarget, document, sessionStorage, setTabLimitReached: v => { tabLimitReached = v; } };
 }
 
 const item = id => ({ id, name: id, size: 2 });
@@ -435,4 +455,50 @@ test('mixed-script 20-char archive names expand sidebar past min width with padd
     c.api.archives.value = [item('s1')];
     for (const [, cb] of c.watches) cb?.();
     assert.equal(c.api.archiveSidebarWidth.value, minWidth);
+});
+
+test('sidebar collapse state persists in sessionStorage across refreshes, resets on tabId reassignment, and never persists width', () => {
+    const sharedSession = createFakeSessionStorage();
+    const first = setup({ sessionStorage: sharedSession });
+    assert.equal(first.api.isArchiveSidebarCollapsed.value, false);
+
+    first.api.archives.value = [{ id: 'a1', name: '中文名称_Test-01+ABC/99', size: 128 }];
+    first.api.startArchiveResize({ clientX: 100, preventDefault() {}, stopPropagation() {} });
+    first.document.dispatch('mousemove', { clientX: 250 });
+    first.document.dispatch('mouseup');
+    assert.ok(first.api.archiveSidebarWidth.value > 108);
+
+    first.api.toggleArchiveSidebar();
+    assert.equal(first.api.isArchiveSidebarCollapsed.value, true);
+    assert.equal(sharedSession.getItem('json-tool:archive-sidebar-collapsed'), '1');
+
+    const reloaded = setup({ sessionStorage: sharedSession });
+    assert.equal(reloaded.api.isArchiveSidebarCollapsed.value, true);
+    assert.equal(reloaded.api.archiveSidebarWidth.value, 108);
+
+    reloaded.watches[0]?.[1]?.('one', '');
+    assert.equal(reloaded.api.isArchiveSidebarCollapsed.value, true);
+
+    reloaded.tabId.value = 'fresh-tab';
+    reloaded.watches[0]?.[1]?.('fresh-tab', 'one');
+    assert.equal(reloaded.api.isArchiveSidebarCollapsed.value, false);
+    assert.equal(sharedSession.getItem('json-tool:archive-sidebar-collapsed'), null);
+});
+
+test('creating archive rejects cleanly when unified 20 horizontal tab limit is reached', async () => {
+    const c = setup({ tabLimitReached: true });
+    const ok = await c.api.createArchive(item('a2'), '{"x":1}');
+    assert.equal(ok, false);
+    assert.equal(c.api.archives.value.length, 1);
+    assert.equal(c.api.hasPersistedArchives.value, false);
+    assert.deepEqual(c.errors, ['tab-limit:20']);
+    assert.equal(c.txs.length, 0);
+});
+
+test('formatWholeStorageSize renders whole integers without decimal places for storage warnings', () => {
+    assert.equal(formatWholeStorageSize(0), '0 B');
+    assert.equal(formatWholeStorageSize(Math.round(955.41 * 1024 * 1024)), '955 MB');
+    assert.equal(formatWholeStorageSize(Math.round(921.6 * 1024 * 1024)), '922 MB');
+    assert.equal(formatWholeStorageSize(Math.round(1023.8 * 1024 * 1024)), '1 GB');
+    assert.equal(formatWholeStorageSize(1024 * 1024 * 1024), '1 GB');
 });

@@ -174,11 +174,11 @@ const USAGE_TIPS_ZH: readonly UsageTipItem[] = [
     {
         id: 'layout-split',
         category: '视图比例',
-        title: '双击标题栏全宽查看，双击分隔线一键复位',
-        body: '双击编辑区或预览区标题栏可 50% ↔ 100% 瞬切全宽；拖动或双击中间分隔线可自由调节与恢复均分。',
+        title: '拖动分隔线调比例，双击标题栏全宽查看',
+        body: '拖动中间分隔线可自由调节左右宽度；双击编辑区或预览区标题栏可在 50% 与 100% 全宽间一键切换。',
         badges: [
+            { key: '拖动分隔线', label: '自由调节比例' },
             { key: '双击标题栏', label: '50% ↔ 100%' },
-            { key: '双击分隔线', label: '恢复 50:50' },
         ],
     },
 ];
@@ -230,11 +230,11 @@ const USAGE_TIPS_EN: readonly UsageTipItem[] = [
     {
         id: 'layout-split',
         category: 'Pane Layout',
-        title: 'Double-click header to expand, divider to reset',
-        body: 'Double-click either pane header to toggle 50% ↔ 100% width; drag or double-click the center divider to resize or reset.',
+        title: 'Drag divider to resize, double-click header for full width',
+        body: 'Drag the center divider to freely adjust pane widths; double-click either pane header to toggle between 50% and 100% width.',
         badges: [
+            { key: 'Drag divider', label: 'Resize freely' },
             { key: 'Double-click header', label: '50% ↔ 100%' },
-            { key: 'Double-click divider', label: 'Reset 50:50' },
         ],
     },
 ];

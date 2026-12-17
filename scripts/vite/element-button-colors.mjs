@@ -10,8 +10,8 @@ const MODULE_SUFFIX = '/element-plus/es/components/button/src/button-custom.mjs'
 const CUSTOM_STYLE_SHA = '959a06f71dd274f3bdc624037d4e915d6038a49498608412db5c82d87e55192d';
 const INDEX_SHA = '396de6f92017b66b66449d34e0ab0a4732146dbdaa7eec996ab513e6b5578b3e';
 const CLOSURE_SHA = '6708afacd65153f218228f1533e1ac784c6fb4ae77830678165f70a56d205058';
-// Reviewed capture-notice SVG close control and theme tokens; dynamic workbench binding is unchanged.
-const SHELL_SHA = '48691d2b1d22444fb0e84d37c1f1949d34f819f1a05f126c3b79849d0428a7f4';
+// 评价邀请弹窗已迁入悬浮小方块人面板，并向骨架屏传入 locale；动态工作台绑定保持不变。
+const SHELL_SHA = '2892db4ee30d84f1bdc40810279ae0aff6e948c39599194efe234880095d8d19';
 const entries = [
     'alert', 'autocomplete', 'button', 'checkbox', 'collapse-transition', 'collapse', 'dialog',
     'dropdown', 'empty', 'icon', 'input-number', 'input', 'message-box', 'message', 'popover',
@@ -22,8 +22,8 @@ const reviewedExternalPackages = new Set([
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
-// Reviewed 1.3.1 release version bump; dependency records otherwise match the reviewed lockfile.
-const LOCK_SHA = 'f06e51659354a2d2642d7c5f33a09f6dbdf3dc8ae1df5d889426e1639f0ed350';
+// 已核对 1.3.2 版本号更新；其余依赖记录与已审计锁文件完全一致。
+const LOCK_SHA = '5c0adbac49b4d5483d17f61d2f25ef053488e01de738ef20ceb3d8886e62a31c';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

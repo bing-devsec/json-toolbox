@@ -285,5 +285,12 @@ export function getGlassVariables(mode: AppearanceMode): Record<string, string> 
         '--glass-selected-fg': c.selectedForeground,
         '--glass-primary-shadow': c.primaryShadow,
         '--json-tool-diff-sync-btn-active-color': c.focus,
+        '--json-tool-floating-bg': 'var(--glass-chrome)',
+        '--json-tool-floating-open-bg': 'var(--glass-popover)',
+        '--json-tool-floating-border': 'var(--glass-popover-border)',
+        '--json-tool-floating-shadow': 'inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow)',
+        '--json-tool-floating-open-shadow': 'var(--glass-popover-shadow)',
+        '--json-tool-floating-accent': 'var(--glass-focus)',
+        '--json-tool-floating-backdrop': 'blur(calc(var(--glass-blur) + 6px)) saturate(1.2)',
     };
 }

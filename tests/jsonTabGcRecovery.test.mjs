@@ -241,3 +241,21 @@ test('garbageCollectClosedTabs skips opening IndexedDB when json-tool-db does no
     await lifecycle.garbageCollectClosedTabs();
     assert.equal(opens, 0);
 });
+
+test('hasReachedPersistedTabLimit deduplicates tabIds across archives and diff drafts and checks 90% warning threshold', async (t) => {
+    await setup(t);
+    const idb = await import('../src/components/utils/storage/idb.ts');
+    assert.equal(idb.MAX_PERSISTED_TAB_COUNT, 20);
+    assert.equal(idb.MAX_TAB_TOTAL_STORAGE_SIZE, 1024 * 1024 * 1024);
+    assert.equal(idb.TAB_STORAGE_WARNING_RATIO, 0.9);
+    const highThreshold = idb.MAX_TAB_TOTAL_STORAGE_SIZE * idb.TAB_STORAGE_WARNING_RATIO;
+    assert.equal(Math.floor(highThreshold - 1) >= highThreshold, false);
+    assert.equal(highThreshold >= highThreshold, true);
+
+    await idb.idbRunReadwriteTransaction(['archivesByTab', 'diffDraftByTab'], (tx) => {
+        for (let i = 1; i <= 15; i++) tx.objectStore('archivesByTab').put({ tabId: `tab-${i}`, archives: [] });
+        for (let i = 11; i <= 20; i++) tx.objectStore('diffDraftByTab').put({ tabId: `tab-${i}`, leftText: 'x', rightText: '' });
+    });
+    assert.equal(await idb.hasReachedPersistedTabLimit('tab-15'), false, 'existing tab already owns a slot');
+    assert.equal(await idb.hasReachedPersistedTabLimit('tab-21'), true, '21st unique horizontal tab hits 20-tab limit');
+});

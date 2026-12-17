@@ -353,8 +353,7 @@
             </div>
         </div>
         <template #footer>
-            <div class="dialog-footer settings-dialog-footer">
-                <el-button class="settings-tips-btn" @click="handleOpenTips">{{ sectionCopy.tipsEntry }}</el-button>
+            <div class="dialog-footer">
                 <el-button @click="visibleModel = false">{{ settingsTxt.btnClose }}</el-button>
             </div>
         </template>
@@ -398,12 +397,7 @@ interface Props {
 const props = defineProps<Props>();
 const visibleModel = defineModel<boolean>('visible', { required: true });
 const activeNameModel = defineModel<string | number>('activeName', { required: true });
-const emit = defineEmits<{ switchLocale: []; openTips: [] }>();
-
-const handleOpenTips = () => {
-    visibleModel.value = false;
-    emit('openTips');
-};
+const emit = defineEmits<{ switchLocale: [] }>();
 
 const {
     buttonVisibility: buttonVisibilityModel,
@@ -455,16 +449,6 @@ const sortMethodDynamicDesc = computed(() => {
 
 .dialog-footer .el-button:first-child {
     margin-left: 20px;
-}
-
-.settings-dialog-footer {
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-}
-
-.settings-dialog-footer .el-button:first-child {
-    margin-left: 0;
 }
 
 .settings-dialog-content {

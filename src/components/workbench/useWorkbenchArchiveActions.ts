@@ -2,11 +2,11 @@ import { showMessageError, showMessageSuccess } from '@/utils/jsonToolMessage';
 
 import { createArchiveId, MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
 import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
-import { calculateByteSize } from '../utils/byteUtils';
+import { calculateByteSize, formatFileSize } from '../utils/byteUtils';
 import { ARCHIVE_NAME_MAX_LENGTH, detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../utils/common';
 import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
 import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
-import { MAX_SINGLE_ARCHIVE_SIZE } from '../utils/storage/idb';
+import { MAX_SINGLE_ARCHIVE_SIZE, MAX_TAB_TOTAL_STORAGE_SIZE } from '../utils/storage/idb';
 
 import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices } from './context';
 import type { useWorkbenchEditors } from './useWorkbenchEditors';
@@ -184,6 +184,12 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         return syncedModelVersionId !== model.getAlternativeVersionId();
     };
 
+    const getProjectedTabTotalOverflowMsg = (otherArchivesSize: number, nextArchiveSize: number): string | null => {
+        const projectedTotal = otherArchivesSize + nextArchiveSize;
+        if (projectedTotal <= MAX_TAB_TOTAL_STORAGE_SIZE) return null;
+        return settingsTxt.value.msgTabStorageTotalTooLarge(formatFileSize(projectedTotal));
+    };
+
     const flushActiveArchive = async (flushOptions?: { silent?: boolean }): Promise<boolean> => {
         cancelPendingAutoSave();
         const currentId = activeArchiveId.value;
@@ -195,6 +201,15 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
             if (!flushOptions?.silent || oversizeAlertedForArchiveId !== currentId) {
                 oversizeAlertedForArchiveId = currentId;
                 showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
+            }
+            return false;
+        }
+        const otherArchivesSize = archives.value.reduce((sum, item) => sum + (item.id === currentId ? 0 : item.size), 0);
+        const totalOverflowMsg = getProjectedTabTotalOverflowMsg(otherArchivesSize, size);
+        if (totalOverflowMsg) {
+            if (!flushOptions?.silent || oversizeAlertedForArchiveId !== currentId) {
+                oversizeAlertedForArchiveId = currentId;
+                showMessageError(totalOverflowMsg);
             }
             return false;
         }
@@ -388,6 +403,12 @@ export function useWorkbenchArchiveActions(deps: UseWorkbenchArchiveActionsDeps)
         const size = calculateByteSize(content);
         if (size > MAX_SINGLE_ARCHIVE_SIZE) {
             showMessageError(settingsTxt.value.msgArchiveTooLarge(formatOverLimitMb(size)));
+            return;
+        }
+        const currentArchivesSize = archives.value.reduce((sum, archive) => sum + archive.size, 0);
+        const totalOverflowMsg = getProjectedTabTotalOverflowMsg(currentArchivesSize, size);
+        if (totalOverflowMsg) {
+            showMessageError(totalOverflowMsg);
             return;
         }
 

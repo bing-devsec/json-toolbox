@@ -25,6 +25,14 @@
             <JsonToolNormalPane v-else></JsonToolNormalPane>
         </div>
 
+        <JsonToolFloatingActions
+            :locale="props.locale"
+            :interface-style="interfaceStyle"
+            :theme-mode="themeMode"
+            :dialog-open="isAnyDialogOpen"
+            @tips="tips.openTipsManual()">
+        </JsonToolFloatingActions>
+
         <DataMaskingDialog
             v-if="dataMaskingDialogVisible"
             v-model="dataMaskingDialogVisible"
@@ -55,7 +63,6 @@
             :locale="props.locale"
             :settings-txt="settingsTxt"
             :is-diff-mode="diffMode.isDiffMode.value"
-            @open-tips="tips.openTipsManual()"
             @switch-locale="switchJsonToolLocale">
         </SettingsDialog>
 
@@ -95,7 +102,6 @@ import { bindJsonToolMessageToolbar, showMessageError, showMessageSuccess, showM
 import { createExternalImportGate, type ExternalJsonImport } from '../extension/externalImport';
 import { createFormattedImportController } from '../extension/formatImportedResponse';
 import type { ImportFormatWarning } from '../extension/importSession';
-import type { ReviewUsageKind } from '../extension/reviewClient';
 import { clearEarlyTheme } from '../themes/early';
 import { loadThemeDefinition } from '../themes/lazyRegistry';
 import { loadThemeStyles } from '../themes/styles';
@@ -108,6 +114,8 @@ import { useJsonEngine } from './composables/useJsonEngine';
 import { useJsonRepair } from './composables/useJsonRepair';
 import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegistry';
 import { useToolSettings } from './composables/useToolSettings';
+import JsonToolFloatingActions from './dialogs/JsonToolFloatingActions.vue';
+import { formatWholeStorageSize } from './utils/byteUtils';
 import type { EditorContentLanguage } from './utils/common';
 import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
 import { startDiffSortTask, startFormatTask } from './utils/formatWorkerClient';
@@ -116,6 +124,7 @@ import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from './utils/
 import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
 import type { JsonToolOutputType } from './utils/jsonToolLocaleTransition';
 import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
+import { MAX_TAB_TOTAL_STORAGE_SIZE, TAB_STORAGE_WARNING_RATIO } from './utils/storage/idb';
 import JsonToolNormalPane from './workbench/JsonToolNormalPane.vue';
 import JsonToolToolbar from './workbench/JsonToolToolbar.vue';
 import { WORKBENCH_CONTEXT_KEY, type WorkbenchRuntimeState } from './workbench/context';
@@ -145,8 +154,6 @@ const emit = defineEmits<{
     switchLocale: [];
     'external-imported': [id: string, warning?: ImportFormatWarning];
     'external-import-failed': [id: string, reason: string];
-    'successful-use': [kind: ReviewUsageKind];
-    'review-blocked': [blocked: boolean];
 }>();
 
 const editorRuntime = loadMonacoRuntime();
@@ -163,7 +170,6 @@ const runtime = shallowReactive<WorkbenchRuntimeState>({
 });
 
 const externalEditorReady = ref(false);
-const reviewConversionBusy = ref(0);
 const externalImportGate = createExternalImportGate();
 
 const resolvedTxt = shallowRef<SettingsTxt>(getLoadedWorkbenchTxt(props.locale) as SettingsTxt);
@@ -290,12 +296,6 @@ let actionsApi!: ReturnType<typeof useWorkbenchActions>;
 let layoutApi!: ReturnType<typeof useWorkbenchLayoutAndTabs>;
 let shellFeaturesApi!: ReturnType<typeof useWorkbenchShellFeatures>;
 let archivesApi!: ReturnType<typeof useJsonArchives>;
-
-const recordReviewUse = (kind: ReviewUsageKind) => {
-    if (!layoutApi.isTabPageClosing.value && !shellFeaturesApi.isDemoMode.value) {
-        emit('successful-use', kind);
-    }
-};
 
 const tabId = ref('');
 const diffMode = useDiffMode({
@@ -465,6 +465,16 @@ archivesApi = useJsonArchives({
     onPersistenceChange: () => { layoutApi.syncTabPersistence(); },
 });
 
+const tabStorageUsage = computed(() => {
+    const usedBytes = archivesApi.archivesTotalSize.value;
+    return {
+        usedBytes,
+        limitBytes: MAX_TAB_TOTAL_STORAGE_SIZE,
+        isHighWatermark: usedBytes >= MAX_TAB_TOTAL_STORAGE_SIZE * TAB_STORAGE_WARNING_RATIO,
+        usedLabel: formatWholeStorageSize(usedBytes),
+    };
+});
+
 let externalImportController!: ReturnType<typeof createFormattedImportController>;
 
 editorsApi = useWorkbenchEditors({
@@ -520,8 +530,6 @@ actionsApi = useWorkbenchActions({
         deleteRepairComparisonById: (id) => shellFeaturesApi.deleteRepairComparisonById(id),
         deleteMaskingComparisonById: (id) => shellFeaturesApi.deleteMaskingComparisonById(id),
         applySort: () => shellFeaturesApi.applySort(),
-        reviewConversionBusy,
-        recordReviewUse,
     },
 });
 
@@ -581,21 +589,13 @@ watch([() => props.externalImport, externalEditorReady, diffMode.isDiffMode, lay
     }, { flush: 'post' });
 onBeforeUnmount(() => externalImportController.dispose());
 
-const reviewUiBlocked = computed(() => !externalEditorReady.value || layoutApi.isTabPageClosing.value
-    || repair.busy.value || reviewConversionBusy.value > 0 || shellFeaturesApi.comparisonMode.value || shellFeaturesApi.comparisonLoading.value
-    || diffMode.isDiffMode.value || diffMode.comparisonBusy.value || isResizing.value || isInputDragActive.value
-    || shellFeaturesApi.settingsDialogVisible.value || dataMaskingDialogVisible.value || archiveNameDialogVisible.value
-    || affixDialogVisible.value || shellFeaturesApi.fieldSortDialogVisible.value || shellFeaturesApi.demoGuideVisible.value
-    || shellFeaturesApi.tips.visible.value);
-
-watch(reviewUiBlocked, blocked => emit('review-blocked', blocked), { immediate: true, flush: 'sync' });
-
 provide(WORKBENCH_CONTEXT_KEY, {
     settingsTxt, repair, diffMode, buttonVisibility, editorsInitialized,
     editorRuntimeReady, maxLevel, selectedLevel, leftPanelWidth, isResizing,
     isInputMaximized: layoutApi.isInputMaximized, isOutputMaximized: layoutApi.isOutputMaximized,
     isInputDragActive, inputEditorErrors,
     inputEditorStatus: editorsApi.inputEditorStatus, outputEditorStatus: editorsApi.outputEditorStatus,
+    inputHasContent: shellFeaturesApi.inputHasContent, outputHasContent: editorsApi.outputHasContent,
     inputLongLineWrapRequested: editorsApi.inputLongLineWrapRequested, outputLongLineWrapRequested: editorsApi.outputLongLineWrapRequested,
     inputEditorContainer, outputEditorContainer, mainEditorContainer, toolBarRef, messageToolbarRef,
     inputFilePicker: actionsApi.inputFilePicker, canScrollLeft, canScrollRight,
@@ -604,7 +604,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
     dragEnabledArchiveId: archivesApi.dragEnabledArchiveId, dropIndicatorIndex: archivesApi.dropIndicatorIndex,
     archiveListRef: archivesApi.archiveListRef, archiveSidebarWidth: archivesApi.archiveSidebarWidth,
     isArchiveSidebarCollapsed: archivesApi.isArchiveSidebarCollapsed,
-    isArchiveResizing: archivesApi.isArchiveResizing, toggleArchiveSidebar: archivesApi.toggleArchiveSidebar,
+    isArchiveResizing: archivesApi.isArchiveResizing, tabStorageUsage, toggleArchiveSidebar: archivesApi.toggleArchiveSidebar,
     comparisonMode: shellFeaturesApi.comparisonMode, comparisonKind: shellFeaturesApi.comparisonKind, comparisonLoading: shellFeaturesApi.comparisonLoading,
     isDemoMode: shellFeaturesApi.isDemoMode,
     scrollToolBar: layoutApi.scrollToolBar, handleToolBarScroll: layoutApi.handleToolBarScroll,
@@ -630,7 +630,7 @@ provide(WORKBENCH_CONTEXT_KEY, {
     handleInputDragLeave: actionsApi.handleInputDragLeave, handleInputFileDrop: actionsApi.handleInputFileDrop,
     handleUnsafeLongLineMouseDown: editorsApi.handleUnsafeLongLineMouseDown, restoreLongLinePreview: editorsApi.restoreLongLinePreview,
     goToPrevError: editorsApi.goToPrevError, goToNextError: editorsApi.goToNextError,
-    startResize: layoutApi.startResize, resetSplitRatio: layoutApi.resetSplitRatio, transferToInput: layoutApi.transferToInput,
+    startResize: layoutApi.startResize, transferToInput: layoutApi.transferToInput,
     copyOutput: actionsApi.copyOutput, downloadOutput: actionsApi.downloadOutput,
 });
 
@@ -645,6 +645,15 @@ const {
     handleDataMaskingApply, handleArchiveNameConfirm, handleArchiveNameCancel,
 } = actionsApi;
 const { applyBatchAffix } = editorsApi;
+const isAnyDialogOpen = computed(() =>
+    settingsDialogVisible.value
+    || dataMaskingDialogVisible.value
+    || archiveNameDialogVisible.value
+    || affixDialogVisible.value
+    || fieldSortDialogVisible.value
+    || demoGuideVisible.value
+    || tips.visible.value,
+);
 
 onMounted(async () => {
     if (typeof window === 'undefined') return;

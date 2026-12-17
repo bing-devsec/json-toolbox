@@ -31,23 +31,20 @@
             :external-import="captureState.request"
             @switch-locale="switchLocale"
             @external-imported="onExternalImported"
-            @external-import-failed="onExternalImportFailed"
-            @successful-use="onSuccessfulUse"
-            @review-blocked="workbenchReviewBlocked = $event">
+            @external-import-failed="onExternalImportFailed">
         </component>
         <template v-else-if="viewportEligible">
-            <JsonToolEditorSkeleton :label="loadingLabel"></JsonToolEditorSkeleton>
+            <JsonToolEditorSkeleton :label="loadingLabel" :locale="locale"></JsonToolEditorSkeleton>
             <div v-if="loadStatus === 'error'" class="extension-load-state is-error" role="alert">
                 <p>{{ errorLabel }}</p>
                 <button type="button" @click="reloadPage">{{ retryLabel }}</button>
             </div>
         </template>
-        <ExtensionReviewInvitation v-if="reviewUsage" :locale="locale" :usage="reviewUsage" :blocked="reviewBlocked"></ExtensionReviewInvitation>
     </main>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import JsonToolEditorSkeleton from './components/JsonToolEditorSkeleton.vue';
 import SmallScreenNotice from './components/SmallScreenNotice.vue';
 import { observeWorkbenchViewport } from './components/utils/workbenchViewport';
@@ -55,9 +52,6 @@ import { createJsonToolLoadController, type JsonToolLoadStatus } from './compone
 import { loadJsonToolWorkbench } from './components/utils/loadJsonToolWorkbench';
 import { readImport, ackImport, returnToSource, captureErrorMessage } from './extension/captureClient';
 import { createCaptureImportSession, emptyCaptureImportState, type ImportFormatWarning } from './extension/importSession';
-import type { ReviewUsageKind, ReviewUsageSignal } from './extension/reviewClient';
-
-const ExtensionReviewInvitation = defineAsyncComponent(() => import('./components/ExtensionReviewInvitation.vue'));
 
 const LOCALE_KEY = 'json-tool-locale';
 const readLocale = (): 'zh' | 'en' => {
@@ -119,9 +113,7 @@ const captureNotice = computed(() => {
     return locale.value === 'en' ? 'Loading JSON response…' : '正在载入 JSON 响应…';
 });
 const onExternalImported = (id: string, warning?: ImportFormatWarning) => {
-    const successfulImport = !warning && captureState.value.phase === 'ready' && captureState.value.request?.id === id;
     void captureSession?.confirmImported(id, warning);
-    if (successfulImport && document.visibilityState === 'visible' && document.hasFocus()) onSuccessfulUse('import');
 };
 const onExternalImportFailed = (id: string, reason: string) => captureSession?.rejectImport(id, reason);
 const viewOriginal = async () => {
@@ -138,14 +130,6 @@ onBeforeUnmount(() => captureSession?.dispose());
 const workbench = shallowRef<Awaited<ReturnType<typeof loadJsonToolWorkbench>> | null>(null);
 const loadStatus = ref<JsonToolLoadStatus>('loading');
 const viewportEligible = ref(false);
-const reviewUsage = shallowRef<ReviewUsageSignal | null>(null);
-const workbenchReviewBlocked = ref(true);
-let reviewSequence = 0;
-const onSuccessfulUse = (kind: ReviewUsageKind) => {
-    reviewUsage.value = { sequence: ++reviewSequence, kind };
-};
-const reviewBlocked = computed(() => workbenchReviewBlocked.value || loadStatus.value !== 'ready'
-    || captureState.value.phase === 'reading' || captureState.value.phase === 'ready');
 const loadingLabel = computed(() => locale.value === 'en' ? 'Loading JSON editor' : '正在加载 JSON 编辑器');
 const retryLabel = computed(() => locale.value === 'en' ? 'Reload page' : '刷新重试');
 const errorLabel = computed(() => locale.value === 'en'

@@ -121,7 +121,6 @@
 
 .panel-actions {
     display: flex;
-    align-items: center;
     gap: 12px;
     /* 确保按钮显示/隐藏是瞬时的，无过渡动画，避免拖动时标题换行 */
     transition: none;
@@ -163,7 +162,7 @@
 .editor-drag-upload-overlay {
     position: absolute;
     inset: 0;
-    z-index: 5;
+    z-index: 15;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -256,7 +255,7 @@
     background-color: var(--json-tool-editor-bg);
 }
 
-/* 状态栏基础样式、错误导航与恢复按钮规则位于 ./statusBar.css */
+/* 状态栏基础样式、错误定位与恢复预览按钮规则位于 ./statusBar.css */
 .editor-status-bar--output {
     justify-content: space-between;
     gap: 10px;
@@ -326,6 +325,102 @@
     }
 }
 
+/* 编辑区与预览区不透明空状态蒙版：覆盖含底部状态栏在内的整块工作区（.editor-wrapper），任一侧聚焦或输入时两侧同时退场。 */
+.editor-empty-state {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    pointer-events: none;
+    user-select: none;
+    container-type: inline-size;
+    background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 88%, var(--json-tool-editor-bg, #ffffff) 12%);
+}
+
+.editor-empty-state--output {
+    background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 76%, var(--json-tool-editor-bg, #ffffff) 24%);
+}
+
+.editor-empty-state--output .editor-empty-state-content {
+    opacity: 0.78;
+}
+
+.editor-empty-state-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 340px;
+    text-align: center;
+    gap: 8px;
+}
+
+.editor-empty-state-icon {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--theme-radius, 10px);
+    border: 1px solid var(--json-tool-border, #e4e7ed);
+    background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
+    color: var(--json-tool-text-muted, #909399);
+    margin-bottom: 2px;
+}
+
+.editor-empty-state-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--json-tool-text, #303133);
+}
+
+.editor-empty-state-subtitle {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--json-tool-text-muted, #909399);
+}
+
+.editor-empty-fade-enter-active,
+.editor-empty-fade-leave-active {
+    transition: opacity 150ms ease;
+}
+
+.editor-empty-fade-enter-from,
+.editor-empty-fade-leave-to {
+    opacity: 0;
+}
+
+@container (max-width: 280px) {
+    .editor-empty-state {
+        padding: 12px;
+    }
+
+    .editor-empty-state-icon {
+        width: 34px;
+        height: 34px;
+    }
+
+    .editor-empty-state-title {
+        font-size: 12.5px;
+    }
+
+    .editor-empty-state-subtitle {
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .editor-empty-fade-enter-active,
+    .editor-empty-fade-leave-active {
+        transition: none;
+    }
+}
+
 .transfer-button {
     position: absolute;
     top: 7px;
@@ -352,7 +447,7 @@
 }
 
 @layer roles {
-/* 保持面板操作按钮无按钮级过渡动画且无 +button 左边距，即使优先级高于 Element/主题皮肤也一样。 */
+/* 即使位于 Element/主题皮肤层之上，也禁止面板操作按钮应用全按钮过渡或 +button 外边距。 */
 .panel-actions :deep(.el-button),
 .panel-actions :deep(.el-button *),
 .panel-actions :deep(.el-button span) {

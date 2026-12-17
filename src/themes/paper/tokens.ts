@@ -100,6 +100,9 @@ export function getPaperControlVariables(mode: 'light' | 'dark'): Record<string,
         '--toolbar-active-shadow': mode === 'dark' ? 'inset 0 1px 3px rgba(0,0,0,.30)' : 'inset 0 1px 2px rgba(61,57,49,.18)',
         '--toolbar-active-transform': 'none',
         '--toolbar-border': tokens.secondary.border, '--toolbar-divider': tokens.secondary.border,
+        '--json-tool-floating-shadow': 'none',
+        '--json-tool-floating-open-shadow': 'var(--paper-popover-shadow)',
+        '--json-tool-floating-accent': 'var(--paper-focus)',
     });
     return variables;
 }

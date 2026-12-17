@@ -1,5 +1,3 @@
-import { REVIEW_TYPE } from './json-review-policy.js';
-import { createReviewController } from './json-review-background.js';
 import { CAPTURE_TYPE } from './json-capture-core.js';
 import { createCaptureStore } from './json-capture-store.js';
 import { createCaptureController, resetCaptureToolbar } from './json-capture-background.js';
@@ -35,19 +33,4 @@ if (!configured) {
     chrome.permissions.onRemoved.addListener(() => { void controller.synchronize().catch(() => {}); });
     chrome.tabs.onRemoved.addListener(tabId => { void controller.removeTab(tabId).catch(() => {}); });
     void controller.synchronize().catch(() => {});
-}
-
-
-// 评价计数独立于 JSON 抓包，且绝不读取编辑器内容。
-if (chrome.storage?.local) {
-    const reviews = createReviewController({ chrome });
-    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-        if (message?.type !== REVIEW_TYPE) return false;
-        void reviews.handle(message, sender).then(sendResponse);
-        return true;
-    });
-    const initializeReviews = () => { void reviews.initialize().catch(() => {}); };
-    chrome.runtime.onInstalled?.addListener(initializeReviews);
-    chrome.runtime.onStartup?.addListener(initializeReviews);
-    initializeReviews();
 }

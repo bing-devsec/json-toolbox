@@ -248,6 +248,8 @@ export const SETTINGS_TXT_ZH = {
     msgEditorNotInit: '编辑器未初始化，请稍候再试',
     msgArchiveCountReached: (max: number) => `标签页数量已达到上限（${max}个），请先删除部分标签页`,
     msgArchiveTooLarge: (mb: number) => `保存失败：单个标签页内容不能超过 200MB（当前 ${mb}MB）`,
+    msgTabStorageTotalTooLarge: (size: string) => `保存失败：当前页面标签页列表总存储占用（${size}）不能超过 1 GB，请先删除部分标签页`,
+    msgArchiveTabLimit: (max: number) => `标签页保存失败：已达到浏览器标签页本地存储数量上限（${max}个），请关闭部分历史标签页后重试`,
     msgArchiveNameEmpty: '标签页名称不能为空',
     msgArchiveLoadFail: (err: string) => `标签页加载失败：${err}`,
     msgArchiveSaveFail: (err: string) => `标签页保存失败：${err}`,
@@ -324,6 +326,8 @@ export const SETTINGS_TXT_ZH = {
     btnConfirm: '确定',
     msgUnknownError: '未知错误',
     archiveUsedSize: (size: string) => `已使用 ${size}`,
+    archiveStorageHighWatermark: (used: string) => `${String(used).replace(/\s+/g, '')} / 1GB`,
+    archiveStorageHighWatermarkTitle: (used: string) => `当前页面标签页列表合计已用 ${used}（上限 1 GB），建议及时清理不再需要的大体积标签页`,
     dialogRenameArchive: '重命名标签页',
     placeholderArchiveName: '请输入标签页名称',
     ctxCut: '剪切',
@@ -407,6 +411,10 @@ export const SETTINGS_TXT_ZH = {
     msgExtractValuesByKeyAllComplex: (key: string, skipped: number) => `key "${key}" 命中 ${skipped} 处，但全部为对象 / 数组，已跳过`,
     msgExtractValuesByKeyNotFound: (key: string) => `未在 JSON 中找到 key "${key}"`,
     msgArrayExpected: '当前内容不是有效数组',
+    emptyEditorTitle: '输入、粘贴 JSON / JSON5，或拖拽文件至此处',
+    emptyEditorSubtitle: '纯本地处理不上传 · 点击此处开始编辑',
+    emptyPreviewTitle: '格式化、转换或处理后的结果将显示在此处',
+    emptyPreviewSubtitle: '支持层级折叠、搜索定位与双击字符串复制',
 };
 
 export type SettingsTxt = typeof SETTINGS_TXT_ZH;

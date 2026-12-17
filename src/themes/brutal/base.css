@@ -148,40 +148,6 @@ body[data-interface-style="brutal"] .editor-drag-upload-card {
 body[data-interface-style="brutal"] .diff-editor-container {
     border-radius: 0;
 }
-
-/* 扩展评价邀请（ExtensionReviewInvitation.vue 位于 @layer dialogs）。 */
-body[data-interface-style="brutal"] .review-invitation {
-    background: var(--brutal-surface);
-    border-color: var(--brutal-ink);
-    border-radius: var(--brutal-radius);
-    box-shadow: var(--brutal-ring-md), var(--brutal-dialog-shadow);
-    color: var(--json-tool-text);
-}
-body[data-interface-style="brutal"] .review-invitation p {
-    color: var(--json-tool-text-muted);
-}
-body[data-interface-style="brutal"] .review-invitation button {
-    background: var(--brutal-neutral-bg);
-    border-color: var(--brutal-neutral-border);
-    color: var(--brutal-neutral-fg);
-    border-radius: var(--brutal-radius);
-    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
-}
-body[data-interface-style="brutal"] .review-invitation button:hover {
-    background: var(--brutal-neutral-hover-bg);
-    border-color: var(--brutal-neutral-hover-border);
-}
-body[data-interface-style="brutal"] .review-invitation .review-primary {
-    background: var(--brutal-primary-bg);
-    border-color: var(--brutal-primary-border);
-    color: var(--brutal-primary-fg);
-}
-body[data-interface-style="brutal"] .review-invitation .review-never,
-body[data-interface-style="brutal"] .review-invitation .review-close {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-}
 }
 
 /* 未分层：受 SHA 锁定的 App.vue scoped 样式中的 .capture-notice 未放入层级。 */

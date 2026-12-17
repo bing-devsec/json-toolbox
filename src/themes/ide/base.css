@@ -41,7 +41,7 @@ body[data-interface-style="ide"] .json-tool-container {
 body[data-interface-style="ide"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
     box-shadow: var(--ide-popover-shadow);
 }
-body[data-interface-style="ide"] :is(.el-dialog, .el-message-box, .review-invitation) {
+body[data-interface-style="ide"] :is(.el-dialog, .el-message-box) {
     box-shadow: var(--ide-dialog-shadow);
     border: 1px solid var(--json-tool-border);
 }

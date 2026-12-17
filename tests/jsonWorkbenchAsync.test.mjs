@@ -20,7 +20,7 @@ async function handlerFrom(moduleSource,start,end,name,ctx) {
 const handler = (start,end,name,ctx) => handlerFrom(source,start,end,name,ctx);
 function context() {
  const writes=[],errors=[];
- const ctx = {writes,errors,reviewConversionBusy:{value:0},recordReviewUse:()=>{},inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},captureEditorSnapshot,createLatestOperationGuard,getEffectiveLargeCharThreshold,outputType:{value:'json'},
+ const ctx = {writes,errors,inputEditor:editor(),outputEditor:editor(),isTabPageClosing:{value:false},captureEditorSnapshot,createLatestOperationGuard,getEffectiveLargeCharThreshold,outputType:{value:'json'},
   ensureProcessingFeatureAvailable:()=>true,getErrorMessage,getErrorName,repair:{busy:{value:false}},settingsTxt:{value:new Proxy({}, {get:(_,k)=>(...args)=>[k,...args].join(':')})},
   preprocessJSON:()=>({data:{},escapeMap:new Map()}),prepareHighPrecisionConversion:data=>({data,restoreOutput:s=>s}),
   setOutputEditorValue(text,language){writes.push([text,language]);this.outputEditor.model.version++;},

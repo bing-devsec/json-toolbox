@@ -245,6 +245,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         currentErrorIndex.value = -1;
         inputEditorStatus.value = '';
         outputEditorStatus.value = '';
+        outputHasContent.value = false;
     };
 
     const restoreNormalEditors = async () => {
@@ -422,6 +423,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
     // 编辑器状态栏信息
     const inputEditorStatus = ref('');
     const outputEditorStatus = ref('');
+    const outputHasContent = ref(false);
     // 注：diff 左右两侧的状态栏文本由 useDiffMode composable 内部维护，
     // 通过 DIFF_MODE_INJECTION_KEY 提供给 JsonToolDiffPane 子组件读取。
 
@@ -586,6 +588,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         }
 
         updateOutputEditorConfig(resolvedLanguage, enableLargeFileFolding, customIndentSize);
+        outputHasContent.value = content.length > 0;
         updateLineNumberWidth(runtime.outputEditor);
         layoutEditorToContainer(runtime.outputEditor);
         refreshEditorStatus(runtime.outputEditor, outputEditorStatus);
@@ -1215,10 +1218,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         pushDisposables(outputEditorDisposables, registerOutputDiffTransferActions(runtime.outputEditor));
         pushDisposables(outputEditorDisposables, registerReadonlyClipboardActions(runtime.outputEditor));
         filterBuiltinContextMenuActions(runtime.outputEditor, HIDDEN_CONTEXT_MENU_COMMAND_IDS);
+        outputHasContent.value = getEditorValueLength(runtime.outputEditor) > 0;
 
         let prevOutputLineCount = getEditorLineCount(runtime.outputEditor);
         pushDisposables(outputEditorDisposables, runtime.outputEditor.onDidChangeModel(() => {
             clearOutputFoldingInfo();
+            outputHasContent.value = getEditorValueLength(runtime.outputEditor) > 0;
             scheduleUnsafeLongLineDetection('output', runtime.outputEditor);
             prevOutputLineCount = getEditorLineCount(runtime.outputEditor);
             syncOutputEditorIndentFromContent();
@@ -1227,6 +1232,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         }));
         pushDisposables(outputEditorDisposables, runtime.outputEditor.onDidChangeModelContent((e) => {
             clearOutputFoldingInfo();
+            outputHasContent.value = getEditorValueLength(runtime.outputEditor) > 0;
             if (!runtime.applyingFormatResult) { repair.cancel(); repair.comparisonId.value = ''; }
             scheduleUnsafeLongLineDetection('output', runtime.outputEditor, e);
             const lineCount = getEditorLineCount(runtime.outputEditor);
@@ -1403,6 +1409,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         syncEditorDisplayOptions,
         inputEditorStatus,
         outputEditorStatus,
+        outputHasContent,
         refreshEditorStatus,
         disposeInputEditorWithModel,
         disposeOutputEditorWithModel,

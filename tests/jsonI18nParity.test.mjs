@@ -15,6 +15,8 @@ const bundled = await build({
             export { SETTINGS_SECTION_TXT_ZH, SETTINGS_SECTION_TXT_EN } from './src/components/utils/i18n/settings';
             export { MASK_TXT_ZH, MASK_TXT_EN } from './src/components/utils/i18n/dataMasking';
             export { TIPS_DIALOG_TXT_ZH, TIPS_DIALOG_TXT_EN, TIP_VISUAL_TXT_ZH, TIP_VISUAL_TXT_EN } from './src/components/utils/i18n/tips';
+            export { EMPTY_STATE_TXT_ZH, EMPTY_STATE_TXT_EN, SKELETON_CHROME_TXT_ZH, SKELETON_CHROME_TXT_EN } from './src/components/utils/i18n/emptyState';
+            export { FLOATING_ACTIONS_TXT_ZH, FLOATING_ACTIONS_TXT_EN } from './src/components/utils/i18n/floatingActions';
         `,
     },
     bundle: true,
@@ -31,6 +33,9 @@ const dictionaryPairs = [
     ['MASK_TXT', mod.MASK_TXT_ZH, mod.MASK_TXT_EN],
     ['TIPS_DIALOG_TXT', mod.TIPS_DIALOG_TXT_ZH, mod.TIPS_DIALOG_TXT_EN],
     ['TIP_VISUAL_TXT', mod.TIP_VISUAL_TXT_ZH, mod.TIP_VISUAL_TXT_EN],
+    ['EMPTY_STATE_TXT', mod.EMPTY_STATE_TXT_ZH, mod.EMPTY_STATE_TXT_EN],
+    ['SKELETON_CHROME_TXT', mod.SKELETON_CHROME_TXT_ZH, mod.SKELETON_CHROME_TXT_EN],
+    ['FLOATING_ACTIONS_TXT', mod.FLOATING_ACTIONS_TXT_ZH, mod.FLOATING_ACTIONS_TXT_EN],
 ];
 
 test('all bilingual dictionary pairs share identical keys, types, and formatter arity', () => {

@@ -12,7 +12,6 @@ export const SETTINGS_SECTION_TXT_ZH = {
     themeStyle: '主题风格',
     modeLight: '浅色',
     modeDark: '深色',
-    tipsEntry: '使用技巧',
 };
 
 export type SettingsSectionTxt = typeof SETTINGS_SECTION_TXT_ZH;
@@ -28,7 +27,6 @@ export const SETTINGS_SECTION_TXT_EN: SettingsSectionTxt = {
     themeStyle: 'Theme style',
     modeLight: 'Light',
     modeDark: 'Dark',
-    tipsEntry: 'Tips & shortcuts',
 };
 
 export const getSettingsSectionTxt = (locale?: string): SettingsSectionTxt =>

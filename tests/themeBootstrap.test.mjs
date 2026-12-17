@@ -10,7 +10,7 @@ const bundle = await build({
 });
 const source = bundle.outputFiles[0].text;
 
-function run(stored) {
+function run(stored, collapsed = null) {
     const attributes = new Map();
     const classes = new Map();
     const variables = new Map();
@@ -22,8 +22,9 @@ function run(stored) {
         },
     };
     const localStorage = { getItem: () => stored };
+    const sessionStorage = { getItem: (key) => (key === 'json-tool:archive-sidebar-collapsed' ? collapsed : null) };
     const module = { exports: {} };
-    runInNewContext(source, { module, exports: module.exports, document, localStorage });
+    runInNewContext(source, { module, exports: module.exports, document, localStorage, sessionStorage });
     module.exports.applyStoredTheme();
     return { body: document.body, attributes, classes, variables, api: module.exports };
 }
@@ -49,4 +50,12 @@ test('missing or invalid stored appearance falls back to the default theme', () 
     assert.equal(result.body.dataset.interfaceStyle, 'default');
     assert.equal(result.classes.get('json-tool-theme-dark'), false);
     assert.equal(result.variables.get('--el-color-primary'), '#1D6FCC');
+    assert.equal(result.body.dataset.earlySidebarCollapsed, undefined);
+});
+
+test('early sidebar collapse state is mirrored to body dataset and cleared when workbench mounts', () => {
+    const result = run(JSON.stringify({ interfaceStyle: 'default', themeMode: 'light' }), '1');
+    assert.equal(result.body.dataset.earlySidebarCollapsed, '1');
+    result.api.clearEarlyTheme();
+    assert.equal(result.body.dataset.earlySidebarCollapsed, undefined);
 });

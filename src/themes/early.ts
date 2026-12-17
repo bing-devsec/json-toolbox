@@ -9,6 +9,7 @@ export function clearEarlyTheme(): void {
     if (typeof document === 'undefined') return;
     for (const key of appliedVariables) document.body.style.removeProperty(key);
     appliedVariables.clear();
+    delete document.body.dataset.earlySidebarCollapsed;
 }
 
 /** 在异步工作台（及其骨架屏）渲染前应用持久化的主题。
@@ -30,6 +31,17 @@ export function applyStoredTheme(): void {
     const body = document.body;
     body.dataset.interfaceStyle = style;
     body.classList.toggle('json-tool-theme-dark', mode === 'dark');
+    if (typeof sessionStorage !== 'undefined') {
+        try {
+            if (sessionStorage.getItem('json-tool:archive-sidebar-collapsed') === '1') {
+                body.dataset.earlySidebarCollapsed = '1';
+            } else {
+                delete body.dataset.earlySidebarCollapsed;
+            }
+        } catch {
+            // sessionStorage 不可用时保持默认展开态。
+        }
+    }
     for (const [key, value] of Object.entries(getInterfaceVariables(style, mode))) {
         body.style.setProperty(key, value);
         appliedVariables.add(key);

@@ -27,7 +27,8 @@ const bundled = await build({
             export const idbPut = async (store, record) => { io.writes.push(record); };
             export const idbDelete = async (store, key) => { io.deletes.push({ store, key }); };
             export const idbCount = async () => io.count;
-            export const IDB_STORE_DIFF_DRAFTS = 'drafts', MAX_DIFF_SIDE_SIZE = 30 * 1024 * 1024, MAX_DIFF_TAB_COUNT = 10;
+            export const IDB_STORE_DIFF_DRAFTS = 'drafts', MAX_DIFF_SIDE_SIZE = 30 * 1024 * 1024, MAX_DIFF_TAB_COUNT = 20;
+            export const hasReachedPersistedTabLimit = async () => (await io.count) >= MAX_DIFF_TAB_COUNT;
         ` : 'export const createDiffEditorRuntime = () => { throw Error("Unexpected default runtime load"); };' }));
     } }],
 });
@@ -370,7 +371,7 @@ test('captureDiffDraftFromEditors is a no-op during exactComparison and saveDiff
     // Exceeding MAX_DIFF_TAB_COUNT returns false from saveDiffDraft.
     const normalState = api.createDiffEditorState();
     api.io.read = async () => undefined;
-    api.io.count = 10;
+    api.io.count = 20;
     const limitEditors = [editor('left'), editor('right')];
     const limitDrafts = api.createDiffDrafts(normalState, options({
         onError: (msg) => errors.push(msg),
@@ -379,7 +380,7 @@ test('captureDiffDraftFromEditors is a no-op during exactComparison and saveDiff
     assert.equal(await limitDrafts.saveDiffDraft('tab limit'), false);
     assert.equal(errors.length, 1);
 
-    // Succeeding save returns true.
+    // Exceeding 20 tabs limit fails cleanly; Diff drafts stay independent of archive 1GB pool.
     api.io.count = 0;
     assert.equal(await limitDrafts.saveDiffDraft('ok'), true);
 });

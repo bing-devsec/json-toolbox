@@ -42,7 +42,17 @@ export const makeArchiveContentTabRange = (tabId: string): IDBKeyRange | Archive
 // 大小/数量限制（被归档与 diff 草稿模块复用）
 export const MAX_SINGLE_ARCHIVE_SIZE = 200 * 1024 * 1024; // 200MB（硬限制）
 export const MAX_DIFF_SIDE_SIZE = 200 * 1024 * 1024; // 200MB（硬限制，单侧上限）
-export const MAX_DIFF_TAB_COUNT = 30; // Diff 草稿最多保留 30 个标签页（tabId）
+export const MAX_TAB_TOTAL_STORAGE_SIZE = 1024 * 1024 * 1024; // 1GB（单个浏览器标签页内侧边栏标签页列表总上限；Diff 草稿与其他 IndexedDB 数据独立计算）
+export const TAB_STORAGE_WARNING_RATIO = 0.9; // 达到总容量 90% 时展示轻提示
+export const MAX_PERSISTED_TAB_COUNT = 20; // 全站最多保留 20 个已持久化内容的浏览器标签页
+export const MAX_DIFF_TAB_COUNT = MAX_PERSISTED_TAB_COUNT;
+export const PERSISTED_TAB_LIMIT_ERROR_NAME = 'PersistedTabLimitError';
+
+export const createPersistedTabLimitError = (max: number = MAX_PERSISTED_TAB_COUNT): Error => {
+    const error = new Error(`Persisted tab limit reached (${max})`);
+    error.name = PERSISTED_TAB_LIMIT_ERROR_NAME;
+    return error;
+};
 
 export interface TabHeartbeatRecord {
     tabId: string;
@@ -303,4 +313,21 @@ export const idbGetAllKeys = async (storeName: string): Promise<IDBValidKey[]> =
         req.onsuccess = () => resolve(req.result ?? []);
         req.onerror = () => reject(req.error ?? new Error('IndexedDB getAllKeys failed'));
     });
+};
+
+/** 统计存档与 Diff 草稿中已占用的唯一浏览器标签页数，判断新标签页写入是否达到总数量上限。 */
+export const hasReachedPersistedTabLimit = async (tabId: string, maxTabs: number = MAX_PERSISTED_TAB_COUNT): Promise<boolean> => {
+    const [archiveKeys, diffKeys] = await Promise.all([
+        idbGetAllKeys(IDB_STORE_ARCHIVES),
+        idbGetAllKeys(IDB_STORE_DIFF_DRAFTS),
+    ]);
+    const persistedTabs = new Set<string>();
+    for (const key of archiveKeys) {
+        if (typeof key === 'string' && key) persistedTabs.add(key);
+    }
+    for (const key of diffKeys) {
+        if (typeof key === 'string' && key) persistedTabs.add(key);
+    }
+    if (persistedTabs.has(tabId)) return false;
+    return persistedTabs.size >= maxTabs;
 };

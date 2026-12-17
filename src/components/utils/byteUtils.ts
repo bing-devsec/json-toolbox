@@ -36,6 +36,18 @@ export const formatFileSize = (bytes: number): string => {
     return mb % 1 === 0 ? `${mb} MB` : `${mb.toFixed(2)} MB`;
 };
 
+/** 将存储总占用格式化为无小数的整数体积标签（用于高水位提示等粗粒度展示）。 */
+export const formatWholeStorageSize = (bytes: number): string => {
+    if (bytes <= 0) return '0 B';
+    if (bytes < 1024) return `${Math.round(bytes)} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    if (bytes < 1024 * 1024 * 1024) {
+        const mb = Math.round(bytes / (1024 * 1024));
+        return mb >= 1024 ? '1 GB' : `${mb} MB`;
+    }
+    return `${Math.round(bytes / (1024 * 1024 * 1024))} GB`;
+};
+
 export const calculateHash = async (content: string): Promise<string> => {
     const encoder = new TextEncoder();
     const data = encoder.encode(content);

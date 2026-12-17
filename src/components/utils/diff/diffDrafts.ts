@@ -5,7 +5,7 @@ import { calculateByteSize } from '../byteUtils';
 import { getErrorMessage, getErrorName } from '../common';
 import type { SettingsTxt } from '../i18n';
 import type { DiffLocaleState } from '../jsonToolLocaleTransition';
-import { IDB_STORE_DIFF_DRAFTS, idbCount, idbDelete, idbGet, idbPut, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT } from '../storage/idb';
+import { hasReachedPersistedTabLimit, IDB_STORE_DIFF_DRAFTS, idbDelete, idbGet, idbPut, MAX_DIFF_SIDE_SIZE, MAX_DIFF_TAB_COUNT } from '../storage/idb';
 
 import type { DiffEditorState } from './diffEditorState';
 
@@ -159,9 +159,9 @@ export const createDiffDrafts = (state: DiffEditorState, opts: Options) => {
                 return true;
             }
             if (!existing) {
-                const count = await idbCount(IDB_STORE_DIFF_DRAFTS);
+                const reachedLimit = await hasReachedPersistedTabLimit(tabId);
                 if (!current()) return true;
-                if (count >= MAX_DIFF_TAB_COUNT) {
+                if (reachedLimit) {
                     opts.onError(
                         msgs?.msgDiffDraftTabLimit
                             ? msgs.msgDiffDraftTabLimit(MAX_DIFF_TAB_COUNT)

@@ -3,7 +3,6 @@ import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
-import type { ReviewUsageKind } from '../../extension/reviewClient';
 import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
 import { calculateHash } from '../utils/byteUtils';
 import { getErrorMessage, getErrorName } from '../utils/common';
@@ -88,8 +87,6 @@ export interface UseWorkbenchActionsDeps {
         deleteRepairComparisonById?: (comparisonId: string) => Promise<void> | void;
         deleteMaskingComparisonById?: (comparisonId: string) => Promise<void> | void;
         applySort: () => Promise<void>;
-        reviewConversionBusy: Ref<number>;
-        recordReviewUse: (kind: ReviewUsageKind) => void;
     };
 }
 
@@ -132,8 +129,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         deleteRepairComparisonById,
         deleteMaskingComparisonById,
         applySort,
-        reviewConversionBusy,
-        recordReviewUse,
     } = deps.callbacks;
 
     type JsonConvertModule = typeof import('../utils/convert/jsonConvert');
@@ -201,7 +196,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         const isCurrent = conversionGuard.begin(
             () => !isTabPageClosing.value && !repair.busy.value && inputIsCurrent() && outputIsCurrent(),
         );
-        reviewConversionBusy.value++;
         try {
             const value = runtime.inputEditor?.getValue() || '';
             if (!value.trim()) {
@@ -216,7 +210,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 const jsonStr = cookieToJSON(value);
                 outputType.value = 'json';
                 setOutputEditorValue(jsonStr, 'json', true);
-                recordReviewUse('convert');
                 showMessageSuccess(settingsTxt.value.msgConvertCookieSuccess);
                 return;
             }
@@ -307,13 +300,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 outputType.value = command as JsonToolOutputType;
                 setOutputEditorValue(result, editorLanguage, enableLargeFile, customIndentSize);
 
-                recordReviewUse('convert');
                 showMessageSuccess(settingsTxt.value.msgConvertSuccess(convertSuccessLabelMap[command] || command.toUpperCase()));
             }
         } catch (error: unknown) {
             if (isCurrent()) showMessageError(settingsTxt.value.msgConvertFail(localizeConvertError(error)));
-        } finally {
-            reviewConversionBusy.value--;
         }
     };
 
@@ -408,7 +398,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 result.formatted = '';
             }
             outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
-            recordReviewUse('format');
             if (result.comparisonId) {
                 const comparisonId = result.comparisonId;
                 const messageBox = await loadJsonToolMessageBox();
@@ -491,7 +480,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 showMessageError(settingsTxt.value.msgNoAvailableEditor);
                 return;
             }
-            recordReviewUse(escapeOutput ? 'escape' : 'compress');
             showMessageSuccess(escapeOutput ? settingsTxt.value.msgEscapeSuccess : settingsTxt.value.msgCompressSuccess);
         } catch (error: unknown) {
             if (getErrorName(error) === 'AbortError' || isTabPageClosing.value
@@ -547,7 +535,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 result.text = '';
             }
             if (!wrote) return;
-            recordReviewUse('unescape');
 
             const successMessageMap: Record<JsonUnescapeMessageKind, string> = {
                 success: settingsTxt.value.msgUnescapeSuccess,

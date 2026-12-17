@@ -162,13 +162,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         schedulePanelLayout(alreadyMaximized ? null : side);
     };
 
-    // 双击中间分割线复位均分比例
-    const resetSplitRatio = () => {
-        if (isDemoMode.value) return;
-        leftPanelWidth.value = 50;
-        schedulePanelLayout(null);
-    };
-
     // 监听 ESC 键退出 Diff 模式
     const handleEscapeKey = (event: KeyboardEvent) => {
         if (event.key === 'Escape' && diffMode.isDiffMode.value) {
@@ -972,7 +965,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         isInputMaximized,
         isOutputMaximized,
         togglePanelMaximize,
-        resetSplitRatio,
         handleEscapeKey,
         getMainEditorContainer,
         isUsableLayoutSize,

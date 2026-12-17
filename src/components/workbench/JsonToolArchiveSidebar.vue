@@ -64,6 +64,13 @@
             </template>
             <div v-if="dropIndicatorIndex === archives.length" class="archive-drop-indicator"></div>
         </div>
+        <div
+            v-if="tabStorageUsage.isHighWatermark"
+            class="archive-storage-warning"
+            role="status"
+            :title="settingsTxt.archiveStorageHighWatermarkTitle(tabStorageUsage.usedLabel)">
+            {{ settingsTxt.archiveStorageHighWatermark(tabStorageUsage.usedLabel) }}
+        </div>
         <Teleport to="body">
             <div
                 v-if="contextMenuArchive"
@@ -138,6 +145,7 @@ const {
     archiveListRef,
     archiveSidebarWidth,
     isArchiveResizing,
+    tabStorageUsage,
     calculateArchiveMinWidth,
     handleCreateArchiveTab,
     handleRenameArchive,

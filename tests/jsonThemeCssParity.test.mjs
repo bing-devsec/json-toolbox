@@ -458,23 +458,17 @@ test('non-default dark themes override --json-tool-hover-bg instead of inheritin
     );
 });
 
-test('extension themes preserve layered review-invitation and unlayered capture-notice rules without !important', () => {
-    for (const theme of ['ide', 'glass', 'brutal', 'paper']) {
+test('extension themes keep unlayered capture-notice rules cleanly separated from layered CSS', () => {
+    for (const theme of ['glass', 'brutal']) {
         const css = readFileSync(`src/themes/${theme}/base.css`, 'utf8');
         const root = postcss.parse(css);
-        const reviewRules = [];
         const captureRules = [];
         root.walkRules(rule => {
             const hasLayerParent = rule.parent?.type === 'atrule' && rule.parent.name === 'layer';
-            if (rule.selector.includes('.review-invitation')) reviewRules.push({ selector: rule.selector, hasLayerParent });
             if (rule.selector.includes('.capture-notice')) captureRules.push({ selector: rule.selector, hasLayerParent });
         });
-        assert.ok(reviewRules.length > 0, `${theme}/base.css must style .review-invitation`);
-        assert.ok(reviewRules.every(r => r.hasLayerParent), `${theme} .review-invitation must sit in @layer themes-variant`);
-        if (theme === 'glass' || theme === 'brutal') {
-            assert.ok(captureRules.length > 0, `${theme}/base.css must override App.vue .capture-notice`);
-            assert.ok(captureRules.every(r => !r.hasLayerParent), `${theme} .capture-notice overrides must remain unlayered above App.vue scoped styles`);
-        }
+        assert.ok(captureRules.length > 0, `${theme}/base.css must override App.vue .capture-notice`);
+        assert.ok(captureRules.every(r => !r.hasLayerParent), `${theme} .capture-notice overrides must remain unlayered above App.vue scoped styles`);
     }
 });
 

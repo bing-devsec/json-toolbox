@@ -116,6 +116,13 @@ export interface WorkbenchDialogsState {
     archiveNameDialogCallback: Ref<((name: string) => Promise<void> | void) | null>;
 }
 
+export interface TabStorageUsage {
+    usedBytes: number;
+    limitBytes: number;
+    isHighWatermark: boolean;
+    usedLabel: string;
+}
+
 export interface WorkbenchArchiveBridge {
     archives: Ref<JsonArchive[]>;
     activeArchiveId: Ref<string | null>;
@@ -148,6 +155,8 @@ export interface WorkbenchContext {
     inputEditorErrors: Ref<monaco.editor.IMarker[]>;
     inputEditorStatus: Ref<string>;
     outputEditorStatus: Ref<string>;
+    inputHasContent: Ref<boolean>;
+    outputHasContent: Ref<boolean>;
     inputLongLineWrapRequested: Ref<boolean>;
     outputLongLineWrapRequested: Ref<boolean>;
     inputEditorContainer: Ref<HTMLElement | null>;
@@ -168,6 +177,7 @@ export interface WorkbenchContext {
     archiveSidebarWidth: Ref<number>;
     isArchiveSidebarCollapsed: Ref<boolean>;
     isArchiveResizing: Ref<boolean>;
+    tabStorageUsage: ComputedRef<TabStorageUsage>;
     toggleArchiveSidebar: () => void;
     comparisonMode: Ref<boolean>;
     comparisonKind: Ref<ComparisonKind | null>;
@@ -213,7 +223,6 @@ export interface WorkbenchContext {
     goToPrevError: () => void;
     goToNextError: () => void;
     startResize: (event: PointerEvent) => void;
-    resetSplitRatio: () => void;
     transferToInput: ReturnType<typeof useWorkbenchLayoutAndTabs>['transferToInput'];
     copyOutput: () => Promise<void>;
     downloadOutput: () => void;

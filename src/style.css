@@ -252,38 +252,6 @@ body .delete-archive-message-box .el-message-box__btns .el-button + .el-button {
 }
 }
 
-@layer workbench {
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation {
-    background: var(--json-tool-surface);
-    border-color: var(--json-tool-border);
-    color: var(--json-tool-text);
-    box-shadow: var(--json-tool-shadow);
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation p {
-    color: var(--json-tool-text-muted);
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation button {
-    background: var(--json-tool-button-bg);
-    border-color: var(--json-tool-button-border);
-    color: var(--json-tool-button-text);
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation button:hover {
-    background: var(--json-tool-button-hover-bg);
-    border-color: var(--json-tool-button-hover-border);
-    color: #e8f4ff;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-primary {
-    background: #1d4f73;
-    border-color: #28658e;
-    color: #e8f4ff;
-}
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-never,
-body[data-interface-style="default"].json-tool-theme-dark .review-invitation .review-close {
-    background: transparent;
-    border-color: transparent;
-}
-}
-
 /* 未分层：经过 SHA 锁定的 App.vue scoped 样式（.extension-load-state）不置于 CSS 层内。 */
 body[data-interface-style="default"].json-tool-theme-dark .extension-load-state {
     background: var(--json-tool-surface);

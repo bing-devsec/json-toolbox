@@ -26,7 +26,7 @@ function fixture(localeTransitionState) {
         module: { exports: {} }, ref, watch() {}, onMounted() {}, onBeforeUnmount: fn => hooks.push(fn), localeTransitionState,
         inputEditor: editor('IMPORTANT INPUT'), outputEditor: editor('IMPORTANT OUTPUT'),
         inputEditorResizeObserver: null, inputEditorTextareaAttrObserver: null, outputEditorResizeObserver: null, outputEditorTextareaAttrObserver: null, inputMarkersListener: null,
-        inputEditorContainer: ref({}), outputEditorContainer: ref({}), editorsInitialized: ref(true), inputEditorErrors: ref([]), currentErrorIndex: ref(-1), inputEditorStatus: ref(''), outputEditorStatus: ref(''), outputType: ref('yaml'), isTabPageClosing: ref(false),
+        inputEditorContainer: ref({}), outputEditorContainer: ref({}), editorsInitialized: ref(true), inputEditorErrors: ref([]), currentErrorIndex: ref(-1), inputEditorStatus: ref(''), outputEditorStatus: ref(''), outputHasContent: ref(false), outputType: ref('yaml'), isTabPageClosing: ref(false),
         repair: { cancel() {} }, cancelPendingLevelAnalysis() {}, detectInputLanguage: () => 'json',
         loadMonacoLanguageContribution() { const d = deferred(); loads.push(d); return d.promise; },
         nextTick(fn) { if (fn) { ticks.push(fn); return Promise.resolve(); } const d = deferred(); ticks.push(d); return d.promise; },

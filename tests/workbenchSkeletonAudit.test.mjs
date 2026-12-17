@@ -50,19 +50,42 @@ const layoutVmContext = {
 runInNewContext(harnessBundle.outputFiles[0].text, layoutVmContext);
 const { useWorkbenchLayoutAndTabs } = layoutModule.exports;
 
-test('loading skeleton uses extension theme tokens, matches real 420px/43px/35px/22px geometry, and stays in @layer base', () => {
+test('loading skeleton uses extension theme tokens, mask-first stage, matches real 420px/43px/35px/22px geometry, and stays in @layer base', () => {
     const skeleton = readText('src/components/JsonToolEditorSkeleton.vue');
     assert.match(skeleton, /@layer base\s*\{/);
     assert.equal(skeleton.includes('var(--json-tool-surface'), true);
     assert.equal(skeleton.includes('var(--json-tool-border'), true);
     assert.equal(skeleton.includes('var(--theme-radius'), true);
     assert.equal(skeleton.includes('.json-tool-theme-scope'), false);
-    assert.match(skeleton, /body\[data-interface-style="default"\]\.json-tool-theme-dark \.editor-skeleton/);
+    assert.match(skeleton, /:global\(body\[data-interface-style="default"\]\.json-tool-theme-dark \.editor-skeleton\)/);
     assert.match(skeleton, /min-height:\s*420px;/);
     assert.match(skeleton, /\.sk-toolbar\s*\{[\s\S]*height:\s*43px;/);
     assert.match(skeleton, /\.sk-pane-header\s*\{[\s\S]*height:\s*35px;/);
     assert.match(skeleton, /\.sk-divider\s*\{[\s\S]*width:\s*22px;/);
     assert.match(skeleton, /\.sk-status-bar\s*\{[\s\S]*height:\s*22px;/);
+    assert.match(skeleton, /sk-pane-stage[\s\S]*sk-pane-body[\s\S]*sk-status-bar[\s\S]*sk-empty-mask--input[\s\S]*sk-empty-mask--output/);
+    assert.equal(skeleton.includes('skeleton-loading'), false);
+    assert.equal(skeleton.includes('sk-spacer'), false);
+    assert.match(skeleton, /:global\(body\[data-early-sidebar-collapsed="1"\]\s+\.editor-skeleton > \.sk-panes > \.sk-sidebar\)/);
+    const skeletonMaskRule = skeleton.match(/\.sk-empty-mask\s*\{[^}]*\}/)?.[0] ?? '';
+    assert.match(skeletonMaskRule, /background:\s*color-mix\(in srgb,\s*var\(--sk-gutter-bg/);
+    assert.equal(skeletonMaskRule.includes('transparent'), false);
+
+    const floatingActions = readText('src/components/dialogs/JsonToolFloatingActions.vue');
+    assert.match(floatingActions, /const position = ref\(readInitialPosition\(\)\);/);
+    assert.match(floatingActions, /const viewport = ref\(typeof window !== 'undefined' \? \{ width: window\.innerWidth, height: window\.innerHeight \}/);
+    assert.match(floatingActions, /readyFrame = requestAnimationFrame\(\(\) => \{\s*readyFrame = requestAnimationFrame\(\(\) => \{ ready\.value = true; \}\);/);
+    assert.match(floatingActions, /const ICON_SIZE = 52;/);
+    assert.match(floatingActions, /<JsonToolFloatingMascot[\s\S]*:skin="props\.interfaceStyle"[\s\S]*:mode="props\.themeMode"/);
+    assert.match(floatingActions, /class="floating-hint"/);
+
+    const floatingMascot = readText('src/components/dialogs/JsonToolFloatingMascot.vue');
+    for (const skin of ['default', 'ide', 'paper', 'glass', 'brutal']) {
+        assert.match(floatingMascot, new RegExp(`data-skin="${skin}"`));
+    }
+    assert.match(floatingMascot, /class="mascot-glass-backdrop"/);
+    assert.match(floatingMascot, /class="mascot-brace-group mascot-brace-group-left"[\s\S]*class="mascot-brace-shadow"[\s\S]*class="mascot-brace-group mascot-brace-group-right"/);
+    assert.match(floatingMascot, /@keyframes json-mascot-land/);
 });
 
 test('toolbar avoids overlay scrollbars interference and keeps diff-nav font sizing & narrow spacing effective', () => {
@@ -96,7 +119,8 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     assert.equal(normalPaneVue.includes('showInputActions'), false);
     assert.equal(normalPaneVue.includes('showOutputActions'), false);
     assert.match(normalPaneVue, /class="editor-container" :class="\{ 'is-resizing': isResizing \}"/);
-    assert.match(normalPaneVue, /role="separator"[\s\S]*aria-orientation="vertical"[\s\S]*@dblclick\.self="resetSplitRatio"/);
+    assert.match(normalPaneVue, /role="separator"[\s\S]*aria-orientation="vertical"[\s\S]*@pointerdown\.self="startResize"/);
+    assert.equal(normalPaneVue.includes('resetSplitRatio'), false);
     assert.match(normalPaneVue, /:title="settingsTxt\.transferToInput"/);
     assert.match(normalPaneVue, /:inert="!editorsInitialized \|\| isOutputMaximized"/);
     assert.match(normalPaneVue, /:inert="!editorsInitialized \|\| isInputMaximized"/);
@@ -140,6 +164,21 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     const diffPaneVue = readText('src/components/workbench/JsonToolDiffPane.vue');
     assert.match(diffPaneVue, /class="diff-sync-btn diff-sync-btn-left"[\s\S]*?:aria-label="settingsTxt\.diffSyncTitleLeft"/);
     assert.match(diffPaneVue, /class="diff-sync-btn diff-sync-btn-right"[\s\S]*?:aria-label="settingsTxt\.diffSyncTitleRight"/);
+});
+
+test('normal pane renders opaque empty states covering status bar with coupled focus dismissal', () => {
+    const normalPaneVue = readText('src/components/workbench/JsonToolNormalPane.vue');
+    assert.match(normalPaneVue, /class="editor-empty-state editor-empty-state--input"/);
+    assert.match(normalPaneVue, /class="editor-empty-state editor-empty-state--output"/);
+    assert.match(normalPaneVue, /const hasAnyEditorFocus = computed\(\(\) => isInputFocused\.value \|\| isOutputFocused\.value\);/);
+    assert.match(normalPaneVue, /@pointerdown="handleStatusBarPointerDown\('input', \$event\)"/);
+    assert.match(normalPaneVue, /@pointerdown="handleStatusBarPointerDown\('output', \$event\)"/);
+    assert.match(normalPaneVue, /editor-status-bar[\s\S]*editor-empty-state--input[\s\S]*editor-status-bar--output[\s\S]*editor-empty-state--output/);
+
+    const normalPaneCss = readText('src/components/workbench/styles/normalPane.css');
+    assert.match(normalPaneCss, /@layer workbench\s*\{[\s\S]*\.editor-empty-state\s*\{[\s\S]*z-index:\s*12;[\s\S]*pointer-events:\s*none;[\s\S]*background:\s*color-mix\(in srgb,\s*var\(--json-tool-gutter-bg/);
+    const emptyStateRule = normalPaneCss.match(/\.editor-empty-state\s*\{[^}]*\}/)?.[0] ?? '';
+    assert.equal(emptyStateRule.includes('transparent'), false);
 });
 
 test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll via API, and toggles 50% <-> 100% cleanly', async () => {
@@ -305,12 +344,6 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
         assert.equal(leftPanelWidth.value, 50);
         await flushRaf();
         assert.equal(updateLayoutCount, 3);
-
-        leftPanelWidth.value = 70;
-        layout.resetSplitRatio();
-        assert.equal(leftPanelWidth.value, 50);
-        await flushRaf();
-        assert.equal(updateLayoutCount, 4);
     } finally {
         layoutVmContext.window = prevWindow;
         layoutVmContext.document = prevDocument;

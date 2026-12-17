@@ -1,14 +1,15 @@
-import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 
 import { showMessageError } from '@/utils/jsonToolMessage';
 
 import { formatFileSize } from '../utils/byteUtils';
 import { getErrorMessage, getErrorName, measureTextWidth } from '../utils/common';
 import type { SettingsTxt } from '../utils/i18n';
-import { IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbDelete, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey } from '../utils/storage/idb';
+import { createPersistedTabLimitError, hasReachedPersistedTabLimit, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbDelete, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey, MAX_PERSISTED_TAB_COUNT, PERSISTED_TAB_LIMIT_ERROR_NAME } from '../utils/storage/idb';
 
 export const MAX_ARCHIVE_COUNT = 30;
 export const DEFAULT_ARCHIVE_NAME = '1';
+export const ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'json-tool:archive-sidebar-collapsed';
 
 let fallbackArchiveIdSeq = 0;
 export const createArchiveId = (): string => {
@@ -55,6 +56,30 @@ const createDefaultArchive = (): JsonArchive => ({
     size: 0,
 });
 
+const readArchiveSidebarCollapsed = (): boolean => {
+    if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return false;
+    try {
+        return window.sessionStorage.getItem(ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+};
+
+const writeArchiveSidebarCollapsed = (collapsed: boolean): void => {
+    if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return;
+    try {
+        if (collapsed) {
+            window.sessionStorage.setItem(ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY, '1');
+        } else if (typeof window.sessionStorage.removeItem === 'function') {
+            window.sessionStorage.removeItem(ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY);
+        } else {
+            window.sessionStorage.setItem(ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY, '0');
+        }
+    } catch {
+        // 隐私模式等场景忽略 sessionStorage 写异常
+    }
+};
+
 /**
  * 管理 JSON 标签页（原存档）的页内隔离存储（元数据与正文分离）、串行持久化、选择/拖拽状态及侧边栏尺寸。
  * options 提供当前标签页、文案和布局回调；返回状态、原子持久化原语与侧栏交互方法。
@@ -72,11 +97,12 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     const archiveListRef = ref<HTMLElement | null>(null);
 
     const archiveSidebarWidth = ref(108);
-    const isArchiveSidebarCollapsed = ref(false);
+    const isArchiveSidebarCollapsed = ref(readArchiveSidebarCollapsed());
     const isArchiveResizing = ref(false);
 
     const toggleArchiveSidebar = () => {
         isArchiveSidebarCollapsed.value = !isArchiveSidebarCollapsed.value;
+        writeArchiveSidebarCollapsed(isArchiveSidebarCollapsed.value);
         nextTick(() => options.updateEditorLayouts(true));
     };
     let resizeState: {
@@ -102,12 +128,17 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     const contentMutationVersions = new Map<string, number>();
     const renameMutationVersions = new Map<string, number>();
 
-    watch(() => options.tabId.value, () => {
+    watch(() => options.tabId.value, (nextTabId, prevTabId) => {
         tabGeneration++;
         snapshotReady = false;
         hasPersistedBucket = false;
         loadedTabId = null;
         pendingContentWrites.clear();
+        // 仅当浏览器标签页因冲突重分配新 tabId 时复位侧栏折叠状态，避免继承旧页状态。
+        if (prevTabId && nextTabId && prevTabId !== nextTabId) {
+            isArchiveSidebarCollapsed.value = false;
+            writeArchiveSidebarCollapsed(false);
+        }
     }, { flush: 'sync' });
 
     const ensureDefaultArchive = () => {
@@ -139,6 +170,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
     const handleSaveError = (error: unknown, tabId: string, generation: number, silentOnUnavailable: boolean = false): void => {
         const errorName = getErrorName(error);
         if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || errorName === 'AbortError') return;
+        if (errorName === PERSISTED_TAB_LIMIT_ERROR_NAME) {
+            showMessageError(options.settingsTxt.value.msgArchiveTabLimit(MAX_PERSISTED_TAB_COUNT));
+            return;
+        }
         if (errorName === 'IndexedDbUnavailableError') {
             if (!silentOnUnavailable) showMessageError(options.settingsTxt.value.msgArchiveSaveFail(options.settingsTxt.value.msgArchiveStorageError));
             return;
@@ -227,6 +262,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                     options.onPersistenceChange?.(false);
                     return true;
                 }
+                if (!hasPersistedBucket && await hasReachedPersistedTabLimit(tabId)) {
+                    throw createPersistedTabLimitError();
+                }
                 await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
                 hasPersistedBucket = true;
                 hasPersistedArchives.value = true;
@@ -273,6 +311,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         return enqueueWrite(async () => {
             try {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
+                if (!hasPersistedBucket && await hasReachedPersistedTabLimit(tabId)) {
+                    throw createPersistedTabLimitError();
+                }
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                     const contentsStore = tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS);
                     for (const existing of unpersistedEmptyTabs) {
@@ -336,6 +377,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
             try {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 if (!list.includes(item)) return false;
+                if (!hasPersistedBucket && await hasReachedPersistedTabLimit(tabId)) {
+                    throw createPersistedTabLimitError();
+                }
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archiveId, content } satisfies ArchiveContentRecord);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
@@ -388,6 +432,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
                 if (!list.includes(item)) return false;
                 if (!hasPersistedBucket) {
+                    if (await hasReachedPersistedTabLimit(tabId)) {
+                        throw createPersistedTabLimitError();
+                    }
                     await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                         if (!pendingContentWrites.has(key)) {
                             tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).put({ key, tabId, id: archiveId, content: '' } satisfies ArchiveContentRecord);
@@ -395,7 +442,10 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
                         tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
                     });
                 } else {
-                    await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
+                    if (!hasPersistedBucket && await hasReachedPersistedTabLimit(tabId)) {
+                    throw createPersistedTabLimitError();
+                }
+                await idbPut(IDB_STORE_ARCHIVES, buildPlainBucketRecord(tabId));
                 }
                 hasPersistedBucket = true;
                 hasPersistedArchives.value = true;
@@ -441,6 +491,9 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         return enqueueWrite(async () => {
             try {
                 if (disposed || generation !== tabGeneration || tabId !== options.tabId.value || archives.value !== list) return false;
+                if (!hasPersistedBucket && await hasReachedPersistedTabLimit(tabId)) {
+                    throw createPersistedTabLimitError();
+                }
                 await idbRunReadwriteTransaction([IDB_STORE_ARCHIVES, IDB_STORE_ARCHIVE_CONTENTS], (tx) => {
                     tx.objectStore(IDB_STORE_ARCHIVE_CONTENTS).delete(key);
                     tx.objectStore(IDB_STORE_ARCHIVES).put(buildPlainBucketRecord(tabId));
@@ -491,10 +544,11 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
         }
     };
 
+    const archivesTotalSize = computed(() => archives.value.reduce((sum, archive) => sum + archive.size, 0));
+
     /** 返回用于提示的存档总占用文案；无输入参数。 */
     const getArchivesTotalSizeInfo = (): string => {
-        const totalSize = archives.value.reduce((sum, archive) => sum + archive.size, 0);
-        return options.settingsTxt.value.archiveUsedSize(formatFileSize(totalSize));
+        return options.settingsTxt.value.archiveUsedSize(formatFileSize(archivesTotalSize.value));
     };
 
     /** 计算侧边栏允许的最小宽度；无输入参数，返回像素值。 */
@@ -779,6 +833,7 @@ export const useJsonArchives = (options: UseJsonArchivesOptions) => {
 
     return {
         archives,
+        archivesTotalSize,
         activeArchiveId,
         hasPersistedArchives,
         pendingRestoreArchiveId,

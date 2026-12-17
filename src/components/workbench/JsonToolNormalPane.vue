@@ -80,10 +80,17 @@
                             </span>
                         </div>
                     </div>
-                    <div ref="inputEditorContainer" class="monaco-editor-instance"></div>
+                    <div
+                        ref="inputEditorContainer"
+                        class="monaco-editor-instance"
+                        @focusin="handleEditorFocusIn('input')"
+                        @focusout="handleEditorFocusOut('input', $event)"
+                        @pointerdown="handleEditorPointerDown('input')"
+                        @keydown="handleEditorKeyDown('input')">
+                    </div>
                 </div>
                 <!-- 编辑区域状态栏 -->
-                <div class="editor-status-bar">
+                <div class="editor-status-bar" @pointerdown="handleStatusBarPointerDown('input', $event)">
                     <span v-if="inputEditorStatus" class="status-text">{{ inputEditorStatus }}</span>
                     <div v-if="inputLongLineWrapRequested || inputEditorErrors.length > 0" class="editor-status-actions">
                         <button
@@ -119,6 +126,29 @@
                         </div>
                     </div>
                 </div>
+                <Transition name="editor-empty-fade">
+                    <div v-if="showInputEmptyState" class="editor-empty-state editor-empty-state--input" aria-hidden="true">
+                        <div class="editor-empty-state-content">
+                            <div class="editor-empty-state-icon" aria-hidden="true">
+                                <svg
+                                    width="22"
+                                    height="22"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 4C7.3 4 6.5 4.8 6.5 6.5V9.5C6.5 10.8 5.6 11.7 4.5 12C5.6 12.3 6.5 13.2 6.5 14.5V17.5C6.5 19.2 7.3 20 9 20"></path>
+                                    <path d="M15 4C16.7 4 17.5 4.8 17.5 6.5V9.5C17.5 10.8 18.4 11.7 19.5 12C18.4 12.3 17.5 13.2 17.5 14.5V17.5C17.5 19.2 16.7 20 15 20"></path>
+                                </svg>
+                            </div>
+                            <p class="editor-empty-state-title">{{ settingsTxt.emptyEditorTitle }}</p>
+                            <p class="editor-empty-state-subtitle">{{ settingsTxt.emptyEditorSubtitle }}</p>
+                        </div>
+                    </div>
+                </Transition>
             </div>
         </div>
 
@@ -131,8 +161,7 @@
             aria-valuemin="0"
             aria-valuemax="100"
             :class="{ 'resizer-locked-during-demo': isDemoMode }"
-            @pointerdown.self="startResize"
-            @dblclick.self="resetSplitRatio">
+            @pointerdown.self="startResize">
             <button
                 type="button"
                 class="el-button el-button--primary transfer-button"
@@ -198,10 +227,17 @@
                             </span>
                         </div>
                     </div>
-                    <div ref="outputEditorContainer" class="monaco-editor-instance"></div>
+                    <div
+                        ref="outputEditorContainer"
+                        class="monaco-editor-instance"
+                        @focusin="handleEditorFocusIn('output')"
+                        @focusout="handleEditorFocusOut('output', $event)"
+                        @pointerdown="handleEditorPointerDown('output')"
+                        @keydown="handleEditorKeyDown('output')">
+                    </div>
                 </div>
                 <!-- 预览区域状态栏 -->
-                <div class="editor-status-bar editor-status-bar--output">
+                <div class="editor-status-bar editor-status-bar--output" @pointerdown="handleStatusBarPointerDown('output', $event)">
                     <span v-if="outputEditorStatus" class="status-text">{{ outputEditorStatus }}</span>
                     <div v-if="outputLongLineWrapRequested" class="editor-status-actions">
                         <button
@@ -214,6 +250,32 @@
                         </button>
                     </div>
                 </div>
+                <Transition name="editor-empty-fade">
+                    <div v-if="showOutputEmptyState" class="editor-empty-state editor-empty-state--output" aria-hidden="true">
+                        <div class="editor-empty-state-content">
+                            <div class="editor-empty-state-icon" aria-hidden="true">
+                                <svg
+                                    width="22"
+                                    height="22"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M5 7H19"></path>
+                                    <path d="M8 12H19"></path>
+                                    <path d="M8 17H15"></path>
+                                    <path d="M5 12H5.01"></path>
+                                    <path d="M5 17H5.01"></path>
+                                </svg>
+                            </div>
+                            <p class="editor-empty-state-title">{{ settingsTxt.emptyPreviewTitle }}</p>
+                            <p class="editor-empty-state-subtitle">{{ settingsTxt.emptyPreviewSubtitle }}</p>
+                        </div>
+                    </div>
+                </Transition>
             </div>
         </div>
 
@@ -221,7 +283,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onUnmounted } from 'vue';
+import { computed, onBeforeUnmount, onUnmounted, ref } from 'vue';
 
 import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
 
@@ -240,6 +302,8 @@ const {
     inputEditorErrors,
     inputEditorStatus,
     outputEditorStatus,
+    inputHasContent,
+    outputHasContent,
     isResizing,
     inputLongLineWrapRequested,
     outputLongLineWrapRequested,
@@ -262,13 +326,84 @@ const {
     goToPrevError,
     goToNextError,
     startResize,
-    resetSplitRatio,
     transferToInput,
     copyOutput,
     downloadOutput,
 } = useWorkbenchContext();
 
 const loadingLineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
+
+const isInputFocused = ref(false);
+const isOutputFocused = ref(false);
+const hasAnyEditorFocus = computed(() => isInputFocused.value || isOutputFocused.value);
+const showInputEmptyState = computed(
+    () => !isInputDragActive.value && !inputHasContent.value && !hasAnyEditorFocus.value && !isDemoMode.value,
+);
+const showOutputEmptyState = computed(
+    () => !outputHasContent.value && !hasAnyEditorFocus.value && !isDemoMode.value,
+);
+
+const pendingFocusSyncRafIds: { input: number | null; output: number | null } = {
+    input: null,
+    output: null,
+};
+
+const cancelPendingFocusSync = (side: 'input' | 'output') => {
+    const rafId = pendingFocusSyncRafIds[side];
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+    }
+    pendingFocusSyncRafIds[side] = null;
+};
+
+const setSideFocused = (side: 'input' | 'output', focused: boolean) => {
+    if (side === 'input') {
+        isInputFocused.value = focused;
+    } else {
+        isOutputFocused.value = focused;
+    }
+};
+
+const handleEditorFocusIn = (side: 'input' | 'output') => {
+    cancelPendingFocusSync(side);
+    setSideFocused(side, true);
+};
+
+const handleEditorFocusOut = (side: 'input' | 'output', event: FocusEvent) => {
+    cancelPendingFocusSync(side);
+    const container = side === 'input' ? inputEditorContainer.value : outputEditorContainer.value;
+    const nextTarget = event.relatedTarget as Node | null;
+    if (container && nextTarget && container.contains(nextTarget)) return;
+    setSideFocused(side, false);
+};
+
+const handleEditorPointerDown = (side: 'input' | 'output') => {
+    cancelPendingFocusSync(side);
+    setSideFocused(side, true);
+    if (typeof requestAnimationFrame !== 'function') return;
+    pendingFocusSyncRafIds[side] = requestAnimationFrame(() => {
+        pendingFocusSyncRafIds[side] = null;
+        const container = side === 'input' ? inputEditorContainer.value : outputEditorContainer.value;
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        if (container && (!active || !container.contains(active))) {
+            setSideFocused(side, false);
+        }
+    });
+};
+
+const handleEditorKeyDown = (side: 'input' | 'output') => {
+    cancelPendingFocusSync(side);
+    setSideFocused(side, true);
+};
+
+const handleStatusBarPointerDown = (side: 'input' | 'output', event: PointerEvent) => {
+    const isCoveredByMask = side === 'input' ? showInputEmptyState.value : showOutputEmptyState.value;
+    if (!isCoveredByMask) return;
+    event.preventDefault();
+    const container = side === 'input' ? inputEditorContainer.value : outputEditorContainer.value;
+    container?.querySelector<HTMLTextAreaElement>('textarea.inputarea')?.focus();
+    handleEditorPointerDown(side);
+};
 
 const handlePanelHeaderClick = (side: 'input' | 'output', event: MouseEvent) => {
     if (event.button !== 0 || event.detail < 2 || event.detail % 2 !== 0) return;
@@ -278,6 +413,8 @@ const handlePanelHeaderClick = (side: 'input' | 'output', event: MouseEvent) => 
 
 let unmountingNormalContainer: HTMLElement | null = null;
 onBeforeUnmount(() => {
+    cancelPendingFocusSync('input');
+    cancelPendingFocusSync('output');
     unmountingNormalContainer = mainEditorContainer.value;
 });
 onUnmounted(() => {

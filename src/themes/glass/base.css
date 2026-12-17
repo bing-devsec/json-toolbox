@@ -190,39 +190,6 @@ body[data-interface-style="glass"] :is(.level-select-dropdown .el-select-dropdow
     color: var(--glass-selected-fg);
 }
 body[data-interface-style="glass"] .folding-info-text { color: var(--json-tool-text-muted); }
-
-/* 扩展评价邀请（ExtensionReviewInvitation.vue 位于 @layer dialogs）。 */
-body[data-interface-style="glass"] .review-invitation {
-    background: var(--glass-dialog);
-    border-color: var(--glass-dialog-border);
-    border-radius: var(--glass-radius);
-    box-shadow: var(--glass-dialog-shadow);
-    color: var(--json-tool-text);
-    -webkit-backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
-    backdrop-filter: blur(var(--glass-dialog-blur)) saturate(var(--glass-dialog-saturate));
-}
-body[data-interface-style="glass"] .review-invitation p { color: var(--json-tool-text-muted); }
-body[data-interface-style="glass"] .review-invitation button {
-    background: var(--glass-neutral-bg);
-    border-color: var(--glass-neutral-border);
-    color: var(--glass-neutral-fg);
-    border-radius: var(--glass-radius-small);
-}
-body[data-interface-style="glass"] .review-invitation button:hover {
-    background: var(--glass-neutral-hover-bg);
-    border-color: var(--glass-neutral-hover-border);
-    color: var(--theme-accent);
-}
-body[data-interface-style="glass"] .review-invitation .review-primary {
-    background: var(--glass-primary-bg);
-    border-color: var(--glass-primary-border);
-    color: var(--glass-primary-fg);
-}
-body[data-interface-style="glass"] .review-invitation .review-never,
-body[data-interface-style="glass"] .review-invitation .review-close {
-    background: transparent;
-    border-color: transparent;
-}
 }
 
 /* 未分层：受 SHA 锁定的 App.vue scoped 样式中的 .capture-notice 未放入层级。 */
