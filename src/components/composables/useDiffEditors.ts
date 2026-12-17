@@ -10,7 +10,7 @@ export type { UseDiffEditorsOptions, UseDiffEditorsReturn } from './diffEditorRu
 type RuntimeModule = typeof import('./diffEditorRuntime');
 const loadRuntime = () => import('./diffEditorRuntime');
 
-/** 同步状态与生命周期门面；Monaco 渲染逻辑仅由 Diff 面板按需加载。 */
+/** 同步状态与生命周期外观；Monaco 渲染仅由 Diff 面板按需加载。 */
 export const useDiffEditors = (opts: UseDiffEditorsOptions, load: () => Promise<RuntimeModule> = loadRuntime): UseDiffEditorsReturn => {
     const state = createDiffEditorState(opts.localeState);
     let runtime: UseDiffEditorsReturn | undefined;
@@ -38,6 +38,7 @@ export const useDiffEditors = (opts: UseDiffEditorsOptions, load: () => Promise<
         }
         if (!disposed && generation === request) await runtime.createDiffEditor();
     };
+    /** 递增 generation、恢复快照并销毁编辑器；旧异步任务不得重新创建。 */
     const destroyDiffEditor = () => {
         generation++;
         drafts.invalidate();

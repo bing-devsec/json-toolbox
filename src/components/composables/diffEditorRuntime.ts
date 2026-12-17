@@ -110,7 +110,7 @@ export interface UseDiffEditorsOptions {
     updateLineNumberWidth: (editor: monaco.editor.IStandaloneCodeEditor) => void;
     /** 内容变化时计算缩进，返回 tab 大小 */
     detectIndentSize: (content: string) => number;
-    /** 传入该实时回退值以启用内置缩进检测与缓存；使用自定义检测器时省略。 */
+    /** 传入实时兜底值以启用内置检测器与缓存；使用自定义检测器时可省略。 */
     getBuiltinIndentFallback?: () => number;
     /** 销毁 editor 前的钩子，让主文件清理诸如 lastFocusedEditor 的引用 */
     exactComparison?: Ref<boolean>;
@@ -195,7 +195,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
     let diffRightEditor: monaco.editor.IStandaloneCodeEditor | null = null;
 
     let diffLineChanges: DiffLineChange[] = [];
-    // 字符对齐可能拆分块；计数与跳转保留原始连续块。
+    // 字符级对齐会拆分块；计数与跳转仍保留原始连续差异块。
     let diffNavigationChanges: DiffLineChange[] = [];
     let diffLeftDecorations: string[] = [];
     let diffRightDecorations: string[] = [];
@@ -306,7 +306,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         });
     };
 
-    // 视图区（view zones）与装饰（decoration）
+    // 视图区域与装饰（view zone / decoration）
     const clearDiffViewZones = () => {
         diffLeftViewZoneIds = replaceDiffViewZones(diffLeftEditor, diffLeftViewZoneIds, []);
         diffRightViewZoneIds = replaceDiffViewZones(diffRightEditor, diffRightViewZoneIds, []);
@@ -320,7 +320,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
     };
 
     const rebuildDiffViewZones = (changes: DiffLineChange[]) => {
-        // 普通或修复 Diff 变更量巨大时，避免创建数千个 DOM view zone。
+        // 当普通 Diff 或修复 Diff 存在大量变更时，避免创建数千个 DOM view zone。
         if (isLargeDiffMode()) { clearDiffViewZones(); return; }
         if (!diffLeftEditor || !diffRightEditor) {
             diffLeftViewZoneIds = [];
@@ -584,8 +584,8 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         inlineDiffCache.clear();
         lastViewportDecorationKey = '';
 
-        // 移除对齐空白会短暂缩小较短一侧编辑器的高度并夹断滚动位置。
-        // 此中间布局期间暂停滚动同步，待最终对齐完成后再恢复两侧视口。
+        // 移除对齐占位会短暂缩短较短一侧编辑器的高度并钳制其滚动位置。
+        // 需将该中间布局排除在滚动同步之外，待最终对齐就绪后再恢复两侧视口。
         const wasSyncingScroll = diffSyncingScroll;
         diffSyncingScroll = true;
         try {
@@ -865,6 +865,8 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         };
 
         // 跟踪左右 diff 编辑器的聚焦，让 Cmd/Ctrl+F 全局快捷键能正确定位到当前激活的一侧
+        pushDisposables(attachMonacoContextMenuTheme(diffLeftEditor));
+        pushDisposables(attachMonacoContextMenuTheme(diffRightEditor));
         pushDisposables(trackEditorFocus(diffLeftEditor));
         pushDisposables(trackEditorFocus(diffRightEditor));
 
@@ -878,8 +880,6 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
         };
         pushDisposables(attachEditorHttpLinks(diffLeftEditor, { getLabels: getDiffHttpLinkLabels }));
         pushDisposables(attachEditorHttpLinks(diffRightEditor, { getLabels: getDiffHttpLinkLabels }));
-        pushDisposables(attachMonacoContextMenuTheme(diffLeftEditor));
-        pushDisposables(attachMonacoContextMenuTheme(diffRightEditor));
 
         // 右键菜单：Base64 / URL 编解码（与普通模式 input 一致，使用同一份 i18n 文案）
         pushDisposables(registerClipboardActions(diffLeftEditor));

@@ -9,8 +9,8 @@ const loadThemeDefinitionIfPresent = async (style: InterfaceStyle) => {
     }
 };
 
-// 已保存的主题在工作台挂载前已准备就绪。设置对话框在提供切换前
-// 会预先准备好其余样式，避免切换时闪烁未应用样式的界面。
+// 已保存的主题会在工作台挂载前准备就绪；设置弹窗在提供切换选项前
+// 会预加载其余样式，确保切换主题时不会闪烁未样式化界面。
 const loaders: Record<InterfaceStyle, () => Promise<unknown>> = {
     default: async () => {},
     ide: createRetryableModuleLoader(() => Promise.all([import('./ide/styles'), loadThemeDefinitionIfPresent('ide')])),

@@ -1,5 +1,5 @@
-// 与 src/style.css 的 --json-tool-font-code 保持一致。
-// 优先使用随扩展提供的 JetBrains Mono，保留系统等宽及中文后备字体。
+// 与 assets/base.css 的 --json-tool-font-code 保持一致。
+// 优先使用随站点提供的 JetBrains Mono，保留系统等宽及中文后备字体。
 export const JSON_TOOL_EDITOR_FONT_OPTIONS = {
     fontFamily: "'JetBrains Mono', Menlo, Monaco, Consolas, 'Droid Sans Mono', 'Liberation Mono', 'Courier New', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', monospace",
     fontWeight: 'normal',

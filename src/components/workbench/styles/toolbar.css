@@ -30,8 +30,7 @@
     -ms-overflow-style: none;
 }
 
-/* 滚动条适配器保留了上方的显式 tabindex。键盘焦点保留在内部控件上；
-   鼠标点击聚焦此滚动容器时不需要显示外轮廓环。 */
+/* 滚动条适配器保留了上方显式 tabindex；保持控件可获键盘焦点，鼠标聚焦该滚动容器时无需外框。 */
 .tool-bar:focus {
     outline: none;
 }
@@ -115,7 +114,7 @@
     font-size: 16px;
 }
 
-/* 使齿轮图标的视觉粗细与相邻半粗体工具栏标签保持一致。 */
+/* 使设置齿轮图标的视觉字重与相邻的半粗体工具栏标签匹配。 */
 .settings-tool-button :deep(svg) {
     stroke: currentColor;
     stroke-width: 24;
@@ -152,7 +151,7 @@
     transform: rotate(180deg);
 }
 
-/* 键盘焦点是独立于悬停的交互状态：使用清晰的 2px 焦点环。 */
+/* 键盘焦点与悬停属于不同状态：显示真实的 2px 聚焦环。 */
 .tool-bar .main-action-group > .el-button:focus-visible,
 .tool-bar .main-action-group > .el-dropdown > .el-button:focus-visible {
     outline: 2px solid var(--theme-accent, var(--el-color-primary));
@@ -473,7 +472,7 @@
 }
 
 @layer roles {
-/* 加载图标居中显示时保留文字标签的宽度，避免工具栏或编辑器发生回流。 */
+/* 当加载图标居中显示时保留标签宽度，避免工具栏或编辑器重排。 */
 .json-format-button { position: relative; }
 .json-format-button.is-loading :deep(> .el-icon.is-loading) { position: absolute; left: calc(50% - 7px); top: calc(50% - 7px); }
 .json-format-button.is-loading :deep(> span) { opacity: 0; margin-left: 0; }
@@ -492,14 +491,13 @@
     border-left-color: var(--el-button-divide-border-color);
 }
 
-/* 拼接工具栏按钮组：仅外侧边缘保留主题圆角。
-   中间按钮保持直角，相邻边框重叠 1px。
-   置于 @layer roles 中可使按钮组几何形态优先于主题按钮皮肤。 */
+/* 拼接工具栏按钮组：仅最外侧保留主题圆角，中间按钮保持直角且相邻边框重叠 1px。
+   置于 @layer roles 中以使拼接组几何形状优先于主题按钮皮肤。 */
 :global(.json-tool-root .tool-bar .main-action-group > .el-button),
 :global(.json-tool-root .tool-bar .main-action-group > .el-dropdown) {
     position: relative;
     margin-left: -1px;
-    /* Element 自身也会附加 margin-right: -1px；此处只保留一侧边框重叠。 */
+    /* Element 也会应用 margin-right: -1px；此处仅保留一侧边框重叠。 */
     margin-right: 0;
     border-radius: 0;
 }
@@ -539,7 +537,7 @@
     border-right-color: var(--toolbar-divider);
 }
 
-/* 交互状态不改变按钮组外边框或共享接缝的颜色。 */
+/* 交互状态绝不改变按钮组外边框或共享接缝的颜色。 */
 :global(.json-tool-root .tool-bar .main-action-group > .el-button:is(:hover, :active):not(:disabled):not(.is-disabled)),
 :global(.json-tool-root .tool-bar .main-action-group > .el-button[aria-expanded="true"]:not(:disabled):not(.is-disabled)),
 :global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:hover > .el-button:not(:disabled):not(.is-disabled)),
@@ -557,7 +555,7 @@
     border-right-color: var(--toolbar-divider);
 }
 
-/* 悬停仅作为状态层呈现而非外轮廓，保持几何尺寸与边框位置不变。 */
+/* 悬停仅作为状态层叠加而非外描边，几何尺寸与边框保持不动。 */
 :global(.json-tool-root .tool-bar .main-action-group > .el-button:not(:disabled):not(.is-disabled):hover),
 :global(.json-tool-root .tool-bar .main-action-group > .el-dropdown:hover > .el-button:not(:disabled):not(.is-disabled)) {
     background: var(--toolbar-hover-bg);
@@ -580,8 +578,7 @@
     box-shadow: var(--toolbar-active-shadow);
 }
 
-/* Diff 导航组自行管理内部分隔线。两侧边界均由状态单元绘制，
-   因此悬停任一方向箭头时都不会出现单侧细线。 */
+/* Diff 导航组件自行管理内部分隔线；左右边界均由状态单元格绘制，悬停任一箭头时不会出现单侧线条。 */
 :global(.json-tool-root .diff-nav-cluster .diff-nav-status) {
     border-right: 1px solid var(--json-tool-diff-nav-divider);
 }
@@ -589,8 +586,7 @@
     border-left: 0;
 }
 
-/* 默认主题使中间的 Diff 导航操作按钮与普通模式主蓝色调保持一致，
-   同时保持辅助按钮（“设置” / “退出对比”）为中性风格，且不影响非默认主题。 */
+/* 默认主题将中间的 Diff 导航操作与普通模式的主蓝色系对齐，同时保留工具按钮（“设置” / “退出对比”）为中性外观，不影响非默认主题。 */
 :global(body[data-interface-style="default"] .json-tool-root .diff-nav-cluster),
 :global(body[data-interface-style="default"] .json-tool-root .diff-jump-control) {
     border-color: var(--toolbar-border);
@@ -718,7 +714,7 @@
     border-left-color: var(--toolbar-border);
 }
 
-/* 退出按钮与设置齿轮同属辅助控件：悬停时保持边框呈中性色。 */
+/* 退出按钮与设置齿轮同属辅助工具控件：悬停时边框保持中性色调。 */
 .diff-tool-bar > .diff-exit-button:not(:disabled):hover,
 .diff-tool-bar > .diff-exit-button:not(:disabled):active {
     border-color: var(--control-border, var(--json-tool-button-border, var(--json-tool-border)));

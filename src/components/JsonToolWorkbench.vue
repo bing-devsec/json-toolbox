@@ -334,10 +334,8 @@ const diffMode = useDiffMode({
         if (value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined') {
             return (await startDiffSortTask(value, jsonEngine.resolveOptions(), sortArrays, order).promise).formatted;
         }
-        const [{ sortJsonForDiff }, result] = await Promise.all([
-            loadJsonDiffSortModule(),
-            Promise.resolve().then(() => preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false })),
-        ]);
+        const { sortJsonForDiff } = await loadJsonDiffSortModule();
+        const result = preprocessJSON(value, { preserveNumberLiterals: true, encodingMode: false });
         return jsonEngine.stringify(sortJsonForDiff(result.data, { sortArrays, sortOrder: order, escapeMap: result.escapeMap }), result.escapeMap, { arrayNewLine: true, encodingMode: false });
     },
 });
@@ -703,8 +701,7 @@ onUnmounted(() => {
     unmountingRootEl = null;
     workbenchRootRef.value = null;
     if (typeof window !== 'undefined' && window.MonacoEnvironment) {
-        // @ts-ignore
-        window.MonacoEnvironment = undefined;
+        delete (window as { MonacoEnvironment?: unknown }).MonacoEnvironment;
     }
 });
 </script>

@@ -171,6 +171,10 @@ test('normal pane renders opaque empty states covering status bar with coupled f
     assert.match(normalPaneVue, /class="editor-empty-state editor-empty-state--input"/);
     assert.match(normalPaneVue, /class="editor-empty-state editor-empty-state--output"/);
     assert.match(normalPaneVue, /const hasAnyEditorFocus = computed\(\(\) => isInputFocused\.value \|\| isOutputFocused\.value\);/);
+    assert.match(normalPaneVue, /const hasAnyEditorContent = computed\(\(\) => inputHasContent\.value \|\| outputHasContent\.value\);/);
+    assert.match(normalPaneVue, /const showWorkspaceEmptyState = computed\(\s*\(\) => !hasAnyEditorContent\.value && !hasAnyEditorFocus\.value && !isDemoMode\.value,?\s*\);/);
+    assert.match(normalPaneVue, /const showInputEmptyState = computed\(\(\) => !isInputDragActive\.value && showWorkspaceEmptyState\.value\);/);
+    assert.match(normalPaneVue, /const showOutputEmptyState = computed\(\(\) => showWorkspaceEmptyState\.value\);/);
     assert.match(normalPaneVue, /@pointerdown="handleStatusBarPointerDown\('input', \$event\)"/);
     assert.match(normalPaneVue, /@pointerdown="handleStatusBarPointerDown\('output', \$event\)"/);
     assert.match(normalPaneVue, /editor-status-bar[\s\S]*editor-empty-state--input[\s\S]*editor-status-bar--output[\s\S]*editor-empty-state--output/);

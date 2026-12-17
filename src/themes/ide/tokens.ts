@@ -3,13 +3,14 @@ import type { AppearanceMode } from '../contract';
 
 import { idePageAccents, idePalettes } from './palette';
 
-export { idePageAccents, idePalettes };
-
+export { idePalettes, idePageAccents };
+const lightLink = idePageAccents.light;
+const darkLink = idePageAccents.dark;
 export const ideControls = {
-    light: { link: idePageAccents.light, button: '#F3F3F3', hover: '#E8E8E8', pressed: '#DADADA', input: '#FFFFFF', controlBorder: '#949494', controlBorderHover: '#767676', primaryHover: '#0258A8', primaryPressed: '#034C91', onPrimary: '#FFFFFF', onSelected: '#1F1F1F', danger: '#B42318', dangerBackground: '#FDE7E9', disabled: '#767676', disabledBackground: '#F3F3F3', disabledBorder: '#D0D0D0', code: '#E8E8E8', success: '#237B4B', successBackground: '#E9F4ED', warning: '#795E26', warningBackground: '#FFF4CE' },
-    dark: { link: idePageAccents.dark, button: '#2B2B2B', hover: '#3C3C3C', pressed: '#454545', input: '#313131', controlBorder: '#7A7A7A', controlBorderHover: '#949494', primaryHover: '#026EC1', primaryPressed: '#005A9E', onPrimary: '#FFFFFF', onSelected: '#FFFFFF', danger: '#F48771', dangerBackground: '#4B2727', disabled: '#777777', disabledBackground: '#252525', disabledBorder: '#3C3C3C', code: '#313131', success: '#89D185', successBackground: '#1E3624', warning: '#CCA700', warningBackground: '#3A3018' },
+    light: { link: lightLink, button: '#F3F3F3', hover: '#E8E8E8', pressed: '#DADADA', input: '#FFFFFF', controlBorder: '#949494', controlBorderHover: '#767676', primaryHover: '#0258A8', primaryPressed: '#034C91', onPrimary: '#FFFFFF', onSelected: '#1F1F1F', danger: '#B42318', dangerBackground: '#FDE7E9', disabled: '#767676', disabledBackground: '#F3F3F3', disabledBorder: '#D0D0D0', code: '#E8E8E8', success: '#237B4B', successBackground: '#E9F4ED', warning: '#795E26', warningBackground: '#FFF4CE' },
+    dark: { link: darkLink, button: '#2B2B2B', hover: '#3C3C3C', pressed: '#454545', input: '#313131', controlBorder: '#7A7A7A', controlBorderHover: '#949494', primaryHover: '#026EC1', primaryPressed: '#005A9E', onPrimary: '#FFFFFF', onSelected: '#FFFFFF', danger: '#F48771', dangerBackground: '#4B2727', disabled: '#777777', disabledBackground: '#252525', disabledBorder: '#3C3C3C', code: '#313131', success: '#89D185', successBackground: '#1E3624', warning: '#CCA700', warningBackground: '#3A3018' },
 } as const;
-// 停靠表面保持扁平；仅临时界面抬升于工作台之上。
+// 停靠表面保持扁平；仅临时界面层浮起于工作台之上。
 const ideElevation = {
     light: {
         popover: '0 2px 4px rgba(0, 0, 0, .06), 0 5px 14px rgba(0, 0, 0, .08)',
@@ -24,7 +25,7 @@ export function getIdeControlVariables(mode: AppearanceMode): Record<string, str
     const p = idePalettes[mode], c = ideControls[mode], e = ideElevation[mode];
     return {
         ...Object.fromEntries(Object.entries(c).map(([key, value]) => [`--ide-${key.replace(/[A-Z]/g, ch => '-' + ch.toLowerCase())}`, value])),
-        // 操作标签在中性按下状态下仍保留各自的角色颜色。
+        // 操作标签在中性按压表面上依然保留各自的角色色彩。
         ...getActionVariables({
             primary: mode === 'dark' ? '#70B9F7' : c.link,
             secondary: mode === 'dark' ? '#B5B5B5' : '#5F5F5F',
@@ -33,10 +34,10 @@ export function getIdeControlVariables(mode: AppearanceMode): Record<string, str
             surface: c.button, hover: c.hover, active: c.pressed, border: c.controlBorder,
             disabledForeground: c.disabled, disabledBackground: c.disabledBackground, disabledBorder: c.disabledBorder,
         }),
-        '--ide-popover-shadow': e.popover, '--ide-dialog-shadow': e.dialog,
         '--json-tool-floating-shadow': 'none',
         '--json-tool-floating-open-shadow': 'var(--ide-popover-shadow)',
         '--json-tool-floating-accent': 'var(--theme-accent)',
+        '--ide-popover-shadow': e.popover, '--ide-dialog-shadow': e.dialog,
         '--json-tool-shadow': 'var(--ide-popover-shadow)',
         '--el-box-shadow-light': 'var(--ide-popover-shadow)',
         '--ide-primary': p.accent, '--ide-focus': p.accent, '--theme-accent': c.link, '--theme-on-accent': c.onPrimary, '--theme-danger': c.danger, '--theme-success': c.success, '--theme-warning': c.warning,

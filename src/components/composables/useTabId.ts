@@ -123,6 +123,7 @@ export const useTabId = (): UseTabIdReturn => {
         }
     };
 
+    /** 广播探活并等待 120ms；收到其他实例的 alive 响应即视为 tabId 冲突。 */
     const probeExistingTabIdConflict = async (): Promise<boolean> => {
         if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return false;
         const channel = tabIdChannel;
@@ -137,6 +138,7 @@ export const useTabId = (): UseTabIdReturn => {
         return tabIdConflictResponseCount > 0;
     };
 
+    /** 单飞地检查重复 tabId；页面关闭或 tabId 变化后丢弃旧检查结果。 */
     const ensureUniqueTabIdForThisPage = (): Promise<void> => {
         if (typeof window === 'undefined' || isTabPageClosing.value) return Promise.resolve();
         if (uniquenessCheck) return uniquenessCheck;
@@ -163,6 +165,7 @@ export const useTabId = (): UseTabIdReturn => {
         return check;
     };
 
+    /** 建立 BroadcastChannel 并开始响应其他标签页的探活请求。 */
     const setupTabIdChannel = () => {
         if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
         if (tabIdChannel) return;

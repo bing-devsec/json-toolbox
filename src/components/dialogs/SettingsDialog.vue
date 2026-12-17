@@ -397,7 +397,7 @@ interface Props {
 const props = defineProps<Props>();
 const visibleModel = defineModel<boolean>('visible', { required: true });
 const activeNameModel = defineModel<string | number>('activeName', { required: true });
-const emit = defineEmits<{ switchLocale: [] }>();
+defineEmits<{ switchLocale: [] }>();
 
 const {
     buttonVisibility: buttonVisibilityModel,

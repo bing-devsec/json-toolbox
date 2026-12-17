@@ -1039,6 +1039,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
         inputEditorTextareaAttrObserver?.disconnect();
         inputEditorTextareaAttrObserver = ensureMonacoTextareaAttrs(inputEditorContainer.value, 'monaco-input-editor');
+        pushDisposables(inputEditorDisposables, attachMonacoContextMenuTheme(runtime.inputEditor));
 
         nextTick(() => {
             inputEditorTextareaAttrObserver?.syncNow();
@@ -1069,6 +1070,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         optimizeLargeEditorLineMapping(runtime.outputEditor);
         outputEditorTextareaAttrObserver?.disconnect();
         outputEditorTextareaAttrObserver = ensureMonacoTextareaAttrs(outputEditorContainer.value, 'monaco-output-editor');
+        pushDisposables(outputEditorDisposables, attachMonacoContextMenuTheme(runtime.outputEditor));
         nextTick(() => {
             outputEditorTextareaAttrObserver?.syncNow();
         });
@@ -1116,7 +1118,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         // 设置双击选中整个字符串（不复制到剪贴板）
         pushDisposables(inputEditorDisposables, setupDoubleClickSelectString(runtime.inputEditor, false));
         pushDisposables(inputEditorDisposables, attachEditorHttpLinks(runtime.inputEditor, { getLabels: () => pickEditorHttpLinkLabels(settingsTxt.value) }));
-        pushDisposables(inputEditorDisposables, attachMonacoContextMenuTheme(runtime.inputEditor));
 
         pushDisposables(inputEditorDisposables, trackEditorFocus(runtime.inputEditor));
 
@@ -1209,7 +1210,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         // 设置双击选中整个字符串并复制功能
         pushDisposables(outputEditorDisposables, setupDoubleClickSelectString(runtime.outputEditor));
         pushDisposables(outputEditorDisposables, attachEditorHttpLinks(runtime.outputEditor, { getLabels: () => pickEditorHttpLinkLabels(settingsTxt.value) }));
-        pushDisposables(outputEditorDisposables, attachMonacoContextMenuTheme(runtime.outputEditor));
         // 设置选择变化监听
         pushDisposables(outputEditorDisposables, setupSelectionListener(runtime.outputEditor, outputEditorStatus));
         // 设置折叠信息显示

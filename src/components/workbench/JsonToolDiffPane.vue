@@ -317,7 +317,7 @@ const setDiffLongLineUnsafe = (side: DiffSide, unsafe: boolean) => {
     if (target.value === unsafe) return;
     target.value = unsafe;
     if (!unsafe && requested.value) {
-        // 超长行已被移除或缩短：自动退出保护模式。
+        // 该行已被移除或缩短：自动退出长行保护。
         requested.value = false;
         applyDiffLongLineWrap(side, false);
     }
@@ -485,8 +485,8 @@ const handleDiffLongLineMouseDown = (event: MouseEvent, side: DiffSide) => {
         ? model.getLineLength(lineNumber)
         : model.getValueLength();
     const hasUnsafeLine = side === 'left' ? leftLongLineUnsafe.value : rightLongLineUnsafe.value;
-    // 点击任意 Show more 时 Monaco 会展开编辑器中的全部行。
-    // 只要当前侧存在任意超长行，即使本次点击的只是短行也必须拦截。
+    // 点击任意 Show more 时 Monaco 都会展开编辑器内的所有超长行。
+    // 只要当前侧存在任意不安全长行，即使点击的是较短行的按钮也必须拦截。
     if (!hasUnsafeLine && lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
     event.preventDefault();
     event.stopPropagation();
@@ -782,7 +782,7 @@ onUnmounted(() => {
     width: 100%;
     box-sizing: border-box;
     box-shadow: var(--json-tool-diff-spacer-shadow);
-    /* 斜线纹理仅绘制在内容区，滚动条轨道下方保留纯色 diff 背景。 */
+    /* 内容区保留斜线阴影纹理，滚动条轨道下方保持纯色差异底色。 */
     background-size:
         calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,
         calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,

@@ -1,6 +1,6 @@
-/* paper：在 controlContract.css 之后应用的主题专属材质规则。 */
+/* paper：置于 controlContract.css 之后的主题专属材质样式。 */
 @layer themes-variant {
-/* 传送挂载的弹出框与示例引导在深色模式下跟随主题表面。 */
+/* 暗色模式下，teleport 浮层与演示引导弹窗均跟随主题表面色。 */
 body[data-interface-style="paper"].json-tool-theme-dark .el-popper__arrow::before {
     background: var(--json-tool-surface);
     border-color: var(--json-tool-border);
@@ -25,13 +25,13 @@ body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(
     color: var(--json-tool-text-muted);
 }
 
-/* Paper：暖色画布与停靠分区保持在同一扁平平面上。 */
+/* Paper：暖色调画布与停靠分区共处同一扁平平面。 */
 body[data-interface-style="paper"] :is(.json-tool-container, .editor-panel, .tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) {
     box-shadow: none;
 }
 body[data-interface-style="paper"] .el-button { box-shadow: none; }
 
-/* 微弱接触阴影用于区分浮动纸片，而不将其变成厚重卡片。 */
+/* 轻微接触阴影用于区分浮动面板，同时避免使其显得像独立卡片。 */
 body[data-interface-style="paper"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
     box-shadow: var(--paper-popover-shadow);
 }
@@ -40,7 +40,7 @@ body[data-interface-style="paper"] :is(.el-dialog, .el-message-box) {
     border: 1px solid var(--json-tool-border);
 }
 
-/* 设置项保持在对话框平面内；拖拽反馈为临时浮动提示。 */
+/* 设置卡片保留在对话框平面上；拖拽提示则为临时浮动指示层。 */
 body[data-interface-style="paper"] .switch-card { box-shadow: none; }
 body[data-interface-style="paper"] .editor-drag-upload-card { box-shadow: var(--paper-popover-shadow); }
 }

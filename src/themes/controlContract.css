@@ -1,7 +1,7 @@
-/* 4 个非默认主题（ide、glass、brutal、paper）的统一控件角色与状态契约。
-   各主题变体只需自行赋值 --control-*、--collapse-*、--archive-btn-* 与 --dialog-* 槽位 token。 */
+/* 面向 4 个非默认主题（ide、glass、brutal、paper）的统一控件角色与状态契约。
+   各主题变体只需为自身的 --control-*、--collapse-*、--archive-btn-* 和 --dialog-* 槽位 token 赋值。 */
 @layer themes-contract {
-/* 限定在非默认主题下的默认槽位值，使各变体保持精简。 */
+/* 限定于非默认主题的默认槽位值，使各主题变体保持精简。 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) {
     --control-focus-width: 2px;
     --control-focus-color: var(--theme-accent);
@@ -192,7 +192,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     border-left-color: var(--control-seam-border, var(--json-tool-border));
 }
 
-/* 差异导航簇与错误读数 */
+/* Diff 导航组与错误提示读数 */
 body:is([data-interface-style="glass"], [data-interface-style="brutal"]) .diff-nav-group {
     flex-shrink: 0;
     margin-left: 10px;
@@ -293,7 +293,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     color: var(--control-option-hover-fg);
 }
 
-/* 3. 选择控件与设置胶囊 */
+/* 3. 选择控件与设置胶囊选项 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"]) .el-checkbox__inner {
     background: var(--control-check-bg);
     border-color: var(--control-check-border);
@@ -386,7 +386,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     border-color: var(--control-pill-checked-border);
 }
 
-/* 4. 组合式折叠控件 .collapse-control */
+/* 4. 组合式 .collapse-control 折叠控件 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .json-tool-root .collapse-control {
     height: 32px;
     box-sizing: border-box;
@@ -453,7 +453,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     outline-offset: -3px;
 }
 
-/* 5. 归档栏顶部工具操作 */
+/* 5. 存档栏头部工具操作 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .archive-sidebar-header .archive-header-action {
     border-radius: var(--archive-action-radius);
     background: transparent;
@@ -481,7 +481,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     opacity: 1;
 }
 
-/* 6. 路径帮助文本链接、对话框卡片与差异同步 */
+/* 6. 路径帮助链接、对话框卡片与 Diff 同步 */
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn,
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-button.path-help-toggle-btn:is(:hover, :active, :focus):not(:disabled):not(.is-disabled) {
     background: transparent;

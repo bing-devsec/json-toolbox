@@ -36,8 +36,8 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
     const isLongLineWrapLocked = ref(false);
     const inputHasUnsafeLongLine = ref(false);
     const outputHasUnsafeLongLine = ref(false);
-    // 仅检测到超长行时保持 Monaco 原生单行 + Show more 行为。
-    // 只有当用户显式展开危险超长行时才请求开启换行保护。
+    // 仅检测到长行时仍保留 Monaco 原生的单行截断 + Show more 行为；
+    // 只有用户显式点击展开不安全长行后才请求强制换行。
     const inputLongLineWrapRequested = ref(false);
     const outputLongLineWrapRequested = ref(false);
     // wordWrap=true 的历史语义是“单行显示”。保护状态只覆盖被展开的一侧，
@@ -52,8 +52,7 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
         const shouldLock = inputLongLineWrapRequested.value || outputLongLineWrapRequested.value;
         const wasLocked = isLongLineWrapLocked.value;
         isLongLineWrapLocked.value = shouldLock;
-        // 即使全局锁定此前已开启，新请求的一侧仍需单独应用强制换行选项。
-        // 只有提示警告本身仅在状态首次切换时触发。
+        // 即使全局锁定已开启，新请求保护的一侧仍需应用各自的强制换行选项；仅警告提示按状态切换触发。
         onSyncWordWrap();
 
         if (shouldLock && !wasLocked) {
@@ -159,17 +158,15 @@ export function useEditorLongLineGuard(deps: UseEditorLongLineGuardDeps) {
         const mouseTarget = editor.getTargetAtClientPoint(event.clientX, event.clientY);
         const lineNumber = mouseTarget?.position?.lineNumber;
         const lineLength = lineNumber ? model.getLineLength(lineNumber) : model.getLineCount() === 1 ? model.getLineLength(1) : model.getValueLength();
-        // Monaco 的 longLinesHelper 并非仅展开当前行，而是会修改整个编辑器的
-        // stopRenderingLineAfter 选项。只要编辑器中存在任意危险超长行，
-        // 就必须拦截所有 Show more 点击，否则短行按钮也会在无保护状态下展开他处超长行。
+        // Monaco 的 longLinesHelper 并非只展开当前行，而是会修改编辑器全局的 stopRenderingLineAfter 选项。
+        // 只要该编辑器中存在任意不安全长行，点击任意 Show more 都必须拦截，否则短行的按钮也会连带展开别处的不安全长行。
         const editorHasUnsafeLine = side === 'input' ? inputHasUnsafeLongLine.value : outputHasUnsafeLongLine.value;
         if (!editorHasUnsafeLine && lineLength <= JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD) return;
 
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        // 展开该行即表示用户显式选择开启换行。在此点击之前，
-        // 编辑器保持 Monaco 原生的单行预览与 Show more 控件。
+        // 展开该行即表示用户显式选择换行；在此次点击之前，编辑器保持 Monaco 原生的单行预览与 Show more 控件。
         setUnsafeLongLinePresence(side, true);
         requestLongLineWrap(side);
     };

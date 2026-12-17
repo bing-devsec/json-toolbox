@@ -161,8 +161,8 @@ const mapHistogramRegionsToSubGap = (leftSub: string[], rightSub: string[], regi
         }));
 };
 
-// 仅在 histogram 失败时进入此兜底分支；分配行矩阵前先限制规模。
-// 超出预算时，整段未匹配窗口仍是一个准确编辑块，只是分组粒度更粗。
+// 仅在 histogram 算法失败时触发。分配 DP 行之前先限制恢复矩阵规模。
+// 超出该预算时，将整个未匹配窗口视为一次准确编辑，仅分组粒度更粗。
 const LCS_FALLBACK_MAX_CELLS = 250_000;
 
 const computeLineDiffWithLcsFallback = (leftNorm: string[], rightNorm: string[]): DiffLineChange[] => {
@@ -260,8 +260,8 @@ const computeLineDiffWithLcsFallback = (leftNorm: string[], rightNorm: string[])
 };
 
 /**
- * 等行数大规模编辑的快速路径（例如跨数百万行脱敏某个字段）：
- * 仅用一次线性扫描即可零 Map 分配地返回精确 1x1 hunk，否则返回 null 回退到常规流程。
+ * 针对大型等行数编辑（例如在数百万行中脱敏单个字段）的快路径：
+ * 通过一次线性扫描返回精确的 1x1 差异块且零 Map 分配；若不适用则返回 null 回退。
  */
 const tryAlignedSingleLineDiff = (leftLines: string[], rightLines: string[], lineOffset: number): DiffLineChange[] | null => {
     const n = leftLines.length;
@@ -290,7 +290,7 @@ const tryAlignedSingleLineDiff = (leftLines: string[], rightLines: string[], lin
 const hasConsecutiveSyncMatch = (leftLines: string[], rightLines: string[], a: number, b: number, aEnd: number, bEnd: number): boolean => {
     const maxCheck = Math.min(GREEDY_SYNC_MIN_MATCH, aEnd - a, bEnd - b);
     if (maxCheck <= 0) return false;
-    // 仅当两侧同时到达 EOF 时，才允许更短的连续匹配。
+    // 仅当两侧同时干净地到达 EOF 时，才允许更短的连续匹配。
     if (maxCheck < GREEDY_SYNC_MIN_MATCH && (aEnd - a !== maxCheck || bEnd - b !== maxCheck)) return false;
     for (let k = 0; k < maxCheck; k++) {
         if (leftLines[a + k] !== rightLines[b + k]) return false;
@@ -303,19 +303,19 @@ const findNextGreedySyncPair = (leftLines: string[], rightLines: string[], aStar
     const maxB = Math.min(GREEDY_SYNC_LOOKAHEAD, bEnd - bStart);
 
     for (let dist = 1; dist <= GREEDY_SYNC_LOOKAHEAD; dist++) {
-        // 1. 等高小规模多行编辑（dist = 2*k，最多 4 行）
+        // 1. 小型等高多行编辑（dist = 2*k，最多 4 行）
         if (dist <= 4 && dist <= maxA && dist <= maxB && hasConsecutiveSyncMatch(leftLines, rightLines, aStart + dist, bStart + dist, aEnd, bEnd)) {
             return [aStart + dist, bStart + dist];
         }
-        // 2. 纯删除（仅在左侧跳过 dist 行）
+        // 2. 纯删除（左侧跳过 dist 行）
         if (dist <= maxA && hasConsecutiveSyncMatch(leftLines, rightLines, aStart + dist, bStart, aEnd, bEnd)) {
             return [aStart + dist, bStart];
         }
-        // 3. 纯插入（仅在右侧跳过 dist 行）
+        // 3. 纯插入（右侧跳过 dist 行）
         if (dist <= maxB && hasConsecutiveSyncMatch(leftLines, rightLines, aStart, bStart + dist, aEnd, bEnd)) {
             return [aStart, bStart + dist];
         }
-        // 4. 小规模混合替换
+        // 4. 小型混合替换
         if (dist <= 8) {
             const daMax = Math.min(dist - 1, maxA);
             for (let da = 1; da <= daMax; da++) {
@@ -433,7 +433,7 @@ const findUniqueCommonAnchors = (leftLines: string[], rightLines: string[]): Arr
     if (pairs.length <= 1) return pairs;
     pairs.sort((x, y) => x[0] - y[0]);
 
-    // 在 O(U log U) 时间内对右侧索引求 Patience 最长递增子序列（LIS）
+    // 在右侧索引上以 O(U log U) 复杂度计算 Patience 最长递增子序列（LIS）
     const tails: number[] = [];
     const prevIdx = new Int32Array(pairs.length).fill(-1);
     for (let i = 0; i < pairs.length; i++) {
@@ -533,8 +533,8 @@ export const computeLineDiff = (leftLines: string[], rightLines: string[], optio
 
     if (m === 0 && n === 0) return [];
 
-    // 当其中一侧是完全空白的编辑器（`[""]`）而另一侧为多行文本时，
-    // 阻止末尾空行 `""` 与第 1 行对齐，避免产生巨大的 `afterLineNumber: 0` 对齐 ViewZone 把第 1 行顶到底部。
+    // 当一侧是完全空白的编辑器（`[""]`）而另一侧为多行内容时，
+    // 避免末尾空行 `""` 匹配到第 1 行并生成巨大的 `afterLineNumber: 0` 对齐 ViewZone，导致第 1 行被推到底部。
     if (!options.exact) {
         if ((m > 1 && n === 1 && rightLines[0] === '') || (n > 1 && m === 1 && leftLines[0] === '')) {
             return [{
@@ -605,7 +605,7 @@ export const refineRepairLineChanges = (left: string[], right: string[], changes
     const append = (aStart: number, aEnd: number, bStart: number, bEnd: number) => {
         if (aStart === aEnd && bStart === bEnd) return;
         const previous = result[result.length - 1];
-        // 将相邻的成对替换合并为同一差异块，纯插入或纯删除行则保持独立。
+        // 将相邻的成对替换合并到同一差异块中；纯插入或纯删除行保持独立。
         if (aEnd - aStart > 0 && aEnd - aStart === bEnd - bStart && previous &&
             previous.originalEndLineNumber - previous.originalStartLineNumber === previous.modifiedEndLineNumber - previous.modifiedStartLineNumber &&
             previous.originalEndLineNumber >= previous.originalStartLineNumber &&
@@ -621,7 +621,7 @@ export const refineRepairLineChanges = (left: string[], right: string[], changes
         const aEnd = change.originalEndLineNumber, bEnd = change.modifiedEndLineNumber;
         while (a < aEnd && b < bEnd && aEnd - a !== bEnd - b) {
             let bestScore = similarity(left[a], right[b]), skipLeft = 0, skipRight = 0;
-            // 仅在较长一侧尝试跳过，并限制大型异常文档上的相似度比较次数。
+            // 仅在较长的一侧跳过行，并限制大型损坏文档上的计算量。
             const extraLeft = Math.max(0, (aEnd - a) - (bEnd - b));
             const extraRight = Math.max(0, (bEnd - b) - (aEnd - a));
             for (let offset = 1; offset <= Math.min(8, Math.max(extraLeft, extraRight)) && bestScore < 0.98 && remainingComparisons > 0; offset++) {
@@ -656,7 +656,7 @@ export const computeInlineDiff = (left: string, right: string): InlineDiffResult
     while (prefixLen < minLen && left.charCodeAt(prefixLen) === right.charCodeAt(prefixLen)) {
         prefixLen++;
     }
-    // Monaco 列号按 UTF-16 单元计数，但变更窗口边界必须保留完整的 Unicode 码点。
+    // Monaco 列号按 UTF-16 码元计数，但变更窗口必须保留完整的 Unicode 码点。
     if (splitsSurrogate(left, prefixLen) || splitsSurrogate(right, prefixLen)) prefixLen--;
     // 2. 最长公共后缀（不能和前缀重叠）
     let suffixLen = 0;
@@ -729,5 +729,5 @@ export const computeInlineDiff = (left: string, right: string): InlineDiffResult
     return { leftSegments, rightSegments, tooLarge: false };
 };
 
-// 懒加载的 Monaco 展示运行时也复用同一套行范围语义。
-export { getDiffLineRangeInfo } from './diffLineRange';
+// 共享的行范围语义同样供懒加载的 Monaco 展示运行时使用。
+export { getDiffLineRangeInfo } from './diffLineRange.ts';

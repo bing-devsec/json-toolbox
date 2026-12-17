@@ -333,6 +333,27 @@ const lineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%'];
     background: var(--sk-bar);
 }
 
+:global(body[data-interface-style="glass"] .editor-skeleton) {
+    background: var(--json-tool-bg);
+    background-attachment: fixed;
+}
+
+:global(body[data-interface-style="glass"] .editor-skeleton .sk-divider) {
+    background: transparent;
+}
+
+:global(body[data-interface-style="glass"] .editor-skeleton .sk-toolbar) {
+    background: color-mix(in srgb, var(--sk-surface) 82%, transparent);
+}
+
+:global(body[data-interface-style="glass"] .editor-skeleton .sk-sidebar) {
+    background: color-mix(in srgb, var(--sk-surface) 56%, transparent);
+}
+
+:global(body[data-interface-style="glass"] .editor-skeleton .sk-pane-header) {
+    background: color-mix(in srgb, var(--sk-surface) 78%, transparent);
+}
+
 .sk-gutter {
     flex: 0 0 44px;
     display: flex;

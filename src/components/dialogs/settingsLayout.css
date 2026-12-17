@@ -1,4 +1,5 @@
-/* 卡片式设置的共享布局，颜色仍由各主题文件控制。 */
+/* 网站端会将设置弹窗 teleport 到工作台外部，此处独立接管该布局：
+   其内边距与盒模型均不依赖编辑器祖先节点或全局应用重置样式。 */
 @layer dialogs {
 .el-dialog.settings-dialog-wrapper,
 .el-dialog.settings-dialog-wrapper *,
@@ -8,7 +9,7 @@
 }
 .el-dialog.settings-dialog-wrapper {
     display: flex; flex-direction: column; max-width: calc(100vw - 32px);
-    /* 使弹窗顶部与编辑器标题栏边界对齐（工具栏高度为 43px）。 */
+    /* 使对话框顶部与编辑器头部边界对齐（工具栏高度为 43px）。 */
     max-height: calc(100dvh - 67px); margin: 43px auto 24px;
 }
 .el-dialog.settings-dialog-wrapper > :is(.el-dialog__header, .el-dialog__footer) { flex: 0 0 auto; }
@@ -24,7 +25,7 @@
 .el-dialog.settings-dialog-wrapper > .el-dialog__footer {
     padding: 12px 20px 16px;
 }
-/* 为标题保留实际的 flex 列，并为展开箭头预留固定槽位。 */
+/* 为标题预留真实的弹性列，并为箭头保留固定槽位。 */
 .el-dialog.settings-dialog-wrapper .el-collapse-item__title {
     flex: 1 1 0%;
     min-width: 0;

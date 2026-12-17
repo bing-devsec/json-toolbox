@@ -14,6 +14,7 @@
     "check:comments": "node scripts/check-comments.mjs",
     "check:imports": "node scripts/check-imports.mjs",
     "check:signatures": "node scripts/check-signatures.mjs",
+    "check:sync": "node scripts/check-cross-repo-sync.mjs",
     "check:template": "node scripts/check-template.mjs",
     "test": "node --import ./scripts/register-typescript-tests.mjs --test --test-concurrency=2 tests/*.test.mjs",
     "test:settings-scrollbar": "node tests/browser/settings-scrollbar.mjs",

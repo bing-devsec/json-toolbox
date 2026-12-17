@@ -141,14 +141,14 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
         if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
             document.activeElement.blur();
         }
-        // 保持浏览器文件选择器在原始点击或键盘激活手势内触发。
+        // 在原始点击或键盘激活手势中打开浏览器文件选择器。
         input.value = '';
         input.click();
     };
     const handleFileUpload = async (event: Event) => {
         const input = event.currentTarget as HTMLInputElement | null;
         const file = input?.files?.[0];
-        // 释放 FileList 引用，并确保无论成功或失败后都可再次选择同一个文件。
+        // 释放 FileList 引用，并允许在导入成功或失败后再次选择同一文件。
         if (input) input.value = '';
         if (!file || repair.repairing.value || isTabPageClosing.value) return;
         await processInputFileUpload(file);

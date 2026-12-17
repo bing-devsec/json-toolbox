@@ -635,6 +635,124 @@ export const getJsonToolThemeForLanguage = (language: string, mode: JsonToolThem
     return mode === 'dark' ? JSON_TOOL_DARK_THEME : JSON_TOOL_LIGHT_THEME;
 };
 
+type SyntaxPalette = {
+    key: string;
+    string: string;
+    number: string;
+    keyword: string;
+    comment: string;
+    delimiter: string;
+    type: string;
+};
+
+const THEME_SYNTAX_PALETTES: Partial<Record<string, Record<JsonToolThemeMode, SyntaxPalette>>> = {
+    paper: {
+        light: {
+            key: '7A4B2A',
+            string: '3C6B47',
+            number: '9C4A2D',
+            keyword: '2F5D7C',
+            comment: '7A6F5E',
+            delimiter: '766A5A',
+            type: '6E4E7E',
+        },
+        dark: {
+            key: 'DFBE8F',
+            string: 'A8C99B',
+            number: 'E3A283',
+            keyword: '9CC2D9',
+            comment: '9E927F',
+            delimiter: 'B0A38F',
+            type: 'CBB1D6',
+        },
+    },
+    glass: {
+        light: {
+            key: '2E54A3',
+            string: '256E5C',
+            number: '7B4B9E',
+            keyword: 'B04759',
+            comment: '5B6E8A',
+            delimiter: '617594',
+            type: '5B4B9E',
+        },
+        dark: {
+            key: '9CC0FF',
+            string: '8FD4BC',
+            number: 'CFA8F5',
+            keyword: 'F2A2AE',
+            comment: '7F94B4',
+            delimiter: '8FA4C4',
+            type: 'C5A8F5',
+        },
+    },
+    brutal: {
+        light: {
+            key: '1D3E6E',
+            string: '1F5E3E',
+            number: '9C3621',
+            keyword: '5E2D79',
+            comment: '5C5C54',
+            delimiter: '54544C',
+            type: '4D3480',
+        },
+        dark: {
+            key: 'E6C66F',
+            string: '8FD4AE',
+            number: 'F29D85',
+            keyword: '9CC4F5',
+            comment: '9C9789',
+            delimiter: 'ABA698',
+            type: 'CCA8F0',
+        },
+    },
+};
+
+function getThemeSyntaxRules(styleId: string, mode: JsonToolThemeMode, language: 'code' | 'toml'): Monaco.editor.ITokenThemeRule[] {
+    const s = THEME_SYNTAX_PALETTES[styleId]?.[mode];
+    if (s) {
+        if (language === 'toml') {
+            return [
+                { token: 'comment', foreground: s.comment },
+                { token: 'variable', foreground: s.key },
+                { token: 'type.identifier', foreground: s.type },
+                { token: 'string', foreground: s.string },
+                { token: 'string.date', foreground: s.number },
+                { token: 'number', foreground: s.number },
+                { token: 'keyword', foreground: s.keyword },
+            ];
+        }
+        return [
+            { token: 'comment', foreground: s.comment },
+            { token: 'string', foreground: s.string },
+            { token: 'number', foreground: s.number },
+            { token: 'keyword', foreground: s.keyword },
+            { token: 'type', foreground: s.type },
+            { token: 'variable', foreground: s.key },
+            { token: 'string.key.json', foreground: s.key },
+            { token: 'string.value.json', foreground: s.string },
+            { token: 'number.json', foreground: s.number },
+            { token: 'keyword.json', foreground: s.keyword },
+            { token: 'delimiter.bracket.json', foreground: s.delimiter },
+            { token: 'delimiter.array.json', foreground: s.delimiter },
+            { token: 'delimiter.colon.json', foreground: s.delimiter },
+            { token: 'delimiter.comma.json', foreground: s.delimiter },
+        ];
+    }
+    if (language === 'toml') {
+        return [
+            { token: 'comment', foreground: mode === 'dark' ? '8CAA79' : '557144' },
+            { token: 'variable', foreground: mode === 'dark' ? '9CDCFE' : '0011FF' },
+            { token: 'type.identifier', foreground: mode === 'dark' ? '4EC9B0' : 'AF00DB' },
+            { token: 'string.date', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
+            { token: 'keyword', foreground: mode === 'dark' ? '569CD6' : '0000FF' },
+            { token: 'string', foreground: mode === 'dark' ? 'CE9178' : 'A31515' },
+            { token: 'number', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
+        ];
+    }
+    return [];
+}
+
 export const defineJsonToolMonacoThemes = (monacoApi: typeof Monaco) => {
     monacoApi.editor.defineTheme(JSON_TOOL_LIGHT_THEME, {
         base: 'vs',
@@ -679,124 +797,6 @@ export const defineJsonToolMonacoThemes = (monacoApi: typeof Monaco) => {
         ],
         colors: darkCurrentLineHighlightColors,
     });
-
-    type SyntaxPalette = {
-        key: string;
-        string: string;
-        number: string;
-        keyword: string;
-        comment: string;
-        delimiter: string;
-        type: string;
-    };
-
-    const THEME_SYNTAX_PALETTES: Partial<Record<string, Record<JsonToolThemeMode, SyntaxPalette>>> = {
-        paper: {
-            light: {
-                key: '7A4B2A',
-                string: '3C6B47',
-                number: '9C4A2D',
-                keyword: '2F5D7C',
-                comment: '7A6F5E',
-                delimiter: '766A5A',
-                type: '6E4E7E',
-            },
-            dark: {
-                key: 'DFBE8F',
-                string: 'A8C99B',
-                number: 'E3A283',
-                keyword: '9CC2D9',
-                comment: '9E927F',
-                delimiter: 'B0A38F',
-                type: 'CBB1D6',
-            },
-        },
-        glass: {
-            light: {
-                key: '2E54A3',
-                string: '256E5C',
-                number: '7B4B9E',
-                keyword: 'B04759',
-                comment: '5B6E8A',
-                delimiter: '617594',
-                type: '5B4B9E',
-            },
-            dark: {
-                key: '9CC0FF',
-                string: '8FD4BC',
-                number: 'CFA8F5',
-                keyword: 'F2A2AE',
-                comment: '7F94B4',
-                delimiter: '8FA4C4',
-                type: 'C5A8F5',
-            },
-        },
-        brutal: {
-            light: {
-                key: '1D3E6E',
-                string: '1F5E3E',
-                number: '9C3621',
-                keyword: '5E2D79',
-                comment: '5C5C54',
-                delimiter: '54544C',
-                type: '4D3480',
-            },
-            dark: {
-                key: 'E6C66F',
-                string: '8FD4AE',
-                number: 'F29D85',
-                keyword: '9CC4F5',
-                comment: '9C9789',
-                delimiter: 'ABA698',
-                type: 'CCA8F0',
-            },
-        },
-    };
-
-    function getThemeSyntaxRules(styleId: string, mode: JsonToolThemeMode, language: 'code' | 'toml'): Monaco.editor.ITokenThemeRule[] {
-        const s = THEME_SYNTAX_PALETTES[styleId]?.[mode];
-        if (s) {
-            if (language === 'toml') {
-                return [
-                    { token: 'comment', foreground: s.comment },
-                    { token: 'variable', foreground: s.key },
-                    { token: 'type.identifier', foreground: s.type },
-                    { token: 'string', foreground: s.string },
-                    { token: 'string.date', foreground: s.number },
-                    { token: 'number', foreground: s.number },
-                    { token: 'keyword', foreground: s.keyword },
-                ];
-            }
-            return [
-                { token: 'comment', foreground: s.comment },
-                { token: 'string', foreground: s.string },
-                { token: 'number', foreground: s.number },
-                { token: 'keyword', foreground: s.keyword },
-                { token: 'type', foreground: s.type },
-                { token: 'variable', foreground: s.key },
-                { token: 'string.key.json', foreground: s.key },
-                { token: 'string.value.json', foreground: s.string },
-                { token: 'number.json', foreground: s.number },
-                { token: 'keyword.json', foreground: s.keyword },
-                { token: 'delimiter.bracket.json', foreground: s.delimiter },
-                { token: 'delimiter.array.json', foreground: s.delimiter },
-                { token: 'delimiter.colon.json', foreground: s.delimiter },
-                { token: 'delimiter.comma.json', foreground: s.delimiter },
-            ];
-        }
-        if (language === 'toml') {
-            return [
-                { token: 'comment', foreground: mode === 'dark' ? '8CAA79' : '557144' },
-                { token: 'variable', foreground: mode === 'dark' ? '9CDCFE' : '0011FF' },
-                { token: 'type.identifier', foreground: mode === 'dark' ? '4EC9B0' : 'AF00DB' },
-                { token: 'string.date', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
-                { token: 'keyword', foreground: mode === 'dark' ? '569CD6' : '0000FF' },
-                { token: 'string', foreground: mode === 'dark' ? 'CE9178' : 'A31515' },
-                { token: 'number', foreground: mode === 'dark' ? 'B5CEA8' : '098658' },
-            ];
-        }
-        return [];
-    }
 
     for (const style of interfaceStyles) {
         if (style.id === 'default') continue;

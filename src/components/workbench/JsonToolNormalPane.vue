@@ -336,12 +336,12 @@ const loadingLineWidths = ['38%', '72%', '55%', '85%', '46%', '63%', '30%', '78%
 const isInputFocused = ref(false);
 const isOutputFocused = ref(false);
 const hasAnyEditorFocus = computed(() => isInputFocused.value || isOutputFocused.value);
-const showInputEmptyState = computed(
-    () => !isInputDragActive.value && !inputHasContent.value && !hasAnyEditorFocus.value && !isDemoMode.value,
+const hasAnyEditorContent = computed(() => inputHasContent.value || outputHasContent.value);
+const showWorkspaceEmptyState = computed(
+    () => !hasAnyEditorContent.value && !hasAnyEditorFocus.value && !isDemoMode.value,
 );
-const showOutputEmptyState = computed(
-    () => !outputHasContent.value && !hasAnyEditorFocus.value && !isDemoMode.value,
-);
+const showInputEmptyState = computed(() => !isInputDragActive.value && showWorkspaceEmptyState.value);
+const showOutputEmptyState = computed(() => showWorkspaceEmptyState.value);
 
 const pendingFocusSyncRafIds: { input: number | null; output: number | null } = {
     input: null,

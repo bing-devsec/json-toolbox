@@ -1,5 +1,5 @@
-/* 极简 IDE：编辑器边框保持中性；颜色仅保留给操作与状态。
-   所有颜色均由 ideTokens.ts 维护；共享规则位于 controlContract.css。 */
+/* 极简 IDE 控件：编辑器外壳保持中性；色彩仅用于操作与状态。
+   所有颜色由 ideTokens.ts 定义，公共规则位于 controlContract.css。 */
 @layer themes-variant {
 body[data-interface-style="ide"] {
     --control-focus-width: 1px;

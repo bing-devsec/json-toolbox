@@ -1,11 +1,11 @@
-/** Paper 的语义化控件契约。深浅两种模式下的每个状态均有显式定义。
- * 工具栏与处理操作使用棕色，文件传输使用暖灰，复制使用绿色，
- * 清空使用红色。图标始终继承其所属操作的文本颜色。 */
+/** Paper 主题的语义控件契约，明暗双模式下的每个状态均显式定义。
+ * 工具栏与处理类操作使用棕色，文件传输使用暖灰色，复制使用绿色，
+ * 清空使用红色。图标始终继承对应操作按钮的文本色。 */
 import { getActionVariables } from '../actionTokens';
 
 import { paperDark, paperLight } from './palette';
 
-export { paperDark, paperLight };
+export { paperLight, paperDark };
 
 export interface ControlColors {
     background: string; foreground: string; border: string;
@@ -39,8 +39,7 @@ export const paperControls = {
     },
 } as const;
 
-
-// 保持 paper 画布扁平；仅浮动面板与菜单投射轻微接触阴影。
+// 保持 paper 画布扁平；仅游离面板与菜单投射轻柔的接触阴影。
 const paperElevation = {
     light: {
         popover: '0 1px 2px rgba(61,57,49,.06), 0 3px 10px rgba(61,57,49,.07)',
@@ -71,6 +70,9 @@ export function getPaperControlVariables(mode: 'light' | 'dark'): Record<string,
             disabledForeground: tokens.disabled.foreground,
             disabledBackground: tokens.disabled.background, disabledBorder: tokens.disabled.border,
         }),
+        '--json-tool-floating-shadow': 'none',
+        '--json-tool-floating-open-shadow': 'var(--paper-popover-shadow)',
+        '--json-tool-floating-accent': 'var(--paper-focus)',
         '--paper-popover-shadow': elevation.popover,
         '--paper-dialog-shadow': elevation.dialog,
         '--json-tool-shadow': 'var(--paper-popover-shadow)',
@@ -100,9 +102,6 @@ export function getPaperControlVariables(mode: 'light' | 'dark'): Record<string,
         '--toolbar-active-shadow': mode === 'dark' ? 'inset 0 1px 3px rgba(0,0,0,.30)' : 'inset 0 1px 2px rgba(61,57,49,.18)',
         '--toolbar-active-transform': 'none',
         '--toolbar-border': tokens.secondary.border, '--toolbar-divider': tokens.secondary.border,
-        '--json-tool-floating-shadow': 'none',
-        '--json-tool-floating-open-shadow': 'var(--paper-popover-shadow)',
-        '--json-tool-floating-accent': 'var(--paper-focus)',
     });
     return variables;
 }

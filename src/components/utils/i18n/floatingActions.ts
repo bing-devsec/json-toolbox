@@ -6,7 +6,7 @@ export const FLOATING_ACTIONS_TXT_ZH = {
     tips: '使用技巧',
     tipsHint: '查看快捷键与隐藏实用操作',
     feedback: '评价与反馈',
-    feedbackHint: '前往应用商店反馈问题或留下评价',
+    feedbackHint: '前往应用商店评价或反馈',
 };
 
 export type FloatingActionsTxt = typeof FLOATING_ACTIONS_TXT_ZH;
@@ -17,7 +17,7 @@ export const FLOATING_ACTIONS_TXT_EN: FloatingActionsTxt = {
     tips: 'Tips & shortcuts',
     tipsHint: 'Explore shortcuts and hidden features',
     feedback: 'Reviews & feedback',
-    feedbackHint: 'Report an issue or leave a Chrome Web Store review',
+    feedbackHint: 'Leave a review or report an issue',
 };
 
 export const getFloatingActionsTxt = (locale?: string): FloatingActionsTxt =>

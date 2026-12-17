@@ -1,4 +1,4 @@
-/* 仅锚定消息栈一次；关闭中的消息先淡出，再平滑释放占位空间。 */
+/* 统一锚定消息栈；关闭中的消息先淡出，再平滑释放所占空间。 */
 @layer base {
 body .json-tool-message-stack {
     --json-tool-message-height: 32px;
@@ -22,7 +22,7 @@ body .json-tool-message.el-message {
     margin-bottom: 16px;
     height: var(--json-tool-message-height, 32px);
     padding: 0 12px !important;
-    /* 忽略原生偏移量：原生队列会在淡出完成前移除消息。 */
+    /* 忽略原生偏移量：其原生队列会在淡出完成前提前移除消息。 */
     top: auto !important;
     right: auto !important;
     left: auto !important;
@@ -31,8 +31,7 @@ body .json-tool-message.el-message {
     pointer-events: auto;
     transition-property: opacity !important;
 }
-/* 先原地淡出，再同时折叠行高与间距。保持这两个阶段分离，
-   可避免后续消息穿透尚未完全消失的消息区域。 */
+/* 先在原地淡出，再折叠行高与间距；将这两个阶段分开可避免其余消息穿过仍可见的消息。 */
 body .json-tool-message-stack .json-tool-message.el-message.el-message-fade-leave-active {
     overflow: hidden;
     pointer-events: none;

@@ -1,6 +1,6 @@
-/* ide：在 controlContract.css 之后应用的主题专属材质规则。 */
+/* ide：置于 controlContract.css 之后的主题专属材质样式。 */
 @layer themes-variant {
-/* 传送挂载的弹出框与示例引导在深色模式下跟随主题表面。 */
+/* 暗色模式下，teleport 浮层与演示引导弹窗均跟随主题表面色。 */
 body[data-interface-style="ide"].json-tool-theme-dark .el-popper__arrow::before {
     background: var(--json-tool-surface);
     border-color: var(--json-tool-border);
@@ -25,19 +25,19 @@ body[data-interface-style="ide"].json-tool-theme-dark .demo-guide-popover :is(.d
     color: var(--json-tool-text-muted);
 }
 
-/* IDE：利落的功能分隔线；通过形态而非字体尺寸体现紧凑感。 */
+/* IDE：利落的功能分隔线；通过形态而非字体尺寸来体现信息密度。 */
 body[data-interface-style="ide"] :is(.json-tool-container, .editor-panel, .tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) {
     box-shadow: none;
 }
 
-/* 真实底边将扁平工作台与周围页面内容分隔开。
-   将其计入现有高度（包括 Diff 布局）。 */
+/* 使用真实底边框将扁平工作台与周围页面内容分隔开。
+   将其计入既有高度中，涵盖全屏与 Diff 布局。 */
 body[data-interface-style="ide"] .json-tool-container {
     box-sizing: border-box;
     border-bottom: 1px solid var(--json-tool-border);
 }
 
-/* 浮动菜单略高于扁平工作台；模态卡片再抬升一级。 */
+/* 浮动菜单略高于扁平工作台；模态卡片则再高出一级。 */
 body[data-interface-style="ide"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
     box-shadow: var(--ide-popover-shadow);
 }
@@ -47,7 +47,7 @@ body[data-interface-style="ide"] :is(.el-dialog, .el-message-box) {
 }
 body[data-interface-style="ide"] .editor-status-bar { font-variant-numeric: tabular-nums; }
 
-/* 设置项保持在对话框平面内；拖拽反馈为临时浮动提示。 */
+/* 设置卡片保留在对话框平面上；拖拽提示则为临时浮动指示层。 */
 body[data-interface-style="ide"] .switch-card { box-shadow: none; }
 body[data-interface-style="ide"] .editor-drag-upload-card { box-shadow: var(--ide-popover-shadow); }
 }

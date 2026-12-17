@@ -1,4 +1,4 @@
-/* brutal 控件：零硬编码颜色且零布局偏移尺寸，所有槽位 token 均来自 tokens.ts。 */
+/* brutal 控件：零硬编码颜色且零布局偏移尺寸；所有槽位 token 均来自 tokens.ts。 */
 @layer themes-variant {
 body[data-interface-style="brutal"] {
     --control-focus-color: var(--brutal-focus);

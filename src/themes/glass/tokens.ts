@@ -3,7 +3,7 @@ import type { AppearanceMode } from '../contract';
 
 import { glassPageAccent, glassPalettes } from './palette';
 
-export { glassPageAccent, glassPalettes };
+export { glassPalettes, glassPageAccent };
 
 interface GlassControl {
     background: string; foreground: string; border: string;
@@ -77,7 +77,7 @@ const controls: Record<AppearanceMode, GlassControls> = {
     },
 };
 
-// 工作台操作角色在所有中性控件状态下均保持清晰的文本对比度。
+// 工作台操作角色在各种中性控件状态下均保持清晰可读的文字对比度。
 const actionColors = {
     light: { primary: '#3156A6', secondary: '#4A617E', success: '#276B4B', danger: '#A23831' },
     dark: { primary: '#D2DFFF', secondary: '#D5DFED', success: '#B9EFD0', danger: '#FFD6CE' },
@@ -266,6 +266,13 @@ export function getGlassVariables(mode: AppearanceMode): Record<string, string> 
             disabledBackground: c.neutral.disabledBackground,
             disabledBorder: c.neutral.disabledBorder,
         }),
+        '--json-tool-floating-bg': 'var(--glass-chrome)',
+        '--json-tool-floating-open-bg': 'var(--glass-popover)',
+        '--json-tool-floating-border': 'var(--glass-popover-border)',
+        '--json-tool-floating-shadow': 'inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow)',
+        '--json-tool-floating-open-shadow': 'var(--glass-popover-shadow)',
+        '--json-tool-floating-accent': 'var(--glass-focus)',
+        '--json-tool-floating-backdrop': 'blur(calc(var(--glass-blur) + 6px)) saturate(1.2)',
         '--el-box-shadow-light': 'var(--glass-popover-shadow)',
         ...roleVariables('neutral', c.neutral),
         ...roleVariables('secondary', c.secondary),
@@ -285,12 +292,5 @@ export function getGlassVariables(mode: AppearanceMode): Record<string, string> 
         '--glass-selected-fg': c.selectedForeground,
         '--glass-primary-shadow': c.primaryShadow,
         '--json-tool-diff-sync-btn-active-color': c.focus,
-        '--json-tool-floating-bg': 'var(--glass-chrome)',
-        '--json-tool-floating-open-bg': 'var(--glass-popover)',
-        '--json-tool-floating-border': 'var(--glass-popover-border)',
-        '--json-tool-floating-shadow': 'inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow)',
-        '--json-tool-floating-open-shadow': 'var(--glass-popover-shadow)',
-        '--json-tool-floating-accent': 'var(--glass-focus)',
-        '--json-tool-floating-backdrop': 'blur(calc(var(--glass-blur) + 6px)) saturate(1.2)',
     };
 }

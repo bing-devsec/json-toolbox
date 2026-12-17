@@ -8,7 +8,7 @@ import { attachTextareaOverlayScrollbar } from './textareaOverlayScrollbar';
 
 import '../assets/overlay-scrollbars-custom.css';
 
-// 仅在经典系统滚动条或作者自定义滚动条场景下加载。
+// 仅在经典系统滚动条或作者自定义了滚动条样式时加载。
 export function attachCompatibleScrollbar(element: HTMLElement, style: CSSStyleDeclaration, presentation: NativeScrollbarPresentation) {
     if (element instanceof HTMLTextAreaElement) return attachTextareaOverlayScrollbar(element);
     const axis = (overflow: string) => overflow === 'auto' || overflow === 'scroll' ? 'scroll' as const : overflow === 'visible' ? 'visible' as const : 'hidden' as const;
