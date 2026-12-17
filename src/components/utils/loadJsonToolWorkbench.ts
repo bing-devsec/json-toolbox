@@ -1,3 +1,4 @@
+import { readExtensionLocale } from '../../extension/locale';
 import { normalizeInterfaceStyle } from '../../themes/ids';
 import { loadThemeStyles } from '../../themes/styles';
 
@@ -10,16 +11,8 @@ type WorkbenchComponent = typeof import('../JsonToolWorkbench.vue')['default'];
 let loadWorkbenchModule: (() => Promise<{ default: WorkbenchComponent }>) | undefined;
 const pendingByLocale = new Map<JsonToolLocale, Promise<WorkbenchComponent>>();
 
-const readStoredLocale = (): JsonToolLocale => {
-    try {
-        return typeof localStorage !== 'undefined' && localStorage.getItem('json-tool-locale') === 'en' ? 'en' : 'zh';
-    } catch {
-        return 'zh';
-    }
-};
-
 const resolveRuntimeLocale = (locale?: JsonToolLocale): JsonToolLocale =>
-    locale === undefined ? readStoredLocale() : locale === 'en' ? 'en' : 'zh';
+    locale === undefined ? readExtensionLocale() : locale === 'en' ? 'en' : 'zh';
 
 /** 复用同一加载请求，并发等待工作台模块、已保存主题 CSS 与当前语言文案就绪。 */
 export const loadJsonToolWorkbench = (locale?: JsonToolLocale): Promise<WorkbenchComponent> => {

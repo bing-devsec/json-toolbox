@@ -17,13 +17,16 @@ const bundle = await build({
                 : 'export const loadWorkbenchTxt = locale => waitForTxt(locale);' }));
     } }],
 });
-function runtime(style, storedLocale = null) {
+function runtime(style, storedLocale = null, options = {}) {
     let imports = 0, resolve; const requested = [], requestedLocales = [];
     const styles = new Promise(done => { resolve = done; });
     const module = { exports: {} };
+    const { browserLanguage = 'zh-CN', uiLanguage } = options;
     runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports,
         document: { body: { dataset: { interfaceStyle: style } } },
         localStorage: { getItem: () => storedLocale },
+        navigator: browserLanguage === undefined ? undefined : { language: browserLanguage },
+        chrome: uiLanguage === undefined ? undefined : { i18n: { getUILanguage: () => uiLanguage } },
         recordModuleLoad: () => imports++,
         waitForStyles: id => { requested.push(id); return styles; },
         waitForTxt: loc => { requestedLocales.push(loc); return Promise.resolve({}); },
@@ -54,4 +57,31 @@ test('a cold workbench waits for the saved theme and loads only the requested lo
     assert.equal((await run.api.loadJsonToolWorkbench('en')).kind, 'editor');
     assert.deepEqual(run.requestedLocales, ['zh', 'en']);
     assert.equal(run.imports, 1);
+});
+
+test('cold workbench detects browser UI language when no user locale preference is stored', async () => {
+    const enUi = runtime('default', null, { uiLanguage: 'en-US', browserLanguage: 'zh-CN' });
+    void enUi.api.loadJsonToolWorkbench();
+    await flush();
+    assert.deepEqual(enUi.requestedLocales, ['en']);
+
+    const jaNav = runtime('default', null, { browserLanguage: 'ja' });
+    void jaNav.api.loadJsonToolWorkbench();
+    await flush();
+    assert.deepEqual(jaNav.requestedLocales, ['en']);
+
+    const zhTw = runtime('default', null, { uiLanguage: 'zh-TW', browserLanguage: 'en-US' });
+    void zhTw.api.loadJsonToolWorkbench();
+    await flush();
+    assert.deepEqual(zhTw.requestedLocales, ['zh']);
+
+    const savedZhOnEn = runtime('default', 'zh', { uiLanguage: 'en-US', browserLanguage: 'en-US' });
+    void savedZhOnEn.api.loadJsonToolWorkbench();
+    await flush();
+    assert.deepEqual(savedZhOnEn.requestedLocales, ['zh']);
+
+    const savedEnOnZh = runtime('default', 'en', { uiLanguage: 'zh-CN', browserLanguage: 'zh-CN' });
+    void savedEnOnZh.api.loadJsonToolWorkbench();
+    await flush();
+    assert.deepEqual(savedEnOnZh.requestedLocales, ['en']);
 });

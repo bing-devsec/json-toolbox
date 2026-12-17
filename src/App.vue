@@ -52,16 +52,9 @@ import { createJsonToolLoadController, type JsonToolLoadStatus } from './compone
 import { loadJsonToolWorkbench } from './components/utils/loadJsonToolWorkbench';
 import { readImport, ackImport, returnToSource, captureErrorMessage } from './extension/captureClient';
 import { createCaptureImportSession, emptyCaptureImportState, type ImportFormatWarning } from './extension/importSession';
+import { readExtensionLocale, saveExtensionLocale } from './extension/locale';
 
-const LOCALE_KEY = 'json-tool-locale';
-const readLocale = (): 'zh' | 'en' => {
-    try {
-        return localStorage.getItem(LOCALE_KEY) === 'en' ? 'en' : 'zh';
-    } catch {
-        return 'zh';
-    }
-};
-const locale = ref<'zh' | 'en'>(readLocale());
+const locale = ref<'zh' | 'en'>(readExtensionLocale());
 const captureId = new URL(window.location.href).searchParams.get('capture') ?? '';
 const captureState = shallowRef(emptyCaptureImportState());
 const captureNoticeVisible = ref(true);
@@ -154,7 +147,9 @@ const stopViewport = observeWorkbenchViewport(window, {
 onBeforeUnmount(() => { stopViewport(); loader.dispose(); });
 
 const switchLocale = () => {
-    locale.value = locale.value === 'zh' ? 'en' : 'zh';
+    const next = locale.value === 'zh' ? 'en' : 'zh';
+    locale.value = next;
+    saveExtensionLocale(next);
 };
 watch(locale, (value) => {
     document.documentElement.lang = value === 'en' ? 'en' : 'zh-CN';
@@ -162,11 +157,6 @@ watch(locale, (value) => {
     document.querySelector('meta[name="description"]')?.setAttribute('content', value === 'en'
         ? 'Format, edit, compare and convert JSON locally. JSON Toolbox keeps your data on your device and supports large JSON files.'
         : 'JSON 工具箱：在本地格式化、编辑、对比、转换和脱敏 JSON，支持大型 JSON 文件，数据在设备上处理。');
-    try {
-        localStorage.setItem(LOCALE_KEY, value);
-    } catch {
-        // 即使存储不可用，语言切换功能仍可正常使用。
-    }
 }, { immediate: true });
 </script>
 
