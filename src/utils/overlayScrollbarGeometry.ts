@@ -98,11 +98,7 @@ export function reconcileViewportTargetScrollbarOverflow(element: ViewportScroll
 }
 
 /** 监听 viewport === target 容器内部子内容收缩与过渡完成，绕过滚动条自撑高造成的测量盲区。 */
-export function observeViewportTargetContentChanges(
-    element: HTMLElement,
-    ignoredSelector: string,
-    onContentChange: () => void,
-): () => void {
+export function observeViewportTargetContentChanges(element: HTMLElement, ignoredSelector: string, onContentChange: () => void): () => void {
     const fallbackIgnored = '.os-scrollbar, .os-size-observer, .os-trinsic-observer';
     const combinedIgnoredSelector = ignoredSelector ? `${ignoredSelector}, ${fallbackIgnored}` : fallbackIgnored;
     const isIgnoredElement = (node: unknown): boolean => (

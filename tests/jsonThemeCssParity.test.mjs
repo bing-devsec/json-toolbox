@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
@@ -12,9 +13,13 @@ const sharedFoundation = readFileSync('src/themes/nonDefaultBase.css', 'utf8');
 const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
 const allThemesSelector = '[data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]';
 
-const registryBundle = await build({ entryPoints: ['src/themes/registry.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
+const registryBundle = await build({
+    entryPoints: ['src/themes/lazyRegistry.ts'],
+    bundle: true, platform: 'node', format: 'cjs', write: false, external: ['vue'],
+});
 const registryMod = { exports: {} };
-runInNewContext(registryBundle.outputFiles[0].text, { module: registryMod, exports: registryMod.exports });
+runInNewContext(registryBundle.outputFiles[0].text, { module: registryMod, exports: registryMod.exports, require: createRequire(import.meta.url) });
+await Promise.all(['ide', 'glass', 'brutal', 'paper'].map(style => registryMod.exports.loadThemeDefinition(style)));
 
 function resolveVarValue(raw, env, seen = new Set()) {
     if (typeof raw !== 'string' || !raw.includes('var(')) return raw;
@@ -110,8 +115,7 @@ function collectLayerMap(cssSources, theme, mode, initialVars, matchTargetFn) {
 }
 
 const isSharedRestButtonRule = part =>
-    part.includes('.archive-header-action')
-    && part.includes('.panel-action')
+    part.includes('.el-button, .archive-header-action')
     && !part.includes(':hover')
     && !part.includes(':active')
     && !part.includes(':disabled')
@@ -162,7 +166,7 @@ for (const [theme, original] of Object.entries(baseline)) {
         test(`${theme}/${mode} control contract resolves equivalent computed styles to baseline`, () => {
             const base = readFileSync(`src/themes/${theme}/base.css`, 'utf8');
             const controls = readFileSync(`src/themes/${theme}/controls.css`, 'utf8');
-            const tokenEnv = registryMod.exports.getInterfaceVariables(theme, mode);
+            const tokenEnv = registryMod.exports.getLoadedInterfaceVariables(theme, mode);
             const newChain = [sharedFoundation, controlContract, base, controls];
             const oldChain = [original.base, original.controls];
 
@@ -200,7 +204,7 @@ for (const [theme, original] of Object.entries(baseline)) {
                 {
                     name: 'disabled neutral button',
                     matchNew: p => isSharedRestButtonRule(p)
-                        || (p.includes('.el-button.is-disabled') && p.includes('.panel-action:disabled')),
+                        || (p.includes('.el-button.is-disabled') && p.includes('.archive-header-action:disabled')),
                     matchOld: p => isBaselineRestButtonRule(p)
                         || (p.includes('.el-button.el-button.is-disabled') && p.includes('.archive-header-action:disabled')),
                     props: ['background', 'color', 'border-color', 'opacity'],
@@ -350,7 +354,7 @@ test('brutal defines zero-blur hard offset shadows, token-only CSS, zero-shift b
     };
     const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
     for (const mode of ['light', 'dark']) {
-        const tokenEnv = registryMod.exports.getInterfaceVariables('brutal', mode);
+        const tokenEnv = registryMod.exports.getLoadedInterfaceVariables('brutal', mode);
         assert.match(tokenEnv['--brutal-shadow-sm'], /^\d+px \d+px 0 #/);
         assert.match(tokenEnv['--brutal-popover-shadow'], /^\d+px \d+px 0 #/);
         assert.match(tokenEnv['--brutal-dialog-shadow'], /^\d+px \d+px 0 #/);
@@ -369,7 +373,7 @@ test('ide and paper diff-nav-action omit inner border and border-radius to prese
         const base = readFileSync(`src/themes/${theme}/base.css`, 'utf8');
         const controls = readFileSync(`src/themes/${theme}/controls.css`, 'utf8');
         for (const mode of ['light', 'dark']) {
-            const tokenEnv = registryMod.exports.getInterfaceVariables(theme, mode);
+            const tokenEnv = registryMod.exports.getLoadedInterfaceVariables(theme, mode);
             const rest = collectLayerMap(
                 [sharedFoundation, controlContract, base, controls],
                 theme,
@@ -426,7 +430,7 @@ test('brutal light and dark expose panel title tokens consumed by normalPane.css
     const normalPaneCss = readFileSync('src/components/workbench/styles/normalPane.css', 'utf8');
     assert.match(normalPaneCss, /color:\s*var\(--json-tool-panel-title-color,\s*var\(--json-tool-text\)\)/);
     for (const mode of ['light', 'dark']) {
-        const tokenEnv = registryMod.exports.getInterfaceVariables('brutal', mode);
+        const tokenEnv = registryMod.exports.getLoadedInterfaceVariables('brutal', mode);
         assert.ok(tokenEnv['--json-tool-panel-title-color'], `brutal/${mode} must set --json-tool-panel-title-color`);
         assert.equal(tokenEnv['--json-tool-panel-title-weight'], '600', `brutal/${mode} must set --json-tool-panel-title-weight`);
     }
@@ -443,7 +447,7 @@ test('non-default dark themes override --json-tool-hover-bg instead of inheritin
         const base = readFileSync(`src/themes/${theme}/base.css`, 'utf8');
         const controls = readFileSync(`src/themes/${theme}/controls.css`, 'utf8');
         for (const mode of ['light', 'dark']) {
-            const tokenEnv = registryMod.exports.getInterfaceVariables(theme, mode);
+            const tokenEnv = registryMod.exports.getLoadedInterfaceVariables(theme, mode);
             const { vars } = collectLayerMap([sharedFoundation, controlContract, base, controls], theme, mode, tokenEnv, () => false);
             const resolvedHover = resolveVarValue(vars.get('--json-tool-hover-bg'), vars);
             assert.ok(resolvedHover, `${theme}/${mode} must define --json-tool-hover-bg`);
@@ -490,15 +494,15 @@ test('optional theme styles remain lazy, deduplicate concurrent loads and retry 
             return {};
         },
     });
-    const { loadThemeStyles, preloadThemeStyles } = module.exports;
+    const { loadThemeStyles } = module.exports;
     await loadThemeStyles('default');
     assert.equal(imports.size, 0);
     const first = await Promise.allSettled([loadThemeStyles('glass'), loadThemeStyles('glass')]);
     assert(first.every(result => result.status === 'rejected'));
     assert.equal(imports.get('./glass/styles'), 1);
     await loadThemeStyles('glass');
-    await preloadThemeStyles();
-    await preloadThemeStyles();
+    await Promise.all(['ide', 'glass', 'brutal', 'paper'].map(style => loadThemeStyles(style)));
+    await Promise.all(['ide', 'glass', 'brutal', 'paper'].map(style => loadThemeStyles(style)));
     assert.equal(imports.get('./glass/styles'), 2);
     for (const theme of ['ide', 'brutal', 'paper']) assert.equal(imports.get(`./${theme}/styles`), 1);
 });
@@ -506,7 +510,7 @@ test('optional theme styles remain lazy, deduplicate concurrent loads and retry 
 test('glass separates toolbar and panel header frosting with top specular highlights and zero header shift', () => {
     const glassBase = readFileSync('src/themes/glass/base.css', 'utf8');
     for (const mode of ['light', 'dark']) {
-        const tokenEnv = registryMod.exports.getInterfaceVariables('glass', mode);
+        const tokenEnv = registryMod.exports.getLoadedInterfaceVariables('glass', mode);
         assert.ok(tokenEnv['--glass-panel-header'], `glass/${mode} missing --glass-panel-header`);
         assert.notEqual(tokenEnv['--glass-panel-header'], tokenEnv['--glass-chrome'], `glass/${mode} panel header must differ from chrome`);
         assert.ok(tokenEnv['--glass-chrome-highlight'], `glass/${mode} missing --glass-chrome-highlight`);
@@ -524,7 +528,7 @@ test('glass separates toolbar and panel header frosting with top specular highli
 });
 
 test('paper light separates gutter and current line colors and styles active theme card', () => {
-    const tokenEnv = registryMod.exports.getInterfaceVariables('paper', 'light');
+    const tokenEnv = registryMod.exports.getLoadedInterfaceVariables('paper', 'light');
     assert.equal(tokenEnv['--json-tool-gutter-bg'], '#f6f1e5');
     assert.equal(tokenEnv['--json-tool-current-line'], '#f6efe0');
     const paperControls = readFileSync('src/themes/paper/controls.css', 'utf8');
@@ -532,8 +536,8 @@ test('paper light separates gutter and current line colors and styles active the
 });
 
 test('ide softens resting borders while preserving hover border tokens and contrast', () => {
-    const light = registryMod.exports.getInterfaceVariables('ide', 'light');
-    const dark = registryMod.exports.getInterfaceVariables('ide', 'dark');
+    const light = registryMod.exports.getLoadedInterfaceVariables('ide', 'light');
+    const dark = registryMod.exports.getLoadedInterfaceVariables('ide', 'dark');
     assert.equal(light['--ide-control-border'], '#949494');
     assert.equal(light['--ide-control-border-hover'], '#767676');
     assert.equal(dark['--ide-control-border-hover'], '#949494');
@@ -575,7 +579,7 @@ test('coordinated Monaco JSON syntax rules keep readable contrast for paper, gla
 
 test('paper collapse control follows secondary ramp and all non-default themes define collapse active states', () => {
     for (const mode of ['light', 'dark']) {
-        const paper = registryMod.exports.getInterfaceVariables('paper', mode);
+        const paper = registryMod.exports.getLoadedInterfaceVariables('paper', mode);
         assert.equal(paper['--paper-fold-background'], paper['--paper-secondary-background'], `paper/${mode} fold background must use secondary rest surface`);
         assert.notEqual(paper['--paper-fold-background'], paper['--paper-selected-bg'], `paper/${mode} fold background must not use selected surface`);
         assert.equal(paper['--paper-fold-hover-background'], paper['--paper-secondary-hover-background']);

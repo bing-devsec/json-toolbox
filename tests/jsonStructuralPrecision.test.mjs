@@ -272,7 +272,7 @@ test('strings before semicolons, equals delimiters and extended keys split clean
 });
 
 test('repair preserves line breaks after comments and avoids double-decoding invalid/partial UTF-8 hex escapes', async () => {
-    const { normalizeRepairValues } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
+    const { normalizeRepairValues } = await bundleModule('src/components/utils/repair/repairValueTokens.ts');
 
     for (const input of [
         '{\r# comment\r"a": 1\r"b": 2\r}',

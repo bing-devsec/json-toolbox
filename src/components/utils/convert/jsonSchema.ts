@@ -214,10 +214,6 @@ const nullableType = (type: SchemaType): SchemaType => {
     return { kind: 'nullable', inner: type };
 };
 
-export const unwrapNullable = (type: SchemaType): SchemaType => {
-    return type.kind === 'nullable' ? type.inner : type;
-};
-
 export const inferJsonSchema = (input: unknown): InferredJsonSchema => {
     let nextSchemaId = 1;
     const slots = new Map<string, ObjectSchema>();

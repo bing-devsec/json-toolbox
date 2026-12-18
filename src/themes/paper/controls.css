@@ -142,12 +142,8 @@ body[data-interface-style="paper"] .el-message--info { --el-message-bg-color: va
 body[data-interface-style="paper"] .el-message .el-message__content { color: var(--el-message-text-color, var(--json-tool-text)); }
 body[data-interface-style="paper"] .el-message .el-message__icon { filter: none; }
 
-body[data-interface-style="paper"] .path-help-alert:is(.el-alert--info) :is(.el-alert__title, .el-alert__icon),
-body[data-interface-style="paper"] .path-help-content {
+body[data-interface-style="paper"] .path-help-alert:is(.el-alert--info) :is(.el-alert__title, .el-alert__icon) {
     color: var(--json-tool-text);
-}
-body[data-interface-style="paper"] .path-help-panel {
-    border-left-color: var(--theme-accent);
 }
 body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.el-dialog__header, .el-dialog__footer) {
     box-shadow: none;

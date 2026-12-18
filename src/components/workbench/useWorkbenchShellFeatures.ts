@@ -1,5 +1,5 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
@@ -7,7 +7,7 @@ import type { DemoPopoverPlacement, JsonSortFeatureModel, PathSuggestion, SortDe
 import { useJsonToolSettingsDialog } from '../composables/useJsonToolSettingsDialog';
 import { USAGE_TIPS_COUNT, useJsonToolTips } from '../composables/useJsonToolTips';
 
-import type { ComparisonKind, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchSettingsState } from './context';
+import type { ComparisonKind, WorkbenchCoreRefs, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchSettingsState } from './context';
 import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
@@ -33,11 +33,7 @@ export interface UseWorkbenchShellFeaturesDeps {
         | 'selectedLevel'
         | 'maxLevel'
         | 'maxFoldableLevel'
-        | 'editorsInitialized'
-        | 'isInputDragActive'
-        | 'editorRuntimeError'
     >;
-    dialogs: Pick<WorkbenchDialogsState, 'affixDialogVisible'>;
     engine: Pick<WorkbenchEngineServices, 'repair' | 'jsonEngine' | 'preprocessJSON'>;
     editors: Pick<
         EditorsApi,
@@ -64,7 +60,7 @@ export interface UseWorkbenchShellFeaturesDeps {
 }
 
 export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
-    const { props, runtime, settingsTxt, diffMode, isTabPageClosing } = deps.core;
+    const { runtime, settingsTxt, diffMode, isTabPageClosing } = deps.core;
     const {
         wordWrap,
         fontSize,
@@ -82,11 +78,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         selectedLevel,
         maxLevel,
         maxFoldableLevel,
-        editorsInitialized,
-        isInputDragActive,
-        editorRuntimeError,
     } = deps.document;
-    const { affixDialogVisible } = deps.dialogs;
     const { repair, jsonEngine, preprocessJSON } = deps.engine;
     const {
         updateEditorLayout,
@@ -400,30 +392,9 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const { settingsDialogVisible, settingsCollapseActiveNames, updateWordWrap, updateFontSize, updateMinimap, updateStickyScroll, openSettingsDialog } =
         jsonToolSettingsDialog;
 
-    const tipsViewportAvailable = ref(typeof window !== 'undefined' && window.innerWidth > 900);
-    const updateTipsViewport = () => { tipsViewportAvailable.value = window.innerWidth > 900; };
-    onMounted(() => window.addEventListener('resize', updateTipsViewport, { passive: true }));
-    onBeforeUnmount(() => window.removeEventListener('resize', updateTipsViewport));
     const inputHasContent = ref(false);
     const tips = useJsonToolTips({
         tipCount: USAGE_TIPS_COUNT,
-        editorsInitialized,
-        isDiffMode: diffMode.isDiffMode,
-        isInputDragActive,
-        inputHasContent,
-        unavailable: computed(
-            () =>
-                !tipsViewportAvailable.value ||
-                editorRuntimeError.value ||
-                comparisonMode.value ||
-                isDemoMode.value ||
-                repair.busy.value ||
-                settingsDialogVisible.value ||
-                fieldSortDialogVisible.value ||
-                affixDialogVisible.value,
-        ),
-        // 首次打开或刷新时不自动弹出全屏技巧遮罩，用户点击右下角悬浮卡通小人即可随时查看使用技巧。
-        suppressAutomaticPopup: computed(() => true),
     });
 
     onBeforeUnmount(() => {

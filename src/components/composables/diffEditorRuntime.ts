@@ -532,7 +532,7 @@ export const createDiffEditorRuntime = (opts: UseDiffEditorsOptions, state: Diff
                 const comparePromise = diffWorker.compare(
                     () => leftModel.getValue(),
                     () => rightModel.getValue(),
-                    { exact: isExact, keepText: false, totalCharsHint: totalChars },
+                    { exact: isExact, totalCharsHint: totalChars },
                 );
                 try {
                     workerChanges = await comparePromise;

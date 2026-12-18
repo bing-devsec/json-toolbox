@@ -148,9 +148,6 @@ body[data-interface-style="glass"] .el-dialog.settings-dialog-wrapper .switch-ca
 body[data-interface-style="glass"] .field-path-item {
     background: transparent;
 }
-body[data-interface-style="glass"] .path-help-panel {
-    border-left: 2px solid var(--theme-accent);
-}
 body[data-interface-style="glass"] .appearance-style-card:not([aria-pressed="true"]) {
     background: var(--glass-dialog-card);
     border-color: var(--glass-chrome-border);

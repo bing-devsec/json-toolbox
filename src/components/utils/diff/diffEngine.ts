@@ -728,6 +728,3 @@ export const computeInlineDiff = (left: string, right: string): InlineDiffResult
 
     return { leftSegments, rightSegments, tooLarge: false };
 };
-
-// 共享的行范围语义同样供懒加载的 Monaco 展示运行时使用。
-export { getDiffLineRangeInfo } from './diffLineRange.ts';

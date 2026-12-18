@@ -10,7 +10,6 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const operationCases = [
     ['open', api => api.openJsonToolDb()],
     ['get', api => api.idbGet('archivesByTab', 'tab')],
-    ['count', api => api.idbCount('archivesByTab')],
     ['getAll', api => api.idbGetAll('archivesByTab')],
     ['getAllKeys', api => api.idbGetAllKeys('archivesByTab')],
     ['put', api => api.idbPut('archivesByTab', { tabId: 'tab', archives: ['new'] })],
@@ -32,7 +31,6 @@ function fixture() {
             const tx = { name, mode, request: {}, commit() { changes.forEach(apply => apply()); this.oncomplete?.(); } };
             tx.objectStore = () => ({
                 get(key) { tx.request.result = records.get(key); return tx.request; },
-                count() { tx.request.result = records.size; return tx.request; },
                 getAll() { tx.request.result = [...records.values()]; return tx.request; },
                 getAllKeys() { tx.request.result = [...records.keys()]; return tx.request; },
                 put(value) { changes.push(() => records.set(value.tabId, value)); return tx.request; },

@@ -157,7 +157,6 @@ body[data-interface-style="ide"] .panel-title { font-weight: 500; color: var(--j
 body[data-interface-style="ide"] .panel-actions .el-button:not(:disabled):not(.is-disabled) { border-color: var(--json-tool-border); }
 body[data-interface-style="ide"] .monaco-editor .margin { background: var(--json-tool-gutter-bg); }
 body[data-interface-style="ide"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) { background: var(--theme-header); }
-body[data-interface-style="ide"] .path-help-panel { border-left-color: var(--theme-accent); }
 
 body[data-interface-style="ide"] .el-message { border-color: var(--json-tool-border); background: var(--el-message-bg-color); }
 body[data-interface-style="ide"] .el-message--success { --el-message-bg-color: var(--ide-success-background); --el-message-text-color: var(--theme-success); }

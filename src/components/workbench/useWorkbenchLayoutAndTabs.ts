@@ -907,10 +907,6 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
 
     // transferToInput 结束
 
-    const cancelPendingTransfer = () => {
-        transferRequestGuard.cancel();
-    };
-
     const initToolbarScrollObserver = () => {
         nextTick(() => {
             checkToolBarScroll();
@@ -977,6 +973,5 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         stopResize,
         startResize,
         transferToInput,
-        cancelPendingTransfer,
     };
 }

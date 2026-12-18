@@ -627,11 +627,6 @@ const typeFrames = computed((): readonly [string, string, string, string] => {
     stroke-width: 1.5;
     pointer-events: none;
 }
-.svg-frame-accent {
-    fill: var(--json-tool-surface);
-    stroke: var(--json-tool-accent-soft-border);
-    stroke-width: 1.5;
-}
 .svg-sidebar,
 .svg-gutter,
 .svg-divider-col {

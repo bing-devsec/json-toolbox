@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-    getOverlayScrollbarGeometry as geometry,
-    observeViewportTargetContentChanges,
-    reconcileViewportTargetScrollbarOverflow,
-} from '../src/utils/overlayScrollbarGeometry.ts';
+import { getOverlayScrollbarGeometry as geometry, observeViewportTargetContentChanges, reconcileViewportTargetScrollbarOverflow } from '../src/utils/overlayScrollbarGeometry.ts';
 
 test('large content retains a usable thumb and reaches the last scroll position', () => {
     const result = geometry(120, 1_000_000, 100, 999_880);

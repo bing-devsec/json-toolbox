@@ -1075,11 +1075,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         }
     };
 
-    const cancelPendingFold = () => {
-        foldRequestGuard.cancel();
-        runtime.isFoldOperationLocked = false;
-    };
-
     return {
         handleConvert,
         formatJSON,
@@ -1087,7 +1082,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         unescapeJSON,
         compressAndEscapeJSON,
         handleLevelAction,
-        cancelPendingFold,
         maskingDialogInputSnapshot,
         openDataMaskingDialog,
         handleDataMaskingApply,

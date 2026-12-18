@@ -100,9 +100,6 @@ export const parseJwtParts = (raw: string): ParsedJwtParts | null => {
     }
 };
 
-/** 当原始文本可解析为语法有效的 JWT 结构时返回 true。 */
-export const isJwtToken = (raw: string): boolean => Boolean(parseJwtParts(raw));
-
 /** 将 JWT 选区范围扩展至包含外层引号（及可选 Bearer 前缀），以便进行对象替换。 */
 export const resolveJwtReplacementSpan = (fullText: string, startOffset: number, endOffset: number): JwtReplacementSpan => {
     if (startOffset > 0 && endOffset < fullText.length) {

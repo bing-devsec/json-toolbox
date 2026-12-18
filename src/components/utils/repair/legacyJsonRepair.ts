@@ -12,8 +12,6 @@ import { normalizeRepairValues } from './repairValueTokens';
 export type FormatStage = 'parsing' | 'repairing' | 'formatting' | 'saving';
 export interface RepairFormatResult { formatted: string; repaired?: string }
 
-export { normalizeRepairValues } from './repairValueTokens';
-
 export async function formatWithOptionalRepair(input: string, options: JsonFormatterOptions, repairEnabled: boolean, onStage: (stage: FormatStage) => void = () => {}): Promise<RepairFormatResult> {
     onStage('parsing');
     try {

@@ -237,5 +237,3 @@ export function useWorkbenchContext(): WorkbenchContext {
     }
     return context;
 }
-
-export type WorkbenchContentLanguage = EditorContentLanguage;

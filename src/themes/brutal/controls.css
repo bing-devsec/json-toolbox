@@ -127,7 +127,6 @@ body[data-interface-style="brutal"] {
     --dialog-code-bg: var(--brutal-selected-bg);
     --dialog-code-fg: var(--brutal-selected-fg);
     --dialog-code-border: var(--brutal-ink);
-    --dialog-heading-fg: var(--brutal-link);
     --dialog-alert-bg: var(--brutal-soft);
     --dialog-alert-border: var(--brutal-ink);
     --dialog-alert-fg: var(--json-tool-text);
@@ -140,15 +139,7 @@ body[data-interface-style="brutal"] {
 body[data-interface-style="brutal"] .main-action-group > :is(.el-button, .el-dropdown .el-button) {
     box-shadow: none;
 }
-body[data-interface-style="brutal"] .panel-action {
-    box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
-    transition: background-color .1s ease, transform .07s ease, box-shadow .07s ease;
-}
-body[data-interface-style="brutal"] .panel-action:active:not(:disabled):not(.is-disabled) {
-    transform: translate(1px, 1px);
-    box-shadow: var(--brutal-ring-sm);
-}
-body[data-interface-style="brutal"] .el-button:not(.is-text):not(.path-help-toggle-btn):not(.panel-action):not(.archive-header-action) {
+body[data-interface-style="brutal"] .el-button:not(.is-text):not(.path-help-toggle-btn):not(.archive-header-action) {
     transition: background-color .12s ease, transform .08s ease, box-shadow .08s ease;
 }
 body[data-interface-style="brutal"] :is(.tool-bar, .el-dialog, .el-message-box) .el-button:not(.is-text):not(.path-help-toggle-btn):not(.level-action-button):active:not(:disabled):not(.is-disabled) {
@@ -161,7 +152,7 @@ body[data-interface-style="brutal"] .main-action-group > .el-dropdown > .el-butt
     box-shadow: var(--toolbar-active-shadow);
 }
 @media (prefers-reduced-motion: reduce) {
-    body[data-interface-style="brutal"] :is(.el-button, .panel-action, .appearance-style-card):active {
+    body[data-interface-style="brutal"] :is(.el-button, .appearance-style-card):active {
         transform: none;
     }
 }
@@ -202,9 +193,6 @@ body[data-interface-style="brutal"] .appearance-mode button {
     border: 1px solid var(--brutal-ink);
     border-radius: var(--brutal-radius-sm);
     box-shadow: var(--brutal-ring-sm), var(--brutal-shadow-xs);
-}
-body[data-interface-style="brutal"] .path-help-panel {
-    border-left-color: var(--brutal-focus);
 }
 body[data-interface-style="brutal"] .diff-cell-center {
     background: var(--json-tool-diff-center-bg);

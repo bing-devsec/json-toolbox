@@ -1,6 +1,6 @@
 import { hasLoneSurrogate } from '../formatWorkerClient';
 
-import type { DiffLineChange, InlineDiffSegment } from './diffEngine';
+import type { DiffLineChange } from './diffEngine';
 
 export const DIFF_WORKER_TRANSFERABLE_MIN_CHARS = 2 * 1024 * 1024;
 export const DIFF_WORKER_TERMINATE_MIN_CHARS = 2 * 1024 * 1024;
@@ -12,22 +12,7 @@ export interface DiffWorkerCompareResult {
 
 export interface DiffWorkerCompareOptions {
     exact: boolean;
-    keepText?: boolean;
     totalCharsHint?: number;
-}
-
-export interface DiffWorkerInlineRow {
-    changeIndex: number;
-    leftLine: number;
-    rightLine: number;
-    leftSegments: InlineDiffSegment[];
-    rightSegments: InlineDiffSegment[];
-    tooLarge: boolean;
-}
-
-export interface DiffWorkerInlineMessage {
-    inline: DiffWorkerInlineRow[];
-    requestId: number;
 }
 
 export const createDiffWorkerController = (createWorker: () => Worker = () => new Worker(new URL('../../workers/jsonRepairDiff.worker.ts', import.meta.url), { type: 'module' }), onRuntimeError?: (message: string) => void) => {
@@ -35,9 +20,7 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
     let busy = false;
     let activeRequestId = 0;
     let pendingReject: ((error: Error) => void) | null = null;
-    let pendingKeepText = false;
     let pendingIsLarge = false;
-    let inlineHandler: ((msg: DiffWorkerInlineMessage) => void) | null = null;
 
     const terminateWorker = () => {
         if (worker) {
@@ -48,7 +31,6 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
             worker = null;
         }
         busy = false;
-        pendingKeepText = false;
         pendingIsLarge = false;
     };
 
@@ -68,21 +50,9 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
 
     const dispose = () => {
         cancel();
-        inlineHandler = null;
-    };
-
-    const onInline = (handler: ((msg: DiffWorkerInlineMessage) => void) | null) => {
-        inlineHandler = handler;
-    };
-
-    const requestInline = (start: number, end: number, requestId: number): boolean => {
-        if (!worker || busy) return false;
-        worker.postMessage({ type: 'inline', start, end, requestId });
-        return true;
     };
 
     const compare = (leftInput: string | (() => string), rightInput: string | (() => string), options: DiffWorkerCompareOptions): Promise<DiffWorkerCompareResult> => {
-        const keepText = options.keepText ?? options.exact;
         const estimatedChars = typeof leftInput === 'string' && typeof rightInput === 'string'
             ? leftInput.length + rightInput.length
             : (options.totalCharsHint ?? 0);
@@ -93,14 +63,13 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
             staleError.name = 'AbortError';
             rejectPending(staleError);
             terminateWorker();
-        } else if (options.exact || pendingKeepText || keepText) {
+        } else if (options.exact) {
             terminateWorker();
         }
 
         return new Promise<DiffWorkerCompareResult>((resolve, reject) => {
             pendingReject = reject;
             busy = true;
-            pendingKeepText = keepText;
             pendingIsLarge = estimatedChars >= DIFF_WORKER_TERMINATE_MIN_CHARS;
 
             try {
@@ -117,12 +86,10 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
                         pendingReject = null;
                         const changes = data.changes ?? [];
                         const navigationChanges = data.navigationChanges ?? changes;
-                        if (!pendingKeepText && pendingIsLarge) {
+                        if (pendingIsLarge) {
                             terminateWorker();
                         }
                         resolve({ changes, navigationChanges });
-                    } else if (data?.type === 'inline') {
-                        inlineHandler?.({ inline: data.inline ?? [], requestId: data.requestId });
                     } else if (data?.type === 'error') {
                         const hadPending = pendingReject !== null;
                         const message = data.message || 'Diff worker failed';
@@ -188,7 +155,6 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
                     type: 'compare',
                     requestId,
                     exact: options.exact,
-                    keepText,
                 };
                 if (leftBuffer) payload.leftBuffer = leftBuffer;
                 else payload.leftText = leftStr;
@@ -213,11 +179,7 @@ export const createDiffWorkerController = (createWorker: () => Worker = () => ne
 
     return {
         compare,
-        requestInline,
-        onInline,
         cancel,
         dispose,
-        isBusy: () => busy,
-        hasWorker: () => worker !== null,
     };
 };

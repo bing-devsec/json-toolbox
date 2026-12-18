@@ -1,11 +1,9 @@
-import { computeInlineDiff, computeLineDiff, refineRepairLineChanges, type DiffLineChange } from '../utils/diff/diffEngine';
-import { findFirstIntersectingChangeIndex } from '../utils/diff/diffViewport';
+import { computeLineDiff, refineRepairLineChanges } from '../utils/diff/diffEngine';
 
 interface CompareWorkerPayload {
     type: 'compare';
     requestId?: number;
     exact?: boolean;
-    keepText?: boolean;
     left?: string[];
     right?: string[];
     leftText?: string;
@@ -13,18 +11,6 @@ interface CompareWorkerPayload {
     leftBuffer?: ArrayBuffer;
     rightBuffer?: ArrayBuffer;
 }
-
-interface InlineWorkerPayload {
-    type: 'inline';
-    start: number;
-    end: number;
-    requestId: number;
-}
-
-let left: string[] = [];
-let right: string[] = [];
-let changes: DiffLineChange[] = [];
-let navigationIndexes: number[] = [];
 
 const decodeLines = (lines?: string[], text?: string, buffer?: ArrayBuffer): string[] => {
     if (buffer instanceof ArrayBuffer || Object.prototype.toString.call(buffer) === '[object ArrayBuffer]') {
@@ -40,28 +26,13 @@ const decodeLines = (lines?: string[], text?: string, buffer?: ArrayBuffer): str
     return [];
 };
 
-const buildNavigationIndexes = (refined: DiffLineChange[], navigationChanges: DiffLineChange[]): number[] => {
-    let index = 0;
-    return refined.map((change) => {
-        while (
-            index + 1 < navigationChanges.length &&
-            change.originalStartLineNumber >= navigationChanges[index + 1].originalStartLineNumber &&
-            change.modifiedStartLineNumber >= navigationChanges[index + 1].modifiedStartLineNumber
-        ) {
-            index++;
-        }
-        return index;
-    });
-};
-
-self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayload>) => {
+self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload>) => {
     try {
         if (data.type === 'compare') {
             let leftLines = decodeLines(data.left, data.leftText, data.leftBuffer);
             let rightLines = decodeLines(data.right, data.rightText, data.rightBuffer);
             const requestId = data.requestId;
             const exact = data.exact !== false;
-            const keepText = data.keepText !== undefined ? Boolean(data.keepText) : exact;
 
             // 在分配 diff 内存前立即释放传入负载的引用。
             data.left = undefined;
@@ -75,21 +46,9 @@ self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayl
             const computedChanges = exact
                 ? refineRepairLineChanges(leftLines, rightLines, navigationChanges)
                 : navigationChanges;
-            const navIndexes = exact ? buildNavigationIndexes(computedChanges, navigationChanges) : [];
 
-            if (keepText) {
-                left = leftLines;
-                right = rightLines;
-                changes = computedChanges;
-                navigationIndexes = navIndexes;
-            } else {
-                left = [];
-                right = [];
-                changes = [];
-                navigationIndexes = [];
-                leftLines = [];
-                rightLines = [];
-            }
+            leftLines = [];
+            rightLines = [];
 
             self.postMessage({
                 type: 'changes',
@@ -97,34 +56,6 @@ self.onmessage = ({ data }: MessageEvent<CompareWorkerPayload | InlineWorkerPayl
                 changes: computedChanges,
                 navigationChanges,
             });
-        } else if (data.type === 'inline') {
-            const inline = [];
-            const firstIndex = findFirstIntersectingChangeIndex(changes, 'right', data.start);
-            // 字符级比对仅限于可见行范围，而非整个大文档。
-            for (let changeIndex = firstIndex; changeIndex < changes.length; changeIndex++) {
-                const c = changes[changeIndex];
-                if (c.modifiedStartLineNumber > data.end) break;
-                const leftLen = c.originalEndLineNumber - c.originalStartLineNumber + 1;
-                const rightLen = c.modifiedEndLineNumber - c.modifiedStartLineNumber + 1;
-                const pairedLen = Math.min(leftLen, rightLen);
-                if (pairedLen <= 0) continue;
-                const pairedRightEnd = c.modifiedStartLineNumber + pairedLen - 1;
-                const start = Math.max(c.modifiedStartLineNumber, data.start);
-                const end = Math.min(pairedRightEnd, data.end);
-                for (let line = start; line <= end; line++) {
-                    const leftLine = c.originalStartLineNumber + line - c.modifiedStartLineNumber;
-                    const result = computeInlineDiff(left[leftLine - 1] || '', right[line - 1] || '');
-                    if (result) {
-                        inline.push({
-                            changeIndex: navigationIndexes[changeIndex] ?? changeIndex,
-                            leftLine,
-                            rightLine: line,
-                            ...result,
-                        });
-                    }
-                }
-            }
-            self.postMessage({ type: 'inline', inline, requestId: data.requestId });
         }
     } catch (error) {
         self.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });

@@ -10,7 +10,7 @@ import { importTsModule } from './helpers/importTsModule.mjs';
 const {
     buildJwtDecodeResult,
     extractJwtCandidate,
-    isJwtToken,
+    parseJwtParts,
     resolveJwtReplacementSpan,
 } = await importTsModule(fileURLToPath(new URL('../src/components/utils/monaco/editorJwt.ts', import.meta.url)));
 
@@ -178,18 +178,18 @@ function setupJwtMenuHarness(initialText) {
     return { menu, editor, model, actions, fixture, selectSubstring };
 }
 
-test('extractJwtCandidate and isJwtToken validate Bearer prefix, UTF-8 claims, unsigned none JWT, and reject false positives', () => {
+test('extractJwtCandidate and parseJwtParts validate Bearer prefix, UTF-8 claims, unsigned none JWT, and reject false positives', () => {
     const valid = makeJwt({ alg: 'HS256', typ: 'JWT' }, '{"sub":"用户_1","role":"admin"}');
     assert.equal(extractJwtCandidate(`  "Bearer ${valid}"  `), valid);
-    assert.equal(isJwtToken(`Bearer ${valid}`), true);
+    assert.ok(parseJwtParts(`Bearer ${valid}`));
 
     const unsigned = makeJwt({ alg: 'none' }, '{"scope":"read"}', '');
-    assert.equal(isJwtToken(unsigned), true);
+    assert.ok(parseJwtParts(unsigned));
 
-    assert.equal(isJwtToken('1.2.3'), false);
-    assert.equal(isJwtToken('https://example.com/a.b.c'), false);
-    assert.equal(isJwtToken(`${toBase64Url({ foo: 1 })}.${toBase64Url({ bar: 2 })}.sig`), false);
-    assert.equal(isJwtToken(`${toBase64Url({ alg: 'HS256' })}.${toBase64Url([1, 2, 3])}.sig`), false);
+    assert.equal(parseJwtParts('1.2.3'), null);
+    assert.equal(parseJwtParts('https://example.com/a.b.c'), null);
+    assert.equal(parseJwtParts(`${toBase64Url({ foo: 1 })}.${toBase64Url({ bar: 2 })}.sig`), null);
+    assert.equal(parseJwtParts(`${toBase64Url({ alg: 'HS256' })}.${toBase64Url([1, 2, 3])}.sig`), null);
 });
 
 test('buildJwtDecodeResult preserves 64-bit integer precision and generates local meta timestamps + expiration flag', () => {

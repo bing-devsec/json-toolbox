@@ -7,7 +7,6 @@ import { prepareRepairInput } from './repairEscapeProtector';
 import { hasLeadingLogTimestamp, selectRepairRoots } from './repairRoots';
 import { normalizeRepairValues } from './repairValueTokens';
 
-export { normalizeRepairValues } from './repairValueTokens';
 export type FormatStage = 'parsing' | 'repairing' | 'formatting' | 'saving';
 export interface RepairFormatResult {
     formatted: string;

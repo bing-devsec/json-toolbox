@@ -237,4 +237,3 @@ export const globalNotify = (type: MessageType, message: string, duration?: numb
 export const showMessageSuccess = (message: string, duration?: number): MessageEntry => globalNotify('success', message, duration);
 export const showMessageError = (message: string, duration?: number): MessageEntry => globalNotify('error', message, duration);
 export const showMessageWarning = (message: string, duration?: number): MessageEntry => globalNotify('warning', message, duration);
-export const showMessageInfo = (message: string, duration?: number): MessageEntry => globalNotify('info', message, duration);

@@ -110,16 +110,16 @@ test('diffWorkerClient uses Transferable ArrayBuffers for large payloads, termin
     }
 
     const controller = createDiffWorkerController(() => new FakeWorker());
-    await controller.compare('{"a":1}', '{"a":2}', { exact: false, keepText: false });
+    await controller.compare('{"a":1}', '{"a":2}', { exact: false });
     assert.equal(spawned.length, 1);
     assert.equal(spawned[0].terminated, false, 'small normal diff keeps warm worker');
-    await controller.compare('{"a":1}', '{"a":3}', { exact: false, keepText: false });
+    await controller.compare('{"a":1}', '{"a":3}', { exact: false });
     assert.equal(spawned.length, 1, 'second small normal diff reuses warm worker');
     assert.equal(typeof spawned[0].posts[0].msg.leftText, 'string');
     assert.equal(spawned[0].posts[0].transfer, undefined);
 
     const largeText = 'x'.repeat(DIFF_WORKER_TRANSFERABLE_MIN_CHARS);
-    await controller.compare(largeText, largeText, { exact: false, keepText: false });
+    await controller.compare(largeText, largeText, { exact: false });
     assert.equal(spawned.length, 1);
     const largePost = spawned[0].posts.at(-1);
     assert.ok(largePost.msg.leftBuffer instanceof ArrayBuffer);
@@ -133,7 +133,7 @@ test('diffWorkerClient uses Transferable ArrayBuffers for large payloads, termin
     // Lone UTF-16 surrogates skip TextEncoder Transferable so unpaired code units are never replaced with U+FFFD.
     const loneLeft = 'a'.repeat(DIFF_WORKER_TRANSFERABLE_MIN_CHARS) + '\uD800';
     const loneRight = 'b'.repeat(DIFF_WORKER_TRANSFERABLE_MIN_CHARS);
-    await controller.compare(loneLeft, loneRight, { exact: true, keepText: false });
+    await controller.compare(loneLeft, loneRight, { exact: true });
     const lonePost = spawned.at(-1).posts.at(-1);
     assert.equal(lonePost.msg.leftText, loneLeft);
     assert.equal(lonePost.msg.leftBuffer, undefined);
@@ -179,50 +179,44 @@ function createWorkerHarness() {
     };
 }
 
-test('unified worker computes normal Diff via leftText and ArrayBuffer, clears state when keepText=false, and binary-searches repair inline', () => {
+test('unified worker computes normal Diff via leftText and ArrayBuffer, and exact repair changes', () => {
     const send = createWorkerHarness();
     const leftText = '{\n  "a": 1,\n  "b":   2\n}';
     const rightText = '{\n  "a": 9,\n  "b": 2\n}';
     const expected = computeLineDiff(leftText.split('\n'), rightText.split('\n'), { exact: false });
 
-    const textRes = send({ type: 'compare', requestId: 7, exact: false, keepText: false, leftText, rightText });
+    const textRes = send({ type: 'compare', requestId: 7, exact: false, leftText, rightText });
     assert.equal(textRes.requestId, 7);
     assert.deepEqual(textRes.changes, expected);
     assert.deepEqual(textRes.navigationChanges, expected);
-    assert.deepEqual(send({ type: 'inline', start: 1, end: 10, requestId: 8 }).inline, [], 'worker releases retained lines when keepText=false');
 
     const encoder = new TextEncoder();
     const bufRes = send({
         type: 'compare',
         requestId: 9,
         exact: false,
-        keepText: false,
         leftBuffer: encoder.encode(leftText).buffer,
         rightBuffer: encoder.encode(rightText).buffer,
     });
     assert.deepEqual(bufRes.changes, expected);
 
-    // Repair exact mode preserves binary-searched inline highlights across thousands of separate change blocks.
+    // Exact mode computes changes and navigationChanges across thousands of separate change blocks.
     const leftRepair = Array.from({ length: 3000 }, (_, i) => (i % 2 === 0 ? `{"id":${i},"v":"old-${i}"}` : `{"same":${i}}`));
     const rightRepair = leftRepair.map((line, i) => (i % 2 === 0 ? line.replace('old-', 'new-') : line));
-    const compareRepair = send({ type: 'compare', requestId: 10, exact: true, keepText: true, left: leftRepair, right: rightRepair });
+    const compareRepair = send({ type: 'compare', requestId: 10, exact: true, left: leftRepair, right: rightRepair });
     assert.equal(compareRepair.changes.length, 1500);
-    const inlineMid = send({ type: 'inline', start: 1201, end: 1206, requestId: 11 });
-    assert.equal(inlineMid.inline.length, 3);
-    assert.deepEqual(inlineMid.inline.map((r) => r.rightLine), [1201, 1203, 1205]);
+    assert.equal(compareRepair.navigationChanges.length, 1500);
 
-    // Unequal-line replacement hunks still pair overlapping lines for inline diff.
+    // Unequal-line replacement hunks still produce line changes and navigation changes.
     const unequalRes = send({
         type: 'compare',
         requestId: 12,
         exact: true,
-        keepText: true,
         left: ['alpha', 'bravo'],
         right: ['delta', 'echo', 'foxtrot'],
     });
     assert.equal(unequalRes.changes.length, 1);
-    const unequalInline = send({ type: 'inline', start: 1, end: 3, requestId: 13 });
-    assert.equal(unequalInline.inline.length, 2);
+    assert.equal(unequalRes.navigationChanges.length, 1);
 });
 
 const runtimeBundled = await build({
@@ -986,7 +980,7 @@ test('mapDiffLineNumber & computeLargeDiffSyncedScrollTop handle insertions, del
     ), 900);
 });
 
-test('normal large Diff uses unaligned navigation bounds & syncs scroll by mapped line, and exactComparison renders inline diffs on re-entry without keepText', async () => {
+test('normal large Diff uses unaligned navigation bounds & syncs scroll by mapped line, and exactComparison renders inline diffs on re-entry without worker text retention', async () => {
     const noop = () => {};
     const disposable = () => ({ dispose: noop });
     const frames = new Map();
@@ -1154,7 +1148,7 @@ test('normal large Diff uses unaligned navigation bounds & syncs scroll by mappe
     assert.equal(fixture.editors[0].scrollTop, 10_000);
     assert.equal(fixture.editors[0].scrollLeft, 48);
 
-    // 2. Exit and re-enter in exactComparison mode: keepText must be false, inline decorations still render & reveal.
+    // 2. Exit and re-enter in exactComparison mode: inline decorations still render & reveal via main-thread viewport computation.
     runtime.destroyDiffEditor();
     opts.exactComparison.value = true;
     fixture.changes = [{ originalStartLineNumber: 1, originalEndLineNumber: 1, modifiedStartLineNumber: 1, modifiedEndLineNumber: 1 }];
@@ -1165,7 +1159,8 @@ test('normal large Diff uses unaligned navigation bounds & syncs scroll by mappe
     fixture.editors[3].getModel().getValue = () => '{"a":9}';
     runtime.recomputeDiff();
     for (let i = 0; i < 12; i++) await Promise.resolve();
-    assert.equal(workerPosts.at(-1).keepText, false);
+    assert.equal(workerPosts.at(-1).exact, true);
+    assert.equal('keepText' in workerPosts.at(-1), false);
     assert.ok(fixture.editors[2].lastDecos.some((d) => d.options?.inlineClassName === 'diff-inline-delete'));
     assert.ok(fixture.editors[3].lastDecos.some((d) => d.options?.inlineClassName === 'diff-inline-insert'));
 

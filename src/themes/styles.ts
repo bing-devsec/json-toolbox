@@ -9,8 +9,7 @@ const loadThemeDefinitionIfPresent = async (style: InterfaceStyle) => {
     }
 };
 
-// 已保存的主题会在工作台挂载前准备就绪；设置弹窗在提供切换选项前
-// 会预加载其余样式，确保切换主题时不会闪烁未样式化界面。
+// 已保存的主题会在工作台挂载前准备就绪；切换其它主题时按需加载对应样式模块。
 const loaders: Record<InterfaceStyle, () => Promise<unknown>> = {
     default: async () => {},
     ide: createRetryableModuleLoader(() => Promise.all([import('./ide/styles'), loadThemeDefinitionIfPresent('ide')])),
@@ -19,4 +18,3 @@ const loaders: Record<InterfaceStyle, () => Promise<unknown>> = {
     paper: createRetryableModuleLoader(() => Promise.all([import('./paper/styles'), loadThemeDefinitionIfPresent('paper')])),
 };
 export const loadThemeStyles = async (style: InterfaceStyle): Promise<void> => { await loaders[style](); };
-export const preloadThemeStyles = async (): Promise<void> => { await Promise.all(Object.values(loaders).map(load => load())); };

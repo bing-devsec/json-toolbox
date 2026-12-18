@@ -532,7 +532,6 @@ shellFeaturesApi = useWorkbenchShellFeatures({
     core: workbenchCore,
     settings: workbenchSettings,
     document: workbenchDocument,
-    dialogs: workbenchDialogs,
     engine: workbenchEngine,
     editors: editorsApi,
     callbacks: {

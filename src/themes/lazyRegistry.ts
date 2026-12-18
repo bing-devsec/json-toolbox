@@ -38,9 +38,5 @@ export const loadThemeDefinition = async (style: InterfaceStyle): Promise<ThemeD
     return definitionLoaders[style]();
 };
 
-export const preloadThemeDefinitions = async (): Promise<void> => {
-    await Promise.all(Object.values(definitionLoaders).map(load => load()));
-};
-
 export const getLoadedInterfaceVariables = (style: InterfaceStyle, mode: AppearanceMode): Record<string, string> =>
     (loadedThemes[style] ?? defaultTheme).getVariables(mode);

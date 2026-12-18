@@ -36,35 +36,14 @@ const renderer = vue.createRenderer({
 });
 
 function mountTips(context, config = {}) {
-    const storage = config.storage ?? new Map();
     const options = {
         tipCount: config.tipCount ?? 5,
-        editorsInitialized: vue.ref(config.editorsInitialized ?? true),
-        isDiffMode: vue.ref(config.isDiffMode ?? false),
-        isInputDragActive: vue.ref(config.isInputDragActive ?? false),
-        inputHasContent: vue.ref(config.inputHasContent ?? false),
-        unavailable: vue.ref(config.unavailable ?? false),
-        suppressAutomaticPopup: vue.ref(config.suppressAutomaticPopup ?? false),
     };
     const module = { exports: {} };
     runInNewContext(outputFiles[0].text, {
         module,
         exports: module.exports,
         require: name => { assert.equal(name, 'vue'); return vue; },
-        localStorage: {
-            getItem: key => {
-                if (config.storageThrows) throw new Error('storage unavailable');
-                return storage.get(key) ?? null;
-            },
-            setItem: (key, value) => {
-                if (config.storageThrows) throw new Error('storage unavailable');
-                storage.set(key, value);
-            },
-            removeItem: key => {
-                if (config.storageThrows) throw new Error('storage unavailable');
-                storage.delete(key);
-            },
-        },
     });
     let api;
     const app = renderer.createApp({
@@ -77,92 +56,35 @@ function mountTips(context, config = {}) {
     let unmounted = false;
     const unmount = () => { if (!unmounted) { unmounted = true; app.unmount(); } };
     context.after(unmount);
-    return { api, options, storage, exports: module.exports, unmount };
+    return { api, options, exports: module.exports, unmount };
 }
 
-test('first visit auto-opens at index 0 once editors are ready and returning visits wrap cleanly', async context => {
-    const storage = new Map();
-    const first = mountTips(context, { storage, editorsInitialized: false });
-    assert.equal(first.api.visible.value, false);
-    first.options.editorsInitialized.value = true;
-    await vue.nextTick();
-    assert.equal(first.api.visible.value, true);
-    assert.equal(first.api.activeIndex.value, 0);
-    assert.equal(storage.get('json-tool:tips-next-index:v1'), '1');
-    first.unmount();
-
-    for (let visit = 1; visit < 7; visit++) {
-        const m = mountTips(context, { storage });
-        await vue.nextTick();
-        assert.equal(m.api.visible.value, true);
-        assert.equal(m.api.activeIndex.value, visit % 5);
-        assert.equal(storage.get('json-tool:tips-next-index:v1'), String((visit + 1) % 5));
-        m.unmount();
-    }
+test('tips dialog starts hidden and opens manually at index 0', context => {
+    const m = mountTips(context);
+    assert.equal(m.api.visible.value, false);
+    assert.equal(m.api.activeIndex.value, 0);
+    m.api.openTipsManual();
+    assert.equal(m.api.visible.value, true);
+    assert.equal(m.api.activeIndex.value, 0);
+    m.api.closeTips();
+    assert.equal(m.api.visible.value, false);
 });
 
-test('navigation updates active index and advances persisted next index', async context => {
-    const storage = new Map();
-    const m = mountTips(context, { storage });
-    await vue.nextTick();
-    assert.equal(m.api.activeIndex.value, 0);
+test('navigation wraps modulo tipCount and normalizes invalid indices safely', context => {
+    const m = mountTips(context);
+    m.api.openTipsManual();
     m.api.prevTip();
     assert.equal(m.api.activeIndex.value, 4);
-    assert.equal(storage.get('json-tool:tips-next-index:v1'), '0');
     m.api.nextTip();
     assert.equal(m.api.activeIndex.value, 0);
-    assert.equal(storage.get('json-tool:tips-next-index:v1'), '1');
     m.api.goToTip(3);
     assert.equal(m.api.activeIndex.value, 3);
-    assert.equal(storage.get('json-tool:tips-next-index:v1'), '4');
-});
-
-test('suppressors block automatic popup cleanly', async context => {
-    for (const blocker of ['editorsNotReady', 'isDiffMode', 'isInputDragActive', 'inputHasContent', 'unavailable', 'suppressAutomaticPopup']) {
-        const storage = new Map();
-        const config = { storage };
-        if (blocker === 'editorsNotReady') config.editorsInitialized = false;
-        else config[blocker] = true;
-        const m = mountTips(context, config);
-        await vue.nextTick();
-        assert.equal(m.api.visible.value, false, blocker);
-        m.unmount();
-    }
-});
-
-test('dismiss forever suppresses future auto-opens while manual open and restore work cleanly', async context => {
-    const storage = new Map();
-    const first = mountTips(context, { storage });
-    await vue.nextTick();
-    assert.equal(first.api.visible.value, true);
-    first.api.dismissTipsForever();
-    assert.equal(first.api.visible.value, false);
-    assert.equal(first.api.dismissed.value, true);
-    assert.equal(storage.get('json-tool:tips-dismissed:v1'), '1');
-    first.unmount();
-
-    const second = mountTips(context, { storage });
-    await vue.nextTick();
-    assert.equal(second.api.visible.value, false);
-    assert.equal(second.api.dismissed.value, true);
-    second.api.openTipsManual();
-    assert.equal(second.api.visible.value, true);
-    assert.equal(second.api.activeIndex.value, 0);
-    second.api.restoreTipsAutoShow();
-    assert.equal(second.api.dismissed.value, false);
-    assert.equal(storage.has('json-tool:tips-dismissed:v1'), false);
-    second.unmount();
-
-    const third = mountTips(context, { storage });
-    await vue.nextTick();
-    assert.equal(third.api.visible.value, true);
-});
-
-test('unavailable storage keeps tips hidden cleanly', async context => {
-    const m = mountTips(context, { storageThrows: true });
-    await vue.nextTick();
-    assert.equal(m.api.visible.value, false);
-    assert.equal(m.api.dismissed.value, true);
+    m.api.goToTip(-2);
+    assert.equal(m.api.activeIndex.value, 3);
+    m.api.goToTip(Number.NaN);
+    assert.equal(m.api.activeIndex.value, 0);
+    m.api.goToTip(12.9);
+    assert.equal(m.api.activeIndex.value, 2);
 });
 
 test('getUsageTips formats OS keys, parity, and extension-only tip copy', async context => {

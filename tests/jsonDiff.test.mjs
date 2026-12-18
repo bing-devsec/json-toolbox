@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import * as engine from '../src/components/utils/diff/diffEngine.ts';
 import { getAlignedDiffNavigationBounds, getDiffNavigationScrollTop, getVisibleDiffNavigationMarker } from '../src/components/utils/diff/diffNavigation.ts';
 import { getVisibleDiffViewZone } from '../src/components/utils/diff/diffViewZoneGeometry.ts';
+import { collectVisibleInlinePairs } from '../src/components/utils/diff/diffViewport.ts';
 
 test('million-line alignment gaps fill the viewport past DOM pixel limits', () => {
     assert.deepEqual(getVisibleDiffViewZone(32, 17_600_000, 16_787_000, 800), { top: 0, height: 800 });
@@ -185,16 +186,12 @@ test('repair Diff worker aligns NDJSON with added array brackets and highlights 
     assert.equal(navigationChanges.length, 2, 'alignment must not inflate the number of contiguous differences');
     assert.deepEqual(navigationChanges, engine.computeLineDiff(logLines, right, { exact: true }));
     assert.deepEqual(changes[1], { originalStartLineNumber: 1, originalEndLineNumber: 1, modifiedStartLineNumber: 2, modifiedEndLineNumber: 2 });
-    const { inline, requestId } = send({ type: 'inline', start: 2, end: 3, requestId: 42 });
-    assert.equal(requestId, 42);
-    assert.equal(inline.length, 1);
-    assert.equal(inline[0].changeIndex, 0, 'comma belongs to the first navigation block along with the opening bracket');
-    assert.equal(inline[0].leftLine, 1);
-    assert.equal(inline[0].rightLine, 2);
-    assert.deepEqual(inline[0].leftSegments, []);
-    assert.deepEqual(inline[0].rightSegments, [{ startCol: logLines[0].length + 1, endCol: logLines[0].length + 2 }]);
-    assert.equal(right[1].slice(inline[0].rightSegments[0].startCol - 1, inline[0].rightSegments[0].endCol - 1), ',');
-    assert.deepEqual(send({ type: 'inline', start: 3, end: 4, requestId: 43 }).inline, []);
+    const inlineChanged = engine.computeInlineDiff(logLines[0], right[1]);
+    assert.ok(inlineChanged);
+    assert.deepEqual(inlineChanged.leftSegments, []);
+    assert.deepEqual(inlineChanged.rightSegments, [{ startCol: logLines[0].length + 1, endCol: logLines[0].length + 2 }]);
+    assert.equal(right[1].slice(inlineChanged.rightSegments[0].startCol - 1, inlineChanged.rightSegments[0].endCol - 1), ',');
+    assert.equal(engine.computeInlineDiff(logLines[1], right[2]), null);
 });
 
 test('repair pairing handles removed leading text and preserves unrelated replacements as a block', () => {
@@ -208,17 +205,34 @@ test('repair pairing handles removed leading text and preserves unrelated replac
     assert.deepEqual(engine.refineRepairLineChanges(unrelatedLeft, unrelatedRight, changes), changes);
 });
 
-test('inline markers retain their parent navigation block across multiple aligned differences', () => {
+test('refined repair changes align multiple changed blocks cleanly for viewport inline markers', () => {
     const left = ['{"a":1}', '{"unchanged":true}', '{"b":2}'];
     const right = ['[', left[0] + ',', left[1], left[2] + ',', ']'];
     const send = repairDiffWorker();
     const comparison = send({ type: 'compare', left, right });
     assert.equal(comparison.navigationChanges.length, 2);
-    const { inline } = send({ type: 'inline', start: 1, end: right.length, requestId: 1 });
-    assert.deepEqual(inline.map(row => [row.rightLine, row.changeIndex]), [[2, 0], [4, 1]]);
-    assert.deepEqual(inline.map(row => right[row.rightLine - 1].slice(row.rightSegments[0].startCol - 1, row.rightSegments[0].endCol - 1)), [',', ',']);
-    assert.deepEqual(send({ type: 'compare', left, right: left }).navigationChanges, []);
-    assert.deepEqual(send({ type: 'inline', start: 1, end: left.length, requestId: 2 }).inline, []);
+    assert.deepEqual(
+        comparison.changes.filter((c) => c.originalEndLineNumber >= c.originalStartLineNumber && c.modifiedEndLineNumber >= c.modifiedStartLineNumber),
+        [
+            { originalStartLineNumber: 1, originalEndLineNumber: 1, modifiedStartLineNumber: 2, modifiedEndLineNumber: 2 },
+            { originalStartLineNumber: 3, originalEndLineNumber: 3, modifiedStartLineNumber: 4, modifiedEndLineNumber: 4 },
+        ],
+    );
+    const pairs = collectVisibleInlinePairs(comparison.changes, { startLine: 1, endLine: left.length }, { startLine: 1, endLine: right.length });
+    assert.deepEqual(pairs, [
+        { leftLine: 1, rightLine: 2 },
+        { leftLine: 3, rightLine: 4 },
+    ]);
+    assert.deepEqual(
+        pairs.map(({ leftLine, rightLine }) => {
+            const inline = engine.computeInlineDiff(left[leftLine - 1], right[rightLine - 1]);
+            return right[rightLine - 1].slice(inline.rightSegments[0].startCol - 1, inline.rightSegments[0].endCol - 1);
+        }),
+        [',', ','],
+    );
+    const identical = send({ type: 'compare', left, right: left });
+    assert.deepEqual(identical.changes, []);
+    assert.deepEqual(identical.navigationChanges, []);
 });
 
 test('refined repair blocks still reconstruct all modified text without mutating the input changes', () => {
@@ -279,14 +293,15 @@ test('large NDJSON uses paired blocks and computes inline markers only in the re
     assert.equal(result.type, 'changes');
     assert.equal(result.changes.length, 3);
     assert.equal(result.navigationChanges.length, 2);
-    const { inline } = send({ type: 'inline', start: 5000, end: 5010, requestId: 1 });
-    assert.equal(inline.length, 11);
-    for (const row of inline) {
-        assert.equal(row.changeIndex, 0);
-        assert.equal(row.rightLine - row.leftLine, 1);
-        assert.equal(row.rightSegments.length, 1);
-        const segment = row.rightSegments[0];
-        assert.equal(right[row.rightLine - 1].slice(segment.startCol - 1, segment.endCol - 1), ',');
+    const pairs = collectVisibleInlinePairs(result.changes, { startLine: 4999, endLine: 5009 }, { startLine: 5000, endLine: 5010 });
+    assert.equal(pairs.length, 11);
+    for (const pair of pairs) {
+        assert.equal(pair.rightLine - pair.leftLine, 1);
+        const inline = engine.computeInlineDiff(left[pair.leftLine - 1], right[pair.rightLine - 1]);
+        assert.ok(inline);
+        assert.equal(inline.rightSegments.length, 1);
+        const segment = inline.rightSegments[0];
+        assert.equal(right[pair.rightLine - 1].slice(segment.startCol - 1, segment.endCol - 1), ',');
     }
 });
 

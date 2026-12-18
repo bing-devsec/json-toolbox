@@ -8,7 +8,8 @@ async function bundle(path) {
     const result = await build({ entryPoints: [path], bundle: true, write: false, format: 'esm', platform: 'node' });
     return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
-const { formatWithOptionalRepair, normalizeRepairValues } = await bundle('src/components/utils/repair/jsonRepair.ts');
+const { formatWithOptionalRepair } = await bundle('src/components/utils/repair/jsonRepair.ts');
+const { normalizeRepairValues } = await bundle('src/components/utils/repair/repairValueTokens.ts');
 const { formatJsonInput } = await bundle('src/components/utils/jsonEngine/service.ts');
 const { findStringBoundaryRepair, insertMissingObjectCommas } = await bundle('src/components/utils/repair/repairStringBoundaries.ts');
 const { repairJsonWithContext } = await bundle('src/components/utils/repair/contextualRepair/parser.ts');

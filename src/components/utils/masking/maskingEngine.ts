@@ -695,16 +695,6 @@ const maskNodeInternal = (rootNode: unknown, compiledEntries: CompiledMaskingEnt
     return { result: rootResult, count: maskedCount, arraySourceIndices };
 };
 
-export const maskObject = (obj: unknown, rulesOrCompiled: MaskingRule[] | CompiledMaskingEntry[], defaultMaskedValue: string = '[MASKED]'): { result: unknown; count: number } => {
-    const compiled =
-        Array.isArray(rulesOrCompiled) && rulesOrCompiled.length > 0 && 'branches' in rulesOrCompiled[0]
-            ? (rulesOrCompiled as CompiledMaskingEntry[])
-            : compileMaskingRules(rulesOrCompiled as MaskingRule[]);
-
-    const { result, count } = maskNodeInternal(obj, compiled, defaultMaskedValue);
-    return { result, count };
-};
-
 export const executeJsonMasking = (input: string, rules: MaskingRule[], options: { defaultMaskedValue: string; indentSize?: number }): MaskingExecutionResult => {
     const indentSize = options.indentSize ?? detectIndentSize(input);
     let codec: ReturnType<typeof parseMaskingInput>;

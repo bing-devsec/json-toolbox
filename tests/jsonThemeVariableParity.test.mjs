@@ -18,12 +18,13 @@ const expected = {
     "paper/light": "8913fe2428dfa7b5bec7ab955ca52a4f0927b48587b13f35502f88171d2ae923",
     "paper/dark": "c3d45b71c88953985f426dc7a9a997e00366cd537d0bae6fcdab69b0979a37b1"
 };
-const { getInterfaceVariables } = await importTsModule('src/themes/registry.ts');
+const { loadThemeDefinition, getLoadedInterfaceVariables } = await importTsModule('src/themes/lazyRegistry.ts');
 
 for (const [appearance, hash] of Object.entries(expected)) {
-    test(appearance + ' preserves its complete pre-refactor variable map', () => {
+    test(appearance + ' preserves its complete pre-refactor variable map', async () => {
         const [style, mode] = appearance.split('/');
-        const variables = getInterfaceVariables(style, mode);
+        await loadThemeDefinition(style);
+        const variables = getLoadedInterfaceVariables(style, mode);
         const entries = Object.entries(variables).sort(([a], [b]) => a.localeCompare(b));
         assert.equal(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), hash);
     });

@@ -302,9 +302,6 @@ export const getDiffChangeTop = (leftEditor: monaco.editor.IStandaloneCodeEditor
     return 0;
 };
 
-// 为既有排序调用方保留的兼容性导出。
-export { replaceEditorValuePreservingUndo } from '../monaco/editorEdits';
-
 /**
  * 自动布局某个 diff editor：优先按容器 rect 大小 layout，rect 不可用时回退默认 layout。
  */

@@ -162,7 +162,7 @@ test('closing the middle or first message fades smoothly without affecting survi
     const dispose = f.bindJsonToolMessageToolbar(f.toolbar);
     const m1 = f.showMessageWarning('first', 7000);
     const m2 = f.showMessageSuccess('middle');
-    f.showMessageInfo('last');
+    f.showMessageSuccess('last');
     const [el1, el2, el3] = f.getMessages();
     m2.close();
     m1.close();
@@ -191,7 +191,7 @@ test('messages share a flow container that survives fade callbacks until toolbar
     m2.close();
     m1.close();
     assert.equal(stack.removed, false, 'keep container mounted during fade');
-    f.showMessageInfo('arrives while old messages fade');
+    f.showMessageSuccess('arrives while old messages fade');
     assert.equal(f.getStacks().length, 1);
     assert.equal(f.getMessages()[2].parentElement, stack);
     dispose();
@@ -229,14 +229,14 @@ test('rebinding releases the entire old stack and ignores stale cleanup and clos
     const f = fixture();
     f.values.set('--json-tool-message-center-y', '100px');
     const oldDispose = f.bindJsonToolMessageToolbar(f.toolbar);
-    const m1 = f.showMessageInfo('first');
+    const m1 = f.showMessageSuccess('first');
     const m2 = f.showMessageWarning('second', 7000);
     const [el1, el2] = f.getMessages();
     const dispose = f.bindJsonToolMessageToolbar(f.toolbar);
     assert.equal(el1.removed, true);
     assert.equal(el2.removed, true);
     assert.equal(f.getStacks()[0].removed, true);
-    f.showMessageInfo('new owner');
+    f.showMessageSuccess('new owner');
     const stacks = f.getStacks();
     assert.equal(stacks.length, 2);
     assert.equal(f.getMessages()[2].parentElement, stacks[1]);

@@ -26,7 +26,6 @@ const bundled = await build({
             export const idbGet = (...args) => io.read(...args);
             export const idbPut = async (store, record) => { io.writes.push(record); };
             export const idbDelete = async (store, key) => { io.deletes.push({ store, key }); };
-            export const idbCount = async () => io.count;
             export const IDB_STORE_DIFF_DRAFTS = 'drafts', MAX_DIFF_SIDE_SIZE = 30 * 1024 * 1024, MAX_DIFF_TAB_COUNT = 20;
             export const hasReachedPersistedTabLimit = async () => (await io.count) >= MAX_DIFF_TAB_COUNT;
         ` : 'export const createDiffEditorRuntime = () => { throw Error("Unexpected default runtime load"); };' }));

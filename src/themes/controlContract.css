@@ -63,7 +63,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
 }
 
 /* 1. 共享按钮与操作 */
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action) {
     --control-bg: var(--control-neutral-bg);
     --control-fg: var(--control-neutral-fg);
     --control-border: var(--control-neutral-border);
@@ -156,20 +156,20 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     --control-disabled-border: transparent;
 }
 
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action):hover:not(:disabled):not(.is-disabled) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action):hover:not(:disabled):not(.is-disabled) {
     background: var(--control-hover-bg);
     color: var(--control-hover-fg);
     border-color: var(--control-hover-border);
 }
 
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action, .panel-action):active:not(:disabled):not(.is-disabled) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button, .archive-header-action):active:not(:disabled):not(.is-disabled) {
     background: var(--control-active-bg);
     color: var(--control-active-fg);
     border-color: var(--control-active-border);
     box-shadow: var(--control-active-shadow);
 }
 
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .panel-action:disabled) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled) {
     background: var(--control-disabled-bg);
     color: var(--control-disabled-fg);
     border-color: var(--control-disabled-border);
@@ -509,7 +509,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     box-shadow: var(--dialog-card-hover-shadow);
 }
 
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.rule-item, .field-path-item, .saved-rule-item, .affix-section, .path-help-panel, .form-value-quote--compact) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.rule-item, .field-path-item, .saved-rule-item, .affix-section, .form-value-quote--compact) {
     background: var(--dialog-panel-bg);
     border-color: var(--dialog-panel-border);
     border-radius: var(--dialog-panel-radius);
@@ -518,13 +518,10 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
     background: var(--dialog-card-hover-bg);
     border-color: var(--dialog-card-hover-border);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.field-path-priority, .path-help-content code) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .field-path-priority {
     background: var(--dialog-code-bg);
     color: var(--dialog-code-fg);
     border-color: var(--dialog-code-border);
-}
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .path-help-content .path-rule-heading {
-    color: var(--dialog-heading-fg, var(--theme-accent));
 }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .el-alert {
     background: var(--dialog-alert-bg);
@@ -534,7 +531,7 @@ body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-inte
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog .el-alert :is(.el-alert__title, .el-alert__description, .el-alert__icon) {
     color: var(--dialog-alert-fg);
 }
-body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.section-title, .rule-name-label, .field-path-label, .field-label, .saved-rule-name, .affix-row-label, .path-help-content, .switch-card-title, .settings-subsection-title, .el-checkbox__label) {
+body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.section-title, .rule-name-label, .field-path-label, .field-label, .saved-rule-name, .affix-row-label, .switch-card-title, .settings-subsection-title, .el-checkbox__label) {
     color: var(--json-tool-text);
 }
 body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-dialog :is(.priority-hint, .saved-rule-meta, .switch-card-desc) {

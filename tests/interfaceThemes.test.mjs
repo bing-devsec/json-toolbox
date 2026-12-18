@@ -8,7 +8,8 @@ import { build } from 'esbuild';
 
 const bundle = await build({
     stdin: {
-        contents: `export * from './src/themes/registry';
+        contents: `export * from './src/themes/metadata';
+export * from './src/themes/lazyRegistry';
 export * from './src/themes/ids';
 export * from './src/themes/ide/index.ts';
 export * from './src/themes/paper/index.ts';
@@ -20,12 +21,19 @@ export * from './src/components/utils/monaco/monacoThemes';`,
     write: false,
     platform: 'node',
     format: 'cjs',
+    external: ['vue'],
     loader: { '.css': 'empty' },
 });
 const module = { exports: {} };
 const document = { body: { dataset: {} } };
-runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, document });
+runInNewContext(bundle.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    document,
+    require: id => (id === 'vue' ? { shallowReactive: o => o } : null),
+});
 const api = module.exports;
+await Promise.all(api.INTERFACE_STYLE_IDS.map(id => api.loadThemeDefinition(id)));
 
 const STYLE_IDS = ['default', 'ide', 'paper', 'glass', 'brutal'];
 const NON_DEFAULT = STYLE_IDS.filter(id => id !== 'default');
@@ -73,14 +81,14 @@ const contrast = (a, b) => {
 
 test('catalog order is fixed and default keeps its legacy editor palette', () => {
     assert.deepEqual(Array.from(api.interfaceStyles, item => item.id), STYLE_IDS);
-    assert.equal(api.getInterfaceVariables('default', 'light')['--el-color-primary'], '#1D6FCC');
-    assert.equal(api.getInterfaceVariables('default', 'dark')['--default-primary-fg'], '#E8F4FF');
+    assert.equal(api.getLoadedInterfaceVariables('default', 'light')['--el-color-primary'], '#1D6FCC');
+    assert.equal(api.getLoadedInterfaceVariables('default', 'dark')['--default-primary-fg'], '#E8F4FF');
     assert.equal(api.getInterfacePalette('default', 'light'), null);
 });
 
 test('every non-default theme provides the full contract in both modes', () => {
     for (const style of NON_DEFAULT) for (const mode of ['light', 'dark']) {
-        const variables = api.getInterfaceVariables(style, mode);
+        const variables = api.getLoadedInterfaceVariables(style, mode);
         for (const name of REQUIRED_VARIABLES) {
             assert.ok(name in variables, `${style}/${mode} missing ${name}`);
         }
@@ -92,7 +100,7 @@ test('every non-default theme provides the full contract in both modes', () => {
 test('theme palettes keep readable text and measurable control boundaries', () => {
     for (const style of NON_DEFAULT) for (const mode of ['light', 'dark']) {
         const p = api.getInterfacePalette(style, mode);
-        const v = api.getInterfaceVariables(style, mode);
+        const v = api.getLoadedInterfaceVariables(style, mode);
         assert.ok(contrast(p.text, p.editor) >= 4.5, `${style}/${mode} editor text`);
         assert.ok(contrast(p.muted, p.surface) >= 4.5, `${style}/${mode} secondary text`);
         assert.ok(contrast(v['--theme-on-accent'], p.accent) >= 4.5, `${style}/${mode} on accent`);
@@ -191,7 +199,7 @@ test('each theme owns its deferred styles and settings owns the preview swatches
 
 test('primary action materials stay readable in normal, hover and pressed states', () => {
     for (const style of STYLE_IDS) for (const mode of ['light', 'dark']) {
-        const v = api.getInterfaceVariables(style, mode);
+        const v = api.getLoadedInterfaceVariables(style, mode);
         const prefix = style === 'paper' ? '--paper-primary-' : `--${style}-primary-`;
         const normal = style === 'ide'
             ? [v['--ide-primary'], v['--ide-on-primary']]
