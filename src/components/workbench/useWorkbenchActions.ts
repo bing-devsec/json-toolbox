@@ -945,6 +945,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         document: deps.document,
         engine: deps.engine,
         editors: deps.editors,
+        onAfterImport: () => { void flushActiveArchive({ silent: true }); },
     });
 
     // 清空输入

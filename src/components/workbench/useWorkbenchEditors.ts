@@ -997,6 +997,8 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
                 disposeTextModel(previousModel);
             }
             refreshInputMarkersListener();
+            // setModel 不会触发 onDidChangeModelContent；补发变更通知以驱动自动保存（归档恢复与首屏默认写入自带抑制守卫）。
+            if (typeof onInputContentChanged === 'function') onInputContentChanged();
         } else {
             const model = runtime.inputEditor.getModel();
             if (model) beforeWrite?.(model, model.getVersionId() + 1);

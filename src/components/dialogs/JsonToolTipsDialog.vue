@@ -67,12 +67,6 @@
 
         <template #footer>
             <div class="dialog-footer tips-footer">
-                <el-button v-if="!dismissed" class="tips-dismiss-btn" @click="emit('dismissForever')">
-                    {{ tipsTxt.dontShowAgain }}
-                </el-button>
-                <el-button v-else class="tips-restore-btn" @click="emit('restoreAutoShow')">
-                    {{ tipsTxt.restoreAutoShow }}
-                </el-button>
                 <el-button type="primary" @click="emit('close')">{{ tipsTxt.gotIt }}</el-button>
             </div>
         </template>
@@ -97,7 +91,6 @@ const props = withDefaults(
     defineProps<{
         visible: boolean;
         activeIndex: number;
-        dismissed: boolean;
         locale?: 'zh' | 'en';
         extension?: boolean;
     }>(),
@@ -112,8 +105,6 @@ const emit = defineEmits<{
     prev: [];
     next: [];
     select: [index: number];
-    dismissForever: [];
-    restoreAutoShow: [];
 }>();
 
 const isMac = detectIsMacPlatform();
@@ -359,7 +350,7 @@ onBeforeUnmount(() => {
 }
 :global(body .el-dialog.json-tool-tips-dialog .dialog-footer.tips-footer) {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
     width: 100%;
     gap: 10px;

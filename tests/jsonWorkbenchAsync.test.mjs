@@ -540,3 +540,60 @@ test('compressJSON and compressAndEscapeJSON share guarded pipeline, disable fol
   assert.deepEqual(ctx.errors, []);
  }
 });
+
+test('upload triggers onAfterImport only on current valid upload, and setInputEditorValue setModel path notifies onInputContentChanged', async () => {
+ {
+  const ctx = context();
+  const readers = [];
+  let importFlushes = 0;
+  ctx.FileReader = class { readAsText() { readers.push(this); } };
+  ctx.onAfterImport = () => { importFlushes++; };
+  const run = await handlerFrom(fileImportSource, 'const inputFileGuard =', '// 文件上传', 'processInputFileUpload', ctx);
+  await run({ name: 'invalid.txt', size: 10, type: 'text/plain' });
+  assert.equal(importFlushes, 0);
+
+  const stale = run({ name: 'first.json', size: 12, type: 'application/json' });
+  const active = run({ name: 'second.json', size: 12, type: 'application/json' });
+  readers[1].onload({ target: { result: '{"fresh":1}' } });
+  await active;
+  readers[0].onload({ target: { result: '{"stale":1}' } });
+  await stale;
+  assert.equal(importFlushes, 1);
+ }
+
+ {
+  const editorsSource = await readFile('src/components/workbench/useWorkbenchEditors.ts', 'utf8');
+  let changeCalls = 0;
+  const oldModel = { disposed: false };
+  const nextModel = { getVersionId: () => 2 };
+  const ctx = context();
+  ctx.shouldUsePreparedJsonModel = () => true;
+  ctx.indentSize = { value: 2 };
+  ctx.getDisplayIndentSizeForContent = () => 2;
+  ctx.monacoApi = { editor: { createModel: () => nextModel } };
+  ctx.updateModelDisplayOptions = () => {};
+  ctx.forceJsonModelTokenization = () => {};
+  ctx.disposeTextModel = (m) => { if (m) m.disposed = true; };
+  ctx.refreshInputMarkersListener = () => {};
+  ctx.inputContentLanguage = { value: 'json' };
+  ctx.updateInputEditorConfig = () => {};
+  ctx.getEditorLineCount = () => 3;
+  ctx.currentInputLineCount = { value: 1 };
+  ctx.inputHasContent = { value: false };
+  ctx.scheduleInputLevelAnalysis = () => {};
+  ctx.updateLineNumberWidth = () => {};
+  ctx.layoutEditorToContainer = () => {};
+  ctx.refreshEditorStatus = () => {};
+  ctx.inputEditorStatus = {};
+  ctx.onInputContentChanged = () => { changeCalls++; };
+  ctx.runtime.inputEditor = {
+   getModel: () => oldModel,
+   setModel: (m) => { ctx.runtime.inputEditor.model = m; },
+   model: oldModel,
+  };
+  const setInputEditorValue = await handlerFrom(editorsSource, 'const setInputEditorValue =', '// 自动保存设置到 localStorage', 'setInputEditorValue', ctx);
+  assert.equal(setInputEditorValue('{"ok":true}', 'json'), true);
+  assert.equal(changeCalls, 1);
+  assert.equal(oldModel.disposed, true);
+ }
+});

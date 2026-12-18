@@ -80,15 +80,12 @@
             v-if="tips.visible.value"
             :visible="tips.visible.value"
             :active-index="tips.activeIndex.value"
-            :dismissed="tips.dismissed.value"
             :locale="props.locale"
             :extension="true"
             @close="tips.closeTips"
             @prev="tips.prevTip"
             @next="tips.nextTip"
-            @select="tips.goToTip"
-            @dismiss-forever="tips.dismissTipsForever"
-            @restore-auto-show="tips.restoreTipsAutoShow">
+            @select="tips.goToTip">
         </JsonToolTipsDialog>
     </div>
 </template>

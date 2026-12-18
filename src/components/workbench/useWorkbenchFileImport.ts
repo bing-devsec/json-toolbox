@@ -19,6 +19,7 @@ export interface UseWorkbenchFileImportDeps {
     >;
     engine: Pick<WorkbenchEngineServices, 'repair' | 'MAX_FILE_SIZE'>;
     editors: Pick<EditorsApi, 'setInputEditorValue' | 'setOutputEditorValue' | 'clearOutputFoldingInfo'>;
+    onAfterImport?: () => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
     const { outputType, maxLevel, selectedLevel, maxFoldableLevel, isInputDragActive, inputDragEnterDepth } = deps.document;
     const { repair, MAX_FILE_SIZE } = deps.engine;
     const { setInputEditorValue, setOutputEditorValue, clearOutputFoldingInfo } = deps.editors;
+    const { onAfterImport } = deps;
 
     const resetInputDragState = () => {
         inputDragEnterDepth.value = 0;
@@ -118,6 +120,7 @@ export function useWorkbenchFileImport(deps: UseWorkbenchFileImportDeps) {
 
             if (runtime.inputEditor) {
                 setInputEditorValue(formattedContent, 'json');
+                if (typeof onAfterImport === 'function') onAfterImport();
             }
 
             if (runtime.outputEditor) {
