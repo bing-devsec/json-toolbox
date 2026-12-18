@@ -8,9 +8,9 @@
         :show-close="false"
         :close-on-click-modal="true"
         @update:model-value="onVisibilityChange">
-        <template #header>
+        <template #header="{ titleId }">
             <div class="dialog-header">
-                <span class="dialog-title">{{ tipsTxt.dialogTitle }}</span>
+                <span :id="titleId" class="dialog-title">{{ tipsTxt.dialogTitle }}</span>
                 <DialogCloseButton :aria-label="tipsTxt.closeAria" @click="emit('close')"></DialogCloseButton>
             </div>
         </template>
@@ -319,28 +319,43 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 0;
 }
 .tips-dot {
-    width: 8px;
-    height: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: var(--json-tool-border-strong, var(--json-tool-border));
+    background: transparent;
     cursor: pointer;
+    transition: width 160ms ease;
+}
+.tips-dot::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--json-tool-border-strong, var(--json-tool-border));
     transition: width 160ms ease, background-color 160ms ease;
 }
-.tips-dot:hover {
+.tips-dot:hover::after {
     background: var(--json-tool-text-muted);
 }
 .tips-dot.is-active {
+    width: 34px;
+}
+.tips-dot.is-active::after {
     width: 22px;
     background: var(--theme-accent, var(--el-color-primary));
 }
 .tips-dot:focus-visible {
     outline: 2px solid var(--control-focus-color, var(--theme-accent, var(--el-color-primary)));
-    outline-offset: 2px;
+    outline-offset: -2px;
 }
 :global(body .el-dialog.json-tool-tips-dialog .dialog-footer.tips-footer) {
     display: flex;
@@ -361,7 +376,8 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: reduce) {
     .tips-nav-arrow,
-    .tips-dot {
+    .tips-dot,
+    .tips-dot::after {
         transition: none;
     }
 }

@@ -8,9 +8,9 @@
         :align-center="false"
         top="12vh"
         width="850px">
-        <template #header>
+        <template #header="{ titleId }">
             <div class="dialog-header-with-close">
-                <span class="dialog-title-with-close">{{ settingsTxt.dialogTitle }}</span>
+                <span :id="titleId" class="dialog-title-with-close">{{ settingsTxt.dialogTitle }}</span>
                 <DialogCloseButton :aria-label="settingsTxt.closeAria" @click="visibleModel = false"></DialogCloseButton>
             </div>
         </template>

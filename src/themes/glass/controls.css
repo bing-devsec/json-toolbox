@@ -76,6 +76,7 @@ body[data-interface-style="glass"] {
     --control-pill-checked-bg: var(--glass-selected-bg);
     --control-pill-checked-fg: var(--glass-selected-fg);
     --control-pill-checked-border: var(--glass-focus);
+    --json-tool-accent-soft-fg: var(--glass-selected-fg);
 
     --diff-nav-divider: var(--glass-divider);
     --diff-nav-radius: var(--glass-radius-small);

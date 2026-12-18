@@ -7,9 +7,9 @@
         align-center
         :close-on-click-modal="false"
         :show-close="false">
-        <template #header>
+        <template #header="{ titleId }">
             <div class="dialog-header-with-close">
-                <span class="dialog-title-with-close">{{ settingsTxt.fieldSortTitle }}</span>
+                <span :id="titleId" class="dialog-title-with-close">{{ settingsTxt.fieldSortTitle }}</span>
                 <DialogCloseButton :aria-label="settingsTxt.fieldSortCloseAria" @click="fieldSortDialogVisible = false"></DialogCloseButton>
             </div>
         </template>

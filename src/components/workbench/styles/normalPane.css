@@ -344,7 +344,7 @@
     background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 76%, var(--json-tool-editor-bg, #ffffff) 24%);
 }
 
-.editor-empty-state--output .editor-empty-state-content {
+.editor-empty-state--output .editor-empty-state-icon {
     opacity: 0.78;
 }
 
@@ -382,7 +382,7 @@
     margin: 0;
     font-size: 12px;
     line-height: 1.5;
-    color: var(--json-tool-text-muted, #909399);
+    color: var(--json-tool-text-muted, #606266);
 }
 
 .editor-empty-fade-enter-active,

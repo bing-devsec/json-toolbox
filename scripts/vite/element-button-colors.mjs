@@ -23,7 +23,7 @@ const reviewedExternalPackages = new Set([
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
 // 已核对 1.3.2 版本号更新；其余依赖记录与已审计锁文件完全一致。
-const LOCK_SHA = '5c0adbac49b4d5483d17f61d2f25ef053488e01de738ef20ceb3d8886e62a31c';
+const LOCK_SHA = '71ca3b940d2286fb2609ec5b8cc49332e9531104bad2b298805020dc6c5ab40e';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

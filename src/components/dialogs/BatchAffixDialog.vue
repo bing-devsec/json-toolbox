@@ -7,9 +7,9 @@
         :close-on-click-modal="false"
         :show-close="false"
         class="json-tool-dialog affix-dialog">
-        <template #header>
+        <template #header="{ titleId }">
             <div class="dialog-header-with-close">
-                <span class="dialog-title-with-close">{{ settingsTxt.affixDialogTitle }}</span>
+                <span :id="titleId" class="dialog-title-with-close">{{ settingsTxt.affixDialogTitle }}</span>
                 <DialogCloseButton :aria-label="settingsTxt.affixCloseAria" @click="affixDialogVisible = false"></DialogCloseButton>
             </div>
         </template>

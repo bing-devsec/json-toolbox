@@ -7,9 +7,9 @@
         :close-on-click-modal="true"
         :show-close="false"
         align-center>
-        <template #header>
+        <template #header="{ titleId }">
             <div class="dialog-header">
-                <span class="dialog-title">{{ maskTxt.pathHelpDialogTitle }}</span>
+                <span :id="titleId" class="dialog-title">{{ maskTxt.pathHelpDialogTitle }}</span>
                 <DialogCloseButton :aria-label="maskTxt.pathHelpCloseAria" @click="visible = false"></DialogCloseButton>
             </div>
         </template>

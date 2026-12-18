@@ -62,7 +62,7 @@ body {
     --json-tool-hover-bg: #f5f9ff;
     --json-tool-hover-border: #c6e2ff;
     --json-tool-accent-soft-bg: #ecf5ff;
-    --json-tool-accent-soft-fg: var(--theme-accent, #409eff);
+    --json-tool-accent-soft-fg: var(--theme-accent, #1a62b5);
     --json-tool-accent-soft-border: #b3d8ff;
     --json-tool-code-bg: #f4f4f5;
     --json-tool-danger-soft-bg: #fef0f0;

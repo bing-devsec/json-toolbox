@@ -422,7 +422,8 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
                 fieldSortDialogVisible.value ||
                 affixDialogVisible.value,
         ),
-        suppressAutomaticPopup: computed(() => Boolean(props.externalImport)),
+        // 首次打开或刷新时不自动弹出全屏技巧遮罩，用户点击右下角悬浮卡通小人即可随时查看使用技巧。
+        suppressAutomaticPopup: computed(() => true),
     });
 
     onBeforeUnmount(() => {

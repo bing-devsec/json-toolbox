@@ -11,9 +11,9 @@
             top="43px"
             width="850px"
             @close="handleDialogClose">
-            <template #header>
+            <template #header="{ titleId }">
                 <div class="dialog-header">
-                    <span class="dialog-title">{{ maskTxt.title }}</span>
+                    <span :id="titleId" class="dialog-title">{{ maskTxt.title }}</span>
                     <DialogCloseButton :aria-label="maskTxt.closeAria" @click="dialogVisible = false"></DialogCloseButton>
                 </div>
             </template>
