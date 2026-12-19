@@ -32,28 +32,30 @@
                 :style="popperStyle"
                 :data-popper-placement="placement">
                 <div class="el-select-dropdown">
-                    <ul ref="listRef" class="el-select-dropdown__list" role="listbox" :aria-label="ariaLabel">
-                        <li v-if="maxLevel === 0" class="el-select-dropdown__item is-disabled" role="option" aria-disabled="true">
-                            <span>{{ levelLabel(0) }}</span>
-                        </li>
-                        <li
-                            v-for="n in maxLevel"
-                            :key="n"
-                            class="el-select-dropdown__item"
-                            :class="{
-                                'is-selected': modelValue === n,
-                                'is-disabled': isOptionDisabled(n),
-                                'is-hovering': hoveredLevel === n,
-                            }"
-                            role="option"
-                            :aria-selected="modelValue === n"
-                            :aria-disabled="isOptionDisabled(n)"
-                            @mouseenter="hoveredLevel = n"
-                            @mouseleave="hoveredLevel = null"
-                            @click="selectLevel(n)">
-                            <span>{{ levelLabel(n) }}</span>
-                        </li>
-                    </ul>
+                    <div class="el-select-dropdown__wrap" data-overlay-scrollbar>
+                        <ul ref="listRef" class="el-select-dropdown__list" role="listbox" :aria-label="ariaLabel">
+                            <li v-if="maxLevel === 0" class="el-select-dropdown__item is-disabled" role="option" aria-disabled="true">
+                                <span>{{ levelLabel(0) }}</span>
+                            </li>
+                            <li
+                                v-for="n in maxLevel"
+                                :key="n"
+                                class="el-select-dropdown__item"
+                                :class="{
+                                    'is-selected': modelValue === n,
+                                    'is-disabled': isOptionDisabled(n),
+                                    'is-hovering': hoveredLevel === n,
+                                }"
+                                role="option"
+                                :aria-selected="modelValue === n"
+                                :aria-disabled="isOptionDisabled(n)"
+                                @mouseenter="hoveredLevel = n"
+                                @mouseleave="hoveredLevel = null"
+                                @click="selectLevel(n)">
+                                <span>{{ levelLabel(n) }}</span>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
                 <span class="el-popper__arrow" :style="arrowStyle" data-popper-arrow></span>
             </div>

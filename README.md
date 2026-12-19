@@ -35,7 +35,9 @@
 ```sh
 npm ci --include=dev
 npm run dev
+npm run check
 npm run check:comments
+npm run check:css
 npm run check:imports
 npm run check:signatures
 npm run check:sync
@@ -48,7 +50,7 @@ npm run verify-package
 ```
 
 - `build` 依次执行类型检查、生产构建与本地离线依赖/权限检查；构建后需在扩展管理页点击「重新加载」生效。
-- `package` 生成 `release/json-tool-extension-1.3.2.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
+- `package` 生成 `release/json-tool-extension-1.3.3.zip` 与校验记录，上传商店前可用 `verify-package` 核对当前源码一致。
 - 专项校验：运行 `npm run score:go` 查看 JSON 转 Go 推断质量评分，运行 `npm run test:settings-scrollbar` 核对设置面板滚动条宽度回归；历史验证明细见 [docs/VALIDATION.md](./docs/VALIDATION.md)。
 
 ## 目录结构
@@ -67,6 +69,7 @@ src/
 scripts/
   vite/monaco-large-folding.mjs  大文件折叠补丁
   check-comments.mjs             生产代码全中文注释规范检查
+  check-css.mjs                  PostCSS 样式规范、属性排序与 !important 白名单检查
   check-imports.mjs              单行分组 import 规范检查
   check-signatures.mjs           单行函数签名规范检查
   check-cross-repo-sync.mjs      双仓核心文件三层 SHA-256 同步校验
@@ -80,6 +83,13 @@ tests/                           核心功能、修复、折叠、性能与双�
 工作台默认采用双栏桌面布局，浏览器宽度低于 `901px` 时会显示大屏使用提示。
 
 ## 版本更新记录
+
+### 2026-12-19：架构解耦与样式工程化治理、悬浮滚动条补齐与空态蒙版交互统一（1.3.3）
+
+- **架构解耦、组件按场景拆分与死代码清理**：抽离 `workerTransfer` 与 `jsonLevelCore` 消除 Worker 与主线程客户端间的运行时循环依赖；将使用技巧动态插画 `JsonToolTipIllustration` 按 5 大演示场景拆分为独立子组件与共享样式，移除 Diff 面板对 `@element-plus/icons-vue` 的运行时依赖；清理全仓死函数、测试孤岛模块、废弃主题变量、Diff Worker 无效路径与未引用 `export`。
+- **PostCSS 样式规范化与 `!important` 瘦身门禁**：新增 `npm run check:css`（并入聚合门禁 `npm run check`）统一全仓样式 4 空格多行格式与 8 组属性排序，禁止 `transition: all`、残缺 `:global(...)` 与重复选择器；利用 `@layer` 级联层消除轻提示组件全部 15 处历史 `!important` 并建立严格文件白名单，同时升级零豁免中文注释检查。
+- **折叠层级下拉框悬浮滚动条与空态蒙版缩放统一**：为工具栏折叠层级下拉框（`WorkbenchLevelSelect`）及弹窗内滚动容器接入不占布局宽度的 `OverlayScrollbars` 悬浮胶囊滚动条，消除经典滚动条环境下的右侧占位挤压；统一双栏标题栏双击 `50% ↔ 100%` 缩放与空状态蒙版逻辑（初始未获焦空态下缩放一致保留蒙版，已获焦编辑态下缩放与跨栏切换保持焦点不闪回）。
+- **无障碍、大文件上传与弹窗体验细节修复**：提升界面对比度并补齐弹窗 `aria-labelledby` 语义关联与使用技巧轮播圆点点击热区，关闭首次自动弹出技巧弹窗并移除底部冗余开关；修复大文件上传走 `setModel` 路径时的内容状态同步与刷新丢数据问题，消除 Windows 下设置等弹窗右侧空白滚动条占位，并将 Vite 升级至 `7.3.8`。
 
 ### 2026-12-17：五套主题皮肤卡通悬浮小人、空状态蒙版、存储总池上限与体验打磨（1.3.2）
 

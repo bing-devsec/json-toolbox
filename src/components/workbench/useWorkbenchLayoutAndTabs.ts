@@ -154,12 +154,35 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
         void nextTick(flushPanelLayout);
     };
 
+    const isSingleEditorFocused = (editor: monaco.editor.IStandaloneCodeEditor | null): boolean => {
+        if (!editor) return false;
+        if (editor.hasTextFocus?.() || editor.hasWidgetFocus?.()) return true;
+        const domNode = editor.getContainerDomNode?.() ?? editor.getDomNode?.();
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        return Boolean(active && typeof Node !== 'undefined' && domNode instanceof Node && domNode.contains(active));
+    };
+
+    const getFocusedEditorSide = (): 'input' | 'output' | null => {
+        if (isSingleEditorFocused(runtime.inputEditor)) return 'input';
+        if (isSingleEditorFocused(runtime.outputEditor)) return 'output';
+        return null;
+    };
+
     const togglePanelMaximize = (side: 'input' | 'output') => {
         // 演示模式下禁用面板最大化（双击/偶次连击面板头），避免 Popover 锚点突变导致引导错位
         if (isDemoMode.value) return;
         const alreadyMaximized = side === 'input' ? isInputMaximized.value : isOutputMaximized.value;
+        const focusedSide = getFocusedEditorSide();
+        // 未获焦的初始空态下仅切换布局宽度，不主动抢焦点（保持空态蒙版一致存在）；已获焦时保留或转移至可见面板
+        const nextFocusSide = focusedSide === null ? null : (alreadyMaximized ? focusedSide : side);
         leftPanelWidth.value = alreadyMaximized ? 50 : side === 'input' ? 100 : 0;
-        schedulePanelLayout(alreadyMaximized ? null : side);
+        if (nextFocusSide && nextFocusSide !== focusedSide) {
+            void nextTick(() => {
+                if (pageLifecycleDisposed) return;
+                (nextFocusSide === 'input' ? runtime.inputEditor : runtime.outputEditor)?.focus?.();
+            });
+        }
+        schedulePanelLayout(nextFocusSide);
     };
 
     // 监听 ESC 键退出 Diff 模式

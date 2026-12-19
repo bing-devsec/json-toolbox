@@ -14,7 +14,7 @@ const selector = [
     '.archive-list', '.floating-panel', 'textarea',
 ].join(',');
 const ignored = '.monaco-editor, .el-scrollbar, .os-scrollbar, .os-size-observer, .os-trinsic-observer, .portal-textarea-scrollbars, [data-scrollbars-deferred], [data-overlay-scrollbar="off"]';
-const eagerWhenVisibleSelector = '.el-overlay-dialog, .el-dialog__body, .saved-rules-list, .config-manage-dialog, .archive-list, .shortcuts-table-wrapper';
+const eagerWhenVisibleSelector = '[data-overlay-scrollbar], .el-overlay-dialog, .el-dialog__body, .saved-rules-list, .config-manage-dialog, .archive-list, .shortcuts-table-wrapper';
 
 export function initOverlayScrollbars(): () => void {
     let stopped = false;

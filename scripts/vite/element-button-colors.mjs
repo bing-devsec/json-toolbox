@@ -22,8 +22,8 @@ const reviewedExternalPackages = new Set([
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
     'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
 ]);
-// 已核对 1.3.2 版本号更新；其余依赖记录与已审计锁文件完全一致。
-const LOCK_SHA = '71ca3b940d2286fb2609ec5b8cc49332e9531104bad2b298805020dc6c5ab40e';
+// 已核对 1.3.3 版本号更新；其余依赖记录与已审计锁文件完全一致。
+const LOCK_SHA = '0066962dabea540ae0f2b9c74c2ee7906051b7f7b0df3e766097cf47bfaeef83';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

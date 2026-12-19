@@ -136,6 +136,7 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     assert.equal(normalPaneVue.includes(':title="settingsTxt.panelDownload"'), false);
     assert.equal(normalPaneVue.includes(':title="settingsTxt.panelClear"'), false);
     assert.equal(normalPaneVue.includes(':title="settingsTxt.panelCopy"'), false);
+    assert.equal((normalPaneVue.match(/@mousedown="handlePanelHeaderMouseDown"/g) ?? []).length, 2);
     assert.match(normalPaneVue, /@click="handlePanelHeaderClick\('input', \$event\)"/);
     assert.match(normalPaneVue, /@click="handlePanelHeaderClick\('output', \$event\)"/);
     assert.match(normalPaneVue, /event\.detail % 2 !== 0/);
@@ -194,17 +195,26 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
     const focusCalls = [];
     let updateLayoutCount = 0;
     const rafQueue = [];
+    let activeFocusedSide = null;
     const outputEditor = {
         getScrollLeft: () => 48,
         getScrollTop: () => 320,
         setScrollPosition: (pos) => scrollPositions.push(pos),
-        focus: () => focusCalls.push('output'),
+        hasTextFocus: () => activeFocusedSide === 'output',
+        focus: () => {
+            activeFocusedSide = 'output';
+            focusCalls.push('output');
+        },
         getModel: () => null,
         getContainerDomNode: () => ({ clientHeight: 500 }),
         layout: (dims) => layoutCalls.push({ side: 'output', ...dims }),
     };
     const inputEditor = {
-        focus: () => focusCalls.push('input'),
+        hasTextFocus: () => activeFocusedSide === 'input',
+        focus: () => {
+            activeFocusedSide = 'input';
+            focusCalls.push('input');
+        },
         getModel: () => null,
         getContainerDomNode: () => ({ clientHeight: 500 }),
         layout: (dims) => layoutCalls.push({ side: 'input', ...dims }),
@@ -324,30 +334,50 @@ test('split resizer tracks 1:1 with open archive sidebar, restores Monaco scroll
         assert.equal(layout.isOutputMaximized.value, true);
         assert.equal(layout.isInputMaximized.value, false);
 
-        // Toggle always restores strictly to 50% and focuses newly expanded editor
+        // Unfocused workspace: toggle switches width cleanly without stealing focus (empty-state mask stays visible)
         updateLayoutCount = 0;
         leftPanelWidth.value = 75;
         layout.togglePanelMaximize('input');
         assert.equal(leftPanelWidth.value, 100);
         assert.equal(layout.isInputMaximized.value, true);
         await flushRaf();
-        assert.equal(focusCalls.at(-1), 'input');
+        assert.equal(focusCalls.length, 0);
         assert.equal(updateLayoutCount, 1);
 
-        // Rapid double-toggle in one frame coalesces into a single Monaco layout
+        // Rapid double-toggle in one frame coalesces into a single Monaco layout without stealing focus
         layout.togglePanelMaximize('input');
         assert.equal(leftPanelWidth.value, 50);
         layout.togglePanelMaximize('output');
         assert.equal(leftPanelWidth.value, 0);
         assert.equal(layout.isOutputMaximized.value, true);
         await flushRaf();
-        assert.equal(focusCalls.at(-1), 'output');
+        assert.equal(focusCalls.length, 0);
         assert.equal(updateLayoutCount, 2);
 
         layout.togglePanelMaximize('output');
         assert.equal(leftPanelWidth.value, 50);
         await flushRaf();
+        assert.equal(focusCalls.length, 0);
         assert.equal(updateLayoutCount, 3);
+
+        // Focused workspace: toggle preserves active focus on 50% restore and transfers focus if maximizing opposite pane
+        activeFocusedSide = 'input';
+        layout.togglePanelMaximize('input');
+        assert.equal(leftPanelWidth.value, 100);
+        await flushRaf();
+        assert.equal(activeFocusedSide, 'input');
+        assert.equal(focusCalls.at(-1), 'input');
+
+        layout.togglePanelMaximize('input');
+        assert.equal(leftPanelWidth.value, 50);
+        await flushRaf();
+        assert.equal(activeFocusedSide, 'input');
+
+        layout.togglePanelMaximize('output');
+        assert.equal(leftPanelWidth.value, 0);
+        await flushRaf();
+        assert.equal(activeFocusedSide, 'output');
+        assert.equal(focusCalls.at(-1), 'output');
     } finally {
         layoutVmContext.window = prevWindow;
         layoutVmContext.document = prevDocument;

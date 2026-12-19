@@ -7,6 +7,7 @@
                 class="panel-header"
                 :class="{ 'panel-header--locked': isDemoMode }"
                 :title="isDemoMode ? undefined : (isInputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
+                @mousedown="handlePanelHeaderMouseDown"
                 @click="handlePanelHeaderClick('input', $event)">
                 <div class="panel-title">
                     <span>{{ settingsTxt.panelEditor }}</span>
@@ -183,6 +184,7 @@
                 class="panel-header"
                 :class="{ 'panel-header--locked': isDemoMode }"
                 :title="isDemoMode ? undefined : (isOutputMaximized ? settingsTxt.panelHeaderDoubleClickRestore : settingsTxt.panelHeaderDoubleClickExpand)"
+                @mousedown="handlePanelHeaderMouseDown"
                 @click="handlePanelHeaderClick('output', $event)">
                 <div class="panel-title">{{ settingsTxt.panelPreview }}</div>
                 <div class="panel-actions" title="">
@@ -403,6 +405,13 @@ const handleStatusBarPointerDown = (side: 'input' | 'output', event: PointerEven
     const container = side === 'input' ? inputEditorContainer.value : outputEditorContainer.value;
     container?.querySelector<HTMLTextAreaElement>('textarea.inputarea')?.focus();
     handleEditorPointerDown(side);
+};
+
+const handlePanelHeaderMouseDown = (event: MouseEvent) => {
+    if (event.button !== 0 || !hasAnyEditorFocus.value) return;
+    if (event.target instanceof Element && event.target.closest('.panel-actions')) return;
+    // 编辑器已获焦时点击或双击标题栏空白区不剥夺焦点，避免空态蒙版在切换宽度时闪回
+    event.preventDefault();
 };
 
 const handlePanelHeaderClick = (side: 'input' | 'output', event: MouseEvent) => {
