@@ -1,9 +1,9 @@
 import type { DiffLineChange, InlineDiffResult } from './diffEngine';
 
 export const LARGE_DIFF_VIEW_ZONE_LIMIT = 10_000;
-export const DIFF_VIEWPORT_OVERSCAN_LINES = 40;
+const DIFF_VIEWPORT_OVERSCAN_LINES = 40;
 export const DIFF_VIEWPORT_MAX_INLINE_LINES = 120;
-export const DIFF_VIEWPORT_INLINE_CACHE_LIMIT = 512;
+const DIFF_VIEWPORT_INLINE_CACHE_LIMIT = 512;
 
 export const countUnequalDiffViewZones = (changes: readonly DiffLineChange[]): number => {
     let unequal = 0;
@@ -16,17 +16,17 @@ export const countUnequalDiffViewZones = (changes: readonly DiffLineChange[]): n
     return unequal;
 };
 
-export interface DiffLineWindow {
+interface DiffLineWindow {
     startLine: number;
     endLine: number;
 }
 
-export interface DiffVisibleLineDecoration {
+interface DiffVisibleLineDecoration {
     startLine: number;
     endLine: number;
 }
 
-export interface DiffVisibleInlinePair {
+interface DiffVisibleInlinePair {
     leftLine: number;
     rightLine: number;
 }
@@ -148,7 +148,7 @@ export const collectVisibleSyncButtonIndices = (changes: readonly DiffLineChange
     return Array.from(indexSet).sort((a, b) => a - b);
 };
 
-export interface InlineDiffCache {
+interface InlineDiffCache {
     get: (key: string) => InlineDiffResult | null | undefined;
     has: (key: string) => boolean;
     set: (key: string, value: InlineDiffResult | null) => void;

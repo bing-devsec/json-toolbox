@@ -13,7 +13,7 @@ const SCRIPT_EXTENSIONS = new Set(['.ts', '.mts', '.js', '.mjs']);
 
 const CJK_RE = /[\u4e00-\u9fff]/;
 const LATIN_WORD_RE = /[a-zA-Z]{2,}/;
-const DIRECTIVE_RE = /^(?:\/\/+|\/\*+|<!--)\s*(?:@ts-(?:expect-error|ignore|nocheck|check)|eslint-(?:disable|enable)|eslint\b|prettier-ignore|vite-|v8\s|istanbul\s|noinspection|webpack|#?region\b|#?endregion\b|<reference\b|Copyright\b|License\b|SPDX-License-Identifier\b)/i;
+const DIRECTIVE_RE = /^(?:\/\/+|\/\*+|<!--)\s*(?:[@#]__(?:PURE|NO_SIDE_EFFECTS)__|@vite-ignore\b|@ts-(?:expect-error|ignore|nocheck|check)|eslint-(?:disable|enable)|eslint\b|prettier-ignore|vite-|v8\s|istanbul\s|noinspection|webpack|#?region\b|#?endregion\b|<reference\b|Copyright\b|License\b|SPDX-License-Identifier\b)/i;
 const PURE_JSDOC_TAG_RE = /^(?:\/\*+|\*)\s*@(?:param|returns?|type|typedef|satisfies|deprecated|template|extends|implements)\s*(?:\{[^}]*\}\s*)?(?:[\w.[\]]+\s*)?(?:\*\/)?$/;
 const DIVIDER_RE = /(?:^|\n)\s*(?:\/\/+|\/\*+|\*|<!--)?\s*[-=*#~_]{4,}|[-=*#~_]{4,}\s*(?:\*\/|-->)?\s*(?:$|\n)/;
 const TODO_RE = /\b(?:TODO|FIXME|HACK|XXX)\b/;
@@ -89,7 +89,7 @@ function extractScriptComments(code, fileName, baseLine) {
     const visit = (node) => {
         for (const range of ts.getLeadingCommentRanges(code, node.pos) ?? []) addRange(range.pos, range.end, range.kind);
         for (const range of ts.getTrailingCommentRanges(code, node.end) ?? []) addRange(range.pos, range.end, range.kind);
-        ts.forEachChild(node, visit);
+        for (const child of node.getChildren(sf)) visit(child);
     };
     visit(sf);
     if (sf.endOfFileToken) {

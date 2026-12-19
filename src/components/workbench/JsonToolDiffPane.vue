@@ -154,7 +154,7 @@
                         {{ settingsTxt.longLineRestorePreview }}
                     </button>
                     <div v-if="leftEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
-                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled></WarningFilled></el-icon>
+                        <i class="el-icon error-nav-icon error-warning-icon" aria-hidden="true"><WorkbenchIcon name="warning-filled"></WorkbenchIcon></i>
                         <span class="error-nav-count">{{ leftEditorErrors.length }}</span>
                         <button
                             type="button"
@@ -163,7 +163,7 @@
                             @click="goToPrevDiffError('left')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp></ArrowUp></el-icon>
+                            <i class="el-icon error-nav-icon error-nav-arrow" aria-hidden="true"><WorkbenchIcon name="arrow-up"></WorkbenchIcon></i>
                         </button>
                         <button
                             type="button"
@@ -172,7 +172,7 @@
                             @click="goToNextDiffError('left')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown></ArrowDown></el-icon>
+                            <i class="el-icon error-nav-icon error-nav-arrow" aria-hidden="true"><WorkbenchIcon name="arrow-down"></WorkbenchIcon></i>
                         </button>
                     </div>
                 </div>
@@ -193,7 +193,7 @@
                         {{ settingsTxt.longLineRestorePreview }}
                     </button>
                     <div v-if="rightEditorErrors.length > 0" class="error-nav-inline" role="group" :aria-label="settingsTxt.errorNavGroup">
-                        <el-icon class="error-nav-icon error-warning-icon"><WarningFilled></WarningFilled></el-icon>
+                        <i class="el-icon error-nav-icon error-warning-icon" aria-hidden="true"><WorkbenchIcon name="warning-filled"></WorkbenchIcon></i>
                         <span class="error-nav-count">{{ rightEditorErrors.length }}</span>
                         <button
                             type="button"
@@ -202,7 +202,7 @@
                             @click="goToPrevDiffError('right')"
                             :aria-label="settingsTxt.errorNavPrev"
                             :title="settingsTxt.errorNavPrev">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowUp></ArrowUp></el-icon>
+                            <i class="el-icon error-nav-icon error-nav-arrow" aria-hidden="true"><WorkbenchIcon name="arrow-up"></WorkbenchIcon></i>
                         </button>
                         <button
                             type="button"
@@ -211,7 +211,7 @@
                             @click="goToNextDiffError('right')"
                             :aria-label="settingsTxt.errorNavNext"
                             :title="settingsTxt.errorNavNext">
-                            <el-icon class="error-nav-icon error-nav-arrow"><ArrowDown></ArrowDown></el-icon>
+                            <i class="el-icon error-nav-icon error-nav-arrow" aria-hidden="true"><WorkbenchIcon name="arrow-down"></WorkbenchIcon></i>
                         </button>
                     </div>
                 </div>
@@ -221,8 +221,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, WarningFilled } from '@element-plus/icons-vue';
-import { ElButton, ElIcon } from 'element-plus';
+import { ElButton } from 'element-plus';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
 
@@ -237,6 +236,7 @@ import type { SettingsTxt } from '../utils/i18n';
 import { getJsonToolLongLineViewOptions, JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD } from '../utils/monaco/editorWordWrap';
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
+import WorkbenchIcon from './WorkbenchIcon.vue';
 import type { ComparisonKind } from './context';
 
 const props = withDefaults(defineProps<{ settingsTxt: SettingsTxt; comparison?: boolean; comparisonKind?: ComparisonKind | null; wordWrap?: boolean; enableDiagnostics?: boolean }>(), {
@@ -550,311 +550,295 @@ onUnmounted(() => {
 
 <style scoped>
 @layer workbench {
-.repair-side-label { margin-right: auto; padding: 0 12px; font-weight: 600; white-space: nowrap; }
+    .repair-side-label {
+        margin-right: auto;
+        padding: 0 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
 
-/* Diff 颜色变量：亮色保持清晰语义，暗色收敛到石墨灰体系内，避免占位块像浅色贴片。 */
-:global(body[data-interface-style="default"] .json-tool-root) {
-    --json-tool-diff-delete-bg: rgba(215, 58, 73, 0.11);
-    --json-tool-diff-insert-bg: rgba(102, 184, 255, 0.16);
-    --json-tool-diff-inline-delete: rgba(215, 58, 73, 0.26);
-    --json-tool-diff-inline-insert: rgba(102, 184, 255, 0.34);
-    --json-tool-diff-spacer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
-    --json-tool-diff-spacer-delete-bg: rgba(252, 239, 241, 0.94);
-    --json-tool-diff-spacer-delete-stripe: rgba(215, 58, 73, 0.18);
-    --json-tool-diff-spacer-insert-bg: rgba(237, 248, 255, 0.96);
-    --json-tool-diff-spacer-insert-stripe: rgba(84, 165, 240, 0.16);
-    --json-tool-diff-center-bg: #f2f4f7;
-    --json-tool-diff-center-border: #dde3ea;
-    --json-tool-diff-sync-btn-color: #7b8491;
-    --json-tool-diff-sync-btn-hover-color: #4b5563;
-    --json-tool-diff-sync-btn-active-color: #d48a12;
-}
+    /* Diff 颜色变量：亮色保持清晰语义，暗色收敛到石墨灰体系内，避免占位块像浅色贴片。 */
+    :global(body[data-interface-style="default"] .json-tool-root) {
+        --json-tool-diff-delete-bg: rgba(215, 58, 73, 0.11);
+        --json-tool-diff-insert-bg: rgba(102, 184, 255, 0.16);
+        --json-tool-diff-inline-delete: rgba(215, 58, 73, 0.26);
+        --json-tool-diff-inline-insert: rgba(102, 184, 255, 0.34);
+        --json-tool-diff-spacer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+        --json-tool-diff-spacer-delete-bg: rgba(252, 239, 241, 0.94);
+        --json-tool-diff-spacer-delete-stripe: rgba(215, 58, 73, 0.18);
+        --json-tool-diff-spacer-insert-bg: rgba(237, 248, 255, 0.96);
+        --json-tool-diff-spacer-insert-stripe: rgba(84, 165, 240, 0.16);
+        --json-tool-diff-center-bg: #f2f4f7;
+        --json-tool-diff-center-border: #dde3ea;
+        --json-tool-diff-sync-btn-color: #7b8491;
+        --json-tool-diff-sync-btn-hover-color: #4b5563;
+        --json-tool-diff-sync-btn-active-color: #d48a12;
+    }
 
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark) {
-    --json-tool-diff-delete-bg: rgba(102, 58, 60, 0.26);
-    --json-tool-diff-insert-bg: rgba(56, 88, 132, 0.24);
-    --json-tool-diff-inline-delete: rgba(134, 68, 72, 0.48);
-    --json-tool-diff-inline-insert: rgba(63, 106, 164, 0.5);
-    --json-tool-diff-spacer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-    --json-tool-diff-spacer-delete-bg: rgba(57, 40, 42, 0.92);
-    --json-tool-diff-spacer-delete-stripe: rgba(168, 88, 92, 0.2);
-    --json-tool-diff-spacer-insert-bg: rgba(38, 48, 63, 0.92);
-    --json-tool-diff-spacer-insert-stripe: rgba(97, 145, 209, 0.22);
-    --json-tool-diff-center-bg: #20242b;
-    --json-tool-diff-center-border: #303743;
-    --json-tool-diff-sync-btn-color: #9aa3af;
-    --json-tool-diff-sync-btn-hover-color: #d1d5db;
-    --json-tool-diff-sync-btn-active-color: #f0b84a;
-}
+    :global(body[data-interface-style="default"] .json-tool-root.theme-dark) {
+        --json-tool-diff-delete-bg: rgba(102, 58, 60, 0.26);
+        --json-tool-diff-insert-bg: rgba(56, 88, 132, 0.24);
+        --json-tool-diff-inline-delete: rgba(134, 68, 72, 0.48);
+        --json-tool-diff-inline-insert: rgba(63, 106, 164, 0.5);
+        --json-tool-diff-spacer-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        --json-tool-diff-spacer-delete-bg: rgba(57, 40, 42, 0.92);
+        --json-tool-diff-spacer-delete-stripe: rgba(168, 88, 92, 0.2);
+        --json-tool-diff-spacer-insert-bg: rgba(38, 48, 63, 0.92);
+        --json-tool-diff-spacer-insert-stripe: rgba(97, 145, 209, 0.22);
+        --json-tool-diff-center-bg: #20242b;
+        --json-tool-diff-center-border: #303743;
+        --json-tool-diff-sync-btn-color: #9aa3af;
+        --json-tool-diff-sync-btn-hover-color: #d1d5db;
+        --json-tool-diff-sync-btn-active-color: #f0b84a;
+    }
 
-/* Diff 模式样式 */
-.diff-editor-container {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-    position: relative;
-    overflow: hidden;
-    background: var(--json-tool-surface, #fff);
-    border-radius: 0 0 4px 4px;
-}
+    /* Diff 模式样式 */
+    .diff-editor-container {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--json-tool-surface, #fff);
+        border-radius: 0 0 4px 4px;
+    }
 
-.upload-json {
-    display: inline-flex;
-}
+    .upload-json {
+        display: inline-flex;
+    }
 
-.json-file-picker {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
+    .json-file-picker {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
 
-.diff-row {
-    display: flex;
-    min-width: 0;
-}
+    .diff-row {
+        display: flex;
+        min-width: 0;
+    }
 
-.diff-cell {
-    box-sizing: border-box;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
+    .diff-cell {
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        min-width: 0;
+    }
 
-.diff-cell-left,
-.diff-cell-right {
-    flex: 1 1 0;
-    min-width: 0;
-}
+    .diff-cell-left,
+    .diff-cell-right {
+        flex: 1 1 0;
+        min-width: 0;
+    }
 
-.diff-cell-center {
-    flex: 0 0 35px;
-    width: 35px;
-    background: var(--json-tool-diff-center-bg, #f7f8fa);
-    border-left: 1px solid var(--json-tool-diff-center-border, var(--json-tool-border, #e4e7ed));
-    border-right: 1px solid var(--json-tool-diff-center-border, var(--json-tool-border, #e4e7ed));
-    position: relative;
-}
+    .diff-cell-center {
+        position: relative;
+        flex: 0 0 35px;
+        width: 35px;
+        background: var(--json-tool-diff-center-bg, #f7f8fa);
+        border-left: 1px solid var(--json-tool-diff-center-border, var(--json-tool-border, #e4e7ed));
+        border-right: 1px solid var(--json-tool-diff-center-border, var(--json-tool-border, #e4e7ed));
+    }
 
-/* 顶部 header 行 */
-.diff-header-row {
-    flex: 0 0 35px;
-    height: 35px;
-    background: var(--json-tool-surface-header, linear-gradient(to bottom, #fafbfc, #f6f8fa));
-    box-sizing: border-box;
-}
+    /* 顶部 header 行 */
+    .diff-header-row {
+        flex: 0 0 35px;
+        height: 35px;
+        box-sizing: border-box;
+        background: var(--json-tool-surface-header, linear-gradient(to bottom, #fafbfc, #f6f8fa));
+    }
 
-.diff-header-cell {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 15px;
-    border-bottom: 1px solid var(--json-tool-border, #e4e7ed);
-}
+    .diff-header-cell {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        padding: 5px 15px;
+        border-bottom: 1px solid var(--json-tool-border, #e4e7ed);
+    }
 
-.diff-header-cell.diff-cell-center {
-    padding: 0;
-    border-bottom: none;
-}
+    .diff-header-cell.diff-cell-center {
+        padding: 0;
+        border-bottom: none;
+    }
 
-.diff-panel-actions {
-    display: flex;
-    gap: 8px;
-    opacity: 1;
-    pointer-events: auto;
-}
+    .diff-panel-actions {
+        display: flex;
+        gap: 8px;
+        opacity: 1;
+        pointer-events: auto;
+    }
 
-/* 中部编辑器行 */
-.diff-editor-row {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
+    /* 中部编辑器行 */
+    .diff-editor-row {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
 
-.diff-editor-host {
-    position: relative;
-    overflow: hidden;
-}
+    .diff-editor-host {
+        position: relative;
+        overflow: hidden;
+    }
 
-.diff-editor-instance {
-    width: 100%;
-    height: 100%;
-}
+    .diff-editor-instance {
+        width: 100%;
+        height: 100%;
+    }
 
-.diff-editor-row .diff-cell-center {
-    pointer-events: none;
-}
+    .diff-editor-row .diff-cell-center {
+        pointer-events: none;
+    }
 
-.diff-editor-row .diff-sync-btn-group {
-    position: absolute;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    flex-direction: row;
-    gap: 0;
-    pointer-events: auto;
-    z-index: 1;
-}
+    .diff-editor-row .diff-sync-btn-group {
+        position: absolute;
+        left: 50%;
+        z-index: 1;
+        display: flex;
+        flex-direction: row;
+        gap: 0;
+        transform: translate(-50%, -50%);
+        pointer-events: auto;
+    }
 
-.diff-sync-btn {
-    width: 16px;
-    height: 18px;
-    border: none;
-    background: transparent;
-    color: var(--json-tool-diff-sync-btn-color, #909399);
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    line-height: 1;
-    transition:
-        color 0.15s,
-        opacity 0.15s;
-}
+    .diff-sync-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 18px;
+        padding: 0;
+        font-size: 14px;
+        font-weight: bold;
+        line-height: 1;
+        border: none;
+        background: transparent;
+        color: var(--json-tool-diff-sync-btn-color, #909399);
+        cursor: pointer;
+        transition: color 0.15s, opacity 0.15s;
+    }
 
-.diff-sync-btn-left,
-.diff-sync-btn-right {
-    border-radius: 0;
-}
+    .diff-sync-btn-left,
+    .diff-sync-btn-right {
+        border-radius: 0;
+    }
 
-.diff-sync-btn:hover {
-    color: var(--json-tool-diff-sync-btn-hover-color, #606266);
-}
+    .diff-sync-btn:hover {
+        color: var(--json-tool-diff-sync-btn-hover-color, #606266);
+    }
 
-.diff-sync-btn-group.is-active .diff-sync-btn {
-    color: var(--json-tool-diff-sync-btn-active-color, #f59e0b);
-}
+    .diff-sync-btn-group.is-active .diff-sync-btn {
+        color: var(--json-tool-diff-sync-btn-active-color, #f59e0b);
+    }
 
-.diff-sync-btn:active {
-    opacity: 0.7;
-}
+    .diff-sync-btn:active {
+        opacity: 0.7;
+    }
 
-.diff-editor-row :deep(.diff-line-delete) {
-    background: var(--json-tool-diff-delete-bg);
-}
+    .diff-editor-row :deep(.diff-line-delete) {
+        background: var(--json-tool-diff-delete-bg);
+    }
 
-.diff-editor-row :deep(.diff-line-insert) {
-    background: var(--json-tool-diff-insert-bg);
-}
+    .diff-editor-row :deep(.diff-line-insert) {
+        background: var(--json-tool-diff-insert-bg);
+    }
 
-/* 当前差异定位标记 */
-.diff-editor-row :deep(.diff-navigation-marker) {
-    width: 4px;
-    pointer-events: none;
-    overflow: hidden;
-}
+    /* 当前差异定位标记 */
+    .diff-editor-row :deep(.diff-navigation-marker) {
+        width: 4px;
+        overflow: hidden;
+        pointer-events: none;
+    }
 
-.diff-editor-row :deep(.diff-navigation-marker-bar) {
-    width: 100%;
-    height: 100%;
-    background: var(--theme-accent, #409eff);
-    border-radius: 2px;
-}
+    .diff-editor-row :deep(.diff-navigation-marker-bar) {
+        width: 100%;
+        height: 100%;
+        background: var(--theme-accent, #409eff);
+        border-radius: 2px;
+    }
 
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
-    background: var(--theme-accent, #79b8ff);
-}
+    :global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker-bar) {
+        background: var(--theme-accent, #79b8ff);
+    }
 
-.diff-editor-row :deep(.diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
-    background: var(--theme-danger, #f56c6c);
-}
+    .diff-editor-row :deep(.diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
+        background: var(--theme-danger, #f56c6c);
+    }
 
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
-    background: #ff8a8a;
-}
+    :global(body[data-interface-style="default"] .json-tool-root.theme-dark .diff-navigation-marker[data-side='left'] .diff-navigation-marker-bar) {
+        background: #ff8a8a;
+    }
 
-/* 行内字符级差异高亮 */
-.diff-editor-row :deep(.diff-inline-delete) {
-    background: var(--json-tool-diff-inline-delete);
-    border-radius: 2px;
-}
+    /* 行内字符级差异高亮 */
+    .diff-editor-row :deep(.diff-inline-delete) {
+        background: var(--json-tool-diff-inline-delete);
+        border-radius: 2px;
+    }
 
-.diff-editor-row :deep(.diff-inline-insert) {
-    background: var(--json-tool-diff-inline-insert);
-    border-radius: 2px;
-}
+    .diff-editor-row :deep(.diff-inline-insert) {
+        background: var(--json-tool-diff-inline-insert);
+        border-radius: 2px;
+    }
 
-/* 缺失行占位区 */
-.diff-editor-row :deep(.diff-view-zone-spacer) {
-    width: 100%;
-    box-sizing: border-box;
-    box-shadow: var(--json-tool-diff-spacer-shadow);
-    /* 内容区保留斜线阴影纹理，滚动条轨道下方保持纯色差异底色。 */
-    background-size:
-        calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,
-        calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%,
-        var(--json-tool-diff-scrollbar-width, 0px) 100%;
-    background-position: left top, left top, right top;
-    background-repeat: no-repeat;
-}
+    /* 缺失行占位区 */
+    .diff-editor-row :deep(.diff-view-zone-spacer) {
+        width: 100%;
+        box-sizing: border-box;
+        box-shadow: var(--json-tool-diff-spacer-shadow);
+        /* 内容区保留斜线阴影纹理，滚动条轨道下方保持纯色差异底色。 */
+        background-size: calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%, calc(100% - var(--json-tool-diff-scrollbar-width, 0px)) 100%, var(--json-tool-diff-scrollbar-width, 0px) 100%;
+        background-position: left top, left top, right top;
+        background-repeat: no-repeat;
+    }
 
-.diff-editor-row :deep(.diff-view-zone-spacer-left) {
-    background-image: repeating-linear-gradient(
-        -45deg,
-        var(--json-tool-diff-spacer-delete-stripe) 0,
-        var(--json-tool-diff-spacer-delete-stripe) 2px,
-        transparent 2px,
-        transparent 9px
-    ),
-    linear-gradient(var(--json-tool-diff-spacer-delete-bg), var(--json-tool-diff-spacer-delete-bg)),
-    linear-gradient(var(--json-tool-diff-delete-bg), var(--json-tool-diff-delete-bg));
-}
+    .diff-editor-row :deep(.diff-view-zone-spacer-left) {
+        background-image: repeating-linear-gradient( -45deg, var(--json-tool-diff-spacer-delete-stripe) 0, var(--json-tool-diff-spacer-delete-stripe) 2px, transparent 2px, transparent 9px ), linear-gradient(var(--json-tool-diff-spacer-delete-bg), var(--json-tool-diff-spacer-delete-bg)), linear-gradient(var(--json-tool-diff-delete-bg), var(--json-tool-diff-delete-bg));
+    }
 
-.diff-editor-row :deep(.diff-view-zone-spacer-right) {
-    background-image: repeating-linear-gradient(
-        -45deg,
-        var(--json-tool-diff-spacer-insert-stripe) 0,
-        var(--json-tool-diff-spacer-insert-stripe) 2px,
-        transparent 2px,
-        transparent 9px
-    ),
-    linear-gradient(var(--json-tool-diff-spacer-insert-bg), var(--json-tool-diff-spacer-insert-bg)),
-    linear-gradient(var(--json-tool-diff-insert-bg), var(--json-tool-diff-insert-bg));
-}
+    .diff-editor-row :deep(.diff-view-zone-spacer-right) {
+        background-image: repeating-linear-gradient( -45deg, var(--json-tool-diff-spacer-insert-stripe) 0, var(--json-tool-diff-spacer-insert-stripe) 2px, transparent 2px, transparent 9px ), linear-gradient(var(--json-tool-diff-spacer-insert-bg), var(--json-tool-diff-spacer-insert-bg)), linear-gradient(var(--json-tool-diff-insert-bg), var(--json-tool-diff-insert-bg));
+    }
 
-/* 底部 status 行 */
-.diff-status-row {
-    flex: 0 0 22px;
-    min-height: 22px;
-}
+    /* 底部 status 行 */
+    .diff-status-row {
+        flex: 0 0 22px;
+        min-height: 22px;
+    }
 
-.diff-status-center {
-    border-top: none;
-    box-shadow: none;
-}
+    .diff-status-center {
+        border-top: none;
+        box-shadow: none;
+    }
 
-.diff-status-bar {
-    height: 22px;
-    box-sizing: border-box;
-    min-width: 0;
-    overflow: hidden;
-    flex-direction: row;
-    align-items: center;
-}
+    .diff-status-bar {
+        flex-direction: row;
+        align-items: center;
+        height: 22px;
+        box-sizing: border-box;
+        min-width: 0;
+        overflow: hidden;
+    }
 
-.diff-editor-row :deep(.monaco-editor .overflow-guard::before) {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: var(--json-tool-diff-gutter-width, 0px);
-    background-color: var(--json-tool-gutter-bg, var(--json-tool-surface-soft));
-    pointer-events: none;
-}
+    .diff-editor-row :deep(.monaco-editor .overflow-guard::before) {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: var(--json-tool-diff-gutter-width, 0px);
+        background-color: var(--json-tool-gutter-bg, var(--json-tool-surface-soft));
+        pointer-events: none;
+    }
 }
 
 @layer roles {
-.diff-panel-actions :deep(.el-button) {
-    transition: none;
-    animation: none;
-}
+    .diff-panel-actions :deep(.el-button) {
+        transition: none;
+        animation: none;
+    }
 
-.diff-panel-actions :deep(.el-button + .el-button) {
-    margin-left: 0;
-}
+    .diff-panel-actions :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
 }
 </style>

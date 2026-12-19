@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
 const { applyRepairEdits } = await bundleModule('src/components/utils/repair/contextualRepair/edits.ts');
 
@@ -24,7 +24,7 @@ const expected = JSON.stringify({ request: { payload: inner }, amount: { payable
 
 test('complete the encoded tags array and payload object before the real outer request closer', async () => {
     const result = await formatWithOptionalRepair(input, options, true);
-    assert.equal(result.formatted, formatJsonInput(expected, options).formatted);
+    assert.equal(result.formatted, formatJsonText(expected, options));
     const data = JSON.parse(result.formatted);
     assert.equal(typeof data.request.payload, 'string');
     assert.equal(data.request.payload, inner);
@@ -43,7 +43,7 @@ function wrapTail(literal, newline = '\n') {
 }
 async function expectOriginal(broken, original, selected = options) {
     const result = await formatWithOptionalRepair(broken, selected, true);
-    assert.equal(result.formatted, formatJsonInput(original, selected).formatted, broken);
+    assert.equal(result.formatted, formatJsonText(original, selected), broken);
     return result;
 }
 

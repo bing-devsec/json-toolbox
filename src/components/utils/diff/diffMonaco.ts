@@ -7,7 +7,7 @@ import type { DiffLineChange } from './diffEngine';
 import { getDiffLineRangeInfo } from './diffLineRange';
 import { getVisibleDiffViewZone } from './diffViewZoneGeometry';
 
-export interface DiffViewZoneSpec {
+interface DiffViewZoneSpec {
     afterLineNumber: number;
     heightInPx: number;
     side: 'left' | 'right';
@@ -120,7 +120,7 @@ const clampViewZoneAfterLineNumber = (editor: monaco.editor.IStandaloneCodeEdito
  * 计算指定行号区间在 editor 中渲染的总像素高度。
  * 优先使用 monaco 内部 getBottomForLineNumber，缺失时回退到 top + lineHeight。
  */
-export const getEditorBlockHeight = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, endLineNumber: number): number => {
+const getEditorBlockHeight = (editor: monaco.editor.IStandaloneCodeEditor, startLineNumber: number, endLineNumber: number): number => {
     if (endLineNumber < startLineNumber) return 0;
     const model = editor.getModel();
     if (!model) return 0;

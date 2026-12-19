@@ -1,16 +1,16 @@
-import { hasLoneSurrogate } from '../formatWorkerClient';
+import { hasLoneSurrogate } from '../workerTransfer';
 
 import type { DiffLineChange } from './diffEngine';
 
 export const DIFF_WORKER_TRANSFERABLE_MIN_CHARS = 2 * 1024 * 1024;
-export const DIFF_WORKER_TERMINATE_MIN_CHARS = 2 * 1024 * 1024;
+const DIFF_WORKER_TERMINATE_MIN_CHARS = 2 * 1024 * 1024;
 
-export interface DiffWorkerCompareResult {
+interface DiffWorkerCompareResult {
     changes: DiffLineChange[];
     navigationChanges: DiffLineChange[];
 }
 
-export interface DiffWorkerCompareOptions {
+interface DiffWorkerCompareOptions {
     exact: boolean;
     totalCharsHint?: number;
 }

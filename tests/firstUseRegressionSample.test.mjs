@@ -6,7 +6,7 @@ import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 import { getFirstUseRegressionSampleJson } from './fixtures/firstUseRegressionSample.ts';
 import { getRecursiveUnescapeSampleJson } from './fixtures/recursiveUnescapeSample.ts';
 
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/index.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/index.ts');
 const { unescapeJsonText } = await bundleModule('src/components/utils/convert/jsonUnescape.ts');
 
 for (const locale of ['zh', 'en']) {
@@ -14,7 +14,7 @@ for (const locale of ['zh', 'en']) {
     const decodedGuideExample = { payload: { details: { message, tags: ['json', 'demo'] } } };
 
     test(`preserved ${locale} full regression fixture retains JSON5 edge-case coverage`, () => {
-        const formatted = formatJsonInput(getFirstUseRegressionSampleJson(locale), options).formatted;
+        const formatted = formatJsonText(getFirstUseRegressionSampleJson(locale), options);
         const data = JSON.parse(formatted);
         assert.equal(data.metadata.name, 'JSON5 regression fixture');
         assert.equal(data.undefined, null);

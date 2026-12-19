@@ -1,5 +1,5 @@
 export type DockSide = 'left' | 'right';
-export interface FloatingActionsPosition {
+interface FloatingActionsPosition {
     side: DockSide;
     ratio: number;
 }
@@ -19,7 +19,9 @@ export function restoreFloatingActionsPosition(stored: string | null): FloatingA
         if ((value?.side === 'left' || value?.side === 'right') && typeof value.ratio === 'number' && Number.isFinite(value.ratio)) {
             return { side: value.side, ratio: Math.max(0, Math.min(1, value.ratio)) };
         }
-    } catch { /* 不可用或过时的偏好设置不应阻塞工具使用。 */ }
+    } catch {
+        // 不可用或过时的偏好设置不应阻塞工具使用。
+    }
     return { ...DEFAULT_FLOATING_ACTIONS_POSITION };
 }
 

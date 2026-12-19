@@ -5,7 +5,7 @@ import { bundleModule } from '../scripts/compare-json-repair.mjs';
 
 const sort = await bundleModule('src/components/utils/sort/jsonSort.ts');
 const { detectInconsistentEscapeLevels } = await bundleModule('src/components/utils/sort/jsonStructure.ts');
-const { compressJsonInput, formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { compressJsonText, formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 
 test('dictionary comparator matches localeCompare options including stable ties', () => {
     const words = ['中文', 'z', 'A', 'a', 'é', 'e', 'a10', 'a2', '🙂', '', 'Ö', 'o'];
@@ -63,7 +63,7 @@ test('cookie conversion retains prototype-named cookie keys as ordinary data', (
     assert.equal(result.constructor, 'other');
 });
 
-const compress = (input) => compressJsonInput(input, { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: false, encodingMode: false }).formatted;
+const compress = (input) => compressJsonText(input, { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: false, encodingMode: false });
 test('undefined handling keeps strings, keys, identifiers and comments opaque', () => {
     for (const [input, expected] of [
         ['[undefined, undefined]', '[null,null]'],

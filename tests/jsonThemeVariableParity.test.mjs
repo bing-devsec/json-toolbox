@@ -7,16 +7,16 @@ import { importTsModule } from './helpers/importTsModule.mjs';
 // Compact snapshots captured before extracting the shared mapping. Deliberate palette
 // changes should update these hashes after reviewing the complete variable-map diff.
 const expected = {
-    "default/light": "0c43341e2471576d4a17dca7f73477decef40a01b76a642b970572396d511124",
-    "default/dark": "4a30053292df7f03c436568f5ee09457c9a238e54c413b28641e93d3c1e505c4",
-    "ide/light": "4c75b56273847d8038f4e1c49bc020dc401775dc8f45426b0202d30624a2b783",
-    "ide/dark": "a19b23c1a68915498a8410f4d6bf4614b4436c5272a426163a4bff8bccb4a616",
-    "glass/light": "6185719b5e10dd12f43b866d471f8c9af20773f161c7d2625e3d42ed57c6f71a",
-    "glass/dark": "fb5392783217b53fd40c2cc5358bcf5283a55f31c43e2bce99002ccd24fe027f",
-    "brutal/light": "317a69c70a2eb29b86f84aca2b4e450a472fa5012e748976ca6af1b752ddf499",
-    "brutal/dark": "339e0ef74ae0f1c6e88d7fc4469559c207bfb4054d880cad69031053b78df11e",
-    "paper/light": "8913fe2428dfa7b5bec7ab955ca52a4f0927b48587b13f35502f88171d2ae923",
-    "paper/dark": "c3d45b71c88953985f426dc7a9a997e00366cd537d0bae6fcdab69b0979a37b1"
+    "default/light": "13c187fdff5d7d5ca905c1e74c7c65a9435dfbecc6f5f627732c8bdc4a60e312",
+    "default/dark": "6c8f939c7976035a75824063684f0564f2757c30c8366291c680c8094126fc88",
+    "ide/light": "0fa93cbdb8541c4c08963bc3bb051ba636f90355dab23288cfad63049aa0991a",
+    "ide/dark": "7e2b7e9ff699542e20a98142c15d1dde5a9a3491cea423663c4f0f716a96ad2a",
+    "glass/light": "02fc49ff0d82ad17fd63a60f74029e18fee3cf28d0689e2c55eacf145f57de61",
+    "glass/dark": "acce914fff5e681d5fc50d825b928cd81149f9f530c378339eb90142707afbc0",
+    "brutal/light": "a1fd8a11fffba1a8c5e16fb6c970041dd30fab32881cbb653b8cfc0ae97869b9",
+    "brutal/dark": "9abeb151cf011826213279ead20d5aac853af53fd92b0fcc69a6ea24bec3a2c1",
+    "paper/light": "59aa00274c6b3c36d3abd021fa9488a2dbdb21b648a056147fafc89605b31ba4",
+    "paper/dark": "99a37477f2b24592968fa1f0a9f87dae1f86f8c289f7e3b8ce1aedff9076b8b6"
 };
 const { loadThemeDefinition, getLoadedInterfaceVariables } = await importTsModule('src/themes/lazyRegistry.ts');
 

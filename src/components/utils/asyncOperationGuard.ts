@@ -1,4 +1,4 @@
-export interface LatestOperationGuard {
+interface LatestOperationGuard {
     begin: (isAlive?: () => boolean) => () => boolean;
     cancel: () => void;
     getSequence: () => number;

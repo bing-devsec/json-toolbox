@@ -30,7 +30,7 @@ export interface SavedRule extends MaskingRule {
     saveTime: string;
 }
 
-export type RuleValidationErrorCode =
+type RuleValidationErrorCode =
     | 'ruleNameEmpty'
     | 'ruleNameTooLong'
     | 'fieldPathRequired'
@@ -47,7 +47,7 @@ export interface RuleValidationError {
     pathIndex?: number;
 }
 
-export type RuleValidationResult =
+type RuleValidationResult =
     | { valid: true }
     | { valid: false; error: RuleValidationError };
 
@@ -65,7 +65,7 @@ export class MaskingInvalidJsonError extends Error {
     }
 }
 
-export const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * 轻量扫描前 64 行（最多 64 KiB）估算缩进宽度，避免对百万行文件全量 split('\n')。
@@ -108,7 +108,7 @@ const splitUnionBranches = (path: string): string[] =>
 /**
  * 验证字段路径格式（拒绝数组索引前带点号的无效格式，如 items.[0]）。
  */
-export const isValidFieldPath = (path: string): boolean => {
+const isValidFieldPath = (path: string): boolean => {
     const trimmed = path.trim();
     if (!trimmed) return false;
     if (/\.\[\d+\]/.test(trimmed)) return false;
@@ -187,7 +187,7 @@ export const validateMaskingRule = (rule: MaskingRule, options: { requireName: b
     return { valid: true };
 };
 
-export const compareFieldPathConfig = (config1: FieldPathConfig, config2: FieldPathConfig, defaultMaskedValue: string = '***'): boolean => {
+const compareFieldPathConfig = (config1: FieldPathConfig, config2: FieldPathConfig, defaultMaskedValue: string = '***'): boolean => {
     if (config1.fieldPath.trim() !== config2.fieldPath.trim()) {
         return false;
     }
@@ -265,7 +265,7 @@ type CompiledBranchMatcher =
           beforeLastRegex: RegExp | null;
       };
 
-export interface CompiledMaskingEntry {
+interface CompiledMaskingEntry {
     config: FieldPathConfig;
     branches: CompiledBranchMatcher[];
 }
@@ -334,7 +334,7 @@ const compileSingleBranch = (rawPattern: string): CompiledBranchMatcher | null =
 /**
  * 按优先级从高到低（规则列表与路径列表均逆序）预编译脱敏规则，消除热路径重复解析。
  */
-export const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[] => {
+const compileMaskingRules = (rules: MaskingRule[]): CompiledMaskingEntry[] => {
     const compiled: CompiledMaskingEntry[] = [];
 
     for (let ruleIndex = rules.length - 1; ruleIndex >= 0; ruleIndex--) {
@@ -440,7 +440,7 @@ const maskTextPartially = (text: string, prefixLen: number, suffixLen: number, m
     return prefix + mask + suffix;
 };
 
-export const applyMaskingStrategy = (value: unknown, fieldPathConfig: FieldPathConfig, defaultMaskedValue: string): unknown => {
+const applyMaskingStrategy = (value: unknown, fieldPathConfig: FieldPathConfig, defaultMaskedValue: string): unknown => {
     if (value === undefined) {
         return value;
     }

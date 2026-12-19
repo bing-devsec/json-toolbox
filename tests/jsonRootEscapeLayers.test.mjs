@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const encodeRoot = source => JSON.stringify(source).slice(1, -1);
 const payload = JSON.stringify({ name: 'Alice', permissions: ['read', 'write'] });
 const original = JSON.stringify({ requestId: 'REQ-ROOT-ENCODED', payload });
@@ -15,7 +15,7 @@ test('reported twice-escaped root restores the outer object while retaining payl
     assert.equal(reported, encodeRoot(encodeRoot(original)), 'the regression must match the exact report, with both complete outer layers');
     const result = await formatWithOptionalRepair(reported, options, true);
     assert.equal(result.repaired, original);
-    assert.equal(result.formatted, formatJsonInput(original, options).formatted);
+    assert.equal(result.formatted, formatJsonText(original, options));
     const value = JSON.parse(result.formatted);
     assert.equal(value.requestId, 'REQ-ROOT-ENCODED');
     assert.equal(typeof value.payload, 'string');
@@ -33,7 +33,7 @@ function encodeLayers(source, count) {
 async function expectOriginal(input, source, selected = options) {
     const result = await formatWithOptionalRepair(input, selected, true);
     assert.equal(result.repaired, source);
-    assert.equal(result.formatted, formatJsonInput(source, selected).formatted);
+    assert.equal(result.formatted, formatJsonText(source, selected));
     assert.equal(result.repairEdits, undefined);
     return result;
 }
@@ -97,7 +97,7 @@ test('valid roots and quoted root strings remain on the original no-repair path'
         const stages = [];
         const result = await formatWithOptionalRepair(input, options, true, stage => stages.push(stage));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, options).formatted);
+        assert.equal(result.formatted, formatJsonText(input, options));
         assert(!stages.includes('repairing'));
     }
 });

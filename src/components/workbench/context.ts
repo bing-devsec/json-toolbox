@@ -116,7 +116,7 @@ export interface WorkbenchDialogsState {
     archiveNameDialogCallback: Ref<((name: string) => Promise<void> | void) | null>;
 }
 
-export interface TabStorageUsage {
+interface TabStorageUsage {
     usedBytes: number;
     limitBytes: number;
     isHighWatermark: boolean;
@@ -138,7 +138,7 @@ export interface WorkbenchArchiveBridge {
     getArchivesTotalSizeInfo: () => string;
 }
 
-export interface WorkbenchContext {
+interface WorkbenchContext {
     settingsTxt: ComputedRef<SettingsTxt>;
     repair: ReturnType<typeof useJsonRepair>;
     diffMode: UseDiffModeReturn;

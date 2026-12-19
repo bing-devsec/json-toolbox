@@ -5,14 +5,14 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const body = await readFile(new URL('./fixtures/jsonRepairPrimaryRoot.txt', import.meta.url), 'utf8');
 const validBody = body.replace('\n  enabled:', ',\n  enabled:');
-const expected = formatJsonInput(validBody, options).formatted;
+const expected = formatJsonText(validBody, options);
 const main = JSON.parse(expected);
 async function expectInput(input, expectedInput = validBody, selected = options) {
     const result = await formatWithOptionalRepair(input, selected, true);
-    assert.equal(result.formatted, formatJsonInput(expectedInput, selected).formatted);
+    assert.equal(result.formatted, formatJsonText(expectedInput, selected));
     return result;
 }
 
@@ -78,7 +78,7 @@ test('one valid root and valid JSON5 formatting never enter fragment selection',
         const stages = [];
         const result = await formatWithOptionalRepair(input, options, true, x => stages.push(x));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, options).formatted);
+        assert.equal(result.formatted, formatJsonText(input, options));
         assert(!stages.includes('repairing'));
     }
 });

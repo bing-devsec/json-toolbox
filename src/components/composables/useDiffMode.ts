@@ -34,7 +34,7 @@ interface InputContextKeyHandle {
     set: (value: boolean) => void;
 }
 
-export interface UseDiffModeCtx {
+interface UseDiffModeCtx {
     localeState?: DiffLocaleState;
     exactComparison?: Ref<boolean>;
     onComparisonMounted?: () => void;

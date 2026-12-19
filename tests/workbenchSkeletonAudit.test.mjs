@@ -152,7 +152,7 @@ test('normal pane keeps fixed 22px status bar symmetry, container-query actions,
     assert.match(normalPaneCss, /\.editor-container\.is-resizing \.editor-panel :deep\(\.editor-scrollable > \.decorationsOverviewRuler\)\s*\{[\s\S]*z-index:\s*10;[\s\S]*background-color:\s*var\(--json-tool-editor-bg\);/);
     assert.match(normalPaneCss, /\.panel-header\s*\{[\s\S]*user-select:\s*none;/);
     assert.match(normalPaneCss, /\.panel-header\.panel-header--locked\s*\{[\s\S]*cursor:\s*not-allowed;/);
-    assert.match(normalPaneCss, /\.resizer\s*\{[\s\S]*box-sizing:\s*border-box;[\s\S]*flex-shrink:\s*0;[\s\S]*width:\s*22px;/);
+    assert.match(normalPaneCss, /\.resizer\s*\{[\s\S]*flex-shrink:\s*0;[\s\S]*box-sizing:\s*border-box;[\s\S]*width:\s*22px;/);
     assert.match(normalPaneCss, /@container \(max-width:\s*260px\)\s*\{[\s\S]*\.panel-actions :deep\(\.el-button > span\)\s*\{[\s\S]*display:\s*none;/);
     assert.match(normalPaneCss, /@container \(max-width:\s*260px\)\s*\{[\s\S]*\.panel-actions :deep\(\.el-button\)\s*\{[\s\S]*width:\s*26px;/);
     assert.match(normalPaneCss, /@container \(max-width:\s*168px\)\s*\{[\s\S]*visibility:\s*hidden;/);

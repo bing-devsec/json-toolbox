@@ -30,7 +30,7 @@ import { useEditorFindWidget } from './useEditorFindWidget';
 import { useEditorLongLineGuard } from './useEditorLongLineGuard';
 import { useEditorSyncScroll } from './useEditorSyncScroll';
 
-export interface UseWorkbenchEditorsDeps {
+interface UseWorkbenchEditorsDeps {
     core: WorkbenchCoreRefs;
     settings: Pick<
         WorkbenchSettingsState,
@@ -442,7 +442,7 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             try {
                 disposable?.dispose?.();
             } catch {
-                // Ignore disposal errors from mocked or already-disposed instances.
+                // 忽略测试桩或已销毁实例重复释放时的异常
             }
         }
         disposables.length = 0;

@@ -2,16 +2,16 @@ import { JSON_UNSAFE_LONG_LINE_CHARS } from '../jsonComplexity';
 
 type JsonToolWordWrapMode = 'off' | 'on';
 
-export interface JsonToolWordWrapOptions {
+interface JsonToolWordWrapOptions {
     wordWrap: JsonToolWordWrapMode;
     wordWrapOverride1: JsonToolWordWrapMode;
     wordWrapOverride2: JsonToolWordWrapMode;
 }
 
-export const JSON_TOOL_LONG_LINE_RENDER_PREVIEW_CHARS = 10000;
+const JSON_TOOL_LONG_LINE_RENDER_PREVIEW_CHARS = 10000;
 export const JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD = JSON_UNSAFE_LONG_LINE_CHARS;
 
-export const getJsonToolWordWrapOptions = (singleLineDisplay: boolean): JsonToolWordWrapOptions => {
+const getJsonToolWordWrapOptions = (singleLineDisplay: boolean): JsonToolWordWrapOptions => {
     const mode: JsonToolWordWrapMode = singleLineDisplay ? 'off' : 'on';
 
     // 当 wordWrapOverride1/2 保持为 "inherit" 时，Monaco 会对长行占主导的 model 强制启用视口换行；

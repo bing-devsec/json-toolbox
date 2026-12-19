@@ -1,9 +1,9 @@
-import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate, type FormatWorkerMode } from '../utils/formatWorkerClient';
 import { compressJsonText, parseJsonInput, stringifyJsonValue } from '../utils/jsonEngine/service';
 import { JsonInputParseError, type JsonFormatterOptions } from '../utils/jsonEngine/types';
 import { formatWithOptionalRepair } from '../utils/repair/jsonRepair';
 import { saveRepairSnapshot } from '../utils/repair/repairSnapshots';
 import { detectIllegalEscapes } from '../utils/sort/jsonStructure';
+import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate, type FormatWorkerMode } from '../utils/workerTransfer';
 
 interface FormatWorkerRequest {
     input?: string;

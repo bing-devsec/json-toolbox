@@ -26,13 +26,13 @@ type TabAliveProbeMessage =
     | { type: 'tab-alive-probe'; tabId: string; requesterInstanceId: string }
     | { type: 'tab-alive-pong'; tabId: string; responderInstanceId: string; requesterInstanceId: string };
 
-export interface UseTabLifecycleOptions {
+interface UseTabLifecycleOptions {
     tabId: Ref<string>;
     runtimeInstanceId: string;
     isTabPageClosing: Ref<boolean>;
 }
 
-export interface UseTabLifecycleReturn {
+interface UseTabLifecycleReturn {
     /** 在 onMounted 中调用：建立 GC channel，监听探活消息 */
     setupTabGcChannel: () => void;
     /** 启动心跳（每 30s 写一次 updatedAt） */

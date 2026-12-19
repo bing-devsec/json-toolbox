@@ -13,7 +13,7 @@ const getModelLineText = (model: monaco.editor.ITextModel, lineNumber: number): 
     return model.getLinesContent()[lineNumber - 1] ?? '';
 };
 
-export interface VisibleDiffDecorationState {
+interface VisibleDiffDecorationState {
     leftEditor: monaco.editor.IStandaloneCodeEditor;
     rightEditor: monaco.editor.IStandaloneCodeEditor;
     changes: DiffLineChange[];
@@ -30,7 +30,7 @@ export interface VisibleDiffDecorationState {
     force?: boolean;
 }
 
-export interface VisibleDiffDecorationResult {
+interface VisibleDiffDecorationResult {
     lastViewportDecorationKey: string;
     leftDecorations: string[];
     rightDecorations: string[];

@@ -9,9 +9,9 @@ import { JSON_TOOL_UNSAFE_LONG_LINE_THRESHOLD } from '../utils/monaco/editorWord
 
 import type { WorkbenchRuntimeState } from './context';
 
-export type LongLineEditorSide = 'input' | 'output';
+type LongLineEditorSide = 'input' | 'output';
 
-export interface UseEditorLongLineGuardDeps {
+interface UseEditorLongLineGuardDeps {
     props: { locale?: 'zh' | 'en' };
     runtime: WorkbenchRuntimeState;
     settingsTxt: ComputedRef<SettingsTxt>;

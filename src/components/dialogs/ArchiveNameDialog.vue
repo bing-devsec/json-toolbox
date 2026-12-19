@@ -201,24 +201,24 @@ const handleClose = () => {
 
 <style scoped>
 @layer dialogs {
-:global(.el-dialog.archive-name-dialog-wrapper .el-dialog__title) {
-    font-size: 16px;
-    font-weight: 600;
-}
+    :global(.el-dialog.archive-name-dialog-wrapper .el-dialog__title) {
+        font-size: 16px;
+        font-weight: 600;
+    }
 
-.archive-name-dialog {
-    padding: 0;
-}
+    .archive-name-dialog {
+        padding: 0;
+    }
 
-.form-item {
-    margin-bottom: 0;
-}
+    .form-item {
+        margin-bottom: 0;
+    }
 
-.field-error {
-    margin-top: 8px;
-    line-height: 1.4;
-    color: var(--theme-danger, var(--el-color-danger, #f56c6c));
-    font-size: 12px;
-}
+    .field-error {
+        margin-top: 8px;
+        line-height: 1.4;
+        font-size: 12px;
+        color: var(--theme-danger, var(--el-color-danger, #f56c6c));
+    }
 }
 </style>

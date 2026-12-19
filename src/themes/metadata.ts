@@ -5,7 +5,7 @@ import { idePalettes } from './ide/palette';
 import type { AppearanceMode, InterfaceStyle } from './ids';
 import { paperDark, paperLight } from './paper/palette';
 
-export interface ThemeMetadata {
+interface ThemeMetadata {
     id: InterfaceStyle;
     zh: string;
     en: string;

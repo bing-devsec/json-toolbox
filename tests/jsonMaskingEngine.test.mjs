@@ -7,6 +7,7 @@ const engine = await bundleModule('src/components/utils/masking/maskingEngine.ts
 const storageMod = await bundleModule('src/components/utils/masking/ruleStorage.ts');
 const autocomplete = await bundleModule('src/components/utils/masking/pathAutocomplete.ts');
 const workerClient = await bundleModule('src/components/utils/masking/maskingWorkerClient.ts');
+const { getRuntimeJsonComplexityThresholds } = await bundleModule('src/components/utils/jsonComplexity.ts');
 
 const makeMemoryStorage = (initial = {}) => {
     const map = new Map(Object.entries(initial));
@@ -254,7 +255,7 @@ test('maskingWorkerClient runs small inputs asynchronously, dispatches large inp
     try {
         let terminated = false;
         let posted = null;
-        const largeInput = JSON.stringify({ pad: 'x'.repeat(workerClient.MASKING_WORKER_THRESHOLD_CHARS + 16), secret: 'v' });
+        const largeInput = JSON.stringify({ pad: 'x'.repeat(getRuntimeJsonComplexityThresholds().wrappedResizeDeferChars + 16), secret: 'v' });
         const mockPromise = workerClient.startMaskingTask(
             largeInput,
             [{ name: '', fieldPaths: [{ fieldPath: 'secret', strategy: 'fixed', fixedValue: '***' }] }],

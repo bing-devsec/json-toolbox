@@ -1,46 +1,60 @@
 /* paper：置于 controlContract.css 之后的主题专属材质样式。 */
 @layer themes-variant {
-/* 暗色模式下，teleport 浮层与演示引导弹窗均跟随主题表面色。 */
-body[data-interface-style="paper"].json-tool-theme-dark .el-popper__arrow::before {
-    background: var(--json-tool-surface);
-    border-color: var(--json-tool-border);
-}
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover.el-popover {
-    background: var(--json-tool-surface);
-    border-color: var(--json-tool-border);
-    color: var(--json-tool-text);
-    box-shadow: var(--paper-popover-shadow);
-}
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .el-popper__arrow::before {
-    background: var(--json-tool-surface);
-    border-color: var(--json-tool-border);
-}
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
-    background: var(--json-tool-surface-header);
-}
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-header h3) {
-    color: var(--json-tool-text);
-}
-body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-content p) {
-    color: var(--json-tool-text-muted);
-}
+    /* 暗色模式下，teleport 浮层与演示引导弹窗均跟随主题表面色。 */
+    body[data-interface-style="paper"].json-tool-theme-dark .el-popper__arrow::before {
+        background: var(--json-tool-surface);
+        border-color: var(--json-tool-border);
+    }
 
-/* Paper：暖色调画布与停靠分区共处同一扁平平面。 */
-body[data-interface-style="paper"] :is(.json-tool-container, .editor-panel, .tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) {
-    box-shadow: none;
-}
-body[data-interface-style="paper"] .el-button { box-shadow: none; }
+    body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover.el-popover {
+        background: var(--json-tool-surface);
+        border-color: var(--json-tool-border);
+        color: var(--json-tool-text);
+        box-shadow: var(--paper-popover-shadow);
+    }
 
-/* 轻微接触阴影用于区分浮动面板，同时避免使其显得像独立卡片。 */
-body[data-interface-style="paper"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
-    box-shadow: var(--paper-popover-shadow);
-}
-body[data-interface-style="paper"] :is(.el-dialog, .el-message-box) {
-    box-shadow: var(--paper-dialog-shadow);
-    border: 1px solid var(--json-tool-border);
-}
+    body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .el-popper__arrow::before {
+        background: var(--json-tool-surface);
+        border-color: var(--json-tool-border);
+    }
 
-/* 设置卡片保留在对话框平面上；拖拽提示则为临时浮动指示层。 */
-body[data-interface-style="paper"] .switch-card { box-shadow: none; }
-body[data-interface-style="paper"] .editor-drag-upload-card { box-shadow: var(--paper-popover-shadow); }
+    body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover .demo-guide-header {
+        background: var(--json-tool-surface-header);
+    }
+
+    body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-header h3) {
+        color: var(--json-tool-text);
+    }
+
+    body[data-interface-style="paper"].json-tool-theme-dark .demo-guide-popover :is(.demo-guide-content p) {
+        color: var(--json-tool-text-muted);
+    }
+
+    /* Paper：暖色调画布与停靠分区共处同一扁平平面。 */
+    body[data-interface-style="paper"] :is(.json-tool-container, .editor-panel, .tool-bar-wrapper, .panel-header, .archive-sidebar-header, .editor-status-bar) {
+        box-shadow: none;
+    }
+
+    body[data-interface-style="paper"] .el-button {
+        box-shadow: none;
+    }
+
+    /* 轻微接触阴影用于区分浮动面板，同时避免使其显得像独立卡片。 */
+    body[data-interface-style="paper"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
+        box-shadow: var(--paper-popover-shadow);
+    }
+
+    body[data-interface-style="paper"] :is(.el-dialog, .el-message-box) {
+        box-shadow: var(--paper-dialog-shadow);
+        border: 1px solid var(--json-tool-border);
+    }
+
+    /* 设置卡片保留在对话框平面上；拖拽提示则为临时浮动指示层。 */
+    body[data-interface-style="paper"] .switch-card {
+        box-shadow: none;
+    }
+
+    body[data-interface-style="paper"] .editor-drag-upload-card {
+        box-shadow: var(--paper-popover-shadow);
+    }
 }

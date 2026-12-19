@@ -9,7 +9,7 @@ async function bundle(path) {
 }
 const { formatWithOptionalRepair } = await bundle('src/components/utils/repair/jsonRepair.ts');
 const { findEmbeddedJsonStringRepair } = await bundle('src/components/utils/repair/repairEmbeddedJsonStrings.ts');
-const { formatJsonInput } = await bundle('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundle('src/components/utils/jsonEngine/service.ts');
 const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
 
 function replaceOnce(input, original, replacement) {
@@ -39,7 +39,7 @@ async function assertKnownRepair(broken, original, label) {
     const result = await formatWithOptionalRepair(broken, opts, true, stage => stages.push(stage));
     assert.notEqual(result.repaired, undefined, label);
     assert.deepEqual(JSON.parse(result.repaired), JSON.parse(original), label);
-    assert.equal(result.formatted, formatJsonInput(original, opts).formatted, label);
+    assert.equal(result.formatted, formatJsonText(original, opts), label);
     assert(stages.includes('repairing'), label);
     await assert.rejects(formatWithOptionalRepair(broken, opts, false), { name: 'JsonInputParseError' }, label);
     return result;
@@ -142,7 +142,7 @@ test('hundreds of valid JSON documents and encoded string levels never trigger e
         const stages = [];
         const result = await formatWithOptionalRepair(input, opts, true, stage => stages.push(stage));
         assert.equal(result.repaired, undefined, `valid original ${index}`);
-        assert.equal(result.formatted, formatJsonInput(input, opts).formatted, `valid original ${index}`);
+        assert.equal(result.formatted, formatJsonText(input, opts), `valid original ${index}`);
         assert(!stages.includes('repairing'), `valid original ${index}`);
     }
 });
@@ -157,7 +157,7 @@ test('valid JSON5 quoting, keys, comments and compatible values retain ordinary 
         assert.equal(findEmbeddedJsonStringRepair(input), undefined, input);
         const result = await formatWithOptionalRepair(input, opts, true);
         assert.equal(result.repaired, undefined, input);
-        assert.equal(result.formatted, formatJsonInput(input, opts).formatted, input);
+        assert.equal(result.formatted, formatJsonText(input, opts), input);
     }
 });
 
@@ -279,7 +279,7 @@ test('embedded repair preserves the original tokens under every precision and de
             const label = `encoding=${encodingMode}, precision=${preserveNumberLiterals}`;
             const result = await formatWithOptionalRepair(broken, options, true);
             assert.equal(result.repaired, original, label);
-            assert.equal(result.formatted, formatJsonInput(original, options).formatted, label);
+            assert.equal(result.formatted, formatJsonText(original, options), label);
             assert.equal(typeof JSON.parse(result.formatted).payload, 'string', label);
         }
     }

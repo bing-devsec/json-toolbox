@@ -2,7 +2,7 @@ import { ref } from 'vue';
 
 export const USAGE_TIPS_COUNT = 5;
 
-export interface UseJsonToolTipsOptions {
+interface UseJsonToolTipsOptions {
     tipCount: number;
 }
 

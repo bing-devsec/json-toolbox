@@ -134,7 +134,7 @@ export const bindJsonToolMessageToolbar = (toolbar: HTMLElement): (() => void) =
 };
 
 /** 在工作台右上角弹出一条轻提示（无 Element Plus 依赖，沿用 `.el-message` 主题钩子）。 */
-export const globalNotify = (type: MessageType, message: string, duration?: number): MessageEntry => {
+const globalNotify = (type: MessageType, message: string, duration?: number): MessageEntry => {
     refreshToolbar?.();
     const stack = getMessageStack();
     const ownerDocument = getOwnerDocument();

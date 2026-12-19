@@ -3,25 +3,18 @@ import { isLineTerminator } from '../jsonEngine/scanner';
 
 export const JSON_MAX_NESTING_LEVEL = 99;
 
-// 计算 JSON 对象的最大深度或最大层级
-export const calculateJsonStructure = (obj: unknown, mode: 'depth' | 'level' = 'depth', currentValue: number = mode === 'depth' ? 0 : 1): number => {
+// 计算 JSON 对象的最大层级
+export const calculateMaxLevel = (obj: unknown, currentLevel: number = 1): number => {
     if (typeof obj !== 'object' || obj === null) {
-        return mode === 'depth' ? currentValue : currentValue - 1;
+        return currentLevel - 1;
     }
 
-    let maxValue = currentValue;
-    const stack: Array<{ node: object; value: number }> = [{ node: obj, value: currentValue }];
+    let maxLevel = currentLevel;
+    const stack: Array<{ node: object; level: number }> = [{ node: obj, level: currentLevel }];
 
     while (stack.length > 0) {
-        const { node, value } = stack.pop()!;
-        if (typeof node !== 'object' || node === null) {
-            const leafValue = mode === 'depth' ? value : value - 1;
-            if (leafValue > maxValue) maxValue = leafValue;
-            if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
-            continue;
-        }
-
-        if (value > maxValue) maxValue = value;
+        const { node, level } = stack.pop()!;
+        if (level > maxLevel) maxLevel = level;
 
         const isArray = Array.isArray(node);
         // 常规解析数组的首个索引是可枚举的，避免仅为证明非空而分配全部索引字符串；
@@ -29,19 +22,14 @@ export const calculateJsonStructure = (obj: unknown, mode: 'depth' | 'level' = '
         if (!(isArray && Object.prototype.propertyIsEnumerable.call(node, '0')) && Object.keys(node).length === 0) {
             continue;
         }
-        if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
 
-        const nextValue = value + 1;
+        const nextLevel = level + 1;
         if (isArray) {
             const pushedStart = stack.length;
             for (let i = 0; i < node.length; i++) {
                 const item: unknown = node[i];
                 if (typeof item === 'object' && item !== null) {
-                    stack.push({ node: item, value: nextValue });
-                } else {
-                    const leafValue = mode === 'depth' ? nextValue : value;
-                    if (leafValue > maxValue) maxValue = leafValue;
-                    if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+                    stack.push({ node: item, level: nextLevel });
                 }
             }
             for (let l = pushedStart, r = stack.length - 1; l < r; l++, r--) {
@@ -55,23 +43,14 @@ export const calculateJsonStructure = (obj: unknown, mode: 'depth' | 'level' = '
                 if (Object.prototype.hasOwnProperty.call(record, key)) {
                     const child = record[key];
                     if (typeof child === 'object' && child !== null) {
-                        stack.push({ node: child, value: nextValue });
-                    } else {
-                        const leafValue = mode === 'depth' ? nextValue : value;
-                        if (leafValue > maxValue) maxValue = leafValue;
-                        if (mode === 'depth' && maxValue > JSON_MAX_NESTING_LEVEL) return 100;
+                        stack.push({ node: child, level: nextLevel });
                     }
                 }
             }
         }
     }
 
-    return maxValue;
-};
-
-// 计算 JSON 的最大层级
-export const calculateMaxLevel = (obj: unknown, currentLevel: number = 1): number => {
-    return calculateJsonStructure(obj, 'level', currentLevel);
+    return maxLevel;
 };
 
 const isLineTerminatorCode = (code: number): boolean => code === 10 || code === 13 || code === 0x2028 || code === 0x2029;

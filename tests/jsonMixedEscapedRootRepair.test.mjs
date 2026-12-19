@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 
 // The request is literal text, including its backslashes, not a parsed JS string.
 const userInput = String.raw`{\"requestId\":\"REQ-ROOT",\"data\":{\"message\":\"hello\",\"status":true}}`;
@@ -13,7 +13,7 @@ const expected = '{"requestId":"REQ-ROOT","data":{"message":"hello","status":tru
 test('repair accepts the reported root with missing escapes on a value closer and a key closer', async () => {
     const result = await formatWithOptionalRepair(userInput, options, true);
     assert.equal(result.repaired, expected);
-    assert.equal(result.formatted, formatJsonInput(expected, options).formatted);
+    assert.equal(result.formatted, formatJsonText(expected, options));
     assert.deepEqual(JSON.parse(result.formatted), {
         requestId: 'REQ-ROOT', data: { message: 'hello', status: true },
     });
@@ -41,7 +41,7 @@ function damageDelimiters(source, remove) {
 async function expectOriginal(input, source, selected = options) {
     const result = await formatWithOptionalRepair(input, selected, true);
     assert.equal(result.repaired, source, input);
-    assert.equal(result.formatted, formatJsonInput(source, selected).formatted, input);
+    assert.equal(result.formatted, formatJsonText(source, selected), input);
     assert.equal(result.repairEdits, undefined, 'transport-decoded offsets are not original editor edits');
     return result;
 }
@@ -92,7 +92,7 @@ test('all small-object delimiter combinations either restore the original or pre
             // over the hypothetical original used by this mutation generator.
             const result = await formatWithOptionalRepair(input, options, true);
             assert.equal(result.repaired, undefined);
-            assert.equal(result.formatted, formatJsonInput(input, options).formatted);
+            assert.equal(result.formatted, formatJsonText(input, options));
             validDocuments++;
         } else {
             await expectOriginal(input, source);
@@ -147,12 +147,12 @@ test('valid documents with business escapes and JSON string roots keep the norma
         const stages = [];
         const result = await formatWithOptionalRepair(input, options, true, stage => stages.push(stage));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, options).formatted);
+        assert.equal(result.formatted, formatJsonText(input, options));
         assert(!stages.includes('repairing'));
     }
     // The existing nested-string and separator repair must not be intercepted.
     const broken = source.replace(',"payload":', ' "payload":');
-    assert.equal((await formatWithOptionalRepair(broken, options, true)).formatted, formatJsonInput(source, options).formatted);
+    assert.equal((await formatWithOptionalRepair(broken, options, true)).formatted, formatJsonText(source, options));
 });
 
 test('repair-disabled mode still rejects mixed transport escaping', async () => {

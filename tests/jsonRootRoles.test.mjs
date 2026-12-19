@@ -5,13 +5,13 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const body = await readFile(new URL('./fixtures/jsonRepairPrimaryRoot.txt', import.meta.url), 'utf8');
-const full = JSON.parse(formatJsonInput(body.replace('\n  enabled:', ',\n  enabled:'), options).formatted);
+const full = JSON.parse(formatJsonText(body.replace('\n  enabled:', ',\n  enabled:'), options));
 const screenshot = { requestId: full.requestId, payload: full.payload, enabled: true, tags: ['json','json5'] };
 async function expect(input, original, selected = options) {
     const result = await formatWithOptionalRepair(input, selected, true);
-    assert.equal(result.formatted, formatJsonInput(typeof original === 'string' ? original : JSON.stringify(original), selected).formatted);
+    assert.equal(result.formatted, formatJsonText(typeof original === 'string' ? original : JSON.stringify(original), selected));
     return result;
 }
 

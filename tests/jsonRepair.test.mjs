@@ -10,7 +10,7 @@ async function bundle(path) {
 }
 const { formatWithOptionalRepair } = await bundle('src/components/utils/repair/jsonRepair.ts');
 const { normalizeRepairValues } = await bundle('src/components/utils/repair/repairValueTokens.ts');
-const { formatJsonInput } = await bundle('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundle('src/components/utils/jsonEngine/service.ts');
 const { findStringBoundaryRepair, insertMissingObjectCommas } = await bundle('src/components/utils/repair/repairStringBoundaries.ts');
 const { repairJsonWithContext } = await bundle('src/components/utils/repair/contextualRepair/parser.ts');
 const { startCompressTask, startFormatTask, startUnescapeTask } = await bundle('src/components/utils/formatWorkerClient.ts');
@@ -21,7 +21,7 @@ for (const sample of fixtures.filter(x => x.expected != null)) {
         const result = await formatWithOptionalRepair(sample.input, opts, true);
         assert.notEqual(result.repaired, undefined);
         assert.doesNotThrow(() => JSON.parse(result.repaired));
-        assert.equal(result.formatted, formatJsonInput(sample.expected, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(sample.expected, opts));
     });
 }
 test('normal compatible formatting takes priority and never triggers repair', async () => {
@@ -34,7 +34,7 @@ test('normal compatible formatting takes priority and never triggers repair', as
         const stages = [];
         const result = await formatWithOptionalRepair(input, opts, true, x => stages.push(x));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(input, opts));
         assert(!stages.includes('repairing'));
     }
 });
@@ -47,7 +47,7 @@ test('valid root strings and strings inside valid arrays retain normal formattin
         const stages = [];
         const result = await formatWithOptionalRepair(input, opts, true, stage => stages.push(stage));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(input, opts));
         assert(!stages.includes('repairing'));
     }
 });
@@ -69,7 +69,7 @@ test('missing category closing quote preserves the original order hierarchy and 
         const result = await formatWithOptionalRepair(broken, opts, true);
         assert.notEqual(result.repaired, undefined, name);
         assert.equal(result.repaired, broken.replace('"category": "数码', '"category": "数码"'), name);
-        assert.equal(result.formatted, formatJsonInput(expectedInput, opts).formatted, name);
+        assert.equal(result.formatted, formatJsonText(expectedInput, opts), name);
         const data = JSON.parse(result.formatted);
         assert.deepEqual(data, expected, name);
         assert.equal(data.orders[0].items[0].category, '数码', name);
@@ -103,7 +103,7 @@ test('missing category quote combined with one, two or many object commas preser
             const result = await formatWithOptionalRepair(sample, opts, true);
             assert.notEqual(result.repaired, undefined, label);
             assert.deepEqual(JSON.parse(result.repaired), expected, label);
-            assert.equal(result.formatted, formatJsonInput(expectedInput, opts).formatted, label);
+            assert.equal(result.formatted, formatJsonText(expectedInput, opts), label);
             const data = JSON.parse(result.formatted);
             assert.deepEqual(data, expected, label);
             assert.equal(data.orders[0].items[0].category, '数码', label);
@@ -122,14 +122,14 @@ test('field-like lines inside a real multiline string retain the entire text whe
     assert.equal(findStringBoundaryRepair(input), undefined);
     const result = await formatWithOptionalRepair(input, opts, true);
     assert.deepEqual(JSON.parse(result.formatted), expected);
-    assert.equal(result.formatted, formatJsonInput(JSON.stringify(expected), opts).formatted);
+    assert.equal(result.formatted, formatJsonText(JSON.stringify(expected), opts));
 });
 test('surrounding prose cannot change the hierarchy of combined quote and comma recovery', async () => {
     const fixture = await readFile(new URL('./fixtures/jsonRepairMissingCategoryQuote.json', import.meta.url), 'utf8');
     const input = 'test\n' + fixture.replace('"title": "JM键盘",', '"title": "JM键盘"') + '\nend';
     const expected = fixture.replace('"category": "数码\n', '"category": "数码"\n');
     const result = await formatWithOptionalRepair(input, opts, true);
-    assert.equal(result.formatted, formatJsonInput(expected, opts).formatted);
+    assert.equal(result.formatted, formatJsonText(expected, opts));
     assert.deepEqual(JSON.parse(result.formatted), JSON.parse(expected));
     assert.equal(result.repairEngine, 'contextual');
 });
@@ -158,7 +158,7 @@ test('missing value quote before standalone matching nested closers preserves ob
     ]) {
         const result = await formatWithOptionalRepair(input, opts, true);
         assert.notEqual(result.repaired, undefined, name);
-        assert.equal(result.formatted, formatJsonInput(expected, opts).formatted, name);
+        assert.equal(result.formatted, formatJsonText(expected, opts), name);
     }
 });
 test('real closing quotes retain multiline string brackets when repair is needed elsewhere', async () => {
@@ -167,14 +167,14 @@ test('real closing quotes retain multiline string brackets when repair is needed
     for (const separator of [',', ' ']) {
         const input = '{"text":"' + text + '"' + separator + '"n":1}';
         const result = await formatWithOptionalRepair(input, opts, true);
-        assert.equal(result.formatted, formatJsonInput(expected, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(expected, opts));
         assert.deepEqual(JSON.parse(result.formatted), { text, n: 1 });
     }
 });
 test('escaped newline sequences and backslash continuations do not become missing quote boundaries', async () => {
     const escaped = String.raw`{"text":"before\n}\n]\nafter" "n":1}`;
     assert.equal((await formatWithOptionalRepair(escaped, opts, true)).formatted,
-        formatJsonInput(escaped.replace(' "n"', ', "n"'), opts).formatted);
+        formatJsonText(escaped.replace(' "n"', ', "n"'), opts));
     for (const [input, expected, needsRepair] of [
         [String.raw`{text:'before\
 }\
@@ -187,7 +187,7 @@ after" "n":1}`, '{"text":"before}]after","n":1}', true],
     ]) {
         const result = await formatWithOptionalRepair(input, opts, true);
         assert.equal(result.repaired !== undefined, needsRepair);
-        assert.equal(result.formatted, formatJsonInput(expected, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(expected, opts));
     }
 });
 test('a real multiline closing quote cannot be hidden by newly exposed comments', async () => {
@@ -219,7 +219,7 @@ test('quote boundary repair keeps trailing string spaces and current escape and 
             const options = { ...opts, encodingMode, preserveNumberLiterals };
             const result = await formatWithOptionalRepair(input, options, true);
             assert.equal(result.repaired, expected);
-            assert.equal(result.formatted, formatJsonInput(expected, options).formatted);
+            assert.equal(result.formatted, formatJsonText(expected, options));
             assert.equal(JSON.parse(result.formatted).leaf.category, '数码  ');
         }
     }
@@ -236,7 +236,7 @@ test('combined quote and comma repair preserves complete JSON5 values, keys and 
             const result = await formatWithOptionalRepair(input, opts, true);
             assert.equal(repairJsonWithContext(input).text, expected, `${value} followed by ${key}: original source edits`);
             assert.doesNotThrow(() => JSON.parse(result.repaired));
-            assert.equal(result.formatted, formatJsonInput(expected, opts).formatted, `${value} followed by ${key}`);
+            assert.equal(result.formatted, formatJsonText(expected, opts), `${value} followed by ${key}`);
         }
     }
 });
@@ -266,16 +266,16 @@ test('combined quote and comma repair accepts line comments immediately after a 
         const result = await formatWithOptionalRepair(input, opts, true);
         assert.equal(repairJsonWithContext(input).text, expected, 'minimal parser edits retain comments');
         assert.doesNotThrow(() => JSON.parse(result.repaired));
-        assert.equal(result.formatted, formatJsonInput(expected, opts).formatted);
+        assert.equal(result.formatted, formatJsonText(expected, opts));
     }
 });
 test('comments and regex quotes or brackets cannot change the container stack used by quote repair', async () => {
     const comments = '/* { "fake": "value\n}\n] */\n{\n// ] "fake" {\n# } "fake" [\n"leaf":{"category":"数码\n}\n,"after":1\n}';
     assert.equal((await formatWithOptionalRepair(comments, opts, true)).formatted,
-        formatJsonInput('{"leaf":{"category":"数码"},"after":1}', opts).formatted);
+        formatJsonText('{"leaf":{"category":"数码"},"after":1}', opts));
     const input = String.raw`{"pattern":/"a{2}\\}/ "n":1}`;
     const expected = JSON.stringify({ pattern: String.raw`/"a{2}\\}/`, n: 1 });
-    assert.equal((await formatWithOptionalRepair(input, opts, true)).formatted, formatJsonInput(expected, opts).formatted);
+    assert.equal((await formatWithOptionalRepair(input, opts, true)).formatted, formatJsonText(expected, opts));
 });
 test('root extraction retains escapes and precision under both decoding and precision options', async () => {
     const body = String.raw`{"id":+900719925474099312345, "raw":"\u0041", "hex":"\xE4\xBD\xA0\xE5\xA5\xBD", "nested":"{\"name\":\"test\"}"}`;
@@ -283,7 +283,7 @@ test('root extraction retains escapes and precision under both decoding and prec
     for (const encodingMode of [false, true]) {
         for (const preserveNumberLiterals of [false, true]) {
             const options = { ...opts, encodingMode, preserveNumberLiterals };
-            assert.equal((await formatWithOptionalRepair(input, options, true)).formatted, formatJsonInput(body, options).formatted);
+            assert.equal((await formatWithOptionalRepair(input, options, true)).formatted, formatJsonText(body, options));
         }
     }
 });
@@ -377,7 +377,7 @@ test('mixed JSON5/extensions repair every single missing structural comma withou
     for (const encodingMode of [false, true]) {
         for (const preserveNumberLiterals of [false, true]) {
             const options = { ...opts, encodingMode, preserveNumberLiterals };
-            const expected = formatJsonInput(input, options).formatted;
+            const expected = formatJsonText(input, options);
             assert.equal((await formatWithOptionalRepair(input, options, true)).repaired, undefined);
             for (const position of positions) {
                 const broken = input.slice(0, position) + input.slice(position + 1);
@@ -396,7 +396,7 @@ test('precision and escape protection are preserved together with decoding optio
     const input = String.raw`{"id":900719925474099312345 "raw":"\u0041" "hex":"\x41"}`;
     for (const encodingMode of [true, false]) {
         const result = await formatWithOptionalRepair(input, { ...opts, encodingMode }, true);
-        assert.equal(result.formatted, formatJsonInput(input.replaceAll(' "', ', "'), { ...opts, encodingMode }).formatted);
+        assert.equal(result.formatted, formatJsonText(input.replaceAll(' "', ', "'), { ...opts, encodingMode }));
     }
 });
 test('cancel terminates a busy worker and ignores delayed success', async () => {
@@ -561,13 +561,13 @@ test('repair with encodingMode enabled matches normal formatting for \\xHH and o
     const normalInput = String.raw`{"\xE4\xB8\xAD":"\xE4\xB8\xAD","a":'it\x27s'}`;
     const brokenInput = String.raw`{"\xE4\xB8\xAD":"\xE4\xB8\xAD" "a":'it\x27s'}`;
 
-    const normal = formatJsonInput(normalInput, decodeOpts).formatted;
+    const normal = formatJsonText(normalInput, decodeOpts);
     const repairedResult = await formatWithOptionalRepair(brokenInput, decodeOpts, true);
     assert.equal(repairedResult.formatted, normal);
     assert.deepEqual(JSON.parse(repairedResult.formatted), { 中: '中', a: "it's" });
     assert(!repairedResult.formatted.includes('\\\\xE4'));
 
-    const orphanNormal = formatJsonInput(String.raw`{"tail":"\xE4","b":1}`, decodeOpts).formatted;
+    const orphanNormal = formatJsonText(String.raw`{"tail":"\xE4","b":1}`, decodeOpts);
     const orphanRepaired = await formatWithOptionalRepair(String.raw`{"tail":"\xE4" "b":1}`, decodeOpts, true);
     assert.deepEqual(JSON.parse(orphanRepaired.formatted), JSON.parse(orphanNormal));
     assert.deepEqual(JSON.parse(orphanRepaired.formatted), { tail: 'ä', b: 1 });
@@ -578,7 +578,7 @@ test('repair with encodingMode enabled matches normal formatting for \\xHH and o
     assert(!legacyResult.formatted.includes('\\\\xE4'));
 });
 
-const { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS } = await bundle('src/components/utils/formatWorkerClient.ts');
+const { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS } = await bundle('src/components/utils/workerTransfer.ts');
 const { ChunkedStringBuilder } = await bundle('src/components/utils/jsonEngine/stringBuilder.ts');
 
 test('ChunkedStringBuilder releases accumulated chunks on toString', () => {

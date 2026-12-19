@@ -13,7 +13,7 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
-export interface UseWorkbenchArchiveActionsDeps {
+interface UseWorkbenchArchiveActionsDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
     document: Pick<WorkbenchDocumentState, 'outputType' | 'maxLevel' | 'selectedLevel' | 'maxFoldableLevel'>;
     dialogs: Pick<

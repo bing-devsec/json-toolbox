@@ -443,258 +443,258 @@ const sortMethodDynamicDesc = computed(() => {
 
 <style scoped>
 @layer dialogs {
-.dialog-header-with-close {
-    gap: 12px;
-}
+    .dialog-header-with-close {
+        gap: 12px;
+    }
 
-.dialog-footer .el-button:first-child {
-    margin-left: 20px;
-}
+    .dialog-footer .el-button:first-child {
+        margin-left: 20px;
+    }
 
-.settings-dialog-content {
-    padding: 0;
-}
+    .settings-dialog-content {
+        padding: 0;
+    }
 
-/* 手风琴样式 */
-.settings-dialog-content :deep(.el-collapse) {
-    border: none;
-    background: transparent;
-}
+    /* 手风琴样式 */
+    .settings-dialog-content :deep(.el-collapse) {
+        border: none;
+        background: transparent;
+    }
 
-.settings-dialog-content :deep(.el-collapse-item) {
-    border-radius: 4px;
-    margin-bottom: 8px;
-}
+    .settings-dialog-content :deep(.el-collapse-item) {
+        margin-bottom: 8px;
+        border-radius: 4px;
+    }
 
-.settings-dialog-content :deep(.el-collapse-item:last-child) {
-    margin-bottom: 0;
-}
+    .settings-dialog-content :deep(.el-collapse-item:last-child) {
+        margin-bottom: 0;
+    }
 
-.settings-dialog-content :deep(.el-collapse-item__header) {
-    box-sizing: border-box;
-    /* 避免 padding 改变元素总宽度 */
-    display: flex;
-    /* 使用 flex 布局，标题在左，箭头在右 */
-    align-items: center;
-    justify-content: space-between;
-    column-gap: 8px;
-    padding: 0;
-    /* 内边距交给内部容器 .settings-collapse-title 控制 */
+    .settings-dialog-content :deep(.el-collapse-item__header) {
+        /* 避免 padding 改变元素总宽度 */
+        display: flex;
+        /* 使用 flex 布局，标题在左，箭头在右 */
+        align-items: center;
+        justify-content: space-between;
+        column-gap: 8px;
+        box-sizing: border-box;
+        padding: 0;
+        height: auto;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.4;
+        /* 内边距交给内部容器 .settings-collapse-title 控制 */
+        background-color: var(--json-tool-surface-soft);
+        border-color: var(--json-tool-border);
+        border-radius: 4px;
+        color: var(--json-tool-text);
+    }
 
-    background-color: var(--json-tool-surface-soft);
-    border-color: var(--json-tool-border);
-    border-radius: 4px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-    height: auto;
-    line-height: 1.4;
-}
+    /* 覆盖 Element Plus 的右侧额外 padding，使左右间距由内部容器控制 */
+    .settings-dialog-content :deep(.el-collapse-icon-position-right .el-collapse-item__header) {
+        padding-right: 24px;
+    }
 
-/* 覆盖 Element Plus 的右侧额外 padding，使左右间距由内部容器控制 */
-.settings-dialog-content :deep(.el-collapse-icon-position-right .el-collapse-item__header) {
-    padding-right: 24px;
-}
+    .settings-dialog-content :deep(.el-collapse-item__header:hover) {
+        background-color: var(--json-tool-hover-bg);
+    }
 
-.settings-dialog-content :deep(.el-collapse-item__header:hover) {
-    background-color: var(--json-tool-hover-bg);
-}
+    .settings-dialog-content :deep(.el-collapse-item__header.is-active) {
+        background-color: var(--json-tool-hover-bg);
+        border-bottom: 1px solid var(--json-tool-border-strong, var(--json-tool-border));
+        border-radius: 4px 4px 0 0;
+    }
 
-.settings-dialog-content :deep(.el-collapse-item__header.is-active) {
-    background-color: var(--json-tool-hover-bg);
-    border-bottom: 1px solid var(--json-tool-border-strong, var(--json-tool-border));
-    border-radius: 4px 4px 0 0;
-}
+    .settings-dialog-content :deep(.el-collapse-item__wrap) {
+        background: var(--json-tool-surface);
+        border: none;
+    }
 
-.settings-dialog-content :deep(.el-collapse-item__wrap) {
-    background: var(--json-tool-surface);
-    border: none;
-}
+    .settings-dialog-content :deep(.el-collapse-item__content) {
+        padding: 0;
+        border-radius: 0 0 4px 4px;
+        background: var(--json-tool-surface);
+        color: var(--json-tool-text);
+    }
 
-.settings-dialog-content :deep(.el-collapse-item__content) {
-    padding: 0;
-    border-radius: 0 0 4px 4px;
-    background: var(--json-tool-surface);
-    color: var(--json-tool-text);
-}
+    .settings-collapse-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        padding: 12px 12px 12px 24px;
+        /* 与折叠项的内部间距一致，保证左右对称视觉 */
+    }
 
-.settings-collapse-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-width: 0;
-    flex: 1 1 auto;
-    padding: 12px 12px 12px 24px;
-    /* 与折叠项的内部间距一致，保证左右对称视觉 */
-}
+    .settings-collapse-content {
+        padding: 16px;
+    }
 
-.settings-collapse-content {
-    padding: 16px;
-}
+    .column-title-icon {
+        font-size: 18px;
+        color: var(--theme-accent, var(--el-color-primary, #409eff));
+    }
 
-.column-title-icon {
-    font-size: 18px;
-    color: var(--theme-accent, var(--el-color-primary, #409eff));
-}
+    .settings-subsection {
+        margin-bottom: 16px;
+    }
 
-.settings-subsection {
-    margin-bottom: 16px;
-}
+    .settings-subsection:last-child {
+        margin-bottom: 0;
+    }
 
-.settings-subsection:last-child {
-    margin-bottom: 0;
-}
+    .settings-subsection-title {
+        margin-bottom: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--json-tool-text-muted);
+    }
 
-.settings-subsection-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--json-tool-text-muted);
-    margin-bottom: 12px;
-}
-
-/* 设置卡片网格布局 */
-.settings-switch-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.settings-switch-grid.settings-switch-grid--values {
-    grid-template-columns: 1fr;
-}
-
-.settings-switch-grid--values .switch-card-desc {
-    min-height: auto;
-}
-
-/* 抽屉较窄时回退到单列，避免文字与开关挤在一起 */
-@media (max-width: 560px) {
+    /* 设置卡片网格布局 */
     .settings-switch-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .settings-switch-grid.settings-switch-grid--values {
         grid-template-columns: 1fr;
     }
-}
 
-.switch-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 12px;
-    border: 1px solid var(--json-tool-border);
-    border-radius: 8px;
-    background: var(--json-tool-surface-raised);
-    color: var(--json-tool-text);
-    transition:
-        border-color 0.2s ease,
-        background 0.2s ease,
-        box-shadow 0.2s ease;
-    min-height: 70px;
-}
-
-.switch-card:hover {
-    border-color: var(--json-tool-hover-border);
-    background: var(--json-tool-hover-bg);
-    box-shadow: 0 2px 6px rgba(64, 158, 255, 0.08);
-}
-
-/* 标题 + 开关同行：保证开关与标题垂直居中对齐 */
-.switch-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-width: 0;
-}
-
-.switch-card-toggle {
-    flex-shrink: 0;
-}
-
-.switch-card-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-    line-height: 1.35;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    flex: 1;
-    min-width: 0;
-}
-
-.switch-card-desc {
-    font-size: 12px;
-    color: var(--json-tool-text-muted);
-    line-height: 1.55;
-    display: block;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-height: calc(12px * 1.55 * 2);
-}
-
-/* 排序卡片的选项文案较长：窄屏或双列（Diff 模式）下优先换行而非把标题挤成省略号 */
-.switch-card--wide .switch-card-head {
-    flex-wrap: wrap;
-    row-gap: 8px;
-}
-
-.switch-card--wide .switch-card-title {
-    flex: 0 0 auto;
-    overflow: visible;
-    text-overflow: clip;
-}
-
-.switch-card--wide .switch-card-radio-group {
-    flex: 0 1 auto;
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-}
-
-.button-visibility-list {
-    display: grid;
-    grid-template-columns: repeat(5, max-content);
-    justify-content: space-between;
-    width: 100%;
-    grid-auto-rows: min-content;
-    gap: 8px 16px;
-    align-items: start;
-}
-
-/* 适应可用的设置面板宽度，最多保持五列对齐。 */
-@container (max-width: 480px) {
-    .button-visibility-list { grid-template-columns: repeat(3, max-content); }
-}
-@container (max-width: 300px) {
-    .button-visibility-list { grid-template-columns: repeat(2, max-content); }
-}
-
-.button-visibility-item {
-    display: flex;
-    align-items: center;
-}
-
-.button-visibility-item :deep(.el-checkbox) {
-    width: 100%;
-    margin: 0;
-}
-
-.button-visibility-item :deep(.el-checkbox__label) {
-    font-size: 14px;
-    color: var(--json-tool-text-muted);
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-    .settings-dialog-wrapper {
-        width: 95vw;
-        max-width: none;
+    .settings-switch-grid--values .switch-card-desc {
+        min-height: auto;
     }
 
-    .dialog-header-with-close {
+    /* 抽屉较窄时回退到单列，避免文字与开关挤在一起 */
+    @media (max-width: 560px) {
+        .settings-switch-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .switch-card {
+        display: flex;
+        flex-direction: column;
         gap: 8px;
+        padding: 12px 12px;
+        min-height: 70px;
+        border: 1px solid var(--json-tool-border);
+        border-radius: 8px;
+        background: var(--json-tool-surface-raised);
+        color: var(--json-tool-text);
+        transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
-}
+    .switch-card:hover {
+        border-color: var(--json-tool-hover-border);
+        background: var(--json-tool-hover-bg);
+        box-shadow: 0 2px 6px rgba(64, 158, 255, 0.08);
+    }
+
+    /* 标题 + 开关同行：保证开关与标题垂直居中对齐 */
+    .switch-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .switch-card-toggle {
+        flex-shrink: 0;
+    }
+
+    .switch-card-title {
+        flex: 1;
+        overflow: hidden;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--json-tool-text);
+    }
+
+    .switch-card-desc {
+        display: block;
+        min-height: calc(12px * 1.55 * 2);
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        color: var(--json-tool-text-muted);
+    }
+
+    /* 排序卡片的选项文案较长：窄屏或双列（Diff 模式）下优先换行而非把标题挤成省略号 */
+    .switch-card--wide .switch-card-head {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .switch-card--wide .switch-card-title {
+        flex: 0 0 auto;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .switch-card--wide .switch-card-radio-group {
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        min-width: 0;
+    }
+
+    .button-visibility-list {
+        display: grid;
+        grid-template-columns: repeat(5, max-content);
+        justify-content: space-between;
+        grid-auto-rows: min-content;
+        gap: 8px 16px;
+        align-items: start;
+        width: 100%;
+    }
+
+    /* 适应可用的设置面板宽度，最多保持五列对齐。 */
+    @container (max-width: 480px) {
+        .button-visibility-list {
+            grid-template-columns: repeat(3, max-content);
+        }
+    }
+
+    @container (max-width: 300px) {
+        .button-visibility-list {
+            grid-template-columns: repeat(2, max-content);
+        }
+    }
+
+    .button-visibility-item {
+        display: flex;
+        align-items: center;
+    }
+
+    .button-visibility-item :deep(.el-checkbox) {
+        width: 100%;
+        margin: 0;
+    }
+
+    .button-visibility-item :deep(.el-checkbox__label) {
+        font-size: 14px;
+        color: var(--json-tool-text-muted);
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+        .settings-dialog-wrapper {
+            width: 95vw;
+            max-width: none;
+        }
+
+        .dialog-header-with-close {
+            gap: 8px;
+        }
+    }
 }
 </style>

@@ -79,14 +79,14 @@ function checkSourceFidelity(sample, result) {
     return true;
 }
 
-export async function evaluateEngine(engine, corpus, formatJsonInput) {
+export async function evaluateEngine(engine, corpus, formatJsonText) {
     const rows = [];
     for (const sample of corpus) {
         const start = performance.now();
         try {
             const result = await engine(sample.input, options, true);
             const rejectionExpected = sample.outcome === 'unsafe' || sample.outcome === 'reject';
-            const expected = rejectionExpected ? undefined : formatJsonInput(sample.expected, options).formatted;
+            const expected = rejectionExpected ? undefined : formatJsonText(sample.expected, options);
             const correct = !rejectionExpected && result.formatted === expected && checkSourceFidelity(sample, result)
                 && (sample.outcome !== 'unchanged' || result.repaired === undefined);
             rows.push({ id: sample.id, category: sample.category, expectation: sample.outcome, outcome: correct ? 'correct' : 'misrepair', milliseconds: +(performance.now() - start).toFixed(3),
@@ -124,12 +124,12 @@ async function main() {
     const jsonIndex = args.indexOf('--json');
     if (jsonIndex >= 0 && !args[jsonIndex + 1]) throw new Error('--json requires an output path');
     const corpus = await loadCorpus({ mutations: !noMutations });
-    const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+    const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
     const legacy = await bundleModule('src/components/utils/repair/legacyJsonRepair.ts');
     const engines = [['legacy', legacy.formatWithOptionalRepair]];
     if (!baselineOnly) engines.push(['contextual', (await bundleModule('src/components/utils/repair/jsonRepair.ts')).formatWithOptionalRepair]);
     const report = { scope: 'Node integration: complete formatting output and original text fidelity; timing is not browser UI or peak memory. Expected-value tests are a bounded regression corpus, not a claim about all malformed JSON.', seed: '0x51a7c0de', engines: {} };
-    for (const [name, engine] of engines) report.engines[name] = await evaluateEngine(engine, corpus, formatJsonInput);
+    for (const [name, engine] of engines) report.engines[name] = await evaluateEngine(engine, corpus, formatJsonText);
     const largeArg = args.find(arg => arg === '--large' || arg.startsWith('--large='));
     if (largeArg) {
         const count = largeArg.includes('=') ? Number(largeArg.split('=')[1]) : 1000000;

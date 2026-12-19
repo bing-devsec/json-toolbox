@@ -1,177 +1,276 @@
 /* 极简 IDE 控件：编辑器外壳保持中性；色彩仅用于操作与状态。
-   所有颜色由 ideTokens.ts 定义，公共规则位于 controlContract.css。 */
+ * 所有颜色由 ideTokens.ts 定义，公共规则位于 controlContract.css。
+ */
 @layer themes-variant {
-body[data-interface-style="ide"] {
-    --control-focus-width: 1px;
-    --control-focus-color: var(--ide-focus);
-    --control-resizer-grip: var(--ide-control-border);
-    --control-seam-border: var(--json-tool-border);
-    --control-neutral-bg: var(--ide-button);
-    --control-neutral-fg: var(--json-tool-text);
-    --control-neutral-border: var(--ide-control-border);
-    --control-neutral-hover-bg: var(--ide-hover);
-    --control-neutral-hover-border: var(--ide-control-border-hover);
-    --control-neutral-active-bg: var(--ide-pressed);
-    --control-primary-bg: var(--ide-primary);
-    --control-primary-fg: var(--ide-on-primary);
-    --control-primary-border: var(--ide-primary);
-    --control-primary-hover-bg: var(--ide-primary-hover);
-    --control-primary-hover-border: var(--ide-primary);
-    --control-primary-active-bg: var(--ide-primary-pressed);
-    --control-secondary-bg: var(--theme-header);
-    --control-secondary-fg: var(--json-tool-text);
-    --control-secondary-border: var(--json-tool-border);
-    --control-secondary-hover-bg: var(--ide-hover);
-    --control-secondary-hover-border: var(--json-tool-border);
-    --control-secondary-active-bg: var(--ide-pressed);
-    --control-danger-bg: var(--ide-button);
-    --control-danger-fg: var(--theme-danger);
-    --control-danger-border: var(--ide-control-border);
-    --control-danger-hover-bg: var(--ide-danger-background);
-    --control-danger-hover-border: var(--ide-control-border-hover);
-    --control-danger-active-bg: var(--ide-danger-background);
-    --control-disabled-bg: var(--ide-disabled-background);
-    --control-disabled-fg: var(--ide-disabled);
-    --control-disabled-border: var(--ide-disabled-border);
+    body[data-interface-style="ide"] {
+        --control-focus-width: 1px;
+        --control-focus-color: var(--ide-focus);
+        --control-resizer-grip: var(--ide-control-border);
+        --control-seam-border: var(--json-tool-border);
+        --control-neutral-bg: var(--ide-button);
+        --control-neutral-fg: var(--json-tool-text);
+        --control-neutral-border: var(--ide-control-border);
+        --control-neutral-hover-bg: var(--ide-hover);
+        --control-neutral-hover-border: var(--ide-control-border-hover);
+        --control-neutral-active-bg: var(--ide-pressed);
+        --control-primary-bg: var(--ide-primary);
+        --control-primary-fg: var(--ide-on-primary);
+        --control-primary-border: var(--ide-primary);
+        --control-primary-hover-bg: var(--ide-primary-hover);
+        --control-primary-hover-border: var(--ide-primary);
+        --control-primary-active-bg: var(--ide-primary-pressed);
+        --control-secondary-bg: var(--theme-header);
+        --control-secondary-fg: var(--json-tool-text);
+        --control-secondary-border: var(--json-tool-border);
+        --control-secondary-hover-bg: var(--ide-hover);
+        --control-secondary-hover-border: var(--json-tool-border);
+        --control-secondary-active-bg: var(--ide-pressed);
+        --control-danger-bg: var(--ide-button);
+        --control-danger-fg: var(--theme-danger);
+        --control-danger-border: var(--ide-control-border);
+        --control-danger-hover-bg: var(--ide-danger-background);
+        --control-danger-hover-border: var(--ide-control-border-hover);
+        --control-danger-active-bg: var(--ide-danger-background);
+        --control-disabled-bg: var(--ide-disabled-background);
+        --control-disabled-fg: var(--ide-disabled);
+        --control-disabled-border: var(--ide-disabled-border);
+        --control-input-bg: var(--ide-input);
+        --control-input-radius: var(--theme-radius);
+        --control-input-shadow: inset 0 0 0 1px var(--ide-control-border);
+        --control-input-focus-shadow: inset 0 0 0 1px var(--ide-focus);
+        --control-option-hover-bg: var(--ide-hover);
+        --control-option-hover-fg: var(--json-tool-text);
+        --control-option-selected-bg: var(--control-pill-checked-bg);
+        --control-option-selected-fg: var(--control-pill-checked-fg);
+        --json-menu-radius: var(--theme-radius);
+        --json-menu-item-radius: 2px;
+        --json-menu-shadow: var(--ide-popover-shadow);
+        --control-check-bg: var(--ide-input);
+        --control-check-border: var(--ide-control-border);
+        --control-check-checked-bg: var(--ide-primary);
+        --control-check-checked-border: var(--ide-primary);
+        --control-check-mark: var(--ide-on-primary);
+        --control-pill-bg: var(--ide-button);
+        --control-pill-border: var(--ide-control-border);
+        --control-pill-hover-bg: var(--ide-hover);
+        --control-pill-checked-bg: color-mix(in srgb, var(--theme-accent) 12%, var(--json-tool-surface));
+        --control-pill-checked-fg: var(--theme-accent);
+        --control-pill-checked-border: var(--theme-accent);
+        --json-tool-accent-soft-bg: var(--control-pill-checked-bg);
+        --collapse-bg: var(--ide-input);
+        --collapse-inner-bg: var(--ide-input);
+        --collapse-fg: var(--json-tool-text);
+        --collapse-border: var(--ide-control-border);
+        --collapse-hover-bg: var(--ide-hover);
+        --collapse-active-bg: var(--ide-pressed);
+        --collapse-active-shadow: var(--toolbar-active-shadow);
+        --archive-btn-fg: var(--json-tool-text-muted);
+        --archive-btn-hover-bg: var(--ide-hover);
+        --archive-btn-hover-fg: var(--json-tool-text);
+        --archive-btn-active-bg: var(--ide-pressed);
+        --archive-btn-danger-hover-bg: var(--ide-danger-background);
+        --archive-btn-danger-hover-fg: var(--theme-danger);
+        --archive-btn-disabled-fg: var(--ide-disabled);
+        --dialog-collapse-hover-bg: var(--ide-hover);
+        --dialog-card-bg: var(--json-tool-surface);
+        --dialog-card-border: var(--json-tool-border);
+        --dialog-card-hover-bg: var(--ide-hover);
+        --dialog-card-hover-border: var(--json-tool-border);
+        --dialog-card-selected-bg: var(--ide-button);
+        --dialog-card-selected-border: color-mix(in srgb, var(--ide-control-border) 35%, var(--json-tool-border));
+        --dialog-code-bg: var(--ide-code);
+        --dialog-code-fg: var(--json-tool-text);
+        --dialog-delete-bg: var(--ide-danger-background);
+        --diff-sync-active-bg: var(--control-pill-checked-bg);
+        --diff-sync-active-fg: var(--control-pill-checked-fg);
+    }
 
-    --control-input-bg: var(--ide-input);
-    --control-input-radius: var(--theme-radius);
-    --control-input-shadow: inset 0 0 0 1px var(--ide-control-border);
-    --control-input-focus-shadow: inset 0 0 0 1px var(--ide-focus);
-    --control-option-hover-bg: var(--ide-hover);
-    --control-option-hover-fg: var(--json-tool-text);
-    --control-option-selected-bg: var(--control-pill-checked-bg);
-    --control-option-selected-fg: var(--control-pill-checked-fg);
-    --json-menu-radius: var(--theme-radius);
-    --json-menu-item-radius: 2px;
-    --json-menu-shadow: var(--ide-popover-shadow);
+    /* IDE 专属规则与状态 */
+    body[data-interface-style="ide"] .el-select-dropdown__item.is-selected.is-hovering:not(.is-disabled) {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+    }
 
-    --control-check-bg: var(--ide-input);
-    --control-check-border: var(--ide-control-border);
-    --control-check-checked-bg: var(--ide-primary);
-    --control-check-checked-border: var(--ide-primary);
-    --control-check-mark: var(--ide-on-primary);
+    body[data-interface-style="ide"] .el-radio.is-checked:not(.is-bordered) .el-radio__label {
+        color: var(--json-tool-text);
+    }
 
-    --control-pill-bg: var(--ide-button);
-    --control-pill-border: var(--ide-control-border);
-    --control-pill-hover-bg: var(--ide-hover);
-    --control-pill-checked-bg: color-mix(in srgb, var(--theme-accent) 12%, var(--json-tool-surface));
-    --control-pill-checked-fg: var(--theme-accent);
-    --control-pill-checked-border: var(--theme-accent);
-    --json-tool-accent-soft-bg: var(--control-pill-checked-bg);
+    body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]) {
+        color: var(--json-tool-text);
+        background: var(--ide-button);
+        border-color: var(--ide-control-border);
+    }
 
-    --collapse-bg: var(--ide-input);
-    --collapse-inner-bg: var(--ide-input);
-    --collapse-fg: var(--json-tool-text);
-    --collapse-border: var(--ide-control-border);
-    --collapse-hover-bg: var(--ide-hover);
-    --collapse-active-bg: var(--ide-pressed);
-    --collapse-active-shadow: var(--toolbar-active-shadow);
+    body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]):hover {
+        background: var(--ide-hover);
+    }
 
-    --archive-btn-fg: var(--json-tool-text-muted);
-    --archive-btn-hover-bg: var(--ide-hover);
-    --archive-btn-hover-fg: var(--json-tool-text);
-    --archive-btn-active-bg: var(--ide-pressed);
-    --archive-btn-danger-hover-bg: var(--ide-danger-background);
-    --archive-btn-danger-hover-fg: var(--theme-danger);
-    --archive-btn-disabled-fg: var(--ide-disabled);
+    body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]):active {
+        background: var(--ide-pressed);
+    }
 
-    --dialog-collapse-hover-bg: var(--ide-hover);
-    --dialog-card-bg: var(--json-tool-surface);
-    --dialog-card-border: var(--json-tool-border);
-    --dialog-card-hover-bg: var(--ide-hover);
-    --dialog-card-hover-border: var(--json-tool-border);
-    --dialog-card-selected-bg: var(--ide-button);
-    --dialog-card-selected-border: color-mix(in srgb, var(--ide-control-border) 35%, var(--json-tool-border));
-    --dialog-code-bg: var(--ide-code);
-    --dialog-code-fg: var(--json-tool-text);
-    --dialog-delete-bg: var(--ide-danger-background);
-    --diff-sync-active-bg: var(--control-pill-checked-bg);
-    --diff-sync-active-fg: var(--control-pill-checked-fg);
-}
+    body[data-interface-style="ide"] .appearance-mode button[aria-pressed="true"]:hover {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+    }
 
-/* IDE 专属规则与状态 */
-body[data-interface-style="ide"] .el-select-dropdown__item.is-selected.is-hovering:not(.is-disabled) {
-    background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
-}
-body[data-interface-style="ide"] .el-radio.is-checked:not(.is-bordered) .el-radio__label {
-    color: var(--json-tool-text);
-}
-body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]) {
-    color: var(--json-tool-text);
-    background: var(--ide-button);
-    border-color: var(--ide-control-border);
-}
-body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]):hover { background: var(--ide-hover); }
-body[data-interface-style="ide"] .appearance-mode button:not([aria-pressed="true"]):active { background: var(--ide-pressed); }
-body[data-interface-style="ide"] .appearance-mode button[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .appearance-mode button[aria-pressed="true"]:active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .appearance-style-card[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--theme-accent) 12%, var(--json-tool-surface));
-    border-color: var(--theme-accent);
-    box-shadow: inset 0 0 0 1px var(--theme-accent);
-}
-body[data-interface-style="ide"] .appearance-style-card[aria-pressed="true"] .appearance-style-name { color: var(--theme-accent); }
-body[data-interface-style="ide"] .appearance-style-card:not([aria-pressed="true"]) {
-    border-color: var(--json-tool-border);
-}
-body[data-interface-style="ide"] .appearance-style-card:not([aria-pressed="true"]):hover {
-    border-color: var(--ide-control-border);
-}
+    body[data-interface-style="ide"] .appearance-mode button[aria-pressed="true"]:active {
+        background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface));
+    }
 
-body[data-interface-style="ide"] .el-switch {
-    --el-switch-on-color: var(--ide-primary);
-    --el-switch-off-color: var(--ide-control-border);
-}
-body[data-interface-style="ide"] .el-dialog .el-radio-group .el-radio-button {
-    --el-radio-button-checked-bg-color: var(--control-pill-checked-bg);
-    --el-radio-button-checked-text-color: var(--control-pill-checked-fg);
-    --el-radio-button-checked-border-color: var(--control-pill-checked-border);
-}
-body[data-interface-style="ide"] .el-radio-button:not(.is-disabled):not(.is-active) .el-radio-button__inner {
-    background: var(--ide-button);
-    color: var(--json-tool-text);
-    border-color: var(--ide-control-border);
-}
-body[data-interface-style="ide"] .el-radio-button:not(.is-disabled):not(.is-active) .el-radio-button__inner:hover { background: var(--ide-hover); }
-body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); color: var(--control-pill-checked-fg); }
-body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
+    body[data-interface-style="ide"] .appearance-style-card[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--theme-accent) 12%, var(--json-tool-surface));
+        border-color: var(--theme-accent);
+        box-shadow: inset 0 0 0 1px var(--theme-accent);
+    }
 
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered:not(.is-checked):not(.is-disabled):active { background: var(--ide-pressed); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled { background: var(--ide-disabled-background); border-color: var(--ide-disabled-border); }
-body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled .el-radio__label { color: var(--ide-disabled); }
-body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::after { border-color: var(--ide-disabled); }
-body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::before { background: var(--ide-disabled); }
-body[data-interface-style="ide"] :is(.el-input.is-disabled .el-input__wrapper, .el-select:not(.level-select) .el-select__wrapper.is-disabled) {
-    background: var(--ide-disabled-background);
-    box-shadow: inset 0 0 0 1px var(--ide-disabled-border);
-}
-body[data-interface-style="ide"] .el-select:has(.el-select__wrapper.is-disabled) :is(.el-select__placeholder, .el-select__selected-item, .el-select__caret) { color: var(--ide-disabled); }
-body[data-interface-style="ide"] .el-checkbox.is-disabled .el-checkbox__label { color: var(--ide-disabled); }
-body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner { background: var(--ide-disabled-background); border-color: var(--ide-disabled-border); }
+    body[data-interface-style="ide"] .appearance-style-card[aria-pressed="true"] .appearance-style-name {
+        color: var(--theme-accent);
+    }
 
-body[data-interface-style="ide"] .panel-header { box-shadow: none; }
-body[data-interface-style="ide"] .panel-title { font-weight: 500; color: var(--json-tool-text); }
-body[data-interface-style="ide"] .panel-actions .el-button:not(:disabled):not(.is-disabled) { border-color: var(--json-tool-border); }
-body[data-interface-style="ide"] .monaco-editor .margin { background: var(--json-tool-gutter-bg); }
-body[data-interface-style="ide"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) { background: var(--theme-header); }
+    body[data-interface-style="ide"] .appearance-style-card:not([aria-pressed="true"]) {
+        border-color: var(--json-tool-border);
+    }
 
-body[data-interface-style="ide"] .el-message { border-color: var(--json-tool-border); background: var(--el-message-bg-color); }
-body[data-interface-style="ide"] .el-message--success { --el-message-bg-color: var(--ide-success-background); --el-message-text-color: var(--theme-success); }
-body[data-interface-style="ide"] .el-message--warning { --el-message-bg-color: var(--ide-warning-background); --el-message-text-color: var(--theme-warning); }
-body[data-interface-style="ide"] .el-message--error { --el-message-bg-color: var(--ide-danger-background); --el-message-text-color: var(--theme-danger); }
-body[data-interface-style="ide"] .el-message .el-message__content { color: var(--el-message-text-color); }
+    body[data-interface-style="ide"] .appearance-style-card:not([aria-pressed="true"]):hover {
+        border-color: var(--ide-control-border);
+    }
 
-body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):hover { background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):active { background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface)); }
-body[data-interface-style="ide"] .archive-item.is-active {
-    background: var(--control-pill-checked-bg);
-    color: var(--control-pill-checked-fg);
-    font-weight: 500;
-}
-body[data-interface-style="ide"] .archive-item.is-active:hover {
-    background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
-}
+    body[data-interface-style="ide"] .el-switch {
+        --el-switch-on-color: var(--ide-primary);
+        --el-switch-off-color: var(--ide-control-border);
+    }
+
+    body[data-interface-style="ide"] .el-dialog .el-radio-group .el-radio-button {
+        --el-radio-button-checked-bg-color: var(--control-pill-checked-bg);
+        --el-radio-button-checked-text-color: var(--control-pill-checked-fg);
+        --el-radio-button-checked-border-color: var(--control-pill-checked-border);
+    }
+
+    body[data-interface-style="ide"] .el-radio-button:not(.is-disabled):not(.is-active) .el-radio-button__inner {
+        background: var(--ide-button);
+        color: var(--json-tool-text);
+        border-color: var(--ide-control-border);
+    }
+
+    body[data-interface-style="ide"] .el-radio-button:not(.is-disabled):not(.is-active) .el-radio-button__inner:hover {
+        background: var(--ide-hover);
+    }
+
+    body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:hover {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+        color: var(--control-pill-checked-fg);
+    }
+
+    body[data-interface-style="ide"] .el-radio-button.is-active:not(.is-disabled) .el-radio-button__inner:active {
+        background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface));
+    }
+
+    body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):hover {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+    }
+
+    body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked:not(.is-disabled):active {
+        background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface));
+    }
+
+    body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered:not(.is-checked):not(.is-disabled):active {
+        background: var(--ide-pressed);
+    }
+
+    body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled {
+        background: var(--ide-disabled-background);
+        border-color: var(--ide-disabled-border);
+    }
+
+    body[data-interface-style="ide"] .el-dialog:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-disabled .el-radio__label {
+        color: var(--ide-disabled);
+    }
+
+    body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::after {
+        border-color: var(--ide-disabled);
+    }
+
+    body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner::before {
+        background: var(--ide-disabled);
+    }
+
+    body[data-interface-style="ide"] :is(.el-input.is-disabled .el-input__wrapper, .el-select:not(.level-select) .el-select__wrapper.is-disabled) {
+        background: var(--ide-disabled-background);
+        box-shadow: inset 0 0 0 1px var(--ide-disabled-border);
+    }
+
+    body[data-interface-style="ide"] .el-select:has(.el-select__wrapper.is-disabled) :is(.el-select__placeholder, .el-select__selected-item, .el-select__caret) {
+        color: var(--ide-disabled);
+    }
+
+    body[data-interface-style="ide"] .el-checkbox.is-disabled .el-checkbox__label {
+        color: var(--ide-disabled);
+    }
+
+    body[data-interface-style="ide"] .el-checkbox__input.is-disabled .el-checkbox__inner {
+        background: var(--ide-disabled-background);
+        border-color: var(--ide-disabled-border);
+    }
+
+    body[data-interface-style="ide"] .panel-header {
+        box-shadow: none;
+    }
+
+    body[data-interface-style="ide"] .panel-title {
+        font-weight: 500;
+        color: var(--json-tool-text);
+    }
+
+    body[data-interface-style="ide"] .panel-actions .el-button:not(:disabled):not(.is-disabled) {
+        border-color: var(--json-tool-border);
+    }
+
+    body[data-interface-style="ide"] .monaco-editor .margin {
+        background: var(--json-tool-gutter-bg);
+    }
+
+    body[data-interface-style="ide"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) {
+        background: var(--theme-header);
+    }
+
+    body[data-interface-style="ide"] .el-message {
+        border-color: var(--json-tool-border);
+        background: var(--el-message-bg-color);
+    }
+
+    body[data-interface-style="ide"] .el-message--success {
+        --el-message-bg-color: var(--ide-success-background);
+        --el-message-text-color: var(--theme-success);
+    }
+
+    body[data-interface-style="ide"] .el-message--warning {
+        --el-message-bg-color: var(--ide-warning-background);
+        --el-message-text-color: var(--theme-warning);
+    }
+
+    body[data-interface-style="ide"] .el-message--error {
+        --el-message-bg-color: var(--ide-danger-background);
+        --el-message-text-color: var(--theme-danger);
+    }
+
+    body[data-interface-style="ide"] .el-message .el-message__content {
+        color: var(--el-message-text-color);
+    }
+
+    body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):hover {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+    }
+
+    body[data-interface-style="ide"] .diff-sync-btn-group.is-active .diff-sync-btn:not(:disabled):active {
+        background: color-mix(in srgb, var(--theme-accent) 24%, var(--json-tool-surface));
+    }
+
+    body[data-interface-style="ide"] .archive-item.is-active {
+        font-weight: 500;
+        background: var(--control-pill-checked-bg);
+        color: var(--control-pill-checked-fg);
+    }
+
+    body[data-interface-style="ide"] .archive-item.is-active:hover {
+        background: color-mix(in srgb, var(--theme-accent) 18%, var(--json-tool-surface));
+    }
 }

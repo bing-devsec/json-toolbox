@@ -148,46 +148,46 @@ watch(affixSuffixMode, async (mode, prev) => {
 
 <style scoped>
 @layer dialogs {
-.affix-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 2px 0;
-}
+    .affix-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 2px 0;
+    }
 
-.affix-section {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-    background: var(--json-tool-surface-soft);
-    border: 1px solid var(--json-tool-border);
-    border-radius: 8px;
-    box-sizing: border-box;
-}
+    .affix-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        box-sizing: border-box;
+        background: var(--json-tool-surface-soft);
+        border: 1px solid var(--json-tool-border);
+        border-radius: 8px;
+    }
 
-.affix-row-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-}
+    .affix-row-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
 
-.affix-row-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-    line-height: 1.2;
-    flex-shrink: 0;
-}
+    .affix-row-label {
+        flex-shrink: 0;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--json-tool-text);
+    }
 
-.affix-mode-group {
-    justify-content: flex-end;
-}
+    .affix-mode-group {
+        justify-content: flex-end;
+    }
 
-.affix-row-input.is-disabled :deep(.el-input__wrapper) {
-    background-color: var(--json-tool-surface-soft);
-}
+    .affix-row-input.is-disabled :deep(.el-input__wrapper) {
+        background-color: var(--json-tool-surface-soft);
+    }
 }
 </style>

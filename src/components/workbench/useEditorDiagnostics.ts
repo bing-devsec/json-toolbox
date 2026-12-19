@@ -3,7 +3,7 @@ import type { Ref } from 'vue';
 
 import { monacoApi } from '../utils/monaco/monacoRuntime';
 
-export interface UseEditorDiagnosticsOptions {
+interface UseEditorDiagnosticsOptions {
     getInputEditor: () => monaco.editor.IStandaloneCodeEditor | null;
     enableDiagnostics: Ref<boolean>;
     inputEditorErrors: Ref<monaco.editor.IMarker[]>;

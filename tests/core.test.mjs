@@ -26,18 +26,18 @@ const options = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: tru
 
 test('formatting and compression preserve long integers, decimals and exponent literals', () => {
     const input = '{"id":900719925474099312345,"amount":1.234567890123456789,"exp":1e+30,"items":[1,2]}';
-    const formatted = engine.formatJsonInput(input, options);
-    assert.match(formatted.formatted, /900719925474099312345/);
-    assert.match(formatted.formatted, /1\.234567890123456789/);
-    assert.match(formatted.formatted, /1e\+30/);
-    const compressed = engine.compressJsonInput(formatted.formatted, options);
-    assert.equal(compressed.formatted, input);
+    const formatted = engine.formatJsonText(input, options);
+    assert.match(formatted, /900719925474099312345/);
+    assert.match(formatted, /1\.234567890123456789/);
+    assert.match(formatted, /1e\+30/);
+    const compressed = engine.compressJsonText(formatted, options);
+    assert.equal(compressed, input);
 });
 
 test('JSON5 input is accepted and invalid JSON reports an error', () => {
-    const formatted = engine.formatJsonInput("{name:'demo', items:[1,2,], /* comment */ enabled:true}", options);
-    assert.deepEqual(JSON.parse(formatted.formatted), { name: 'demo', items: [1, 2], enabled: true });
-    assert.throws(() => engine.formatJsonInput('{"broken":', options));
+    const formatted = engine.formatJsonText("{name:'demo', items:[1,2,], /* comment */ enabled:true}", options);
+    assert.deepEqual(JSON.parse(formatted), { name: 'demo', items: [1, 2], enabled: true });
+    assert.throws(() => engine.formatJsonText('{"broken":', options));
 });
 
 test('dictionary sorting recurses through objects and sorting by field orders records', () => {

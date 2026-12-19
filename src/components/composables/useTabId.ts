@@ -59,7 +59,7 @@ const writeTabHasPersistedData = (hasData: boolean): void => {
     }
 };
 
-export interface UseTabIdReturn {
+interface UseTabIdReturn {
     tabId: Ref<string>;
     runtimeInstanceId: string;
     isTabPageClosing: Ref<boolean>;

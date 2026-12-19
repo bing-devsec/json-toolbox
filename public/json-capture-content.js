@@ -89,7 +89,11 @@
             state.completed = true;
         } catch (error) {
             if (upload?.id && upload?.token) {
-                try { await send({ action: 'abort', id: upload.id, token: upload.token }, 2_000); } catch { /* 原标签页可能已发生导航跳转。 */ }
+                try {
+                    await send({ action: 'abort', id: upload.id, token: upload.token }, 2_000);
+                } catch {
+                    // 原标签页可能已发生导航跳转。
+                }
             }
             notice(error);
         } finally { state.busy = false; }

@@ -9,9 +9,9 @@ import { isArrayOfArrays, resolveFieldSortTargets } from './jsonSortScope';
 
 export type SortMethod = 'dictionary' | 'length' | 'field';
 export type SortOrder = 'asc' | 'desc';
-export type FieldSortErrorCode = 'field-sort-invalid-path' | 'field-sort-invalid-field' | 'field-sort-not-sortable';
+type FieldSortErrorCode = 'field-sort-invalid-path' | 'field-sort-invalid-field' | 'field-sort-not-sortable';
 
-export interface FieldSortErrorMessages {
+interface FieldSortErrorMessages {
     invalidPath: (path: string) => string;
     invalidField: (field: string) => string;
     notSortable: (path: string) => string;
@@ -76,7 +76,7 @@ export const compareDictionary = (a: string, b: string): number => {
 };
 
 // 比较函数：按Key长度
-export const compareLength = (a: string, b: string): number => {
+const compareLength = (a: string, b: string): number => {
     if (a.length !== b.length) {
         return a.length - b.length;
     }

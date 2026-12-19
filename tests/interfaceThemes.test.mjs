@@ -82,7 +82,7 @@ const contrast = (a, b) => {
 test('catalog order is fixed and default keeps its legacy editor palette', () => {
     assert.deepEqual(Array.from(api.interfaceStyles, item => item.id), STYLE_IDS);
     assert.equal(api.getLoadedInterfaceVariables('default', 'light')['--el-color-primary'], '#1D6FCC');
-    assert.equal(api.getLoadedInterfaceVariables('default', 'dark')['--default-primary-fg'], '#E8F4FF');
+    assert.equal(api.getLoadedInterfaceVariables('default', 'dark')['--toolbar-main-fg'], '#E8F4FF');
     assert.equal(api.getInterfacePalette('default', 'light'), null);
 });
 
@@ -127,7 +127,7 @@ test('all style/mode/language combinations resolve to registered editor themes',
         }
     }
     document.body.dataset.interfaceStyle = 'unknown';
-    assert.equal(api.getJsonToolThemeForLanguage('json', 'light'), api.JSON_TOOL_LIGHT_THEME);
+    assert.equal(api.getJsonToolThemeForLanguage('json', 'light'), 'json-tool-light-theme');
 });
 
 test('each theme folder is self-contained and does not reference another theme', async () => {
@@ -201,12 +201,14 @@ test('primary action materials stay readable in normal, hover and pressed states
     for (const style of STYLE_IDS) for (const mode of ['light', 'dark']) {
         const v = api.getLoadedInterfaceVariables(style, mode);
         const prefix = style === 'paper' ? '--paper-primary-' : `--${style}-primary-`;
-        const normal = style === 'ide'
-            ? [v['--ide-primary'], v['--ide-on-primary']]
-            : [v[prefix + (style === 'paper' ? 'background' : 'bg')], v[prefix + (style === 'paper' ? 'foreground' : 'fg')]];
+        const normal = style === 'default'
+            ? [v['--toolbar-main-bg'], v['--toolbar-main-fg']]
+            : style === 'ide'
+                ? [v['--ide-primary'], v['--ide-on-primary']]
+                : [v[prefix + (style === 'paper' ? 'background' : 'bg')], v[prefix + (style === 'paper' ? 'foreground' : 'fg')]];
         // Dialog primary actions retain their own materials after toolbar actions are unified.
         const interactions = style === 'default'
-            ? [[v['--el-color-primary-light-3'], v['--default-primary-fg']], [v['--el-color-primary-dark-2'], v['--default-primary-fg']]]
+            ? [[v['--el-color-primary-light-3'], v['--toolbar-main-fg']], [v['--el-color-primary-dark-2'], v['--toolbar-main-fg']]]
             : style === 'ide'
                 ? [[v['--ide-primary-hover'], v['--ide-on-primary']], [v['--ide-primary-pressed'], v['--ide-on-primary']]]
                 : style === 'paper'

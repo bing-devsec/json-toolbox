@@ -21,7 +21,9 @@ export async function resetCaptureToolbar(api) {
     try {
         const tabs = await api.tabs.query({});
         await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab => clearCaptureAction(api, tab.id)));
-    } catch { /* 浏览器关闭过程不应阻止本地工具箱打开。 */ }
+    } catch {
+        // 浏览器关闭过程不应阻止本地工具箱打开。
+    }
 }
 
 const TRANSIENT_KEY = 'json-tool-capture-transient-v1';

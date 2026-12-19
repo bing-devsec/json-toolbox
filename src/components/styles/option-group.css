@@ -1,51 +1,51 @@
 /* 设置、字段排序与批量添加前后缀共用同一套紧凑且支持键盘访问的选项样式。 */
 @layer dialogs {
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 5px;
-    flex-shrink: 0;
-}
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 5px;
+        flex-shrink: 0;
+    }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered {
-    padding: 4px 10px;
-    height: 28px;
-    margin-right: 0;
-    border-radius: 6px;
-    background: var(--json-tool-surface-raised);
-    border-color: var(--json-tool-border);
-    color: var(--json-tool-text);
-}
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered {
+        padding: 4px 10px;
+        height: 28px;
+        margin-right: 0;
+        border-radius: 6px;
+        background: var(--json-tool-surface-raised);
+        border-color: var(--json-tool-border);
+        color: var(--json-tool-text);
+    }
 
-/* 只在视觉上隐藏圆点，保留原生 radio 的 Tab、方向键和空格键行为。 */
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__input {
-    display: inline-flex;
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
+    /* 只在视觉上隐藏圆点，保留原生 radio 的 Tab、方向键和空格键行为。 */
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__input {
+        position: absolute;
+        display: inline-flex;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+        clip-path: inset(50%);
+    }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio:has(input:focus-visible) {
-    outline: 2px solid var(--theme-accent, var(--el-color-primary));
-    outline-offset: 2px;
-}
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio:has(input:focus-visible) {
+        outline: 2px solid var(--theme-accent, var(--el-color-primary));
+        outline-offset: 2px;
+    }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__label {
-    font-size: 12px;
-    padding-left: 0;
-    color: var(--json-tool-text);
-}
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio__label {
+        padding-left: 0;
+        font-size: 12px;
+        color: var(--json-tool-text);
+    }
 
-/* 选中态：整颗胶囊高亮，强化"已选中"的视觉权重 */
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked {
-    background: var(--json-tool-accent-soft-bg);
-    border-color: var(--json-tool-accent-soft-border);
-}
+    /* 选中态：整颗胶囊高亮，强化"已选中"的视觉权重 */
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked {
+        background: var(--json-tool-accent-soft-bg);
+        border-color: var(--json-tool-accent-soft-border);
+    }
 
-:is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
-    color: var(--json-tool-accent-soft-fg);
-}
+    :is(.settings-dialog-wrapper, .field-sort-dialog-wrapper, .affix-dialog) .switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label {
+        color: var(--json-tool-accent-soft-fg);
+    }
 }

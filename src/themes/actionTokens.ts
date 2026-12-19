@@ -1,5 +1,5 @@
 /** 按钮语义在各主题间共享；实际颜色与材质由各主题自行定义。 */
-export interface ActionColors {
+interface ActionColors {
     primary: string;
     secondary: string;
     success: string;

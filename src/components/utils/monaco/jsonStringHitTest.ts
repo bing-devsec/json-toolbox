@@ -1,12 +1,12 @@
 import { visit } from 'jsonc-parser';
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-export interface JsonStringOffsets {
+interface JsonStringOffsets {
     offset: number;
     length: number;
 }
 
-export interface JsonLineStringRange {
+interface JsonLineStringRange {
     startLineNumber: number;
     startColumn: number;
     endLineNumber: number;

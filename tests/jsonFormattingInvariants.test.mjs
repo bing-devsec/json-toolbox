@@ -9,14 +9,23 @@ async function bundle(path) {
     return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
 
-const { ESCAPE_PLACEHOLDER_START, compressJsonInput, compressJsonText, formatJsonInput, formatJsonParseErrorMessage, formatJsonText, JsonInputParseError, prepareHighPrecisionConversion, tryStreamFormatCompatJson } = await bundle('src/components/utils/jsonEngine/index.ts');
+const { ESCAPE_PLACEHOLDER_START, compressJsonText, formatJsonParseErrorMessage, formatJsonText, JsonInputParseError, parseJsonInput, prepareHighPrecisionConversion, stringifyJsonValue, tryStreamFormatCompatJson } = await bundle('src/components/utils/jsonEngine/index.ts');
 const { formatWithOptionalRepair } = await bundle('src/components/utils/repair/jsonRepair.ts');
 const { unescapeJsonText } = await bundle('src/components/utils/convert/jsonUnescape.ts');
 const { sortJsonObject } = await bundle('src/components/utils/sort/jsonSort.ts');
 const { sortJsonForDiff } = await bundle('src/components/utils/sort/jsonDiffSort.ts');
 const { detectIllegalEscapes } = await bundle('src/components/utils/sort/jsonStructure.ts');
-const { hasLoneSurrogate } = await bundle('src/components/utils/formatWorkerClient.ts');
+const { hasLoneSurrogate } = await bundle('src/components/utils/workerTransfer.ts');
 
+
+const formatJsonInput = (input, opts) => {
+    const parsed = parseJsonInput(input, opts);
+    return { ...parsed, formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, opts, false) };
+};
+const compressJsonInput = (input, opts) => {
+    const parsed = parseJsonInput(input, opts);
+    return { ...parsed, formatted: stringifyJsonValue(parsed.data, parsed.escapeMap, opts, true) };
+};
 function containsControlCharOrLoneSurrogate(text) {
     for (let i = 0; i < text.length; i++) {
         const code = text.charCodeAt(i);

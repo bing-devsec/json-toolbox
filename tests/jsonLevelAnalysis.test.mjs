@@ -10,7 +10,9 @@ const bundle = (contents, plugins = []) => build({
     bundle: true, platform: 'node', format: 'cjs', write: false, plugins, external: ['vue'],
 });
 const pureBundle = await bundle(`
+    export * from './src/components/utils/sort/jsonLevelCore';
     export * from './src/components/utils/sort/jsonLevelAnalysis';
+    export { getRuntimeJsonComplexityThresholds } from './src/components/utils/jsonComplexity';
     export { parseJsonInput } from './src/components/utils/jsonEngine/service';
     export { calculateMaxLevel } from './src/components/utils/sort/jsonStructure';`);
 const pureModule = { exports: {} };
@@ -347,7 +349,7 @@ test('analyzeJsonLevelBytes matches string scanner in both structural and compat
         assert.throws(() => api.analyzeJsonLevelBytes(encoder.encode(invalid).buffer, 'structural'));
     }
 
-    const huge = '{"k":' + '"中文😀"'.repeat(1) + ',' + '"pad":"' + 'a'.repeat(api.LEVEL_ANALYSIS_TRANSFERABLE_MIN_CHARS) + '"}';
+    const huge = '{"k":' + '"中文😀"'.repeat(1) + ',' + '"pad":"' + 'a'.repeat(api.getRuntimeJsonComplexityThresholds().largeChars) + '"}';
     const f = fixture({ chars: huge.length, lines: 1, value: huge });
     f.change();
     f.advance(800);

@@ -121,7 +121,7 @@ const isTokenKey = (key: string): boolean => {
 const isPlausibleTokenString = (value: string): boolean => value.length >= 3 && !NON_CREDENTIAL_PLACEHOLDER_VALUES.has(value.toLowerCase());
 const isPlausibleSecretString = (value: string): boolean => value.length >= 3 && !NON_CREDENTIAL_PLACEHOLDER_VALUES.has(value.toLowerCase());
 
-export const isValidChineseIdCard = (value: string): boolean => {
+const isValidChineseIdCard = (value: string): boolean => {
     if (!ID_CARD_RE.test(value)) return false;
     const year = Number(value.slice(6, 10));
     const month = Number(value.slice(10, 12));
@@ -137,7 +137,7 @@ export const isValidChineseIdCard = (value: string): boolean => {
     return value[17]!.toUpperCase() === ID_CARD_CHECK_CODES[sum % 11];
 };
 
-export const isValidLuhn = (digits: string): boolean => {
+const isValidLuhn = (digits: string): boolean => {
     if (!/^\d{16,19}$/.test(digits) || /^0+$/.test(digits)) return false;
     let sum = 0;
     let doubleNext = false;
@@ -153,7 +153,7 @@ export const isValidLuhn = (digits: string): boolean => {
     return sum % 10 === 0;
 };
 
-export const isValidIpv4 = (value: string): boolean => {
+const isValidIpv4 = (value: string): boolean => {
     const parts = value.split('.');
     if (parts.length !== 4) return false;
     for (let i = 0; i < 4; i++) {
@@ -163,7 +163,7 @@ export const isValidIpv4 = (value: string): boolean => {
     return true;
 };
 
-export const isValidIpv6 = (value: string): boolean => {
+const isValidIpv6 = (value: string): boolean => {
     if (!value.includes(':') || /\s/.test(value)) return false;
     const zoneIndex = value.indexOf('%');
     const addr = zoneIndex === -1 ? value : value.slice(0, zoneIndex);
@@ -202,17 +202,17 @@ export const isValidIpv6 = (value: string): boolean => {
 
 const isJwtLikeString = (value: string): boolean => JWT_TOKEN_RE.test(value);
 
-export const isDatabaseDsn = (value: string): boolean => {
+const isDatabaseDsn = (value: string): boolean => {
     if (URI_DSN_RE.test(value) || GO_MYSQL_DSN_RE.test(value)) return true;
     return !/\n/.test(value) && KV_DSN_HOST_RE.test(value) && KV_DSN_SECRET_RE.test(value);
 };
 
-export const isValidChineseLicensePlate = (value: string): boolean => {
+const isValidChineseLicensePlate = (value: string): boolean => {
     const normalized = value.replace(/[·\s]+/g, '');
     return CN_PLATE_FUEL_RE.test(normalized) || CN_PLATE_EV_RE.test(normalized);
 };
 
-export const isValidChineseCreditCode = (value: string): boolean => {
+const isValidChineseCreditCode = (value: string): boolean => {
     if (!USCC_RE.test(value)) return false;
     let sum = 0;
     for (let i = 0; i < 17; i++) {
@@ -298,7 +298,7 @@ const detectBuiltinStringValue = (key: string | null, value: string, enabledSet:
     return null;
 };
 
-export const detectBuiltinFieldType = (key: string | null, value: unknown, enabledSet: ReadonlySet<BuiltinFieldType>): BuiltinFieldType | null => {
+const detectBuiltinFieldType = (key: string | null, value: unknown, enabledSet: ReadonlySet<BuiltinFieldType>): BuiltinFieldType | null => {
     const intLiteral = extractIntegerLiteral(value);
     if (intLiteral !== null) {
         return detectBuiltinIntegerLiteral(key, intLiteral, enabledSet);
@@ -401,7 +401,7 @@ const formatSmartStringMask = (rawValue: string, kind: BuiltinFieldType): string
     }
 };
 
-export const maskBuiltinValue = (value: unknown, kind: BuiltinFieldType, config: BuiltinMaskingConfig, defaultMaskedValue: string): unknown => {
+const maskBuiltinValue = (value: unknown, kind: BuiltinFieldType, config: BuiltinMaskingConfig, defaultMaskedValue: string): unknown => {
     const intLiteral = extractIntegerLiteral(value);
     if (intLiteral === null) {
         const strValue = typeof value === 'string' ? value : String(value);

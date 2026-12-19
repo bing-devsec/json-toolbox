@@ -4,7 +4,7 @@
 // 仅匹配完整的轻量路径；未闭合的括号输入交由自动补全处理。
 export const isValidJsonPath = (path: string): boolean => !path || /^(?:[^.\[\]]+(?:\[(?:\d+|\*)\])*|(?:\[(?:\d+|\*)\])+)(?:\.[^.\[\]]+(?:\[(?:\d+|\*)\])*)*$/.test(path);
 
-export interface PathPart {
+interface PathPart {
     key: string;
     isArray?: boolean;
     arrayIndex?: number | string;

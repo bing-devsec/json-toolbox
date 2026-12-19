@@ -1,4 +1,4 @@
-import { analyzeJsonLevelBytes, analyzeJsonLevelInput, type JsonLevelAnalysisRequest, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { analyzeJsonLevelBytes, analyzeJsonLevelInput, type JsonLevelAnalysisRequest, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelCore';
 
 self.onmessage = (event: MessageEvent<JsonLevelAnalysisRequest>) => {
     const data = event.data;

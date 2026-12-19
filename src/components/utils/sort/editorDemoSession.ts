@@ -3,7 +3,7 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 type Editor = monaco.editor.IStandaloneCodeEditor;
 type Model = monaco.editor.ITextModel;
 
-export interface EditorDemoSessionOptions {
+interface EditorDemoSessionOptions {
     getInputEditor: () => Editor | null | undefined;
     getOutputEditor: () => Editor | null | undefined;
     createModel: (value: string, language: string) => Model;

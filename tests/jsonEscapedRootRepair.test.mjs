@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const encodeRoot = source => JSON.stringify(source).slice(1, -1);
 
 test('repair accepts a complete escaped root object without outer string quotes', async () => {
@@ -14,7 +14,7 @@ test('repair accepts a complete escaped root object without outer string quotes'
     const stages = [];
     const result = await formatWithOptionalRepair(input, options, true, stage => stages.push(stage));
     assert.equal(result.repaired, source);
-    assert.equal(result.formatted, formatJsonInput(source, options).formatted);
+    assert.equal(result.formatted, formatJsonText(source, options));
     assert.deepEqual(JSON.parse(result.formatted), { requestId: 'REQ-ROOT', data: { message: 'hello', status: true } });
     assert(stages.includes('repairing'));
     assert.equal(result.repairEdits, undefined, 'decoded offsets must not be advertised as original editor offsets');
@@ -27,7 +27,7 @@ test('escaped root arrays and encoded pretty-printed roots retain their structur
     ]) {
         const result = await formatWithOptionalRepair(' \r\n' + encodeRoot(source) + '\t ', options, true);
         assert.equal(result.repaired, source);
-        assert.equal(result.formatted, formatJsonInput(source, options).formatted);
+        assert.equal(result.formatted, formatJsonText(source, options));
     }
 });
 
@@ -48,7 +48,7 @@ test('one outer transport layer preserves business escapes, encoded payloads and
                 const selected = { ...options, encodingMode, preserveNumberLiterals, arrayNewLine };
                 const result = await formatWithOptionalRepair(encodeRoot(source), selected, true);
                 assert.equal(result.repaired, source, 'repair must restore the original source, without parsing numeric values');
-                assert.equal(result.formatted, formatJsonInput(source, selected).formatted);
+                assert.equal(result.formatted, formatJsonText(source, selected));
                 assert.equal(JSON.parse(result.formatted).path, fields.path);
                 assert.equal(JSON.parse(result.formatted).network, fields.network);
                 assert.equal(typeof JSON.parse(result.formatted).payload, 'string');
@@ -73,7 +73,7 @@ test('valid root strings, valid objects and valid nested JSON strings never ente
         const stages = [];
         const result = await formatWithOptionalRepair(input, options, true, stage => stages.push(stage));
         assert.equal(result.repaired, undefined);
-        assert.equal(result.formatted, formatJsonInput(input, options).formatted);
+        assert.equal(result.formatted, formatJsonText(input, options));
         assert(!stages.includes('repairing'));
     }
 });

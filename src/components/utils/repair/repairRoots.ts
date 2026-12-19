@@ -89,7 +89,7 @@ export function hasLeadingLogTimestamp(input: string): boolean {
     return start >= 0 && logTimestamp.test(input.slice(start, start + 64));
 }
 
-export interface RepairRootBoundary { end: number; profileText?: string }
+interface RepairRootBoundary { end: number; profileText?: string }
 
 /** 按顺序保留对等记录；存在明确主文档时可排除浅层辅助根节点。 */
 export function selectRepairRoots(input: string, readContainerEnd?: (input: string, start: number) => number | RepairRootBoundary | undefined): string {

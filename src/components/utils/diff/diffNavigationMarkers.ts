@@ -41,7 +41,7 @@ export const hideDiffNavigationMarkers = (markers: Array<DiffNavigationMarker | 
     }
 };
 
-export const getSideNavigationBounds = (editor: monaco.editor.IStandaloneCodeEditor, start: number, end: number): DiffNavigationBounds | null => {
+const getSideNavigationBounds = (editor: monaco.editor.IStandaloneCodeEditor, start: number, end: number): DiffNavigationBounds | null => {
     if (end < start) return null;
     const lineCount = editor.getModel()?.getLineCount() ?? 1;
     const safeStart = Math.max(1, Math.min(start, lineCount));
@@ -68,7 +68,7 @@ export const getNavigationBounds = (leftEditor: monaco.editor.IStandaloneCodeEdi
     };
 };
 
-export interface UpdateNavigationMarkerPairOptions {
+interface UpdateNavigationMarkerPairOptions {
     leftEditor: monaco.editor.IStandaloneCodeEditor | null;
     rightEditor: monaco.editor.IStandaloneCodeEditor | null;
     leftMarker: DiffNavigationMarker | null;

@@ -177,7 +177,7 @@ export const findStringRange = (model: monaco.editor.ITextModel, position: monac
     return findStringRangeByAst(model, position) ?? findStringRangeByScan(model, position);
 };
 
-export const formatJsonPath = (segments: Array<string | number>): string => {
+const formatJsonPath = (segments: Array<string | number>): string => {
     if (segments.length === 0) return '';
 
     let result = '';
@@ -433,7 +433,7 @@ export const getJsonPathAtPosition = (model: monaco.editor.ITextModel, position:
     return null;
 };
 
-export const tryParseHighPrecisionLiteral = (value: unknown): string | null => {
+const tryParseHighPrecisionLiteral = (value: unknown): string | null => {
     const literal = typeof value === 'string' ? tryParseHighPrecisionWrapper(value) : null;
     return literal === null ? null : normalizeJsonNumberLiteral(literal);
 };

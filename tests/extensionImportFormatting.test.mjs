@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatJsonInput } from '../src/components/utils/jsonEngine/service.ts';
+import { formatJsonText } from '../src/components/utils/jsonEngine/service.ts';
 import { createExternalImportGate } from '../src/extension/externalImport.ts';
 import { createFormattedImportController, fitsResponseFormatBudget, startImportedResponseFormat } from '../src/extension/formatImportedResponse.ts';
 
 const settings = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
 const engine = (input, options, repair) => {
     assert.equal(repair, false);
-    return { promise: Promise.resolve().then(() => ({ formatted: formatJsonInput(input, options).formatted })), cancel() {} };
+    return { promise: Promise.resolve().then(() => ({ formatted: formatJsonText(input, options) })), cancel() {} };
 };
 const prepare = (text, options = settings, dependencies = {}) => startImportedResponseFormat(text, options, { start: engine, ...dependencies });
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };

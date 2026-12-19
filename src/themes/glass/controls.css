@@ -1,165 +1,166 @@
 /* Glass 控件样式。所有颜色均来自 glass tokens；公共规则位于 controlContract.css。 */
 @layer themes-variant {
-body[data-interface-style="glass"] {
-    --control-focus-color: var(--glass-focus);
-    --control-radius: var(--glass-radius-small);
-    --control-base-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow);
-    --control-primary-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-primary-shadow);
-    --control-seam-border: var(--glass-divider);
-    --control-neutral-bg: var(--glass-neutral-bg);
-    --control-neutral-fg: var(--glass-neutral-fg);
-    --control-neutral-border: var(--glass-neutral-border);
-    --control-neutral-hover-bg: var(--glass-neutral-hover-bg);
-    --control-neutral-hover-border: var(--glass-neutral-hover-border);
-    --control-neutral-active-bg: var(--glass-neutral-active-bg);
-    --control-primary-bg: var(--glass-primary-bg);
-    --control-primary-fg: var(--glass-primary-fg);
-    --control-primary-border: var(--glass-primary-border);
-    --control-primary-hover-bg: var(--glass-primary-hover-bg);
-    --control-primary-hover-border: var(--glass-primary-hover-border);
-    --control-primary-active-bg: var(--glass-primary-active-bg);
-    --control-secondary-bg: var(--glass-secondary-bg);
-    --control-secondary-fg: var(--glass-secondary-fg);
-    --control-secondary-border: var(--glass-secondary-border);
-    --control-secondary-hover-bg: var(--glass-secondary-hover-bg);
-    --control-secondary-hover-border: var(--glass-secondary-hover-border);
-    --control-secondary-active-bg: var(--glass-secondary-active-bg);
-    --control-danger-bg: var(--glass-danger-bg);
-    --control-danger-fg: var(--glass-danger-fg);
-    --control-danger-border: var(--glass-danger-border);
-    --control-danger-hover-bg: var(--glass-danger-hover-bg);
-    --control-danger-hover-border: var(--glass-danger-hover-border);
-    --control-danger-active-bg: var(--glass-danger-active-bg);
-    --control-success-fg: var(--glass-success-fg);
-    --control-warning-fg: var(--glass-warning-fg);
-    --control-disabled-bg: var(--glass-neutral-disabled-bg);
-    --control-disabled-fg: var(--glass-neutral-disabled-fg);
-    --control-disabled-border: var(--glass-neutral-disabled-border);
+    body[data-interface-style="glass"] {
+        --control-focus-color: var(--glass-focus);
+        --control-radius: var(--glass-radius-small);
+        --control-base-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow);
+        --control-primary-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-primary-shadow);
+        --control-seam-border: var(--glass-divider);
+        --control-neutral-bg: var(--glass-neutral-bg);
+        --control-neutral-fg: var(--glass-neutral-fg);
+        --control-neutral-border: var(--glass-neutral-border);
+        --control-neutral-hover-bg: var(--glass-neutral-hover-bg);
+        --control-neutral-hover-border: var(--glass-neutral-hover-border);
+        --control-neutral-active-bg: var(--glass-neutral-active-bg);
+        --control-primary-bg: var(--glass-primary-bg);
+        --control-primary-fg: var(--glass-primary-fg);
+        --control-primary-border: var(--glass-primary-border);
+        --control-primary-hover-bg: var(--glass-primary-hover-bg);
+        --control-primary-hover-border: var(--glass-primary-hover-border);
+        --control-primary-active-bg: var(--glass-primary-active-bg);
+        --control-secondary-bg: var(--glass-secondary-bg);
+        --control-secondary-fg: var(--glass-secondary-fg);
+        --control-secondary-border: var(--glass-secondary-border);
+        --control-secondary-hover-bg: var(--glass-secondary-hover-bg);
+        --control-secondary-hover-border: var(--glass-secondary-hover-border);
+        --control-secondary-active-bg: var(--glass-secondary-active-bg);
+        --control-danger-bg: var(--glass-danger-bg);
+        --control-danger-fg: var(--glass-danger-fg);
+        --control-danger-border: var(--glass-danger-border);
+        --control-danger-hover-bg: var(--glass-danger-hover-bg);
+        --control-danger-hover-border: var(--glass-danger-hover-border);
+        --control-danger-active-bg: var(--glass-danger-active-bg);
+        --control-success-fg: var(--glass-success-fg);
+        --control-warning-fg: var(--glass-warning-fg);
+        --control-disabled-bg: var(--glass-neutral-disabled-bg);
+        --control-disabled-fg: var(--glass-neutral-disabled-fg);
+        --control-disabled-border: var(--glass-neutral-disabled-border);
+        --control-input-bg: var(--glass-input);
+        --control-input-radius: var(--glass-radius-small);
+        --control-input-shadow: inset 0 0 0 1px var(--glass-input-border);
+        --control-input-focus-shadow: inset 0 0 0 1px var(--glass-focus), 0 0 0 3px color-mix(in srgb, var(--glass-focus) 20%, transparent);
+        --control-option-hover-bg: var(--glass-selected-bg);
+        --control-option-hover-fg: var(--glass-selected-fg);
+        --control-option-selected-bg: var(--glass-selected-bg);
+        --control-option-selected-fg: var(--glass-selected-fg);
+        --json-menu-bg: var(--glass-popover);
+        --json-menu-border: 1px solid var(--glass-popover-border);
+        --json-menu-radius: var(--glass-radius);
+        --json-menu-item-radius: var(--glass-radius-small);
+        --json-menu-shadow: var(--glass-popover-shadow);
+        --json-menu-backdrop: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
+        --json-menu-selection-bg: var(--glass-selected-bg);
+        --json-menu-selection-fg: var(--glass-selected-fg);
+        --control-check-bg: var(--glass-input);
+        --control-check-border: var(--glass-input-border);
+        --control-check-radius: 4px;
+        --control-check-checked-bg: var(--theme-accent);
+        --control-check-checked-border: var(--theme-accent);
+        --control-check-mark: var(--glass-on-accent);
+        --control-switch-off-bg: var(--glass-switch-track);
+        --control-switch-off-border: var(--glass-switch-track-border);
+        --control-switch-on-bg: var(--theme-accent);
+        --control-switch-on-border: var(--theme-accent);
+        --control-switch-thumb-bg: var(--glass-switch-thumb);
+        --control-switch-thumb-on-bg: var(--glass-on-accent);
+        --control-switch-thumb-border: var(--glass-switch-thumb-border);
+        --control-switch-thumb-shadow: var(--glass-switch-thumb-shadow);
+        --control-pill-bg: var(--glass-neutral-bg);
+        --control-pill-border: var(--glass-neutral-border);
+        --control-pill-radius: var(--glass-radius-small);
+        --control-pill-hover-bg: var(--glass-neutral-hover-bg);
+        --control-pill-checked-bg: var(--glass-selected-bg);
+        --control-pill-checked-fg: var(--glass-selected-fg);
+        --control-pill-checked-border: var(--glass-focus);
+        --json-tool-accent-soft-fg: var(--glass-selected-fg);
+        --diff-nav-divider: var(--glass-divider);
+        --diff-nav-radius: var(--glass-radius-small);
+        --diff-nav-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow);
+        --collapse-bg: var(--glass-neutral-bg);
+        --collapse-inner-bg: transparent;
+        --collapse-fg: var(--glass-neutral-fg);
+        --collapse-border: var(--glass-chrome-border);
+        --collapse-radius: var(--glass-radius-small);
+        --collapse-shadow: inset 0 1px 0 var(--glass-highlight);
+        --collapse-hover-bg: var(--glass-neutral-hover-bg);
+        --collapse-active-bg: var(--glass-neutral-active-bg);
+        --collapse-active-shadow: var(--toolbar-active-shadow);
+        --collapse-disabled-bg: var(--glass-neutral-disabled-bg);
+        --collapse-disabled-inner-bg: transparent;
+        --collapse-disabled-fg: var(--glass-neutral-disabled-fg);
+        --collapse-disabled-border: var(--glass-neutral-disabled-border);
+        --archive-btn-fg: var(--json-tool-text-muted);
+        --archive-btn-hover-bg: var(--glass-neutral-hover-bg);
+        --archive-btn-hover-border: var(--glass-chrome-border);
+        --archive-btn-hover-fg: var(--json-tool-text);
+        --archive-btn-active-bg: var(--glass-neutral-active-bg);
+        --archive-btn-danger-hover-bg: color-mix(in srgb, var(--theme-danger) 12%, var(--glass-panel));
+        --archive-btn-danger-hover-border: color-mix(in srgb, var(--theme-danger) 34%, transparent);
+        --archive-btn-danger-hover-fg: var(--theme-danger);
+        --archive-btn-disabled-fg: var(--glass-neutral-disabled-fg);
+        --dialog-collapse-bg: transparent;
+        --dialog-collapse-border: var(--glass-divider);
+        --dialog-collapse-hover-bg: var(--glass-panel-soft);
+        --dialog-card-bg: var(--glass-panel-soft);
+        --dialog-card-border: var(--glass-chrome-border);
+        --dialog-card-radius: var(--glass-radius-small);
+        --dialog-card-hover-bg: var(--glass-card-hover);
+        --dialog-card-hover-border: var(--glass-card-hover-border);
+        --dialog-card-hover-shadow: var(--glass-card-hover-shadow);
+        --dialog-card-selected-bg: var(--glass-selected-bg);
+        --dialog-card-selected-border: var(--glass-chrome-border);
+        --dialog-panel-bg: var(--glass-card-surface);
+        --dialog-panel-border: var(--glass-chrome-border);
+        --dialog-panel-radius: var(--glass-radius-small);
+        --dialog-code-bg: var(--glass-selected-bg);
+        --dialog-code-fg: var(--glass-selected-fg);
+        --dialog-code-border: var(--glass-chrome-border);
+        --dialog-alert-bg: var(--glass-card-surface);
+        --dialog-alert-border: var(--glass-chrome-border);
+        --dialog-alert-fg: var(--json-tool-text);
+        --dialog-delete-bg: color-mix(in srgb, var(--theme-danger) 10%, var(--glass-panel));
+        --dialog-delete-border: var(--glass-danger-border);
+        --diff-sync-active-bg: var(--glass-selected-bg);
+        --diff-sync-active-fg: var(--glass-selected-fg);
+    }
 
-    --control-input-bg: var(--glass-input);
-    --control-input-radius: var(--glass-radius-small);
-    --control-input-shadow: inset 0 0 0 1px var(--glass-input-border);
-    --control-input-focus-shadow: inset 0 0 0 1px var(--glass-focus), 0 0 0 3px color-mix(in srgb, var(--glass-focus) 20%, transparent);
-    --control-option-hover-bg: var(--glass-selected-bg);
-    --control-option-hover-fg: var(--glass-selected-fg);
-    --control-option-selected-bg: var(--glass-selected-bg);
-    --control-option-selected-fg: var(--glass-selected-fg);
-    --json-menu-bg: var(--glass-popover);
-    --json-menu-border: 1px solid var(--glass-popover-border);
-    --json-menu-radius: var(--glass-radius);
-    --json-menu-item-radius: var(--glass-radius-small);
-    --json-menu-shadow: var(--glass-popover-shadow);
-    --json-menu-backdrop: blur(calc(var(--glass-blur) + 6px)) saturate(1.2);
-    --json-menu-selection-bg: var(--glass-selected-bg);
-    --json-menu-selection-fg: var(--glass-selected-fg);
+    body[data-interface-style="glass"] .el-button--primary:not(.is-text) {
+        --control-disabled-bg: var(--glass-primary-disabled-bg);
+        --control-disabled-fg: var(--glass-primary-disabled-fg);
+        --control-disabled-border: var(--glass-primary-disabled-border);
+    }
 
-    --control-check-bg: var(--glass-input);
-    --control-check-border: var(--glass-input-border);
-    --control-check-radius: 4px;
-    --control-check-checked-bg: var(--theme-accent);
-    --control-check-checked-border: var(--theme-accent);
-    --control-check-mark: var(--glass-on-accent);
+    body[data-interface-style="glass"].json-tool-theme-dark .el-button--primary:not(.is-text) {
+        --control-disabled-fg: var(--glass-neutral-disabled-fg);
+    }
 
-    --control-switch-off-bg: var(--glass-switch-track);
-    --control-switch-off-border: var(--glass-switch-track-border);
-    --control-switch-on-bg: var(--theme-accent);
-    --control-switch-on-border: var(--theme-accent);
-    --control-switch-thumb-bg: var(--glass-switch-thumb);
-    --control-switch-thumb-on-bg: var(--glass-on-accent);
-    --control-switch-thumb-border: var(--glass-switch-thumb-border);
-    --control-switch-thumb-shadow: var(--glass-switch-thumb-shadow);
+    body[data-interface-style="glass"] .el-switch.is-disabled .el-switch__action {
+        opacity: .65;
+    }
 
-    --control-pill-bg: var(--glass-neutral-bg);
-    --control-pill-border: var(--glass-neutral-border);
-    --control-pill-radius: var(--glass-radius-small);
-    --control-pill-hover-bg: var(--glass-neutral-hover-bg);
-    --control-pill-checked-bg: var(--glass-selected-bg);
-    --control-pill-checked-fg: var(--glass-selected-fg);
-    --control-pill-checked-border: var(--glass-focus);
-    --json-tool-accent-soft-fg: var(--glass-selected-fg);
+    body[data-interface-style="glass"] .el-dialog.settings-dialog-wrapper .switch-card {
+        transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
 
-    --diff-nav-divider: var(--glass-divider);
-    --diff-nav-radius: var(--glass-radius-small);
-    --diff-nav-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-control-shadow);
+    /* 嵌套路径组仅保留边框，避免叠加第二层乳白底色。 */
+    body[data-interface-style="glass"] .field-path-item {
+        background: transparent;
+    }
 
-    --collapse-bg: var(--glass-neutral-bg);
-    --collapse-inner-bg: transparent;
-    --collapse-fg: var(--glass-neutral-fg);
-    --collapse-border: var(--glass-chrome-border);
-    --collapse-radius: var(--glass-radius-small);
-    --collapse-shadow: inset 0 1px 0 var(--glass-highlight);
-    --collapse-hover-bg: var(--glass-neutral-hover-bg);
-    --collapse-active-bg: var(--glass-neutral-active-bg);
-    --collapse-active-shadow: var(--toolbar-active-shadow);
-    --collapse-disabled-bg: var(--glass-neutral-disabled-bg);
-    --collapse-disabled-inner-bg: transparent;
-    --collapse-disabled-fg: var(--glass-neutral-disabled-fg);
-    --collapse-disabled-border: var(--glass-neutral-disabled-border);
+    body[data-interface-style="glass"] .appearance-style-card:not([aria-pressed="true"]) {
+        background: var(--glass-dialog-card);
+        border-color: var(--glass-chrome-border);
+        box-shadow: inset 0 1px 0 var(--glass-highlight);
+    }
 
-    --archive-btn-fg: var(--json-tool-text-muted);
-    --archive-btn-hover-bg: var(--glass-neutral-hover-bg);
-    --archive-btn-hover-border: var(--glass-chrome-border);
-    --archive-btn-hover-fg: var(--json-tool-text);
-    --archive-btn-active-bg: var(--glass-neutral-active-bg);
-    --archive-btn-danger-hover-bg: color-mix(in srgb, var(--theme-danger) 12%, var(--glass-panel));
-    --archive-btn-danger-hover-border: color-mix(in srgb, var(--theme-danger) 34%, transparent);
-    --archive-btn-danger-hover-fg: var(--theme-danger);
-    --archive-btn-disabled-fg: var(--glass-neutral-disabled-fg);
+    body[data-interface-style="glass"] .appearance-style-card[aria-pressed="true"] {
+        border-color: var(--glass-focus);
+        box-shadow: inset 0 0 0 1px var(--glass-focus), var(--glass-control-shadow);
+        background: var(--glass-panel-soft);
+    }
 
-    --dialog-collapse-bg: transparent;
-    --dialog-collapse-border: var(--glass-divider);
-    --dialog-collapse-hover-bg: var(--glass-panel-soft);
-    --dialog-card-bg: var(--glass-panel-soft);
-    --dialog-card-border: var(--glass-chrome-border);
-    --dialog-card-radius: var(--glass-radius-small);
-    --dialog-card-hover-bg: var(--glass-card-hover);
-    --dialog-card-hover-border: var(--glass-card-hover-border);
-    --dialog-card-hover-shadow: var(--glass-card-hover-shadow);
-    --dialog-card-selected-bg: var(--glass-selected-bg);
-    --dialog-card-selected-border: var(--glass-chrome-border);
-    --dialog-panel-bg: var(--glass-card-surface);
-    --dialog-panel-border: var(--glass-chrome-border);
-    --dialog-panel-radius: var(--glass-radius-small);
-    --dialog-code-bg: var(--glass-selected-bg);
-    --dialog-code-fg: var(--glass-selected-fg);
-    --dialog-code-border: var(--glass-chrome-border);
-    --dialog-alert-bg: var(--glass-card-surface);
-    --dialog-alert-border: var(--glass-chrome-border);
-    --dialog-alert-fg: var(--json-tool-text);
-    --dialog-delete-bg: color-mix(in srgb, var(--theme-danger) 10%, var(--glass-panel));
-    --dialog-delete-border: var(--glass-danger-border);
-    --diff-sync-active-bg: var(--glass-selected-bg);
-    --diff-sync-active-fg: var(--glass-selected-fg);
-}
-
-body[data-interface-style="glass"] .el-button--primary:not(.is-text) {
-    --control-disabled-bg: var(--glass-primary-disabled-bg);
-    --control-disabled-fg: var(--glass-primary-disabled-fg);
-    --control-disabled-border: var(--glass-primary-disabled-border);
-}
-body[data-interface-style="glass"].json-tool-theme-dark .el-button--primary:not(.is-text) {
-    --control-disabled-fg: var(--glass-neutral-disabled-fg);
-}
-body[data-interface-style="glass"] .el-switch.is-disabled .el-switch__action { opacity: .65; }
-body[data-interface-style="glass"] .el-dialog.settings-dialog-wrapper .switch-card {
-    transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
-}
-/* 嵌套路径组仅保留边框，避免叠加第二层乳白底色。 */
-body[data-interface-style="glass"] .field-path-item {
-    background: transparent;
-}
-body[data-interface-style="glass"] .appearance-style-card:not([aria-pressed="true"]) {
-    background: var(--glass-dialog-card);
-    border-color: var(--glass-chrome-border);
-    box-shadow: inset 0 1px 0 var(--glass-highlight);
-}
-body[data-interface-style="glass"] .appearance-style-card[aria-pressed="true"] {
-    border-color: var(--glass-focus);
-    box-shadow: inset 0 0 0 1px var(--glass-focus), var(--glass-control-shadow);
-    background: var(--glass-panel-soft);
-}
-body[data-interface-style="glass"] .diff-cell-center {
-    background: var(--json-tool-diff-center-bg);
-    border-color: var(--json-tool-diff-center-border);
-}
+    body[data-interface-style="glass"] .diff-cell-center {
+        background: var(--json-tool-diff-center-bg);
+        border-color: var(--json-tool-diff-center-border);
+    }
 }

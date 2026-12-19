@@ -73,7 +73,6 @@ const TIER3_PLATFORM_DIVERGENT_FILES = new Set([
     'components/dialogs/SettingsDialog.vue',
     'components/utils/i18n/floatingActions.ts',
     'components/utils/i18n/settings.ts',
-    'components/utils/i18n/workbench.ts',
     'components/utils/i18n/workbenchEn.ts',
     'components/utils/i18n/workbenchZh.ts',
     'components/utils/jsonToolLocaleTransition.ts',

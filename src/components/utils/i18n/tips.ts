@@ -2,12 +2,12 @@ import { resolveJsonToolLocale } from './types';
 
 export type UsageTipId = 'tabs' | 'shortcuts' | 'context-menu' | 'transfer' | 'layout-split';
 
-export interface TipBadge {
+interface TipBadge {
     key: string;
     label: string;
 }
 
-export interface UsageTipItem {
+interface UsageTipItem {
     id: UsageTipId;
     category: string;
     title: string;
@@ -17,7 +17,7 @@ export interface UsageTipItem {
 }
 
 /** 将快捷键占位符转换为当前系统对应的按键文案（Mac 显示 ⌘/Option，其余显示 Ctrl/Alt）。 */
-export const formatTipKey = (key: string, isMac: boolean): string =>
+const formatTipKey = (key: string, isMac: boolean): string =>
     key.replaceAll('{mod}', isMac ? '⌘' : 'Ctrl').replaceAll('{alt}', isMac ? 'Option' : 'Alt');
 
 export const TIPS_DIALOG_TXT_ZH = {
@@ -30,7 +30,7 @@ export const TIPS_DIALOG_TXT_ZH = {
     dotAria: (index: number, title: string) => `第 ${index} 条：${title}`,
 };
 
-export type TipsDialogTxt = typeof TIPS_DIALOG_TXT_ZH;
+type TipsDialogTxt = typeof TIPS_DIALOG_TXT_ZH;
 
 export const TIPS_DIALOG_TXT_EN: TipsDialogTxt = {
     dialogTitle: 'Tips & Shortcuts',

@@ -14,24 +14,24 @@ export interface ViewportTargetScrollbarUpdateHints {
     appear?: boolean;
 }
 
-export interface ViewportTargetScrollbarState {
+interface ViewportTargetScrollbarState {
     hasOverflow: { x: boolean; y: boolean };
     overflowEdge: { x: number; y: number };
     overflowAmount: { x: number; y: number };
 }
 
-export interface ViewportTargetScrollbarElements {
+interface ViewportTargetScrollbarElements {
     scrollbarHorizontal: { scrollbar: Pick<HTMLElement, 'style'> };
     scrollbarVertical: { scrollbar: Pick<HTMLElement, 'style'> };
 }
 
-export interface ViewportTargetScrollbarInstance {
+interface ViewportTargetScrollbarInstance {
     state: () => ViewportTargetScrollbarState;
     elements: () => ViewportTargetScrollbarElements;
     update: (force?: boolean) => boolean;
 }
 
-export interface ViewportScrollMetrics {
+interface ViewportScrollMetrics {
     scrollLeft: number;
     scrollTop: number;
     readonly clientWidth?: number;

@@ -3,10 +3,10 @@ import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { normalizeInterfaceStyle, type InterfaceStyle } from '../../../themes/ids';
 import { getInterfacePalette, interfaceStyles } from '../../../themes/metadata';
 
-export const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';
-export const JSON_TOOL_DARK_THEME = 'json-tool-dark-theme';
-export const JSON_TOOL_TOML_THEME = 'json-tool-toml-theme';
-export const JSON_TOOL_TOML_DARK_THEME = 'json-tool-toml-dark-theme';
+const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';
+const JSON_TOOL_DARK_THEME = 'json-tool-dark-theme';
+const JSON_TOOL_TOML_THEME = 'json-tool-toml-theme';
+const JSON_TOOL_TOML_DARK_THEME = 'json-tool-toml-dark-theme';
 
 export type JsonToolThemeMode = 'light' | 'dark';
 

@@ -9,7 +9,7 @@ test('current import closure, transformed native Diff boundary and reviewed dyna
     assert.equal(scope.files.length, 626);
     assert.equal(scope.glyphCodepoints.length, 52);
     assert.equal(scope.ids.length, 80);
-    assert.equal(Object.keys(scope.applicationFiles).length, 8);
+    assert.equal(Object.keys(scope.applicationFiles).length, 9);
     assertMonacoSvgBundleScope(scope.files.map(f => process.cwd() + '/' + f.file));
 });
 

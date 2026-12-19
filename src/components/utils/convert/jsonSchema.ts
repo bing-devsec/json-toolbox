@@ -18,7 +18,7 @@ const COMMON_FIELDS = new Set([
 
 type JsonObject = Record<string, unknown>;
 
-export type NumberKind = 'int32' | 'int64' | 'uint64' | 'bigint' | 'float64' | 'decimal';
+type NumberKind = 'int32' | 'int64' | 'uint64' | 'bigint' | 'float64' | 'decimal';
 
 export type SchemaType =
     | { kind: 'any' }
@@ -30,7 +30,7 @@ export type SchemaType =
     | { kind: 'map'; value: SchemaType }
     | { kind: 'nullable'; inner: SchemaType };
 
-export interface ObjectField {
+interface ObjectField {
     key: string;
     type: SchemaType;
     optional: boolean;
@@ -50,7 +50,7 @@ export interface ObjectSchema {
     queued: boolean;
 }
 
-export interface InferredJsonSchema {
+interface InferredJsonSchema {
     root: SchemaType;
     schemas: ObjectSchema[];
 }
@@ -67,7 +67,7 @@ const BOOLEAN_TYPE: SchemaType = { kind: 'boolean' };
 const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isNull = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value));
 
-export const splitIdentifierParts = (raw: string): string[] => {
+const splitIdentifierParts = (raw: string): string[] => {
     return raw
         .replace(/[^a-zA-Z0-9]+/g, ' ')
         .split(/\s+/)
@@ -462,7 +462,7 @@ export const inferJsonSchema = (input: unknown): InferredJsonSchema => {
     return { root, schemas: reachable };
 };
 
-export const collectReferencedSchemas = (type: SchemaType): ObjectSchema[] => {
+const collectReferencedSchemas = (type: SchemaType): ObjectSchema[] => {
     const result: ObjectSchema[] = [];
     let current: SchemaType | undefined = type;
     while (current) {

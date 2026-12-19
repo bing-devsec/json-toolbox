@@ -11,7 +11,8 @@ const bundled = await build({
         resolveDir: process.cwd(),
         loader: 'ts',
         contents: `
-            export { SETTINGS_TXT_ZH, SETTINGS_TXT_EN } from './src/components/utils/i18n/workbench';
+            export { SETTINGS_TXT_ZH } from './src/components/utils/i18n/workbenchZh';
+            export { SETTINGS_TXT_EN } from './src/components/utils/i18n/workbenchEn';
             export { SETTINGS_SECTION_TXT_ZH, SETTINGS_SECTION_TXT_EN } from './src/components/utils/i18n/settings';
             export { MASK_TXT_ZH, MASK_TXT_EN } from './src/components/utils/i18n/dataMasking';
             export { TIPS_DIALOG_TXT_ZH, TIPS_DIALOG_TXT_EN, TIP_VISUAL_TXT_ZH, TIP_VISUAL_TXT_EN } from './src/components/utils/i18n/tips';

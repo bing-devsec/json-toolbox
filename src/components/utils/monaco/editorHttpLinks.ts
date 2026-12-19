@@ -6,7 +6,7 @@ export interface DetectedHttpLink {
 }
 
 export const MAX_LINE_DECORATION_SCAN_LENGTH = 65536;
-export const LOCAL_LINK_WINDOW_RADIUS = 4096;
+const LOCAL_LINK_WINDOW_RADIUS = 4096;
 
 const HTTP_SCHEME_HINT_RE = /https?:(?:\/\/|\\\/\\\/)/i;
 const HTTP_SCHEME_START_RE = /https?:(?:\/\/|\\\/\\\/)/gi;

@@ -48,7 +48,7 @@ const getRuns = (lines: VisibleRenderingLinesLike, start: number, end: number): 
     const runs: VisibleRun[] = [];
     for (let viewLine = start; viewLine <= end; viewLine++) {
         const index = counts.getIndexOf(viewLine - 1).index;
-        if (!Number.isInteger(index) || index < 0 || index >= lines.modelLineProjections.length) return null;
+        if (index === undefined || !Number.isInteger(index) || index < 0 || index >= lines.modelLineProjections.length) return null;
         const modelLine = index + 1;
         const previous = runs[runs.length - 1];
         if (previous && modelLine <= previous.modelEnd + 1) {

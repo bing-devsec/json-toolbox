@@ -8,8 +8,8 @@ import type { SettingsTxt } from '../utils/i18n';
 import { createPersistedTabLimitError, hasReachedPersistedTabLimit, IDB_STORE_ARCHIVE_CONTENTS, IDB_STORE_ARCHIVES, idbDelete, idbGet, idbPut, idbRunReadwriteTransaction, makeArchiveContentKey, MAX_PERSISTED_TAB_COUNT, PERSISTED_TAB_LIMIT_ERROR_NAME } from '../utils/storage/idb';
 
 export const MAX_ARCHIVE_COUNT = 30;
-export const DEFAULT_ARCHIVE_NAME = '1';
-export const ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'json-tool:archive-sidebar-collapsed';
+const DEFAULT_ARCHIVE_NAME = '1';
+const ARCHIVE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'json-tool:archive-sidebar-collapsed';
 
 let fallbackArchiveIdSeq = 0;
 export const createArchiveId = (): string => {

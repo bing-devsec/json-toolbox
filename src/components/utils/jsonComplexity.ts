@@ -1,13 +1,13 @@
-export type DeviceCapabilityTier = 'low' | 'standard' | 'high';
-export type JsonComplexityTier = 'small' | 'medium' | 'large' | 'huge';
+type DeviceCapabilityTier = 'low' | 'standard' | 'high';
+type JsonComplexityTier = 'small' | 'medium' | 'large' | 'huge';
 
-export interface DeviceCapabilityEnv {
+interface DeviceCapabilityEnv {
     deviceMemory?: number;
     hardwareConcurrency?: number;
     jsHeapSizeLimit?: number;
 }
 
-export interface DeviceCapabilityProfile {
+interface DeviceCapabilityProfile {
     tier: DeviceCapabilityTier;
     scale: number;
     deviceMemory?: number;
@@ -34,7 +34,7 @@ export interface JsonComplexityThresholds {
     slowLayoutMs: number;
 }
 
-export interface JsonComplexityMetrics {
+interface JsonComplexityMetrics {
     chars: number;
     lines: number;
     depth?: number;
@@ -43,7 +43,7 @@ export interface JsonComplexityMetrics {
     heapPressure?: boolean;
 }
 
-export interface JsonComplexityAssessment {
+interface JsonComplexityAssessment {
     tier: JsonComplexityTier;
     deviceTier: DeviceCapabilityTier;
     depthAmplifier: number;
@@ -150,7 +150,7 @@ export const getJsonComplexityThresholds = (profile: DeviceCapabilityProfile = d
 let cachedRuntimeProfile: DeviceCapabilityProfile | null = null;
 let cachedRuntimeThresholds: JsonComplexityThresholds | null = null;
 
-export const getRuntimeDeviceCapabilityProfile = (): DeviceCapabilityProfile => {
+const getRuntimeDeviceCapabilityProfile = (): DeviceCapabilityProfile => {
     if (typeof window === 'undefined') return detectDeviceCapabilityProfile({});
     if (!cachedRuntimeProfile) cachedRuntimeProfile = detectDeviceCapabilityProfile();
     return cachedRuntimeProfile;

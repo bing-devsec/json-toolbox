@@ -6,7 +6,7 @@ interface DiffScrollEditor {
     setScrollPosition(position: { scrollTop: number; scrollLeft: number }): void;
 }
 
-export interface LargeDiffScrollEditor {
+interface LargeDiffScrollEditor {
     getModel?(): { getLineCount?(): number } | null;
     getLayoutInfo?(): { height?: number; horizontalScrollbarHeight?: number } | null;
     getOption?(option: unknown): number;
@@ -15,7 +15,7 @@ export interface LargeDiffScrollEditor {
     getTopForLineNumber?(lineNumber: number): number;
 }
 
-export interface LargeDiffScrollEvent {
+interface LargeDiffScrollEvent {
     scrollTop: number;
     scrollHeight?: number;
 }

@@ -1,30 +1,45 @@
 /* 共享操作语义样式。颜色由主题 token 负责，几何尺寸、阴影与焦点样式由主题控件保留。
-   置于 @layer roles 中可确保操作语义样式无需依赖高优先级标记即可覆盖通用按钮皮肤。 */
+ * 置于 @layer roles 中可确保操作语义样式无需依赖高优先级标记即可覆盖通用按钮皮肤。
+ */
 @layer roles {
-.json-tool-root .panel-actions [data-action-role="primary"] { --action-fg: var(--action-primary-fg); }
-.json-tool-root .panel-actions [data-action-role="secondary"] { --action-fg: var(--action-secondary-fg); }
-.json-tool-root .panel-actions [data-action-role="success"] { --action-fg: var(--action-success-fg); }
-.json-tool-root .panel-actions [data-action-role="danger"] { --action-fg: var(--action-danger-fg); }
+    .json-tool-root .panel-actions [data-action-role="primary"] {
+        --action-fg: var(--action-primary-fg);
+    }
 
-.json-tool-root .editor-container .panel-actions .el-button[data-action-role]:not(:disabled):not(.is-disabled) {
-    color: var(--action-fg);
-    background: var(--action-panel-bg);
-    border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
-}
-.json-tool-root .editor-container .panel-actions .el-button[data-action-role]:hover:not(:disabled):not(.is-disabled) {
-    background: var(--action-panel-hover-bg);
-    color: var(--action-fg);
-    border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
-}
-.json-tool-root .editor-container .panel-actions .el-button[data-action-role]:active:not(:disabled):not(.is-disabled) {
-    background: var(--action-panel-active-bg);
-    color: var(--action-fg);
-    border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
-}
-.json-tool-root .json-tool-container .editor-container .panel-actions .el-button[data-action-role]:is(:disabled, .is-disabled) {
-    color: var(--action-disabled-fg);
-    background: var(--action-disabled-bg);
-    border-color: var(--action-disabled-border);
-    opacity: 1;
-}
+    .json-tool-root .panel-actions [data-action-role="secondary"] {
+        --action-fg: var(--action-secondary-fg);
+    }
+
+    .json-tool-root .panel-actions [data-action-role="success"] {
+        --action-fg: var(--action-success-fg);
+    }
+
+    .json-tool-root .panel-actions [data-action-role="danger"] {
+        --action-fg: var(--action-danger-fg);
+    }
+
+    .json-tool-root .editor-container .panel-actions .el-button[data-action-role]:not(:disabled):not(.is-disabled) {
+        color: var(--action-fg);
+        background: var(--action-panel-bg);
+        border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
+    }
+
+    .json-tool-root .editor-container .panel-actions .el-button[data-action-role]:hover:not(:disabled):not(.is-disabled) {
+        background: var(--action-panel-hover-bg);
+        color: var(--action-fg);
+        border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
+    }
+
+    .json-tool-root .editor-container .panel-actions .el-button[data-action-role]:active:not(:disabled):not(.is-disabled) {
+        background: var(--action-panel-active-bg);
+        color: var(--action-fg);
+        border-color: color-mix(in srgb, var(--action-fg) 40%, var(--action-panel-border));
+    }
+
+    .json-tool-root .json-tool-container .editor-container .panel-actions .el-button[data-action-role]:is(:disabled, .is-disabled) {
+        color: var(--action-disabled-fg);
+        background: var(--action-disabled-bg);
+        border-color: var(--action-disabled-border);
+        opacity: 1;
+    }
 }

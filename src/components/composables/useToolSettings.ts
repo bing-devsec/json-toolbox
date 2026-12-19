@@ -29,7 +29,7 @@ export interface ButtonVisibility {
     collapse?: boolean;
 }
 
-export interface PersistedSettings {
+interface PersistedSettings {
     buttonVisibility: ButtonVisibility;
     recursiveUnescape: boolean;
     /**
@@ -134,7 +134,7 @@ const loadSettingsFromStorage = (): PersistedSettings => {
     };
 };
 
-export interface UseToolSettingsReturn {
+interface UseToolSettingsReturn {
     // 持久化设置 ref
     indentSize: Ref<number>;
     recursiveUnescape: Ref<boolean>;
@@ -273,7 +273,7 @@ export const useToolSettings = (): UseToolSettingsReturn => {
     };
 };
 
-export type ToolSettingsState = ReturnType<typeof useToolSettings>;
+type ToolSettingsState = ReturnType<typeof useToolSettings>;
 export type SettingsDialogModel = Pick<
     ToolSettingsState,
     | 'buttonVisibility'

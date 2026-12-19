@@ -9,7 +9,7 @@ export const FLOATING_ACTIONS_TXT_ZH = {
     feedbackHint: '前往应用商店评价或反馈',
 };
 
-export type FloatingActionsTxt = typeof FLOATING_ACTIONS_TXT_ZH;
+type FloatingActionsTxt = typeof FLOATING_ACTIONS_TXT_ZH;
 
 export const FLOATING_ACTIONS_TXT_EN: FloatingActionsTxt = {
     title: 'Tools & Feedback',

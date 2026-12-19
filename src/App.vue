@@ -162,46 +162,154 @@ watch(locale, (value) => {
 
 
 <style scoped>
-.extension-shell { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; }
-.extension-workbench { flex: 1; min-height: 0; }
-.capture-notice { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; min-height: 32px; padding: 4px 12px; border-bottom: 1px solid var(--json-tool-border, var(--el-border-color, #dcdfe6)); background: var(--json-tool-surface-soft, var(--el-fill-color-light, #f5f7fa)); color: var(--json-tool-text-muted, var(--el-text-color-regular, #606266)); font-size: 12px; }
-.capture-notice-copy { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; }
-.capture-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
-.capture-notice.is-error .capture-notice-copy { color: var(--el-color-danger, #f56c6c); }
-.capture-notice button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-height: 24px; padding: 2px 6px; border: 1px solid var(--json-tool-button-border, var(--el-border-color, #dcdfe6)); border-radius: 4px; color: var(--json-tool-button-text, inherit); background: var(--json-tool-button-bg, var(--el-bg-color, #fff)); font-size: 12px; line-height: 18px; }
-.capture-notice button:hover:not(:disabled) { background: var(--json-tool-button-hover-bg, var(--el-fill-color-light, #f5f7fa)); border-color: var(--json-tool-button-hover-border, var(--el-border-color-dark, #cdd0d6)); }
-.capture-notice button:active:not(:disabled) { background: var(--action-panel-active-bg, var(--el-fill-color, #f0f2f5)); }
-.capture-notice button:disabled { opacity: .6; }
-.capture-notice .capture-notice-close { width: 24px; height: 24px; padding: 0; }
-.capture-notice-close svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.capture-notice button:focus-visible { outline: 2px solid var(--el-color-primary, #409eff); outline-offset: 2px; }
-@media (max-width: 1000px) { .capture-notice-copy { align-items: flex-start; flex-direction: column; gap: 0; } .capture-source { max-width: 100%; } }
-.extension-shell :deep(.editor-skeleton) { min-height: 0; border: 0; border-radius: 0; }
+.extension-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+}
+
+.extension-workbench {
+    flex: 1;
+    min-height: 0;
+}
+
+.capture-notice {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--json-tool-border, var(--el-border-color, #dcdfe6));
+    background: var(--json-tool-surface-soft, var(--el-fill-color-light, #f5f7fa));
+    color: var(--json-tool-text-muted, var(--el-text-color-regular, #606266));
+}
+
+.capture-notice-copy {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.capture-source {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: .8;
+}
+
+.capture-notice.is-error .capture-notice-copy {
+    color: var(--el-color-danger, #f56c6c);
+}
+
+.capture-notice button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    padding: 2px 6px;
+    font-size: 12px;
+    line-height: 18px;
+    border: 1px solid var(--json-tool-button-border, var(--el-border-color, #dcdfe6));
+    border-radius: 4px;
+    color: var(--json-tool-button-text, inherit);
+    background: var(--json-tool-button-bg, var(--el-bg-color, #fff));
+}
+
+.capture-notice button:hover:not(:disabled) {
+    background: var(--json-tool-button-hover-bg, var(--el-fill-color-light, #f5f7fa));
+    border-color: var(--json-tool-button-hover-border, var(--el-border-color-dark, #cdd0d6));
+}
+
+.capture-notice button:active:not(:disabled) {
+    background: var(--action-panel-active-bg, var(--el-fill-color, #f0f2f5));
+}
+
+.capture-notice button:disabled {
+    opacity: .6;
+}
+
+.capture-notice .capture-notice-close {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+}
+
+.capture-notice-close svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+.capture-notice button:focus-visible {
+    outline: 2px solid var(--el-color-primary, #409eff);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1000px) {
+    .capture-notice-copy {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .capture-source {
+        max-width: 100%;
+    }
+}
+
+.extension-shell :deep(.editor-skeleton) {
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+}
+
 .extension-load-state {
     position: absolute;
     top: 68px;
     left: 50%;
-    transform: translateX(-50%);
     max-width: calc(100% - 32px);
     padding: 12px 16px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.6;
     color: var(--el-text-color-regular, #606266);
     background: var(--el-bg-color, #fff);
     border: 1px solid var(--el-border-color-lighter, #ebeef5);
     border-radius: 4px;
-    text-align: center;
-    font-size: 13px;
-    line-height: 1.6;
+    transform: translateX(-50%);
 }
-.extension-load-state p { margin: 0; }
-.extension-load-state.is-error { border-color: var(--el-color-danger-light-5, #f9c5c5); }
+
+.extension-load-state p {
+    margin: 0;
+}
+
+.extension-load-state.is-error {
+    border-color: var(--el-color-danger-light-5, #f9c5c5);
+}
+
 .extension-load-state button {
     margin-top: 10px;
     padding: 5px 14px;
+    font: inherit;
     color: var(--el-color-primary, #409eff);
     background: var(--el-bg-color, #fff);
     border: 1px solid currentColor;
     border-radius: 4px;
-    font: inherit;
 }
-.extension-load-state button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.extension-load-state button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
 </style>

@@ -146,7 +146,11 @@ export const captureTransferFolding = (editor: Editor, viewState: ViewState | nu
     if (unchangedText && stamp && controller && stamp.version === model.getVersionId() && stamp.language === model.getLanguageId()
         && stamp.controller === controller && stamp.promise === controller.getFoldingModel?.() && stamp.folding === folding
         && stamp.regions === folding?.regions && hasRegionsShape(stamp.regions)) {
-        try { topology = cloneRegions(stamp.regions); } catch { /* 不支持的运行时回退到原生 memento 路径。 */ }
+        try {
+            topology = cloneRegions(stamp.regions);
+        } catch {
+            // 不支持的运行时回退到原生 memento 路径。
+        }
     } else if (stamp) {
         clearTransferFolding(model);
     }

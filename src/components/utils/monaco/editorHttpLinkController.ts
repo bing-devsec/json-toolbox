@@ -2,14 +2,14 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
 import { detectHttpLinksInLine, findHttpLinkAtPosition, MAX_LINE_DECORATION_SCAN_LENGTH, openHttpLinkSafely, type DetectedHttpLink } from './editorHttpLinks';
 
-export interface EditorHttpLinkLabels {
+interface EditorHttpLinkLabels {
     openLink: string;
     tooltipOpen: string;
     tooltipHintMac: string;
     tooltipHintOther: string;
 }
 
-export interface WorkbenchLinkLabelSource {
+interface WorkbenchLinkLabelSource {
     ctxOpenLink: string;
     linkTooltipOpen: string;
     linkTooltipHintMac: string;
@@ -26,7 +26,7 @@ const DEFAULT_HTTP_LINK_LABELS: EditorHttpLinkLabels = {
 /** 将 SettingsTxt（或部分回退配置）映射为链接控制器所需的精简文案对象。 */
 export const pickEditorHttpLinkLabels = (txt?: WorkbenchLinkLabelSource): EditorHttpLinkLabels => txt ? { openLink: txt.ctxOpenLink, tooltipOpen: txt.linkTooltipOpen, tooltipHintMac: txt.linkTooltipHintMac, tooltipHintOther: txt.linkTooltipHintOther } : DEFAULT_HTTP_LINK_LABELS;
 
-export interface AttachEditorHttpLinksOptions {
+interface AttachEditorHttpLinksOptions {
     getLabels: () => EditorHttpLinkLabels;
     isMac?: boolean;
     openLink?: (url: string) => boolean;

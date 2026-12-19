@@ -103,124 +103,125 @@ const executeDelete = (index: number) => {
 
 <style scoped>
 @layer dialogs {
-.select-rule-dialog {
-    padding: 0;
-}
-
-.empty-saved-rules {
-    padding: 40px 0;
-}
-
-.saved-rules-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.saved-rule-item-wrapper {
-    display: flex;
-    flex-direction: column;
-}
-
-.saved-rule-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px;
-    border: 1px solid var(--json-tool-border);
-    border-radius: 4px;
-    background-color: var(--json-tool-surface-raised);
-    color: var(--json-tool-text);
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-    cursor: pointer;
-}
-
-.saved-rule-item:hover {
-    background-color: var(--json-tool-hover-bg);
-    border-color: var(--json-tool-border-strong);
-}
-
-.saved-rule-info {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.saved-rule-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-}
-
-.saved-rule-meta {
-    font-size: 12px;
-    color: var(--json-tool-text-muted);
-}
-
-.delete-confirm {
-    margin-top: 12px;
-    padding: 12px 16px;
-    background-color: var(--json-tool-danger-soft-bg);
-    border: 1px solid var(--json-tool-danger-soft-border);
-    border-radius: 4px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    animation: slideDown 0.2s ease-out;
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
+    .select-rule-dialog {
+        padding: 0;
     }
-    to {
-        opacity: 1;
-        transform: translateY(0);
+
+    .empty-saved-rules {
+        padding: 40px 0;
     }
-}
 
-.delete-confirm-content {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
-}
-
-.delete-warning-icon {
-    color: var(--theme-danger, #f56c6c);
-    font-size: 18px;
-}
-
-.delete-confirm-text {
-    font-size: 14px;
-    color: var(--json-tool-text-muted);
-}
-
-.delete-confirm-actions {
-    display: flex;
-    gap: 8px;
-    margin-left: 16px;
-}
-
-@media (max-width: 768px) {
-    .delete-confirm {
+    .saved-rules-list {
+        display: flex;
         flex-direction: column;
-        align-items: stretch;
         gap: 12px;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+
+    .saved-rule-item-wrapper {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .saved-rule-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        border: 1px solid var(--json-tool-border);
+        border-radius: 4px;
+        background-color: var(--json-tool-surface-raised);
+        color: var(--json-tool-text);
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+        cursor: pointer;
+    }
+
+    .saved-rule-item:hover {
+        background-color: var(--json-tool-hover-bg);
+        border-color: var(--json-tool-border-strong);
+    }
+
+    .saved-rule-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .saved-rule-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--json-tool-text);
+    }
+
+    .saved-rule-meta {
+        font-size: 12px;
+        color: var(--json-tool-text-muted);
+    }
+
+    .delete-confirm {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 12px;
+        padding: 12px 16px;
+        background-color: var(--json-tool-danger-soft-bg);
+        border: 1px solid var(--json-tool-danger-soft-border);
+        border-radius: 4px;
+        animation: slideDown 0.2s ease-out;
+    }
+
+    @keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .delete-confirm-content {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+    }
+
+    .delete-warning-icon {
+        font-size: 18px;
+        color: var(--theme-danger, #f56c6c);
+    }
+
+    .delete-confirm-text {
+        font-size: 14px;
+        color: var(--json-tool-text-muted);
     }
 
     .delete-confirm-actions {
-        margin-left: 0;
-        width: 100%;
+        display: flex;
+        gap: 8px;
+        margin-left: 16px;
     }
 
-    .delete-confirm-actions :deep(.el-button) {
-        flex: 1;
+    @media (max-width: 768px) {
+        .delete-confirm {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        .delete-confirm-actions {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        .delete-confirm-actions :deep(.el-button) {
+            flex: 1;
+        }
     }
-}
 }
 </style>

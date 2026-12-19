@@ -1,15 +1,15 @@
-export const MAX_JWT_TOKEN_LENGTH = 16384;
+const MAX_JWT_TOKEN_LENGTH = 16384;
 
 const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*$/;
 const BEARER_PREFIX_RE = /^Bearer\s+/i;
 const BEARER_ONLY_RE = /^\s*Bearer\s+$/i;
 
-export interface JwtReplacementSpan {
+interface JwtReplacementSpan {
     startOffset: number;
     endOffset: number;
 }
 
-export interface ParsedJwtParts {
+interface ParsedJwtParts {
     token: string;
     headerText: string;
     payloadText: string;
@@ -18,13 +18,13 @@ export interface ParsedJwtParts {
     signature: string;
 }
 
-export interface JwtDecodeOptions {
+interface JwtDecodeOptions {
     parseJson?: (text: string) => { data: unknown; escapeMap: Map<string, string> };
     nowMs?: number;
     tzOffsetMinutes?: number;
 }
 
-export interface JwtDecodeResult {
+interface JwtDecodeResult {
     data: Record<string, unknown>;
     escapeMap: Map<string, string>;
 }
@@ -57,7 +57,7 @@ export const extractJwtCandidate = (raw: string): string | null => {
 };
 
 /** 将单个 Base64URL 分段严格按 UTF-8 解码为文本。 */
-export const decodeBase64UrlUtf8 = (segment: string): string | null => {
+const decodeBase64UrlUtf8 = (segment: string): string | null => {
     if (!segment) return null;
     const mod = segment.length % 4;
     if (mod === 1) return null;
@@ -127,7 +127,7 @@ export const resolveJwtReplacementSpan = (fullText: string, startOffset: number,
 };
 
 /** 将 Unix 纪元秒数格式化为带显式 UTC 偏移的本地时间字符串。 */
-export const formatLocalJwtTimestamp = (unixSeconds: number, tzOffsetMinutes?: number): string => {
+const formatLocalJwtTimestamp = (unixSeconds: number, tzOffsetMinutes?: number): string => {
     const offset = tzOffsetMinutes ?? -new Date(unixSeconds * 1000).getTimezoneOffset();
     const localDate = new Date(unixSeconds * 1000 + offset * 60_000);
     const datePart = `${localDate.getUTCFullYear()}-${pad2(localDate.getUTCMonth() + 1)}-${pad2(localDate.getUTCDate())}`;

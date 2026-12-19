@@ -2,7 +2,7 @@ type JsonPrimitive = string | number | boolean | null;
 
 type JsonArray = JsonValue[];
 
-export interface JsonObject {
+interface JsonObject {
     [key: string]: JsonValue;
 }
 
@@ -18,10 +18,6 @@ export interface JsonFormatterOptions {
     arrayNewLine: boolean;
     preserveNumberLiterals: boolean;
     encodingMode?: boolean;
-}
-
-export interface JsonFormatResult extends JsonParseResult {
-    formatted: string;
 }
 
 export type JsonParseErrorCode =

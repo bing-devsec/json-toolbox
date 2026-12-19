@@ -7,7 +7,7 @@ import { paperDark, paperLight } from './palette';
 
 export { paperLight, paperDark };
 
-export interface ControlColors {
+interface ControlColors {
     background: string; foreground: string; border: string;
     hoverBackground: string; hoverForeground: string; hoverBorder: string;
     activeBackground: string; activeForeground: string; activeBorder: string;
@@ -70,7 +70,6 @@ export function getPaperControlVariables(mode: 'light' | 'dark'): Record<string,
             disabledForeground: tokens.disabled.foreground,
             disabledBackground: tokens.disabled.background, disabledBorder: tokens.disabled.border,
         }),
-        '--json-tool-floating-shadow': 'none',
         '--json-tool-floating-open-shadow': 'var(--paper-popover-shadow)',
         '--json-tool-floating-accent': 'var(--paper-focus)',
         '--paper-popover-shadow': elevation.popover,

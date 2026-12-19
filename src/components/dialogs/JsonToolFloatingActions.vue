@@ -114,7 +114,11 @@ function measure() {
 }
 
 function persistPosition() {
-    try { localStorage.setItem(FLOATING_ACTIONS_STORAGE_KEY, JSON.stringify(position.value)); } catch { /* 存储不可用时忽略持久化错误。 */ }
+    try {
+        localStorage.setItem(FLOATING_ACTIONS_STORAGE_KEY, JSON.stringify(position.value));
+    } catch {
+        // 存储不可用时忽略持久化错误。
+    }
 }
 
 function closePanel(restoreFocus = false) {
@@ -240,156 +244,235 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @layer dialogs {
-.floating-actions {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1600;
-    box-sizing: border-box;
-    overflow: visible;
-    border: 1px solid transparent;
-    border-radius: var(--theme-radius, 4px);
-    background: transparent;
-    color: var(--json-tool-text);
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    font-size: 14px;
-}
-.floating-actions.is-ready {
-    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), width 220ms cubic-bezier(0.2, 0.7, 0.2, 1), height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms ease, background-color 180ms ease, border-color 180ms ease;
-}
-.floating-actions.is-open {
-    overflow: hidden;
-    border-color: var(--json-tool-floating-border, var(--json-tool-border));
-    background: var(--json-tool-floating-open-bg, var(--json-tool-surface));
-    box-shadow: var(--json-tool-floating-open-shadow);
-    -webkit-backdrop-filter: var(--json-tool-floating-backdrop, none);
-    backdrop-filter: var(--json-tool-floating-backdrop, none);
-}
-.floating-actions.is-dragging { transition: none; border-color: transparent; }
-.floating-trigger {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    transform: translateY(-50%);
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    border-radius: max(0px, calc(var(--theme-radius, 4px) - 1px));
-    background: transparent;
-    color: var(--json-tool-floating-accent);
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-    opacity: 1;
-    transition: opacity 100ms ease 100ms;
-}
-.is-left .floating-trigger { right: auto; left: 0; }
-.is-open .floating-trigger { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
-.is-dragging .floating-trigger { cursor: grabbing; }
-.floating-hint {
-    position: absolute;
-    top: 50%;
-    right: calc(100% + 10px);
-    transform: translateY(-50%) translateX(4px);
-    padding: 5px 10px;
-    border: 1px solid var(--json-tool-floating-border, var(--json-tool-border));
-    border-radius: var(--theme-radius, 6px);
-    background: var(--json-tool-floating-open-bg, var(--json-tool-surface));
-    color: var(--json-tool-text);
-    box-shadow: var(--json-tool-floating-open-shadow);
-    -webkit-backdrop-filter: var(--json-tool-floating-backdrop, none);
-    backdrop-filter: var(--json-tool-floating-backdrop, none);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
-}
-.is-left .floating-hint {
-    right: auto;
-    left: calc(100% + 10px);
-    transform: translateY(-50%) translateX(-4px);
-}
-.floating-hint.is-visible {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(-50%) translateX(0);
-    transition: opacity 160ms ease 140ms, transform 160ms cubic-bezier(0.22, 1, 0.36, 1) 140ms, visibility 0s linear 140ms;
-}
-.action-icon {
-    width: 20px;
-    height: 20px;
-    flex: 0 0 auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.floating-panel {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 278px;
-    max-height: calc(100vh - var(--floating-actions-vertical-margin) - var(--floating-actions-vertical-margin) - 2px);
-    overflow-y: auto;
-    box-sizing: border-box;
-    padding: 12px;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 80ms ease, visibility 0s linear 220ms;
-    outline: none;
-}
-.is-open .floating-panel { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 160ms ease 30ms; }
-.floating-action {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 12px 10px;
-    border: 0;
-    border-radius: max(0px, calc(var(--theme-radius, 4px) - 1px));
-    background: transparent;
-    color: var(--json-tool-text);
-    text-align: left;
-    text-decoration: none;
-    font: inherit;
-    cursor: pointer;
-}
-/* 菜单行共享外壳平面；通用主题按钮材质不适用于此处。 */
-.floating-action:hover { background: var(--json-tool-archive-hover); }
-.floating-action:active { background: var(--json-tool-archive-active); }
-.floating-action:active :is(.action-copy small, .action-arrow) { color: inherit; }
-.action-copy { flex: 1; min-width: 0; }
-.action-copy strong { display: block; font-size: 14px; font-weight: 600; }
-.action-copy small { display: block; margin-top: 4px; color: var(--json-tool-text-muted); font-size: 12px; line-height: 1.5; }
-.action-trailing { width: 16px; height: 16px; }
-.action-arrow { color: var(--json-tool-text-muted); font-size: 22px; }
-@media (prefers-reduced-motion: reduce) {
-    .floating-actions.is-ready, .floating-trigger, .floating-hint, .floating-hint.is-visible, .floating-panel, .is-open .floating-panel { transition: none; }
-}
-@media (max-width: 900px) { .floating-actions { display: none; } }
+    .floating-actions {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1600;
+        box-sizing: border-box;
+        overflow: visible;
+        font-size: 14px;
+        border: 1px solid transparent;
+        border-radius: var(--theme-radius, 4px);
+        background: transparent;
+        color: var(--json-tool-text);
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .floating-actions.is-ready {
+        transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), width 220ms cubic-bezier(0.2, 0.7, 0.2, 1), height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms ease, background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .floating-actions.is-open {
+        overflow: hidden;
+        border-color: var(--json-tool-floating-border, var(--json-tool-border));
+        background: var(--json-tool-floating-open-bg, var(--json-tool-surface));
+        box-shadow: var(--json-tool-floating-open-shadow);
+        -webkit-backdrop-filter: var(--json-tool-floating-backdrop, none);
+        backdrop-filter: var(--json-tool-floating-backdrop, none);
+    }
+
+    .floating-actions.is-dragging {
+        border-color: transparent;
+        transition: none;
+    }
+
+    .floating-trigger {
+        position: absolute;
+        top: 50%;
+        right: 0;
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: max(0px, calc(var(--theme-radius, 4px) - 1px));
+        background: transparent;
+        color: var(--json-tool-floating-accent);
+        opacity: 1;
+        transform: translateY(-50%);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        transition: opacity 100ms ease 100ms;
+    }
+
+    .is-left .floating-trigger {
+        right: auto;
+        left: 0;
+    }
+
+    .is-open .floating-trigger {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transition: none;
+    }
+
+    .is-dragging .floating-trigger {
+        cursor: grabbing;
+    }
+
+    .floating-hint {
+        position: absolute;
+        top: 50%;
+        right: calc(100% + 10px);
+        visibility: hidden;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+        border: 1px solid var(--json-tool-floating-border, var(--json-tool-border));
+        border-radius: var(--theme-radius, 6px);
+        background: var(--json-tool-floating-open-bg, var(--json-tool-surface));
+        color: var(--json-tool-text);
+        box-shadow: var(--json-tool-floating-open-shadow);
+        -webkit-backdrop-filter: var(--json-tool-floating-backdrop, none);
+        backdrop-filter: var(--json-tool-floating-backdrop, none);
+        opacity: 0;
+        transform: translateY(-50%) translateX(4px);
+        pointer-events: none;
+        transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
+    }
+
+    .is-left .floating-hint {
+        right: auto;
+        left: calc(100% + 10px);
+        transform: translateY(-50%) translateX(-4px);
+    }
+
+    .floating-hint.is-visible {
+        visibility: visible;
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+        transition: opacity 160ms ease 140ms, transform 160ms cubic-bezier(0.22, 1, 0.36, 1) 140ms, visibility 0s linear 140ms;
+    }
+
+    .action-icon {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .floating-panel {
+        position: absolute;
+        top: 0;
+        left: 0;
+        visibility: hidden;
+        width: 278px;
+        max-height: calc(100vh - var(--floating-actions-vertical-margin) - var(--floating-actions-vertical-margin) - 2px);
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 12px;
+        opacity: 0;
+        outline: none;
+        pointer-events: none;
+        transition: opacity 80ms ease, visibility 0s linear 220ms;
+    }
+
+    .is-open .floating-panel {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        transition: opacity 160ms ease 30ms;
+    }
+
+    .floating-action {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px 10px;
+        text-align: left;
+        text-decoration: none;
+        font: inherit;
+        border: 0;
+        border-radius: max(0px, calc(var(--theme-radius, 4px) - 1px));
+        background: transparent;
+        color: var(--json-tool-text);
+        cursor: pointer;
+    }
+
+    /* 菜单行共享外壳平面；通用主题按钮材质不适用于此处。 */
+    .floating-action:hover {
+        background: var(--json-tool-archive-hover);
+    }
+
+    .floating-action:active {
+        background: var(--json-tool-archive-active);
+    }
+
+    .floating-action:active :is(.action-copy small, .action-arrow) {
+        color: inherit;
+    }
+
+    .action-copy {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .action-copy strong {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .action-copy small {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--json-tool-text-muted);
+    }
+
+    .action-trailing {
+        width: 16px;
+        height: 16px;
+    }
+
+    .action-arrow {
+        font-size: 22px;
+        color: var(--json-tool-text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .floating-actions.is-ready,
+        .floating-trigger,
+        .floating-hint,
+        .floating-hint.is-visible,
+        .floating-panel,
+        .is-open .floating-panel {
+            transition: none;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .floating-actions {
+            display: none;
+        }
+    }
 }
 
 @layer roles {
-/* 在通用主题按钮焦点规则之上，保持链接与按钮的焦点样式一致。 */
-.floating-actions :is(button.floating-trigger, button.floating-action, a.floating-action):focus-visible {
-    outline: 2px solid var(--json-tool-floating-accent);
-    outline-offset: -3px;
-}
-.floating-actions button.floating-trigger:focus-visible {
-    border-radius: 14px;
-    outline-offset: 2px;
-}
+    /* 在通用主题按钮焦点规则之上，保持链接与按钮的焦点样式一致。 */
+    .floating-actions :is(button.floating-trigger, button.floating-action, a.floating-action):focus-visible {
+        outline: 2px solid var(--json-tool-floating-accent);
+        outline-offset: -3px;
+    }
+
+    .floating-actions button.floating-trigger:focus-visible {
+        border-radius: 14px;
+        outline-offset: 2px;
+    }
 }
 </style>

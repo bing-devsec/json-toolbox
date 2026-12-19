@@ -17,6 +17,7 @@
     --swatch-line-2: rgba(102, 126, 174, 0.46);
     --swatch-line-3: rgba(118, 142, 186, 0.36);
 }
+
 .swatch-glass[data-mode="dark"] {
     --swatch-bg: linear-gradient(125deg, #213a5c, #312850 54%, #1a4344);
     --swatch-border: rgba(126, 152, 196, 0.55);

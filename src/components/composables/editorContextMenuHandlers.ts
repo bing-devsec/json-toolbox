@@ -17,18 +17,18 @@ const loadBase64Module = createRetryableModuleLoader<Base64Module>(() => import(
 const loadJsonSortModule = createRetryableModuleLoader<JsonSortModule>(() => import('../utils/sort/jsonSort'));
 const loadJsonDiffSortModule = createRetryableModuleLoader<JsonDiffSortModule>(() => import('../utils/sort/jsonDiffSort'));
 
-export interface ExtractionSession {
+interface ExtractionSession {
     controller: AbortController;
     isRequestCurrent: () => boolean;
 }
 
-export interface SelectionTransformSnapshot {
+interface SelectionTransformSnapshot {
     selection: monaco.Selection | null;
     model: monaco.editor.ITextModel | null;
     version: number | undefined;
 }
 
-export interface CopyPathSnapshot {
+interface CopyPathSnapshot {
     model: monaco.editor.ITextModel | null;
     version: number | undefined;
     position: monaco.Position | null;

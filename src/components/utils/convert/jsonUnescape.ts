@@ -8,9 +8,9 @@ const DEFAULT_MAX_DEPTH = 4096;
 
 export type JsonUnescapeMessageKind = 'success' | 'shallow-success' | 'double-success';
 
-export type JsonUnescapeErrorCode = 'illegal-escape' | 'invalid-json';
+type JsonUnescapeErrorCode = 'illegal-escape' | 'invalid-json';
 
-export interface JsonUnescapeOptions {
+interface JsonUnescapeOptions {
     recursive: boolean;
     indentSize: number;
     preserveNumberLiterals?: boolean;
@@ -18,13 +18,13 @@ export interface JsonUnescapeOptions {
     maxDepth?: number;
 }
 
-export interface JsonUnescapeFailureDetail {
+interface JsonUnescapeFailureDetail {
     message: string;
     location?: JsonParseErrorLocation;
     parseDetail?: JsonParseErrorDetail;
 }
 
-export type JsonUnescapeResult =
+type JsonUnescapeResult =
     | {
           ok: true;
           text: string;

@@ -4,7 +4,7 @@ import { compareJsonNumberLiterals } from '../jsonEngine/compareNumberLiterals';
 import { restoreDisplayEscapeText } from '../jsonEngine/formatter';
 import { normalizeJsonNumberLiteral, tryParseHighPrecisionWrapper } from '../jsonEngine/numberLiteral';
 
-export type JsonCanonicalSortOrder = 'asc' | 'desc';
+type JsonCanonicalSortOrder = 'asc' | 'desc';
 
 interface DiffSortOptions {
     sortArrays: boolean;

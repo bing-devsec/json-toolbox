@@ -2,7 +2,7 @@ import { getActionVariables } from '../actionTokens';
 import type { AppearanceMode } from '../contract';
 
 /** 保留熟悉的 Element 调色板；为小型操作标签提供清晰可读的表面色。 */
-export const defaultControls = {
+const defaultControls = {
     light: { primary: '#1D6FCC', hover: '#1A62B5', active: '#155496', foreground: '#FFFFFF' },
     dark: { primary: '#1D4F73', hover: '#28658E', active: '#143A55', foreground: '#E8F4FF' },
 } as const;
@@ -37,10 +37,8 @@ export function getDefaultVariables(mode: AppearanceMode): Record<string, string
         '--toolbar-main-bg': c.primary, '--toolbar-main-fg': c.foreground,
         '--toolbar-main-hover-fg': c.foreground, '--toolbar-main-active-fg': c.foreground,
         // 网站端浮动工具菜单使用与其他菜单一致的层级深度。
-        '--json-tool-floating-shadow': 'var(--default-workbench-shadow)',
         '--json-tool-floating-open-shadow': 'var(--default-popover-shadow)',
         '--json-tool-floating-accent': mode === 'dark' ? '#79BBFF' : c.primary,
-        '--default-primary-bg': c.primary, '--default-primary-fg': c.foreground,
         '--default-workbench-shadow': depth.workbench,
         '--default-popover-shadow': depth.popover,
         '--default-dialog-shadow': depth.dialog,

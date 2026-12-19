@@ -7,7 +7,7 @@ export interface PathSuggestion {
     keyCount?: number;
 }
 
-export type PathToken = { type: 'key'; value: string } | { type: 'index'; value: '*' | number };
+type PathToken = { type: 'key'; value: string } | { type: 'index'; value: '*' | number };
 
 export interface SampledSchemaArray {
     __sampledSchemaArray: true;
@@ -41,7 +41,7 @@ const unwrapArrayItems = (value: unknown): { items: unknown[]; totalLength: numb
     return null;
 };
 
-export const parsePathToTokens = (path: string): PathToken[] => {
+const parsePathToTokens = (path: string): PathToken[] => {
     const tokens: PathToken[] = [];
     let i = 0;
 
@@ -82,7 +82,7 @@ export const parsePathToTokens = (path: string): PathToken[] => {
     return tokens;
 };
 
-export const getCandidateValuesByTokens = (obj: unknown, tokens: PathToken[], limit: number = 20): unknown[] => {
+const getCandidateValuesByTokens = (obj: unknown, tokens: PathToken[], limit: number = 20): unknown[] => {
     let candidates: unknown[] = [obj];
 
     for (const token of tokens) {
@@ -123,7 +123,7 @@ export const getCandidateValuesByTokens = (obj: unknown, tokens: PathToken[], li
     return candidates;
 };
 
-export const getNextLevelKeys = (jsonObj: unknown, currentPath: string): PathSuggestion[] => {
+const getNextLevelKeys = (jsonObj: unknown, currentPath: string): PathSuggestion[] => {
     const suggestions: PathSuggestion[] = [];
 
     if (!currentPath || !currentPath.trim()) {
@@ -237,7 +237,7 @@ export const parseJsonForAutocomplete = (source: string): unknown => {
     }
 };
 
-export interface SchemaSamplerLimits {
+interface SchemaSamplerLimits {
     maxArrayItems?: number;
     maxObjectKeys?: number;
     maxTotalNodes?: number;

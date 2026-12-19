@@ -2,11 +2,11 @@ import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import type { Ref } from 'vue';
 
 import { detectInputLanguage, type EditorContentLanguage } from '../utils/common';
-import { hasLoneSurrogate } from '../utils/formatWorkerClient';
 import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
 import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
-import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { cleanJsonLevelAnalysisInput, getJsonLevelAnalysisPlan, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelCore';
 import { calculateMaxLevel, JSON_MAX_NESTING_LEVEL } from '../utils/sort/jsonStructure';
+import { hasLoneSurrogate } from '../utils/workerTransfer';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
 import { resolveSelectedFoldLevel } from './useJsonFoldingLevels';

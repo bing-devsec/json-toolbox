@@ -50,7 +50,7 @@ export const MONACO_CONTEXT_MENU_THEME_CSS = `
 }
 `;
 
-export const injectMonacoContextMenuThemeIntoShadowRoot = (shadowRoot: ShadowRoot | null | undefined): boolean => {
+const injectMonacoContextMenuThemeIntoShadowRoot = (shadowRoot: ShadowRoot | null | undefined): boolean => {
     if (!shadowRoot || typeof shadowRoot.querySelector !== 'function') return false;
     if (shadowRoot.querySelector(`style[${MONACO_CONTEXT_MENU_THEME_STYLE_ATTR}]`)) return false;
     const ownerDoc = shadowRoot.ownerDocument ?? (typeof document !== 'undefined' ? document : null);

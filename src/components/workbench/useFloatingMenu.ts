@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, ref, watch, type CSSProperties, type Ref } from 'vue';
 
-export interface UseFloatingMenuOptions {
+interface UseFloatingMenuOptions {
     disabled: () => boolean;
     gap?: number;
     margin?: number;

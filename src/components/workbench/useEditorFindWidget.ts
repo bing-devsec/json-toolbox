@@ -5,7 +5,7 @@ import type { UseDiffModeReturn } from '../composables/useDiffMode';
 
 import type { WorkbenchRuntimeState } from './context';
 
-export interface UseEditorFindWidgetDeps {
+interface UseEditorFindWidgetDeps {
     runtime: WorkbenchRuntimeState;
     diffMode: UseDiffModeReturn;
     inputEditorContainer: Ref<HTMLElement | null>;

@@ -3,7 +3,7 @@ import type { Ref } from 'vue';
 
 import type { WorkbenchRuntimeState } from './context';
 
-export interface UseEditorSyncScrollDeps {
+interface UseEditorSyncScrollDeps {
     runtime: WorkbenchRuntimeState;
     syncScrollEnabled: Ref<boolean>;
     syncScrollDisposables: monaco.IDisposable[];

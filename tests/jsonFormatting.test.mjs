@@ -368,7 +368,7 @@ test('non-standard backslash escapes keep surrogate pairs whole, escape raw cont
 });
 
 test('leading-zero decimal numbers strip redundant leading zeros while preserving precision and hex/strings', async () => {
-    const { api: { formatJsonText, formatJsonInput, compressJsonText } } = await bundle('src/components/utils/jsonEngine/service.ts');
+    const { api: { formatJsonText, compressJsonText } } = await bundle('src/components/utils/jsonEngine/service.ts');
     const opts = { indentSize: 2, arrayNewLine: true, preserveNumberLiterals: true, encodingMode: false };
     const input = '{"a": 01001, "b": 005, "c": 000, "d": -005, "e": -000, "f": +005, "g": 00.5, "h": 00.50, "i": 00., "j": 005e2, "big": 000900719925474099312345, "hex": 0xFF, "str": "01001"}';
     const expectedFormatted = [
@@ -392,7 +392,6 @@ test('leading-zero decimal numbers strip redundant leading zeros while preservin
 
     assert.equal(format(input), expectedFormatted);
     assert.equal(formatJsonText(input, opts), expectedFormatted);
-    assert.equal(formatJsonInput(input, opts).formatted, expectedFormatted);
     assert.equal(compressJsonText(input, opts), expectedCompressed);
 });
 

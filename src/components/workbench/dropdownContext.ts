@@ -1,6 +1,6 @@
 import type { InjectionKey } from 'vue';
 
-export interface WorkbenchDropdownContext {
+interface WorkbenchDropdownContext {
     selectCommand: (command: string) => void;
 }
 

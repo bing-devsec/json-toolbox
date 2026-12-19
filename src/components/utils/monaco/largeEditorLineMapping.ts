@@ -45,7 +45,7 @@ const optimizeProjectedInsert = (lines: ProjectedLinesAdapterLike) => {
         if (!(this.projectedModelLineLineCounts instanceof ChunkedLineSums) || breaks.length > MAX_LOCAL_INSERT) return original.call(this, versionId, from, to, breaks);
         if (!versionId || versionId <= this._validModelVersionId) return null;
         const hidden = from > 2 && !this.modelLineProjections[from - 2].isVisible();
-        const outputFrom = from === 1 ? 1 : this.projectedModelLineLineCounts.getPrefixSum(from - 1) + 1;
+        const outputFrom = from === 1 ? 1 : (this.projectedModelLineLineCounts.getPrefixSum(from - 1) ?? 0) + 1;
         const inserted = breaks.map((data) => createModelLineProjection(data, !hidden));
         const counts = inserted.map((line) => line.getViewLineCount());
         this.modelLineProjections.splice(from - 1, 0, ...inserted);
@@ -63,7 +63,7 @@ const optimizeVisibleRanges = (view: VisibleViewModelLike) => {
         if (!(counts instanceof ChunkedLineSums) || !Array.isArray(hidden) || range.endLineNumber - range.startLineNumber > MAX_LOCAL_INSERT) return original.call(this, range);
         const converted = this.coordinatesConverter!.convertViewRangeToModelRange!(range);
         if (!hidden.length) return [converted];
-        const runs = getVisibleLineRuns(range.startLineNumber, range.endLineNumber, (line) => counts.getIndexOf(line - 1).index + 1);
+        const runs = getVisibleLineRuns(range.startLineNumber, range.endLineNumber, (line) => (counts.getIndexOf(line - 1).index ?? -1) + 1);
         return runs.map((run, i) => new Range(run.start, i === 0 ? converted.startColumn : 1, run.end,
             i === runs.length - 1 ? converted.endColumn : this.model!.getLineMaxColumn(run.end))).filter((run, i) => i < runs.length - 1 || !run.isEmpty());
     };
@@ -111,7 +111,9 @@ export const optimizeLargeEditorLineMapping = (editor: monaco.editor.IStandalone
                     || editor.getContribution('editor.contrib.folding') !== foldingController) return;
                 adapted.add(folding);
                 optimizeLargeEditorFolding(folding);
-            }, () => { /* 已取消或已销毁的原生折叠任务无需适配。 */ });
+            }, () => {
+                // 已取消或已销毁的原生折叠任务无需适配。
+            });
         }
     };
     const schedule = () => {

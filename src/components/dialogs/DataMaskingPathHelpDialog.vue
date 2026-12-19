@@ -146,92 +146,92 @@ const visible = computed({
 
 <style scoped>
 @layer dialogs {
-.path-help-doc {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    font-size: 13px;
-    line-height: 1.65;
-    color: var(--json-tool-text);
-}
+    .path-help-doc {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--json-tool-text);
+    }
 
-.path-help-lead {
-    margin: 0;
-    color: var(--json-tool-text-muted);
-}
+    .path-help-lead {
+        margin: 0;
+        color: var(--json-tool-text-muted);
+    }
 
-.path-help-section {
-    padding: 12px 14px;
-    border-radius: 6px;
-    background-color: var(--json-tool-surface-soft);
-    border: 1px solid var(--json-tool-border);
-}
+    .path-help-section {
+        padding: 12px 14px;
+        border-radius: 6px;
+        background-color: var(--json-tool-surface-soft);
+        border: 1px solid var(--json-tool-border);
+    }
 
-.path-help-section-title {
-    margin: 0 0 8px 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--theme-accent, #409eff);
-}
+    .path-help-section-title {
+        margin: 0 0 8px 0;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--theme-accent, #409eff);
+    }
 
-.path-help-section-desc {
-    margin: 0 0 8px 0;
-    color: var(--json-tool-text);
-}
+    .path-help-section-desc {
+        margin: 0 0 8px 0;
+        color: var(--json-tool-text);
+    }
 
-.path-help-list {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 12px;
-}
+    .path-help-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12px;
+    }
 
-.path-help-code-stack {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-}
+    .path-help-code-stack {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
 
-.path-help-table-wrap {
-    overflow-x: auto;
-}
+    .path-help-table-wrap {
+        overflow-x: auto;
+    }
 
-.path-help-compare-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-    background-color: var(--json-tool-surface-raised);
-}
+    .path-help-compare-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        background-color: var(--json-tool-surface-raised);
+    }
 
-.path-help-compare-table th,
-.path-help-compare-table td {
-    padding: 8px 10px;
-    border: 1px solid var(--json-tool-border);
-    text-align: left;
-    vertical-align: top;
-}
+    .path-help-compare-table th,
+    .path-help-compare-table td {
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+        border: 1px solid var(--json-tool-border);
+    }
 
-.path-help-compare-table th {
-    font-weight: 600;
-    background-color: var(--json-tool-surface-header, var(--json-tool-surface-soft));
-    color: var(--json-tool-text);
-    white-space: nowrap;
-}
+    .path-help-compare-table th {
+        font-weight: 600;
+        white-space: nowrap;
+        background-color: var(--json-tool-surface-header, var(--json-tool-surface-soft));
+        color: var(--json-tool-text);
+    }
 
-.path-help-compare-table td:first-child {
-    white-space: nowrap;
-}
+    .path-help-compare-table td:first-child {
+        white-space: nowrap;
+    }
 
-.path-help-doc code {
-    font-family: var(--json-tool-font-code);
-    font-size: 12px;
-    background-color: var(--json-tool-code-bg);
-    padding: 1px 6px;
-    border-radius: 3px;
-    border: 1px solid var(--json-tool-border-strong, var(--json-tool-border));
-    color: var(--theme-accent, #409eff);
-}
+    .path-help-doc code {
+        padding: 1px 6px;
+        font-family: var(--json-tool-font-code);
+        font-size: 12px;
+        background-color: var(--json-tool-code-bg);
+        border-radius: 3px;
+        border: 1px solid var(--json-tool-border-strong, var(--json-tool-border));
+        color: var(--theme-accent, #409eff);
+    }
 }
 </style>

@@ -1,469 +1,468 @@
 /* 同步滚动按钮自定义为蓝色 */
 @layer workbench {
-.editor-container {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    position: relative;
-    padding: 0;
-}
-
-.editor-panel {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-    box-shadow: var(--json-tool-shadow);
-    margin: 0;
-    min-width: 0; /* 允许面板宽度为0以实现折叠效果 */
-    position: relative;
-    transition: var(--json-tool-theme-transition);
-}
-
-/* 添加分隔线样式 */
-.resizer {
-    box-sizing: border-box;
-    flex-shrink: 0;
-    width: 22px;
-    background-color: var(--json-tool-surface-soft);
-    cursor: col-resize;
-    touch-action: none;
-    position: relative;
-    z-index: 10;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease;
-    border-left: 1px solid var(--json-tool-border);
-    border-right: 1px solid var(--json-tool-border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.resizer:hover:not(:has(.transfer-button:hover)),
-.resizer:active:not(:has(.transfer-button:active)) {
-    background-color: color-mix(in srgb, var(--json-tool-surface-soft) 92%, var(--json-tool-text) 8%);
-}
-
-.resizer::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 4px;
-    height: 40px;
-    background-color: var(--json-tool-resizer-grip, #c0c4cc);
-}
-
-:global(body[data-interface-style="default"] .json-tool-root.theme-dark .resizer::after) {
-    background-color: var(--json-tool-border-strong);
-}
-
-/* 演示模式下锁定分割线：
-   - 改为 not-allowed 光标，暗示"此刻不可拖动"
-   - hover/active 不再变色（避免误导用户以为还能拖）
-   - 核心的拖动拦截在 startResize 函数里做，这里只做视觉反馈 */
-.resizer.resizer-locked-during-demo {
-    cursor: not-allowed;
-}
-.resizer.resizer-locked-during-demo:hover,
-.resizer.resizer-locked-during-demo:active {
-    background-color: var(--json-tool-surface-soft);
-}
-.resizer.resizer-locked-during-demo::after {
-    background-color: var(--json-tool-resizer-grip, #dcdfe6);
-}
-
-.panel-header {
-    container-type: inline-size;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-    height: 35px;
-    padding: 5px 15px;
-    background: var(--json-tool-surface-header);
-    border-bottom: 1px solid var(--json-tool-border);
-    box-sizing: border-box;
-    cursor: pointer;
-    user-select: none;
-    transition: none;
-}
-
-.panel-header.panel-header--locked {
-    cursor: not-allowed;
-}
-
-.panel-title {
-    display: flex;
-    align-items: center;
-    font-size: 15px;
-    font-weight: var(--json-tool-panel-title-weight, 600);
-    color: var(--json-tool-panel-title-color, var(--json-tool-text));
-    /* 防止标题换行，当宽度不足时按钮会立即隐藏 */
-    white-space: nowrap;
-    flex-shrink: 0;
-    user-select: none;
-}
-
-.panel-title i {
-    margin-right: 6px;
-    color: var(--theme-accent, #409eff);
-}
-
-.json-file-picker {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.panel-actions {
-    display: flex;
-    gap: 12px;
-    /* 确保按钮显示/隐藏是瞬时的，无过渡动画，避免拖动时标题换行 */
-    transition: none;
-}
-
-@container (max-width: 260px) {
-    .panel-actions {
-        gap: 6px;
+    .editor-container {
+        position: relative;
+        display: flex;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0;
     }
 
-    .panel-actions :deep(.el-button > span) {
-        display: none;
+    .editor-panel {
+        /* 允许面板宽度为0以实现折叠效果 */
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        margin: 0;
+        min-width: 0;
+        box-shadow: var(--json-tool-shadow);
+        transition: var(--json-tool-theme-transition);
     }
-}
 
-@container (max-width: 168px) {
+    /* 添加分隔线样式 */
+    .resizer {
+        position: relative;
+        z-index: 10;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 22px;
+        background-color: var(--json-tool-surface-soft);
+        border-left: 1px solid var(--json-tool-border);
+        border-right: 1px solid var(--json-tool-border);
+        cursor: col-resize;
+        touch-action: none;
+        transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .resizer:hover:not(:has(.transfer-button:hover)),
+    .resizer:active:not(:has(.transfer-button:active)) {
+        background-color: color-mix(in srgb, var(--json-tool-surface-soft) 92%, var(--json-tool-text) 8%);
+    }
+
+    .resizer::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 4px;
+        height: 40px;
+        background-color: var(--json-tool-resizer-grip, #c0c4cc);
+        transform: translate(-50%, -50%);
+    }
+
+    :global(body[data-interface-style="default"] .json-tool-root.theme-dark .resizer::after) {
+        background-color: var(--json-tool-border-strong);
+    }
+
+    /* 演示模式下锁定分割线：
+     * - 改为 not-allowed 光标，暗示"此刻不可拖动"
+     * - hover/active 不再变色（避免误导用户以为还能拖）
+     * - 核心的拖动拦截在 startResize 函数里做，这里只做视觉反馈
+     */
+    .resizer.resizer-locked-during-demo {
+        cursor: not-allowed;
+    }
+
+    .resizer.resizer-locked-during-demo:hover,
+    .resizer.resizer-locked-during-demo:active {
+        background-color: var(--json-tool-surface-soft);
+    }
+
+    .resizer.resizer-locked-during-demo::after {
+        background-color: var(--json-tool-resizer-grip, #dcdfe6);
+    }
+
+    .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-shrink: 0;
+        container-type: inline-size;
+        height: 35px;
+        padding: 5px 15px;
+        box-sizing: border-box;
+        background: var(--json-tool-surface-header);
+        border-bottom: 1px solid var(--json-tool-border);
+        cursor: pointer;
+        user-select: none;
+        transition: none;
+    }
+
+    .panel-header.panel-header--locked {
+        cursor: not-allowed;
+    }
+
+    .panel-title {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        font-size: 15px;
+        font-weight: var(--json-tool-panel-title-weight, 600);
+        /* 防止标题换行，当宽度不足时按钮会立即隐藏 */
+        white-space: nowrap;
+        color: var(--json-tool-panel-title-color, var(--json-tool-text));
+        user-select: none;
+    }
+
+    .panel-title i {
+        margin-right: 6px;
+        color: var(--theme-accent, #409eff);
+    }
+
+    .json-file-picker {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .panel-actions {
-        opacity: 0;
-        visibility: hidden;
+        display: flex;
+        gap: 12px;
+        /* 确保按钮显示/隐藏是瞬时的，无过渡动画，避免拖动时标题换行 */
+        transition: none;
+    }
+
+    @container (max-width: 260px) {
+        .panel-actions {
+            gap: 6px;
+        }
+
+        .panel-actions :deep(.el-button > span) {
+            display: none;
+        }
+    }
+
+    @container (max-width: 168px) {
+        .panel-actions {
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .editor-wrapper {
+        position: relative;
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .editor-wrapper--drag-active .monaco-editor-container {
+        background: linear-gradient(0deg, color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent), color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent)), var(--json-tool-editor-bg, #ffffff);
+    }
+
+    .editor-drag-upload-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 15;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: color-mix(in srgb, var(--json-tool-editor-bg, #ffffff) 78%, transparent);
         pointer-events: none;
     }
-}
 
-.editor-wrapper {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-}
-
-.editor-wrapper--drag-active .monaco-editor-container {
-    background:
-        linear-gradient(0deg, color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent), color-mix(in srgb, var(--theme-accent, #409eff) 4%, transparent)),
-        var(--json-tool-editor-bg, #ffffff);
-}
-
-.editor-drag-upload-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 15;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
-    pointer-events: none;
-    background: color-mix(in srgb, var(--json-tool-editor-bg, #ffffff) 78%, transparent);
-}
-
-.editor-drag-upload-card {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 16px;
-    color: var(--theme-accent, #409eff);
-    font-size: 13px;
-    font-weight: 600;
-    border: 1px dashed color-mix(in srgb, var(--theme-accent, #409eff) 55%, transparent);
-    border-radius: var(--theme-radius, 10px);
-    background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
-    box-shadow: var(--json-tool-shadow, 0 6px 24px rgba(0, 0, 0, 0.12));
-}
-
-.editor-drag-upload-icon {
-    font-size: 16px;
-}
-
-.monaco-editor-container {
-    flex: 1;
-    min-height: 0;
-    background-color: var(--json-tool-editor-bg);
-    border-top: none;
-    border-bottom: none;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    transition: background-color 160ms ease;
-}
-
-.monaco-editor-instance {
-    flex: 1;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    position: relative;
-}
-
-/* 编辑区与预览区的右边界均由 CSS 实时跟随面板宽度，而不是等待 Monaco 重排固定像素宽度。
-   滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right: 0 约束右边界，使垂直滚动条
-   与概览标尺（decorationsOverviewRuler）在快速拖动或大文件延迟 layout 期间始终紧贴右边缘；
-   右侧缩略图（minimap）与粘性滚动条（sticky-widget）同样锚定面板右边界，避免停留在旧宽度处。 */
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor),
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard),
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets) {
-    width: 100% !important;
-}
-
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
-    right: 0;
-    width: auto !important;
-}
-
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .minimap) {
-    left: auto !important;
-    right: 12px;
-}
-
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget) {
-    width: calc(100% - 12px) !important;
-}
-
-/* 让粘性滚动左侧行号区继承主题的行号栏底色，避免与正文行号栏出现色差断层。 */
-.editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget > .sticky-widget-line-numbers) {
-    background-color: var(--vscode-editorGutter-background, var(--vscode-editor-background));
-}
-
-/* Monaco 默认将滑块与概览标尺单独提升为 3D 图层。面板宽度随 CSS 实时更新时，让它们与轨道
-   一起绘制，避免快速拖动分隔线或缩放窗口时独立图层位置滞后。 */
-.editor-panel :deep(.editor-scrollable > .scrollbar.vertical > .slider),
-.editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler),
-.editor-panel :deep(.overflow-guard > .minimap > .minimap-slider) {
-    transform: none !important;
-    contain: none !important;
-}
-
-/* 拖动分隔线（尤其是大文件换行延迟 layout 期间）向内收缩面板时，用编辑器背景遮挡
-   暂未重新折行的右侧溢出文本，防止文字透出在 12px 垂直滚动条下方。 */
-.editor-container.is-resizing .editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler) {
-    z-index: 10;
-    background-color: var(--json-tool-editor-bg);
-}
-
-/* 状态栏基础样式、错误定位与恢复预览按钮规则位于 ./statusBar.css */
-.editor-status-bar--output {
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.editor-loading {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    background-color: var(--json-tool-editor-bg, #ffffff);
-    z-index: 1;
-    overflow: hidden;
-    pointer-events: none;
-}
-
-.editor-loading-gutter {
-    flex: 0 0 44px;
-    display: flex;
-    flex-direction: column;
-    padding: 12px 8px;
-    background: var(--json-tool-surface-soft, #fafafa);
-    align-items: flex-end;
-}
-
-.editor-loading-gutter::before {
-    content: '';
-    width: 16px;
-    flex: 1;
-    border-radius: 2px;
-    background: repeating-linear-gradient(to bottom, var(--json-tool-border, #e8eaed) 0 12px, transparent 12px 22px);
-}
-
-.editor-loading-code {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-    min-width: 0;
-}
-
-.editor-loading-line {
-    height: 12px;
-    border-radius: 2px;
-    background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--json-tool-border, #e4e7ed) 78%, var(--json-tool-editor-bg, #ffffff)) 25%,
-        var(--json-tool-surface-soft, #f6f8fa) 50%,
-        color-mix(in srgb, var(--json-tool-border, #e4e7ed) 78%, var(--json-tool-editor-bg, #ffffff)) 75%
-    );
-    background-size: 200% 100%;
-    animation: editor-loading-shimmer 1.6s infinite;
-}
-
-@keyframes editor-loading-shimmer {
-    0% {
-        background-position: 200% 0;
+    .editor-drag-upload-card {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--theme-accent, #409eff);
+        border: 1px dashed color-mix(in srgb, var(--theme-accent, #409eff) 55%, transparent);
+        border-radius: var(--theme-radius, 10px);
+        background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
+        box-shadow: var(--json-tool-shadow, 0 6px 24px rgba(0, 0, 0, 0.12));
     }
-    100% {
-        background-position: -200% 0;
-    }
-}
 
-@media (prefers-reduced-motion: reduce) {
+    .editor-drag-upload-icon {
+        font-size: 16px;
+    }
+
+    .monaco-editor-container {
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        background-color: var(--json-tool-editor-bg);
+        border-top: none;
+        border-bottom: none;
+        transition: background-color 160ms ease;
+    }
+
+    .monaco-editor-instance {
+        position: relative;
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+    }
+
+    /* 编辑区与预览区的右边界均由 CSS 实时跟随面板宽度，而不是等待 Monaco 重排固定像素宽度。
+     * 滚动层保留 Monaco 计算的 left（行号、折叠栏等），用 right: 0 约束右边界，使垂直滚动条
+     * 与概览标尺（decorationsOverviewRuler）在快速拖动或大文件延迟 layout 期间始终紧贴右边缘；
+     * 右侧缩略图（minimap）与粘性滚动条（sticky-widget）同样锚定面板右边界，避免停留在旧宽度处。
+     */
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor),
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard),
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets) {
+        width: 100% !important;
+    }
+
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .editor-scrollable) {
+        right: 0;
+        width: auto !important;
+    }
+
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .minimap) {
+        left: auto !important;
+        right: 12px;
+    }
+
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget) {
+        width: calc(100% - 12px) !important;
+    }
+
+    /* 让粘性滚动左侧行号区继承主题的行号栏底色，避免与正文行号栏出现色差断层。 */
+    .editor-panel :deep(.monaco-editor-instance > .monaco-editor > .overflow-guard > .overlayWidgets > .sticky-widget > .sticky-widget-line-numbers) {
+        background-color: var(--vscode-editorGutter-background, var(--vscode-editor-background));
+    }
+
+    /* Monaco 默认将滑块与概览标尺单独提升为 3D 图层。面板宽度随 CSS 实时更新时，让它们与轨道
+     * 一起绘制，避免快速拖动分隔线或缩放窗口时独立图层位置滞后。
+     */
+    .editor-panel :deep(.editor-scrollable > .scrollbar.vertical > .slider),
+    .editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler),
+    .editor-panel :deep(.overflow-guard > .minimap > .minimap-slider) {
+        contain: none !important;
+        transform: none !important;
+    }
+
+    /* 拖动分隔线（尤其是大文件换行延迟 layout 期间）向内收缩面板时，用编辑器背景遮挡
+     * 暂未重新折行的右侧溢出文本，防止文字透出在 12px 垂直滚动条下方。
+     */
+    .editor-container.is-resizing .editor-panel :deep(.editor-scrollable > .decorationsOverviewRuler) {
+        z-index: 10;
+        background-color: var(--json-tool-editor-bg);
+    }
+
+    /* 状态栏基础样式、错误定位与恢复预览按钮规则位于 ./statusBar.css */
+    .editor-status-bar--output {
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .editor-loading {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        overflow: hidden;
+        background-color: var(--json-tool-editor-bg, #ffffff);
+        pointer-events: none;
+    }
+
+    .editor-loading-gutter {
+        flex: 0 0 44px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding: 12px 8px;
+        background: var(--json-tool-surface-soft, #fafafa);
+    }
+
+    .editor-loading-gutter::before {
+        content: '';
+        flex: 1;
+        width: 16px;
+        border-radius: 2px;
+        background: repeating-linear-gradient(to bottom, var(--json-tool-border, #e8eaed) 0 12px, transparent 12px 22px);
+    }
+
+    .editor-loading-code {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        min-width: 0;
+    }
+
     .editor-loading-line {
-        animation: none;
+        height: 12px;
+        border-radius: 2px;
+        background: linear-gradient( 90deg, color-mix(in srgb, var(--json-tool-border, #e4e7ed) 78%, var(--json-tool-editor-bg, #ffffff)) 25%, var(--json-tool-surface-soft, #f6f8fa) 50%, color-mix(in srgb, var(--json-tool-border, #e4e7ed) 78%, var(--json-tool-editor-bg, #ffffff)) 75% );
+        background-size: 200% 100%;
+        animation: editor-loading-shimmer 1.6s infinite;
     }
-}
 
-/* 编辑区与预览区不透明空状态蒙版：覆盖含底部状态栏在内的整块工作区（.editor-wrapper），任一侧聚焦或输入时两侧同时退场。 */
-.editor-empty-state {
-    position: absolute;
-    inset: 0;
-    z-index: 12;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    pointer-events: none;
-    user-select: none;
-    container-type: inline-size;
-    background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 88%, var(--json-tool-editor-bg, #ffffff) 12%);
-}
+    @keyframes editor-loading-shimmer {
+        0% {
+            background-position: 200% 0;
+        }
 
-.editor-empty-state--output {
-    background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 76%, var(--json-tool-editor-bg, #ffffff) 24%);
-}
+        100% {
+            background-position: -200% 0;
+        }
+    }
 
-.editor-empty-state--output .editor-empty-state-icon {
-    opacity: 0.78;
-}
+    @media (prefers-reduced-motion: reduce) {
+        .editor-loading-line {
+            animation: none;
+        }
+    }
 
-.editor-empty-state-content {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    max-width: 340px;
-    text-align: center;
-    gap: 8px;
-}
-
-.editor-empty-state-icon {
-    width: 42px;
-    height: 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--theme-radius, 10px);
-    border: 1px solid var(--json-tool-border, #e4e7ed);
-    background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
-    color: var(--json-tool-text-muted, #909399);
-    margin-bottom: 2px;
-}
-
-.editor-empty-state-title {
-    margin: 0;
-    font-size: 13.5px;
-    font-weight: 600;
-    line-height: 1.45;
-    color: var(--json-tool-text, #303133);
-}
-
-.editor-empty-state-subtitle {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--json-tool-text-muted, #606266);
-}
-
-.editor-empty-fade-enter-active,
-.editor-empty-fade-leave-active {
-    transition: opacity 150ms ease;
-}
-
-.editor-empty-fade-enter-from,
-.editor-empty-fade-leave-to {
-    opacity: 0;
-}
-
-@container (max-width: 280px) {
+    /* 编辑区与预览区不透明空状态蒙版：覆盖含底部状态栏在内的整块工作区（.editor-wrapper），任一侧聚焦或输入时两侧同时退场。 */
     .editor-empty-state {
-        padding: 12px;
+        position: absolute;
+        inset: 0;
+        z-index: 12;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        container-type: inline-size;
+        background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 88%, var(--json-tool-editor-bg, #ffffff) 12%);
+        pointer-events: none;
+        user-select: none;
+    }
+
+    .editor-empty-state--output {
+        background: color-mix(in srgb, var(--json-tool-gutter-bg, var(--json-tool-surface-soft, #f5f7fa)) 76%, var(--json-tool-editor-bg, #ffffff) 24%);
+    }
+
+    .editor-empty-state--output .editor-empty-state-icon {
+        opacity: 0.78;
+    }
+
+    .editor-empty-state-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        max-width: 340px;
+        text-align: center;
     }
 
     .editor-empty-state-icon {
-        width: 34px;
-        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        margin-bottom: 2px;
+        border-radius: var(--theme-radius, 10px);
+        border: 1px solid var(--json-tool-border, #e4e7ed);
+        background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
+        color: var(--json-tool-text-muted, #909399);
     }
 
     .editor-empty-state-title {
-        font-size: 12.5px;
+        margin: 0;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.45;
+        color: var(--json-tool-text, #303133);
     }
 
     .editor-empty-state-subtitle {
-        font-size: 11px;
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--json-tool-text-muted, #606266);
     }
-}
 
-@media (prefers-reduced-motion: reduce) {
     .editor-empty-fade-enter-active,
     .editor-empty-fade-leave-active {
-        transition: none;
+        transition: opacity 150ms ease;
     }
-}
 
-.transfer-button {
-    position: absolute;
-    top: 7px;
-    left: 50%;
-    transform: translate(-50%, 0);
-    background-color: var(--json-tool-transfer-bg, #e4e7ed);
-    color: var(--json-tool-transfer-fg, #409eff);
-    cursor: pointer;
-    width: 20px;
-    height: 20px;
-    min-height: 0;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
+    .editor-empty-fade-enter-from,
+    .editor-empty-fade-leave-to {
+        opacity: 0;
+    }
 
-.transfer-button svg {
-    width: 18px;
-    height: 18px;
-    color: inherit;
-    display: block;
-}
+    @container (max-width: 280px) {
+        .editor-empty-state {
+            padding: 12px;
+        }
+
+        .editor-empty-state-icon {
+            width: 34px;
+            height: 34px;
+        }
+
+        .editor-empty-state-title {
+            font-size: 12.5px;
+        }
+
+        .editor-empty-state-subtitle {
+            font-size: 11px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .editor-empty-fade-enter-active,
+        .editor-empty-fade-leave-active {
+            transition: none;
+        }
+    }
+
+    .transfer-button {
+        position: absolute;
+        top: 7px;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        min-height: 0;
+        padding: 0;
+        background-color: var(--json-tool-transfer-bg, #e4e7ed);
+        color: var(--json-tool-transfer-fg, #409eff);
+        transform: translate(-50%, 0);
+        cursor: pointer;
+    }
+
+    .transfer-button svg {
+        display: block;
+        width: 18px;
+        height: 18px;
+        color: inherit;
+    }
 }
 
 @layer roles {
-/* 即使位于 Element/主题皮肤层之上，也禁止面板操作按钮应用全按钮过渡或 +button 外边距。 */
-.panel-actions :deep(.el-button),
-.panel-actions :deep(.el-button *),
-.panel-actions :deep(.el-button span) {
-    transition: none;
-    animation: none;
-}
-
-.panel-actions :deep(.el-button + .el-button) {
-    margin-left: 0;
-}
-
-@container (max-width: 260px) {
-    .panel-actions :deep(.el-button) {
-        width: 26px;
-        min-width: 26px;
-        padding: 0;
+    /* 即使位于 Element/主题皮肤层之上，也禁止面板操作按钮应用全按钮过渡或 +button 外边距。 */
+    .panel-actions :deep(.el-button),
+    .panel-actions :deep(.el-button *),
+    .panel-actions :deep(.el-button span) {
+        transition: none;
+        animation: none;
     }
-}
+
+    .panel-actions :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+
+    @container (max-width: 260px) {
+        .panel-actions :deep(.el-button) {
+            width: 26px;
+            min-width: 26px;
+            padding: 0;
+        }
+    }
 }

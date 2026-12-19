@@ -17,7 +17,7 @@ interface Profile {
     keys: Set<string>;
     primitiveKind?: string;
 }
-export interface RepairRootSelection {
+interface RepairRootSelection {
     roots: readonly RepairRootCandidate[];
     reason: 'single-root' | 'primary-document' | 'peer-records' | 'no-document' | 'unknown-syntax';
 }

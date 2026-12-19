@@ -1,180 +1,211 @@
 /* Paper 控件角色定义。颜色字面量仅归属于 paperTokens.ts；
-   变量按角色分配，公共渲染状态位于 controlContract.css。 */
+ * 变量按角色分配，公共渲染状态位于 controlContract.css。
+ */
 @layer themes-variant {
-body[data-interface-style="paper"] {
-    --control-focus-color: var(--paper-focus);
-    --control-seam-border: var(--paper-secondary-border);
-    --control-neutral-bg: var(--paper-neutral-background);
-    --control-neutral-fg: var(--paper-neutral-foreground);
-    --control-neutral-border: var(--paper-neutral-border);
-    --control-neutral-hover-bg: var(--paper-neutral-hover-background);
-    --control-neutral-hover-fg: var(--paper-neutral-hover-foreground);
-    --control-neutral-hover-border: var(--paper-neutral-hover-border);
-    --control-neutral-active-bg: var(--paper-neutral-active-background);
-    --control-neutral-active-fg: var(--paper-neutral-active-foreground);
-    --control-neutral-active-border: var(--paper-neutral-active-border);
-    --control-primary-bg: var(--paper-primary-background);
-    --control-primary-fg: var(--paper-primary-foreground);
-    --control-primary-border: var(--paper-primary-border);
-    --control-primary-hover-bg: var(--paper-primary-hover-background);
-    --control-primary-hover-fg: var(--paper-primary-hover-foreground);
-    --control-primary-hover-border: var(--paper-primary-hover-border);
-    --control-primary-active-bg: var(--paper-primary-active-background);
-    --control-primary-active-fg: var(--paper-primary-active-foreground);
-    --control-primary-active-border: var(--paper-primary-active-border);
-    --control-secondary-bg: var(--paper-secondary-background);
-    --control-secondary-fg: var(--paper-secondary-foreground);
-    --control-secondary-border: var(--paper-secondary-border);
-    --control-secondary-hover-bg: var(--paper-secondary-hover-background);
-    --control-secondary-hover-fg: var(--paper-secondary-hover-foreground);
-    --control-secondary-hover-border: var(--paper-secondary-hover-border);
-    --control-secondary-active-bg: var(--paper-secondary-active-background);
-    --control-secondary-active-fg: var(--paper-secondary-active-foreground);
-    --control-secondary-active-border: var(--paper-secondary-active-border);
-    --control-danger-bg: var(--paper-danger-background);
-    --control-danger-fg: var(--paper-danger-foreground);
-    --control-danger-border: var(--paper-danger-border);
-    --control-danger-hover-bg: var(--paper-danger-hover-background);
-    --control-danger-hover-fg: var(--paper-danger-hover-foreground);
-    --control-danger-hover-border: var(--paper-danger-hover-border);
-    --control-danger-active-bg: var(--paper-danger-active-background);
-    --control-danger-active-fg: var(--paper-danger-active-foreground);
-    --control-danger-active-border: var(--paper-danger-active-border);
-    --control-disabled-bg: var(--paper-disabled-background);
-    --control-disabled-fg: var(--paper-disabled-foreground);
-    --control-disabled-border: var(--paper-disabled-border);
+    body[data-interface-style="paper"] {
+        --control-focus-color: var(--paper-focus);
+        --control-seam-border: var(--paper-secondary-border);
+        --control-neutral-bg: var(--paper-neutral-background);
+        --control-neutral-fg: var(--paper-neutral-foreground);
+        --control-neutral-border: var(--paper-neutral-border);
+        --control-neutral-hover-bg: var(--paper-neutral-hover-background);
+        --control-neutral-hover-fg: var(--paper-neutral-hover-foreground);
+        --control-neutral-hover-border: var(--paper-neutral-hover-border);
+        --control-neutral-active-bg: var(--paper-neutral-active-background);
+        --control-neutral-active-fg: var(--paper-neutral-active-foreground);
+        --control-neutral-active-border: var(--paper-neutral-active-border);
+        --control-primary-bg: var(--paper-primary-background);
+        --control-primary-fg: var(--paper-primary-foreground);
+        --control-primary-border: var(--paper-primary-border);
+        --control-primary-hover-bg: var(--paper-primary-hover-background);
+        --control-primary-hover-fg: var(--paper-primary-hover-foreground);
+        --control-primary-hover-border: var(--paper-primary-hover-border);
+        --control-primary-active-bg: var(--paper-primary-active-background);
+        --control-primary-active-fg: var(--paper-primary-active-foreground);
+        --control-primary-active-border: var(--paper-primary-active-border);
+        --control-secondary-bg: var(--paper-secondary-background);
+        --control-secondary-fg: var(--paper-secondary-foreground);
+        --control-secondary-border: var(--paper-secondary-border);
+        --control-secondary-hover-bg: var(--paper-secondary-hover-background);
+        --control-secondary-hover-fg: var(--paper-secondary-hover-foreground);
+        --control-secondary-hover-border: var(--paper-secondary-hover-border);
+        --control-secondary-active-bg: var(--paper-secondary-active-background);
+        --control-secondary-active-fg: var(--paper-secondary-active-foreground);
+        --control-secondary-active-border: var(--paper-secondary-active-border);
+        --control-danger-bg: var(--paper-danger-background);
+        --control-danger-fg: var(--paper-danger-foreground);
+        --control-danger-border: var(--paper-danger-border);
+        --control-danger-hover-bg: var(--paper-danger-hover-background);
+        --control-danger-hover-fg: var(--paper-danger-hover-foreground);
+        --control-danger-hover-border: var(--paper-danger-hover-border);
+        --control-danger-active-bg: var(--paper-danger-active-background);
+        --control-danger-active-fg: var(--paper-danger-active-foreground);
+        --control-danger-active-border: var(--paper-danger-active-border);
+        --control-disabled-bg: var(--paper-disabled-background);
+        --control-disabled-fg: var(--paper-disabled-foreground);
+        --control-disabled-border: var(--paper-disabled-border);
+        --control-input-shadow: inset 0 0 0 1px var(--paper-neutral-border);
+        --control-input-focus-shadow: inset 0 0 0 2px var(--paper-focus);
+        --control-option-selected-bg: var(--paper-selected-bg);
+        --control-option-selected-fg: var(--paper-selected-fg);
+        --json-menu-radius: var(--theme-radius);
+        --json-menu-item-radius: var(--theme-radius);
+        --json-menu-shadow: var(--paper-popover-shadow);
+        --control-check-checked-bg: var(--paper-primary-background);
+        --control-check-checked-border: var(--paper-primary-border);
+        --control-check-mark: var(--paper-primary-foreground);
+        --control-switch-off-bg: var(--paper-neutral-active-background);
+        --control-switch-off-border: var(--paper-neutral-border);
+        --control-switch-on-bg: var(--paper-primary-background);
+        --control-switch-on-border: var(--paper-primary-border);
+        --control-switch-thumb-bg: var(--paper-neutral-foreground);
+        --control-switch-thumb-on-bg: var(--paper-primary-foreground);
+        --control-pill-bg: var(--paper-neutral-background);
+        --control-pill-fg: var(--paper-neutral-foreground);
+        --control-pill-border: var(--paper-neutral-border);
+        --control-pill-checked-bg: var(--paper-selected-bg);
+        --control-pill-checked-fg: var(--paper-selected-fg);
+        --control-pill-checked-border: var(--paper-focus);
+        --collapse-bg: var(--paper-fold-background);
+        --collapse-inner-bg: var(--paper-fold-background);
+        --collapse-fg: var(--paper-fold-foreground);
+        --collapse-border: var(--paper-fold-border);
+        --collapse-hover-bg: var(--paper-fold-hover-background);
+        --collapse-active-bg: var(--paper-fold-active-background);
+        --collapse-active-shadow: var(--toolbar-active-shadow);
+        --collapse-disabled-bg: var(--paper-disabled-background);
+        --collapse-disabled-inner-bg: var(--paper-disabled-background);
+        --collapse-disabled-fg: var(--paper-disabled-foreground);
+        --collapse-disabled-border: var(--paper-disabled-border);
+        --archive-btn-fg: var(--json-tool-text-muted);
+        --archive-btn-hover-bg: var(--paper-neutral-hover-background);
+        --archive-btn-hover-fg: var(--json-tool-text);
+        --archive-btn-active-bg: var(--paper-neutral-active-background);
+        --archive-btn-danger-hover-bg: var(--paper-danger-bg);
+        --archive-btn-danger-hover-fg: var(--theme-danger);
+        --archive-btn-disabled-fg: var(--paper-disabled-foreground);
+        --dialog-collapse-bg: var(--json-tool-surface);
+        --dialog-collapse-border: var(--json-tool-border);
+        --dialog-collapse-hover-bg: var(--json-tool-surface-soft);
+        --dialog-card-bg: var(--json-tool-surface);
+        --dialog-card-border: var(--json-tool-border);
+        --dialog-card-hover-bg: var(--json-tool-surface-soft);
+        --dialog-card-hover-border: var(--paper-neutral-border);
+        --dialog-card-selected-bg: var(--paper-selected-bg);
+        --dialog-card-selected-border: var(--paper-neutral-border);
+        --dialog-code-bg: var(--paper-selected-bg);
+        --dialog-code-fg: var(--paper-selected-fg);
+        --dialog-code-border: var(--json-tool-border);
+        --dialog-alert-fg: var(--json-tool-text-muted);
+        --diff-nav-action-bg: var(--theme-header);
+        --diff-sync-active-bg: var(--paper-primary-background);
+        --diff-sync-active-fg: var(--paper-primary-foreground);
+    }
 
-    --control-input-shadow: inset 0 0 0 1px var(--paper-neutral-border);
-    --control-input-focus-shadow: inset 0 0 0 2px var(--paper-focus);
-    --control-option-selected-bg: var(--paper-selected-bg);
-    --control-option-selected-fg: var(--paper-selected-fg);
-    --json-menu-radius: var(--theme-radius);
-    --json-menu-item-radius: var(--theme-radius);
-    --json-menu-shadow: var(--paper-popover-shadow);
+    body[data-interface-style="paper"] :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled) {
+        cursor: not-allowed;
+    }
 
-    --control-check-checked-bg: var(--paper-primary-background);
-    --control-check-checked-border: var(--paper-primary-border);
-    --control-check-mark: var(--paper-primary-foreground);
+    body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.column-title-icon, .settings-collapse-title .el-icon) {
+        color: var(--theme-accent);
+    }
 
-    --control-switch-off-bg: var(--paper-neutral-active-background);
-    --control-switch-off-border: var(--paper-neutral-border);
-    --control-switch-on-bg: var(--paper-primary-background);
-    --control-switch-on-border: var(--paper-primary-border);
-    --control-switch-thumb-bg: var(--paper-neutral-foreground);
-    --control-switch-thumb-on-bg: var(--paper-primary-foreground);
+    body[data-interface-style="paper"] .el-switch:not(.is-disabled):not(.is-checked):hover .el-switch__core {
+        background: var(--paper-neutral-hover-background);
+        border-color: var(--paper-neutral-hover-border);
+    }
 
-    --control-pill-bg: var(--paper-neutral-background);
-    --control-pill-fg: var(--paper-neutral-foreground);
-    --control-pill-border: var(--paper-neutral-border);
-    --control-pill-checked-bg: var(--paper-selected-bg);
-    --control-pill-checked-fg: var(--paper-selected-fg);
-    --control-pill-checked-border: var(--paper-focus);
+    body[data-interface-style="paper"] .el-switch.is-checked:not(.is-disabled):hover .el-switch__core {
+        background: var(--paper-primary-hover-background);
+        border-color: var(--paper-primary-hover-border);
+    }
 
-    --collapse-bg: var(--paper-fold-background);
-    --collapse-inner-bg: var(--paper-fold-background);
-    --collapse-fg: var(--paper-fold-foreground);
-    --collapse-border: var(--paper-fold-border);
-    --collapse-hover-bg: var(--paper-fold-hover-background);
-    --collapse-active-bg: var(--paper-fold-active-background);
-    --collapse-active-shadow: var(--toolbar-active-shadow);
-    --collapse-disabled-bg: var(--paper-disabled-background);
-    --collapse-disabled-inner-bg: var(--paper-disabled-background);
-    --collapse-disabled-fg: var(--paper-disabled-foreground);
-    --collapse-disabled-border: var(--paper-disabled-border);
+    body[data-interface-style="paper"] .el-switch .el-switch__input:focus-visible ~ .el-switch__core {
+        outline: 2px solid var(--paper-focus);
+        outline-offset: 2px;
+    }
 
-    --archive-btn-fg: var(--json-tool-text-muted);
-    --archive-btn-hover-bg: var(--paper-neutral-hover-background);
-    --archive-btn-hover-fg: var(--json-tool-text);
-    --archive-btn-active-bg: var(--paper-neutral-active-background);
-    --archive-btn-danger-hover-bg: var(--paper-danger-bg);
-    --archive-btn-danger-hover-fg: var(--theme-danger);
-    --archive-btn-disabled-fg: var(--paper-disabled-foreground);
+    /* teleport 对话框分区与反馈提示保持一致的材质与语义色调。 */
+    body[data-interface-style="paper"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) {
+        background: var(--json-tool-surface-header);
+    }
 
-    --dialog-collapse-bg: var(--json-tool-surface);
-    --dialog-collapse-border: var(--json-tool-border);
-    --dialog-collapse-hover-bg: var(--json-tool-surface-soft);
-    --dialog-card-bg: var(--json-tool-surface);
-    --dialog-card-border: var(--json-tool-border);
-    --dialog-card-hover-bg: var(--json-tool-surface-soft);
-    --dialog-card-hover-border: var(--paper-neutral-border);
-    --dialog-card-selected-bg: var(--paper-selected-bg);
-    --dialog-card-selected-border: var(--paper-neutral-border);
-    --dialog-code-bg: var(--paper-selected-bg);
-    --dialog-code-fg: var(--paper-selected-fg);
-    --dialog-code-border: var(--json-tool-border);
-    --dialog-alert-fg: var(--json-tool-text-muted);
-    --diff-nav-action-bg: var(--theme-header);
-    --diff-sync-active-bg: var(--paper-primary-background);
-    --diff-sync-active-fg: var(--paper-primary-foreground);
-}
+    body[data-interface-style="paper"] .el-message {
+        background: var(--el-message-bg-color, var(--json-tool-surface));
+        border-color: var(--json-tool-border);
+    }
 
-body[data-interface-style="paper"] :is(.el-button.is-disabled, .el-button:disabled, .archive-header-action:disabled, .diff-nav-action:disabled) {
-    cursor: not-allowed;
-}
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.column-title-icon, .settings-collapse-title .el-icon) {
-    color: var(--theme-accent);
-}
-body[data-interface-style="paper"] .el-switch:not(.is-disabled):not(.is-checked):hover .el-switch__core {
-    background: var(--paper-neutral-hover-background);
-    border-color: var(--paper-neutral-hover-border);
-}
-body[data-interface-style="paper"] .el-switch.is-checked:not(.is-disabled):hover .el-switch__core {
-    background: var(--paper-primary-hover-background);
-    border-color: var(--paper-primary-hover-border);
-}
-body[data-interface-style="paper"] .el-switch .el-switch__input:focus-visible ~ .el-switch__core {
-    outline: 2px solid var(--paper-focus);
-    outline-offset: 2px;
-}
+    body[data-interface-style="paper"] .el-message--success {
+        --el-message-bg-color: var(--paper-success-bg);
+        --el-message-text-color: var(--theme-success);
+    }
 
-/* teleport 对话框分区与反馈提示保持一致的材质与语义色调。 */
-body[data-interface-style="paper"] :is(.el-dialog .el-dialog__header, .el-message-box .el-message-box__header) {
-    background: var(--json-tool-surface-header);
-}
-body[data-interface-style="paper"] .el-message {
-    background: var(--el-message-bg-color, var(--json-tool-surface));
-    border-color: var(--json-tool-border);
-}
-body[data-interface-style="paper"] .el-message--success { --el-message-bg-color: var(--paper-success-bg); --el-message-text-color: var(--theme-success); }
-body[data-interface-style="paper"] .el-message--warning { --el-message-bg-color: var(--paper-warning-bg); --el-message-text-color: var(--theme-warning); }
-body[data-interface-style="paper"] .el-message--error { --el-message-bg-color: var(--paper-danger-bg); --el-message-text-color: var(--theme-danger); }
-body[data-interface-style="paper"] .el-message--info { --el-message-bg-color: var(--json-tool-surface); --el-message-text-color: var(--json-tool-text-muted); }
-body[data-interface-style="paper"] .el-message .el-message__content { color: var(--el-message-text-color, var(--json-tool-text)); }
-body[data-interface-style="paper"] .el-message .el-message__icon { filter: none; }
+    body[data-interface-style="paper"] .el-message--warning {
+        --el-message-bg-color: var(--paper-warning-bg);
+        --el-message-text-color: var(--theme-warning);
+    }
 
-body[data-interface-style="paper"] .path-help-alert:is(.el-alert--info) :is(.el-alert__title, .el-alert__icon) {
-    color: var(--json-tool-text);
-}
-body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.el-dialog__header, .el-dialog__footer) {
-    box-shadow: none;
-}
+    body[data-interface-style="paper"] .el-message--error {
+        --el-message-bg-color: var(--paper-danger-bg);
+        --el-message-text-color: var(--theme-danger);
+    }
 
-/* 自动补全下拉框会 teleport 到 body；高亮路径使用相同的选中态角色色。 */
-body[data-interface-style="paper"] :is(.field-path-autocomplete, .sort-path-autocomplete) li:is(:hover, .highlighted) {
-    background: var(--paper-selected-bg);
-}
-body[data-interface-style="paper"] :is(.field-path-autocomplete, .sort-path-autocomplete) li:is(:hover, .highlighted) :is(.path-text, .path-type) {
-    color: var(--paper-selected-fg);
-}
+    body[data-interface-style="paper"] .el-message--info {
+        --el-message-bg-color: var(--json-tool-surface);
+        --el-message-text-color: var(--json-tool-text-muted);
+    }
 
-/* 在不改变编辑器几何尺寸与命中区域的前提下，保留暗色 paper 行号槽的视觉区分度。 */
-body[data-interface-style="paper"] .json-tool-root.theme-dark .monaco-editor .margin {
-    background-color: var(--json-tool-gutter-bg);
-}
+    body[data-interface-style="paper"] .el-message .el-message__content {
+        color: var(--el-message-text-color, var(--json-tool-text));
+    }
 
-/* Diff 中央分栏槽属于 paper 纸面风格，而非冷色调的默认面板。 */
-body[data-interface-style="paper"] .diff-cell-center {
-    background: var(--paper-selected-bg);
-    border-color: var(--json-tool-border);
-}
-body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn { color: var(--json-tool-text-muted); }
-body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn:hover { color: var(--paper-secondary-foreground); }
-body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] {
-    background: var(--paper-selected-bg);
-    border-color: var(--paper-focus);
-    box-shadow: inset 0 0 0 1px var(--paper-focus);
-}
-body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] .appearance-style-name {
-    color: var(--paper-selected-fg);
-}
+    body[data-interface-style="paper"] .el-message .el-message__icon {
+        filter: none;
+    }
+
+    body[data-interface-style="paper"] .path-help-alert:is(.el-alert--info) :is(.el-alert__title, .el-alert__icon) {
+        color: var(--json-tool-text);
+    }
+
+    body[data-interface-style="paper"] .el-dialog.settings-dialog-wrapper :is(.el-dialog__header, .el-dialog__footer) {
+        box-shadow: none;
+    }
+
+    /* 自动补全下拉框会 teleport 到 body；高亮路径使用相同的选中态角色色。 */
+    body[data-interface-style="paper"] :is(.field-path-autocomplete, .sort-path-autocomplete) li:is(:hover, .highlighted) {
+        background: var(--paper-selected-bg);
+    }
+
+    body[data-interface-style="paper"] :is(.field-path-autocomplete, .sort-path-autocomplete) li:is(:hover, .highlighted) :is(.path-text, .path-type) {
+        color: var(--paper-selected-fg);
+    }
+
+    /* 在不改变编辑器几何尺寸与命中区域的前提下，保留暗色 paper 行号槽的视觉区分度。 */
+    body[data-interface-style="paper"] .json-tool-root.theme-dark .monaco-editor .margin {
+        background-color: var(--json-tool-gutter-bg);
+    }
+
+    /* Diff 中央分栏槽属于 paper 纸面风格，而非冷色调的默认面板。 */
+    body[data-interface-style="paper"] .diff-cell-center {
+        background: var(--paper-selected-bg);
+        border-color: var(--json-tool-border);
+    }
+
+    body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn {
+        color: var(--json-tool-text-muted);
+    }
+
+    body[data-interface-style="paper"] .diff-sync-btn-group:not(.is-active) .diff-sync-btn:hover {
+        color: var(--paper-secondary-foreground);
+    }
+
+    body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] {
+        background: var(--paper-selected-bg);
+        border-color: var(--paper-focus);
+        box-shadow: inset 0 0 0 1px var(--paper-focus);
+    }
+
+    body[data-interface-style="paper"] .appearance-style-card[aria-pressed="true"] .appearance-style-name {
+        color: var(--paper-selected-fg);
+    }
 }

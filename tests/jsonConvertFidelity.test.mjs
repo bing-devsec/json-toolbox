@@ -7,7 +7,7 @@ import { load as loadYaml } from 'js-yaml';
 const built = await build({
     stdin: { contents: `
         export { convertToGo, convertToYAML, convertToXML, convertToTOML } from './src/components/utils/convert/jsonConvert';
-        export { parseJsonInput, formatJsonInput } from './src/components/utils/jsonEngine/service';
+        export { parseJsonInput, formatJsonText } from './src/components/utils/jsonEngine/service';
         export { prepareHighPrecisionConversion } from './src/components/utils/jsonEngine/numberLiteral';
     `, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, platform: 'node', format: 'esm', write: false,
@@ -40,7 +40,7 @@ test('precision protection converts hex values to exact JSON decimals without ch
         id: /* 0x7fffffffffffffff */ +0xFFFFFFFFFFFFFFFF,
         small: -0x1a
     }`;
-    const { formatted } = api.formatJsonInput(input, options);
+    const formatted = api.formatJsonText(input, options);
     assert.match(formatted, /"0xffffffffffffffff": "0xffffffffffffffff"/);
     assert.match(formatted, /"café0xFFFFFFFFFFFFFFFF": "key"/);
     assert.match(formatted, /"id": 18446744073709551615/);
@@ -57,7 +57,7 @@ test('precision protection converts hex values to exact JSON decimals without ch
 test('precision scanning and comment removal agree on JSON5 line endings', () => {
     for (const end of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
         const input = '[// 0x7fffffffffffffff "' + end + '-0X8000000000000000 # ignored' + end + ',0x2]';
-        assert.equal(api.formatJsonInput(input, options).formatted, '[\n  -9223372036854775808,\n  2\n]');
+        assert.equal(api.formatJsonText(input, options), '[\n  -9223372036854775808,\n  2\n]');
     }
 });
 

@@ -1,9 +1,9 @@
-import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate } from '../utils/formatWorkerClient';
 import { JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
 import { executeBuiltinJsonMasking, scanBuiltinMaskingCounts, type BuiltinMaskingConfig } from '../utils/masking/builtinMasking';
 import { executeJsonMasking, type MaskingRule } from '../utils/masking/maskingEngine';
 import { saveMaskingSnapshot } from '../utils/masking/maskingSnapshots';
 import { sampleJsonSchemaForAutocomplete } from '../utils/masking/pathAutocomplete';
+import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate } from '../utils/workerTransfer';
 
 interface MaskingWorkerRequest {
     mode?: 'custom' | 'builtin' | 'builtinScan' | 'autocompleteSchema';
@@ -58,7 +58,7 @@ self.onmessage = async ({ data }: MessageEvent<MaskingWorkerRequest>) => {
                 comparisonId = await saveMaskingSnapshot(result.originalJson, result.maskedJson);
                 result.originalJson = '';
             } catch {
-                // Keep originalJson so the main thread can retry or degrade cleanly.
+                // 保留 originalJson，以便主线程安全重试或优雅降级。
             }
         } else {
             result.originalJson = '';

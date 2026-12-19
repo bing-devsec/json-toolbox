@@ -19,7 +19,7 @@ export const isArrayOfArrays = (array: readonly unknown[]): boolean => {
     return hasArray;
 };
 
-export interface FieldSortTarget {
+interface FieldSortTarget {
     value: Record<string, unknown> | unknown[];
     parent: Record<string, unknown> | unknown[] | null;
     key: string | number | null;

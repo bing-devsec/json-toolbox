@@ -6,6 +6,7 @@ import { bundleModule } from '../scripts/compare-json-repair.mjs';
 const builtin = await bundleModule('src/components/utils/masking/builtinMasking.ts');
 const pathAuto = await bundleModule('src/components/utils/masking/pathAutocomplete.ts');
 const workerClient = await bundleModule('src/components/utils/masking/maskingWorkerClient.ts');
+const { getRuntimeJsonComplexityThresholds } = await bundleModule('src/components/utils/jsonComplexity.ts');
 
 const ALL_FIELDS = ['phone', 'email', 'idCard', 'bankCard', 'ip', 'secret', 'token', 'dsn', 'licensePlate', 'creditCode'];
 const DEFAULT_CFG = {
@@ -336,7 +337,7 @@ test('builtin masking handles 3500-level deep nesting and startBuiltinMaskingTas
     try {
         let posted = null;
         let terminated = false;
-        const largeInput = JSON.stringify({ pad: 'x'.repeat(workerClient.MASKING_WORKER_THRESHOLD_CHARS + 16), email: 'a@b.com' });
+        const largeInput = JSON.stringify({ pad: 'x'.repeat(getRuntimeJsonComplexityThresholds().wrappedResizeDeferChars + 16), email: 'a@b.com' });
         const workerRes = await workerClient.startBuiltinMaskingTask(
             largeInput,
             DEFAULT_CFG,

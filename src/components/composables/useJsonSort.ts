@@ -45,7 +45,7 @@ export interface JsonSortFeatureModel {
     endDemoMode: () => void;
 }
 
-export interface UseJsonSortSharedState {
+interface UseJsonSortSharedState {
     fieldSortDialogVisible: Ref<boolean>;
     sortRootPath: Ref<string>;
     sortFieldName: Ref<string>;
@@ -109,7 +109,7 @@ const DEMO_MAP_DATA = {
     D: { id: 104, key: 'task-D', value: { score: null } },
 } as const;
 
-export interface UseJsonSortCtx {
+interface UseJsonSortCtx {
     settingsTxt: Ref<SettingsTxt>;
     sortMethod: Ref<SortMethod>;
     sortOrder: Ref<SortOrder>;
@@ -234,7 +234,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             const el = document.querySelector<HTMLElement>(sel);
             if (el) return el;
         } catch {
-            // ignore invalid selector
+            // 忽略非法选择器
         }
         return document.querySelector<HTMLElement>('.json-tool-container') || document.body;
     };
@@ -263,7 +263,7 @@ export const useJsonSort = (ctx: UseJsonSortCtx) => {
             try {
                 el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
             } catch {
-                // ignore
+                // 忽略滚动异常
             }
         } else {
             demoHighlightedEl.value = null;

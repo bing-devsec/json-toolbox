@@ -28,16 +28,16 @@ export const copyTextToClipboard = async (text: string): Promise<void> => {
                 throw new Error('execCommand failed');
             }
         } catch {
-            // Ignore clipboard fallback failures.
+            // 忽略剪贴板回退写入失败
         } finally {
             document.body.removeChild(textArea);
         }
     } catch {
-        // Ignore clipboard errors.
+        // 忽略剪贴板访问异常
     }
 };
 
-export interface EditorStatusCounters {
+interface EditorStatusCounters {
     getModelUtf8ByteLength: typeof getModelUtf8ByteLength;
     countSelectionMatches: typeof countSelectionMatches;
     formatFileSize: typeof formatFileSize;
@@ -110,7 +110,7 @@ export const updateEditorStatus = (editor: monaco.editor.IStandaloneCodeEditor |
             }
             return;
         } catch {
-            // Fall back to basic counts when search fails.
+            // 搜索匹配失败时回退到基础字符与行数统计
         }
     }
 
@@ -119,7 +119,7 @@ export const updateEditorStatus = (editor: monaco.editor.IStandaloneCodeEditor |
         : settingsTxt.statusSelectedLines(selectedLines, selectedChars);
 };
 
-export interface SetupEditorSelectionListenerOptions {
+interface SetupEditorSelectionListenerOptions {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     statusRef: { value: string };
     onSyncGuideFocus: (editor: monaco.editor.IStandaloneCodeEditor) => void;

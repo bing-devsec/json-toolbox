@@ -5,7 +5,8 @@ import test from 'node:test';
 import { build } from 'esbuild';
 import { effectScope, nextTick, ref } from 'vue';
 
-import { SETTINGS_TXT_EN, SETTINGS_TXT_ZH } from '../src/components/utils/i18n/workbench.ts';
+import { SETTINGS_TXT_EN } from '../src/components/utils/i18n/workbenchEn.ts';
+import { SETTINGS_TXT_ZH } from '../src/components/utils/i18n/workbenchZh.ts';
 
 const bundled = await build({
     stdin: { contents: "export { useJsonSort } from './src/components/composables/useJsonSort'; export { createEditorDemoSession } from './src/components/utils/sort/editorDemoSession';", resolveDir: process.cwd(), loader: 'ts' },

@@ -15,6 +15,7 @@
     --swatch-line-2: #bdbdbd;
     --swatch-line-3: #d4d4d4;
 }
+
 .swatch-ide[data-mode="dark"] {
     --swatch-bg: #1f1f1f;
     --swatch-border: #424242;

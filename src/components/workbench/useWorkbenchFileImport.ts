@@ -11,7 +11,7 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
-export interface UseWorkbenchFileImportDeps {
+interface UseWorkbenchFileImportDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
     document: Pick<
         WorkbenchDocumentState,

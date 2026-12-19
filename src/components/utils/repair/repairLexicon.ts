@@ -1,4 +1,4 @@
-export const OPEN_TO_CLOSE_QUOTE: Record<string, string> = {
+const OPEN_TO_CLOSE_QUOTE: Record<string, string> = {
     '"': '"',
     "'": "'",
     '“': '”',

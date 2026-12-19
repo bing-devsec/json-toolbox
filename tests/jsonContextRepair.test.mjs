@@ -6,7 +6,7 @@ import test from 'node:test';
 import { bundleModule, createBusinessEscapeCases, createMutationCases, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
 const { applyRepairEdits } = await bundleModule('src/components/utils/repair/contextualRepair/edits.ts');
 const fixtures = JSON.parse(await readFile(new URL('./fixtures/jsonContextRepairCases.json', import.meta.url), 'utf8'));
@@ -24,7 +24,7 @@ for (const sample of fixtures) {
         }
         const stages = [];
         const result = await formatWithOptionalRepair(sample.input, options, true, stage => stages.push(stage));
-        const expected = formatJsonInput(sample.expected, options).formatted;
+        const expected = formatJsonText(sample.expected, options);
         assert.equal(result.formatted, expected, 'the complete values, hierarchy, literals and string contents must match the independently known original');
         assert.deepEqual(JSON.parse(result.formatted), JSON.parse(expected));
         if (sample.outcome === 'unchanged') {
@@ -46,7 +46,7 @@ test('context parser publishes replayable original-offset edits for supported un
         assert.equal(candidate.status, 'repaired', sample.id);
         assert(candidate.edits.length > 0, sample.id);
         assert.equal(applyRepairEdits(sample.input, candidate.edits), candidate.text, sample.id);
-        assert.equal(formatJsonInput(candidate.text, options).formatted, formatJsonInput(sample.expected, options).formatted, sample.id);
+        assert.equal(formatJsonText(candidate.text, options), formatJsonText(sample.expected, options), sample.id);
         for (const edit of candidate.edits) {
             assert(Number.isInteger(edit.start) && Number.isInteger(edit.end));
             assert(edit.start >= 0 && edit.start <= edit.end && edit.end <= sample.input.length);
@@ -68,7 +68,7 @@ test('context repairs preserve inner JSON lexical whitespace, numeric literals a
     for (const id of ['embedded-lexical-whitespace-and-duplicate-keys', 'nested-encoded-string-stays-a-string']) {
         const sample = fixtures.find(x => x.id === id);
         const result = await formatWithOptionalRepair(sample.input, options, true);
-        const expected = JSON.parse(formatJsonInput(sample.expected, options).formatted);
+        const expected = JSON.parse(formatJsonText(sample.expected, options));
         assert.equal(JSON.parse(result.formatted).payload, expected.payload, id);
     }
 });
@@ -83,7 +83,7 @@ for (const sample of mutations) {
         const result = await formatWithOptionalRepair(sample.input, options, true);
         const expected = JSON.parse(sample.expected);
         const data = JSON.parse(result.formatted);
-        assert.equal(result.formatted, formatJsonInput(sample.expected, options).formatted, sample.id);
+        assert.equal(result.formatted, formatJsonText(sample.expected, options), sample.id);
         assert.deepEqual(data, expected, sample.id);
         if (Object.hasOwn(expected, 'payload')) {
             assert.equal(typeof data.payload, 'string', sample.id);
@@ -101,7 +101,7 @@ test('complex legal inputs and JSON5 values retain the ordinary formatter for ev
                 const stages = [];
                 const result = await formatWithOptionalRepair(sample.input, selected, true, stage => stages.push(stage));
                 assert.equal(result.repaired, undefined, sample.id);
-                assert.equal(result.formatted, formatJsonInput(sample.input, selected).formatted, sample.id);
+                assert.equal(result.formatted, formatJsonText(sample.input, selected), sample.id);
                 assert(!stages.includes('repairing'), sample.id);
             }
         }
@@ -163,7 +163,7 @@ test('an unrelated missing separator never rewrites valid embedded JSON, punctua
         const expected = JSON.stringify({ text, nested: { payload: JSON.stringify({ text, ok: true }) }, stats: { ok: true } });
         const input = expected.replace(',"stats":', ' "stats":');
         const result = await formatWithOptionalRepair(input, options, true);
-        assert.equal(result.formatted, formatJsonInput(expected, options).formatted, text);
+        assert.equal(result.formatted, formatJsonText(expected, options), text);
         assert.deepEqual(JSON.parse(result.formatted), JSON.parse(expected), text);
     }
 });
@@ -171,7 +171,7 @@ test('an unrelated missing separator never rewrites valid embedded JSON, punctua
 for (const sample of createBusinessEscapeCases()) {
     test(`combined repair preserves business escapes and nested encoded values: ${sample.id}`, async () => {
         const result = await formatWithOptionalRepair(sample.input, options, true);
-        assert.equal(result.formatted, formatJsonInput(sample.expected, options).formatted);
+        assert.equal(result.formatted, formatJsonText(sample.expected, options));
         assert.deepEqual(JSON.parse(result.formatted), JSON.parse(sample.expected));
         assert.equal(JSON.parse(result.formatted).payload, JSON.parse(sample.expected).payload);
     });

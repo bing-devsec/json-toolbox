@@ -193,7 +193,7 @@ const LARGE_EDITOR_LINE_THRESHOLD = complexityThresholds.hugeLines;
 const LARGE_EDITOR_CHAR_THRESHOLD = complexityThresholds.hugeChars;
 const JSON_PREVIEW_TOKENIZATION_MAX_LINES = complexityThresholds.largeLines;
 const JSON_PREVIEW_TOKENIZATION_MAX_CHARS = complexityThresholds.largeChars;
-const JSON_FOLDING_MAXIMUM_REGIONS = 10000000;
+const JSON_FOLDING_MAXIMUM_REGIONS = 1_000_000;
 
 const outputType = ref<JsonToolOutputType>('json');
 const maxLevel = ref(0);
@@ -288,39 +288,48 @@ onMounted(() => {
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
 
-let editorsApi!: ReturnType<typeof useWorkbenchEditors>;
-let actionsApi!: ReturnType<typeof useWorkbenchActions>;
-let layoutApi!: ReturnType<typeof useWorkbenchLayoutAndTabs>;
-let shellFeaturesApi!: ReturnType<typeof useWorkbenchShellFeatures>;
-let archivesApi!: ReturnType<typeof useJsonArchives>;
+interface WorkbenchServiceRegistry {
+    editors?: ReturnType<typeof useWorkbenchEditors>;
+    actions?: ReturnType<typeof useWorkbenchActions>;
+    layout?: ReturnType<typeof useWorkbenchLayoutAndTabs>;
+    shellFeatures?: ReturnType<typeof useWorkbenchShellFeatures>;
+    archives?: ReturnType<typeof useJsonArchives>;
+    externalImport?: ReturnType<typeof createFormattedImportController>;
+}
+const services: WorkbenchServiceRegistry = {};
+const requireService = <K extends keyof WorkbenchServiceRegistry>(key: K): NonNullable<WorkbenchServiceRegistry[K]> => {
+    const instance = services[key];
+    if (!instance) throw new Error(`[JsonToolWorkbench] Service "${key}" accessed before setup completed`);
+    return instance;
+};
 
 const tabId = ref('');
 const diffMode = useDiffMode({
-    exactComparison: computed(() => shellFeaturesApi?.comparisonMode.value ?? false),
-    onComparisonMounted: () => { void shellFeaturesApi.loadComparison(); },
+    exactComparison: computed(() => services.shellFeatures?.comparisonMode.value ?? false),
+    onComparisonMounted: () => { void requireService('shellFeatures').loadComparison(); },
     settingsTxt, tabId,
-    hasPersistedTabData: computed(() => layoutApi?.hasPersistedTabData.value ?? false),
-    onPersistenceChange: () => { layoutApi?.syncTabPersistence(); },
-    isTabPageClosing: computed(() => layoutApi?.isTabPageClosing.value ?? false),
+    hasPersistedTabData: computed(() => services.layout?.hasPersistedTabData.value ?? false),
+    onPersistenceChange: () => { services.layout?.syncTabPersistence(); },
+    isTabPageClosing: computed(() => services.layout?.isTabPageClosing.value ?? false),
     fontSize, wordWrap, themeMode, diffSortArrays, sortOrder,
     showMessageSuccess, showMessageWarning, showMessageError,
     getInputEditor: () => runtime.inputEditor,
     cacheNormalEditorsState: () => {
-        void actionsApi?.flushActiveArchive({ silent: true });
-        editorsApi.cacheNormalEditorsState();
+        void services.actions?.flushActiveArchive({ silent: true });
+        requireService('editors').cacheNormalEditorsState();
     },
-    destroyNormalEditors: () => editorsApi.destroyNormalEditors(),
-    restoreNormalEditors: () => editorsApi.restoreNormalEditors(),
-    trackEditorFocus: (editor) => editorsApi.trackEditorFocus(editor),
-    setupDoubleClickSelectString: (editor, copy) => editorsApi.setupDoubleClickSelectString(editor, copy),
-    registerClipboardActions: (editor) => editorsApi.registerClipboardActions(editor),
-    registerEncodingActions: (editor) => editorsApi.registerEncodingActions(editor),
-    filterBuiltinContextMenuActions: (editor, hiddenIds) => editorsApi.filterBuiltinContextMenuActions(editor, hiddenIds),
-    setupSelectionListener: (editor, statusRef) => editorsApi.setupSelectionListener(editor, statusRef),
-    updateLineNumberWidth: (editor) => editorsApi.updateLineNumberWidth(editor),
-    detectIndentSize: (content) => editorsApi.detectEditorIndentSize(content),
+    destroyNormalEditors: () => requireService('editors').destroyNormalEditors(),
+    restoreNormalEditors: () => requireService('editors').restoreNormalEditors(),
+    trackEditorFocus: (editor) => requireService('editors').trackEditorFocus(editor),
+    setupDoubleClickSelectString: (editor, copy) => requireService('editors').setupDoubleClickSelectString(editor, copy),
+    registerClipboardActions: (editor) => requireService('editors').registerClipboardActions(editor),
+    registerEncodingActions: (editor) => requireService('editors').registerEncodingActions(editor),
+    filterBuiltinContextMenuActions: (editor, hiddenIds) => requireService('editors').filterBuiltinContextMenuActions(editor, hiddenIds),
+    setupSelectionListener: (editor, statusRef) => requireService('editors').setupSelectionListener(editor, statusRef),
+    updateLineNumberWidth: (editor) => requireService('editors').updateLineNumberWidth(editor),
+    detectIndentSize: (content) => requireService('editors').detectEditorIndentSize(content),
     getBuiltinIndentFallback: () => indentSize.value,
-    onBeforeDisposeEditor: (editor) => editorsApi.clearLastFocusedEditor(editor),
+    onBeforeDisposeEditor: (editor) => requireService('editors').clearLastFocusedEditor(editor),
     formatJsonValue: async (value: string) => {
         if (value.length >= getRuntimeJsonComplexityThresholds().mediumChars && typeof Worker !== 'undefined') {
             return (await startFormatTask(value, jsonEngine.resolveOptions(), false, () => {}).promise).formatted;
@@ -424,27 +433,27 @@ const workbenchEngine = {
     LARGE_EDITOR_CHAR_THRESHOLD,
 };
 
-layoutApi = useWorkbenchLayoutAndTabs({
+const layoutApi = services.layout = useWorkbenchLayoutAndTabs({
     core: workbenchCoreBase,
     settings: workbenchSettings,
     document: workbenchDocument,
     layoutDom: workbenchLayoutDom,
-    getArchives: () => archivesApi,
+    getArchives: () => requireService('archives'),
     callbacks: {
-        isComparisonMode: () => shellFeaturesApi.comparisonMode.value,
-        getIsDemoMode: () => shellFeaturesApi.isDemoMode.value,
+        isComparisonMode: () => services.shellFeatures?.comparisonMode.value ?? false,
+        getIsDemoMode: () => services.shellFeatures?.isDemoMode.value ?? false,
         isRepairBusy: () => repair.busy.value,
-        onExitComparisonMode: () => shellFeaturesApi.exitComparisonMode(),
-        onHandleResize: () => editorsApi.handleResize(),
-        onUpdateEditorLayout: () => editorsApi.updateEditorLayout(),
-        onSetInputEditorValue: (v, l, bw, opts) => editorsApi.setInputEditorValue(v, l, bw, opts),
-        onSetOutputEditorValue: (v, l, fp) => editorsApi.setOutputEditorValue(v, l, fp),
-        onRunWithoutSyncScroll: (callback) => editorsApi.runWithoutSyncScroll(callback),
-        onRefreshEditorStatus: (ed, statusRef) => editorsApi.refreshEditorStatus(ed, statusRef),
-        inputEditorStatus: computed({ get: () => editorsApi.inputEditorStatus.value, set: (v) => { editorsApi.inputEditorStatus.value = v; } }),
-        onClearOutputFoldingInfo: () => editorsApi.clearOutputFoldingInfo(),
-        onFlushActiveArchive: () => actionsApi.flushActiveArchive({ silent: true }),
-        onArchivesRestored: () => actionsApi.restorePendingArchiveIfNeeded(),
+        onExitComparisonMode: () => requireService('shellFeatures').exitComparisonMode(),
+        onHandleResize: () => requireService('editors').handleResize(),
+        onUpdateEditorLayout: () => requireService('editors').updateEditorLayout(),
+        onSetInputEditorValue: (v, l, bw, opts) => requireService('editors').setInputEditorValue(v, l, bw, opts),
+        onSetOutputEditorValue: (v, l, fp) => requireService('editors').setOutputEditorValue(v, l, fp),
+        onRunWithoutSyncScroll: (callback) => requireService('editors').runWithoutSyncScroll(callback),
+        onRefreshEditorStatus: (ed, statusRef) => requireService('editors').refreshEditorStatus(ed, statusRef),
+        inputEditorStatus: computed({ get: () => services.editors?.inputEditorStatus.value ?? '', set: (v) => { requireService('editors').inputEditorStatus.value = v; } }),
+        onClearOutputFoldingInfo: () => requireService('editors').clearOutputFoldingInfo(),
+        onFlushActiveArchive: () => requireService('actions').flushActiveArchive({ silent: true }),
+        onArchivesRestored: () => requireService('actions').restorePendingArchiveIfNeeded(),
     },
 });
 watch(layoutApi.tabId, (id) => { tabId.value = id; }, { immediate: true });
@@ -454,7 +463,7 @@ const workbenchCore = {
     isTabPageClosing: layoutApi.isTabPageClosing,
 };
 
-archivesApi = useJsonArchives({
+const archivesApi = services.archives = useJsonArchives({
     tabId: layoutApi.tabId, settingsTxt,
     updateEditorLayouts: (updateOutputEditor) => layoutApi.relayoutVisibleEditors(updateOutputEditor),
     onPersistenceChange: () => { layoutApi.syncTabPersistence(); },
@@ -470,9 +479,7 @@ const tabStorageUsage = computed(() => {
     };
 });
 
-let externalImportController!: ReturnType<typeof createFormattedImportController>;
-
-editorsApi = useWorkbenchEditors({
+const editorsApi = services.editors = useWorkbenchEditors({
     core: workbenchCore,
     settings: workbenchSettings,
     document: workbenchDocument,
@@ -482,23 +489,24 @@ editorsApi = useWorkbenchEditors({
     callbacks: {
         isUsableLayoutSize: layoutApi.isUsableLayoutSize,
         scheduleStartupGc: layoutApi.scheduleStartupGc,
-        hasInputContent: () => shellFeaturesApi.inputHasContent.value,
-        onSetInputHasContent: (next) => { shellFeaturesApi.inputHasContent.value = next; },
-        onSyncWordWrap: () => shellFeaturesApi.updateWordWrap(),
-        onInputModelOrContentChanged: () => externalImportController?.editorChanged(),
-        onAfterNormalEditorsRestored: () => actionsApi.markEditorSyncedWithActiveArchive(),
-        onInputContentChanged: () => actionsApi.scheduleActiveArchiveAutoSave(),
+        hasInputContent: () => services.shellFeatures?.inputHasContent.value ?? false,
+        onSetInputHasContent: (next) => { requireService('shellFeatures').inputHasContent.value = next; },
+        onSyncWordWrap: () => requireService('shellFeatures').updateWordWrap(),
+        onInputModelOrContentChanged: () => services.externalImport?.editorChanged(),
+        onAfterNormalEditorsRestored: () => requireService('actions').markEditorSyncedWithActiveArchive(),
+        onInputContentChanged: () => requireService('actions').scheduleActiveArchiveAutoSave(),
         onAfterEditorsInitialized: async () => {
-            await actionsApi.restorePendingArchiveIfNeeded();
+            const act = requireService('actions');
+            await act.restorePendingArchiveIfNeeded();
             if (!runtime.inputEditor?.getValue()?.length) {
-                actionsApi.markEditorSyncedWithActiveArchive();
+                act.markEditorSyncedWithActiveArchive();
             }
             externalEditorReady.value = true;
         },
     },
 });
 
-actionsApi = useWorkbenchActions({
+const actionsApi = services.actions = useWorkbenchActions({
     core: workbenchCore,
     settings: workbenchSettings,
     document: workbenchDocument,
@@ -520,15 +528,15 @@ actionsApi = useWorkbenchActions({
     editors: editorsApi,
     callbacks: {
         appendErrorDetail,
-        openRepairComparisonById: (id) => shellFeaturesApi.openRepairComparisonById(id),
-        openMaskingComparisonById: (id) => shellFeaturesApi.openMaskingComparisonById(id),
-        deleteRepairComparisonById: (id) => shellFeaturesApi.deleteRepairComparisonById(id),
-        deleteMaskingComparisonById: (id) => shellFeaturesApi.deleteMaskingComparisonById(id),
-        applySort: () => shellFeaturesApi.applySort(),
+        openRepairComparisonById: (id) => requireService('shellFeatures').openRepairComparisonById(id),
+        openMaskingComparisonById: (id) => requireService('shellFeatures').openMaskingComparisonById(id),
+        deleteRepairComparisonById: (id) => requireService('shellFeatures').deleteRepairComparisonById(id),
+        deleteMaskingComparisonById: (id) => requireService('shellFeatures').deleteMaskingComparisonById(id),
+        applySort: () => requireService('shellFeatures').applySort(),
     },
 });
 
-shellFeaturesApi = useWorkbenchShellFeatures({
+const shellFeaturesApi = services.shellFeatures = useWorkbenchShellFeatures({
     core: workbenchCore,
     settings: workbenchSettings,
     document: workbenchDocument,
@@ -541,7 +549,7 @@ shellFeaturesApi = useWorkbenchShellFeatures({
 });
 
 // 独立格式化捕获的响应；保留 worker 运行期间用户进行的编辑。
-externalImportController = createFormattedImportController({
+const externalImportController = services.externalImport = createFormattedImportController({
     readEditor: () => {
         const model = runtime.inputEditor?.getModel() ?? null;
         return {

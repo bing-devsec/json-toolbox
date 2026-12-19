@@ -1,11 +1,9 @@
-import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate } from '../formatWorkerClient';
-import { BASE_JSON_COMPLEXITY_THRESHOLDS, getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../jsonComplexity';
+import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../jsonComplexity';
+import { FORMAT_WORKER_TRANSFERABLE_MIN_CHARS, hasLoneSurrogate } from '../workerTransfer';
 
 import { BUILTIN_SCAN_SYNC_MAX_CHARS, executeBuiltinJsonMasking, scanBuiltinMaskingCounts, type BuiltinMaskingConfig, type BuiltinScanCounts } from './builtinMasking';
 import { executeJsonMasking, MaskingInvalidJsonError, type MaskingExecutionResult, type MaskingRule } from './maskingEngine';
 import { sampleJsonSchemaForAutocomplete } from './pathAutocomplete';
-
-export const MASKING_WORKER_THRESHOLD_CHARS = BASE_JSON_COMPLEXITY_THRESHOLDS.wrappedResizeDeferChars;
 
 export interface MaskingAuxTask<T> {
     promise: Promise<T>;
@@ -17,7 +15,7 @@ export interface MaskingTask {
     cancel: () => void;
 }
 
-export interface MaskingTaskOptions {
+interface MaskingTaskOptions {
     defaultMaskedValue: string;
     indentSize?: number;
 }

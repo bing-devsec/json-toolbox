@@ -186,187 +186,187 @@ const clearAllFields = () => {
 
 <style scoped>
 @layer dialogs {
-.builtin-masking-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.builtin-section {
-    border: 1px solid var(--json-tool-border);
-    border-radius: 6px;
-    padding: 14px 16px;
-    background-color: var(--json-tool-surface-soft);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.builtin-section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.builtin-section-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.builtin-section-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-}
-
-.builtin-section-hint {
-    font-size: 12px;
-    color: var(--json-tool-text-muted);
-}
-
-.builtin-header-actions {
-    display: flex;
-    gap: 8px;
-}
-
-.builtin-large-alert-text {
-    font-size: 12px;
-}
-
-.builtin-fields-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.builtin-field-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px;
-    border-radius: var(--dialog-card-radius, 6px);
-    border: 1px solid var(--dialog-card-border, var(--json-tool-border));
-    background-color: var(--dialog-card-bg, var(--json-tool-surface-raised));
-    cursor: pointer;
-    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.builtin-field-card:hover {
-    border-color: var(--dialog-card-hover-border, var(--json-tool-hover-border));
-    background-color: var(--dialog-card-hover-bg, var(--json-tool-hover-bg));
-    box-shadow: var(--dialog-card-hover-shadow, none);
-}
-
-.builtin-field-card:focus-visible {
-    outline: var(--control-focus-width, 2px) solid var(--control-focus-color, var(--theme-accent));
-    outline-offset: 2px;
-}
-
-.builtin-field-card.is-selected {
-    border-color: var(--dialog-card-selected-border, var(--json-tool-accent-soft-border, var(--json-tool-border)));
-    background-color: var(--dialog-card-selected-bg, var(--json-tool-accent-soft-bg));
-}
-
-.builtin-field-card.is-selected:hover {
-    box-shadow: var(--dialog-card-hover-shadow, none);
-}
-
-.builtin-field-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-}
-
-.builtin-field-title-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.builtin-field-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--json-tool-text);
-}
-
-.builtin-hit-badge {
-    font-size: 11px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    border: 1px solid var(--json-tool-border);
-    color: var(--json-tool-text-muted);
-    background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.builtin-hit-badge.is-active {
-    color: var(--json-tool-accent-soft-fg);
-    background-color: var(--json-tool-accent-soft-bg);
-    border-color: var(--json-tool-accent-soft-border, var(--theme-accent));
-    font-weight: 600;
-}
-
-.builtin-field-desc {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--json-tool-text-muted);
-}
-
-.builtin-field-example {
-    margin-top: auto;
-    padding-top: 2px;
-}
-
-.builtin-field-example code {
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
-    border: 1px solid var(--json-tool-border);
-    color: var(--json-tool-text);
-}
-
-.builtin-strategy-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.builtin-strategy-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 6px;
-    border: 1px solid var(--json-tool-border);
-    background-color: var(--json-tool-surface-raised);
-}
-
-.builtin-strategy-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--json-tool-text);
-}
-
-.builtin-fixed-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 4px;
-}
-
-@media (max-width: 640px) {
-    .builtin-fields-grid,
-    .builtin-strategy-grid {
-        grid-template-columns: 1fr;
+    .builtin-masking-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
     }
-}
+
+    .builtin-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 16px;
+        border: 1px solid var(--json-tool-border);
+        border-radius: 6px;
+        background-color: var(--json-tool-surface-soft);
+    }
+
+    .builtin-section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .builtin-section-title-group {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .builtin-section-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--json-tool-text);
+    }
+
+    .builtin-section-hint {
+        font-size: 12px;
+        color: var(--json-tool-text-muted);
+    }
+
+    .builtin-header-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .builtin-large-alert-text {
+        font-size: 12px;
+    }
+
+    .builtin-fields-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .builtin-field-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px;
+        border-radius: var(--dialog-card-radius, 6px);
+        border: 1px solid var(--dialog-card-border, var(--json-tool-border));
+        background-color: var(--dialog-card-bg, var(--json-tool-surface-raised));
+        cursor: pointer;
+        transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .builtin-field-card:hover {
+        border-color: var(--dialog-card-hover-border, var(--json-tool-hover-border));
+        background-color: var(--dialog-card-hover-bg, var(--json-tool-hover-bg));
+        box-shadow: var(--dialog-card-hover-shadow, none);
+    }
+
+    .builtin-field-card:focus-visible {
+        outline: var(--control-focus-width, 2px) solid var(--control-focus-color, var(--theme-accent));
+        outline-offset: 2px;
+    }
+
+    .builtin-field-card.is-selected {
+        border-color: var(--dialog-card-selected-border, var(--json-tool-accent-soft-border, var(--json-tool-border)));
+        background-color: var(--dialog-card-selected-bg, var(--json-tool-accent-soft-bg));
+    }
+
+    .builtin-field-card.is-selected:hover {
+        box-shadow: var(--dialog-card-hover-shadow, none);
+    }
+
+    .builtin-field-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .builtin-field-title-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .builtin-field-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--json-tool-text);
+    }
+
+    .builtin-hit-badge {
+        flex-shrink: 0;
+        padding: 1px 7px;
+        font-size: 11px;
+        white-space: nowrap;
+        border-radius: 999px;
+        border: 1px solid var(--json-tool-border);
+        color: var(--json-tool-text-muted);
+        background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
+    }
+
+    .builtin-hit-badge.is-active {
+        font-weight: 600;
+        color: var(--json-tool-accent-soft-fg);
+        background-color: var(--json-tool-accent-soft-bg);
+        border-color: var(--json-tool-accent-soft-border, var(--theme-accent));
+    }
+
+    .builtin-field-desc {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--json-tool-text-muted);
+    }
+
+    .builtin-field-example {
+        margin-top: auto;
+        padding-top: 2px;
+    }
+
+    .builtin-field-example code {
+        padding: 2px 6px;
+        font-size: 11px;
+        border-radius: 4px;
+        background-color: color-mix(in srgb, var(--json-tool-text) 5%, transparent);
+        border: 1px solid var(--json-tool-border);
+        color: var(--json-tool-text);
+    }
+
+    .builtin-strategy-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .builtin-strategy-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 6px;
+        border: 1px solid var(--json-tool-border);
+        background-color: var(--json-tool-surface-raised);
+    }
+
+    .builtin-strategy-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--json-tool-text);
+    }
+
+    .builtin-fixed-row {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 4px;
+    }
+
+    @media (max-width: 640px) {
+        .builtin-fields-grid,
+        .builtin-strategy-grid {
+            grid-template-columns: 1fr;
+        }
+    }
 }
 </style>

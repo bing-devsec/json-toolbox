@@ -11,7 +11,30 @@
 defineProps<{ locale: 'zh' | 'en' }>();
 </script>
 <style scoped>
-.screen-size-notice { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 20px; text-align: center; background: var(--json-tool-bg, #f0f2f5); color: var(--json-tool-text-muted, #606266); }
-.warning-icon { width: 48px; height: 48px; flex: 0 0 auto; color: var(--el-color-warning, #e6a23c); margin-bottom: 20px; }
-.warning-text { max-width: 80%; font-size: 16px; line-height: 1.6; }
+.screen-size-notice {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    min-height: 0;
+    padding: 20px;
+    text-align: center;
+    background: var(--json-tool-bg, #f0f2f5);
+    color: var(--json-tool-text-muted, #606266);
+}
+
+.warning-icon {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 20px;
+    color: var(--el-color-warning, #e6a23c);
+}
+
+.warning-text {
+    max-width: 80%;
+    font-size: 16px;
+    line-height: 1.6;
+}
 </style>

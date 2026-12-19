@@ -1,223 +1,214 @@
 /* 共用编辑器状态栏、长行预览恢复按钮与内联错误定位。 */
 @layer workbench {
-.json-tool-root .editor-status-bar {
-    height: 22px;
-    min-height: 22px;
-    background: var(--json-tool-surface-status, linear-gradient(to bottom, #fafbfc, #f5f7fa));
-    border-top: 1px solid var(--json-tool-border, #e4e7ed);
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    padding: 0 10px;
-    flex-shrink: 0;
-    font-size: 12px;
-    color: var(--json-tool-text-muted, #606266);
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.02);
-    transition: var(--json-tool-theme-transition);
-}
+    .json-tool-root .editor-status-bar {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        height: 22px;
+        min-height: 22px;
+        box-sizing: border-box;
+        padding: 0 10px;
+        font-size: 12px;
+        background: var(--json-tool-surface-status, linear-gradient(to bottom, #fafbfc, #f5f7fa));
+        border-top: 1px solid var(--json-tool-border, #e4e7ed);
+        color: var(--json-tool-text-muted, #606266);
+        box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.02);
+        transition: var(--json-tool-theme-transition);
+    }
 
-.json-tool-root .editor-status-bar .status-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    user-select: none;
-    white-space: nowrap;
-    font-family: var(--json-tool-font-code);
-}
+    .json-tool-root .editor-status-bar .status-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: var(--json-tool-font-code);
+        user-select: none;
+    }
 
-.json-tool-root .editor-status-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: 0 0 auto;
-    margin-left: auto;
-}
+    .json-tool-root .editor-status-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
 
-.json-tool-root .editor-status-actions .error-nav-inline {
-    margin-left: 0;
-    padding-left: 0;
-}
+    .json-tool-root .editor-status-actions .error-nav-inline {
+        margin-left: 0;
+        padding-left: 0;
+    }
 
-.json-tool-root .long-line-restore-btn {
-    flex: 0 0 auto;
-    margin-left: 0;
-    height: 18px;
-    padding: 0 6px;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--json-tool-text-muted, #606266);
-    font: inherit;
-    font-size: 12px;
-    line-height: 1;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease,
-        transform 60ms ease;
-}
+    .json-tool-root .long-line-restore-btn {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 0;
+        height: 18px;
+        padding: 0 6px;
+        font: inherit;
+        font-size: 12px;
+        line-height: 1;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--json-tool-text-muted, #606266);
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, transform 60ms ease;
+    }
 
-.json-tool-root .long-line-restore-btn:hover {
-    background: rgba(0, 0, 0, 0.05);
-    border-color: rgba(0, 0, 0, 0.08);
-    color: var(--json-tool-text, #303133);
-}
+    .json-tool-root .long-line-restore-btn:hover {
+        background: rgba(0, 0, 0, 0.05);
+        border-color: rgba(0, 0, 0, 0.08);
+        color: var(--json-tool-text, #303133);
+    }
 
-.json-tool-root .long-line-restore-btn:active {
-    background: rgba(0, 0, 0, 0.1);
-    border-color: rgba(0, 0, 0, 0.12);
-    transform: translateY(0.5px);
-}
+    .json-tool-root .long-line-restore-btn:active {
+        background: rgba(0, 0, 0, 0.1);
+        border-color: rgba(0, 0, 0, 0.12);
+        transform: translateY(0.5px);
+    }
 
-.json-tool-root .long-line-restore-btn:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
-    outline-offset: 1px;
-}
+    .json-tool-root .long-line-restore-btn:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
+        outline-offset: 1px;
+    }
 
-.json-tool-root .error-nav-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    padding-left: 8px;
-    user-select: none;
-    line-height: 1;
-}
+    .json-tool-root .error-nav-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+        padding-left: 8px;
+        line-height: 1;
+        user-select: none;
+    }
 
-.json-tool-root .error-nav-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-}
+    .json-tool-root .error-nav-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
 
-.json-tool-root .error-warning-icon {
-    color: var(--theme-danger, #f56c6c);
-    font-size: 13px;
-}
+    .json-tool-root .error-warning-icon {
+        font-size: 13px;
+        color: var(--theme-danger, #f56c6c);
+    }
 
-.json-tool-root .error-nav-count {
-    min-width: 14px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--theme-danger, #f56c6c);
-    text-align: left;
-}
+    .json-tool-root .error-nav-count {
+        min-width: 14px;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        color: var(--theme-danger, #f56c6c);
+    }
 
-.json-tool-root .error-nav-btn {
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease,
-        transform 60ms ease;
-}
+    .json-tool-root .error-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, transform 60ms ease;
+    }
 
-.json-tool-root .error-nav-btn:hover {
-    background: rgba(0, 0, 0, 0.05);
-    border-color: rgba(0, 0, 0, 0.08);
-}
+    .json-tool-root .error-nav-btn:hover {
+        background: rgba(0, 0, 0, 0.05);
+        border-color: rgba(0, 0, 0, 0.08);
+    }
 
-.json-tool-root .error-nav-btn:active {
-    background: rgba(0, 0, 0, 0.1);
-    border-color: rgba(0, 0, 0, 0.12);
-    transform: translateY(0.5px);
-}
+    .json-tool-root .error-nav-btn:active {
+        background: rgba(0, 0, 0, 0.1);
+        border-color: rgba(0, 0, 0, 0.12);
+        transform: translateY(0.5px);
+    }
 
-.json-tool-root .error-nav-btn:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
-    outline-offset: 1px;
-}
+    .json-tool-root .error-nav-btn:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--theme-danger, #f56c6c) 35%, transparent);
+        outline-offset: 1px;
+    }
 
-.json-tool-root .error-nav-arrow {
-    color: var(--json-tool-text-muted, #606266);
-    font-size: 12px;
-}
+    .json-tool-root .error-nav-arrow {
+        font-size: 12px;
+        color: var(--json-tool-text-muted, #606266);
+    }
 
-.json-tool-root .error-nav-btn:hover .error-nav-arrow {
-    color: var(--json-tool-text, #303133);
-}
+    .json-tool-root .error-nav-btn:hover .error-nav-arrow {
+        color: var(--json-tool-text, #303133);
+    }
 
-.json-tool-root .error-nav-arrow svg {
-    width: 12px;
-    height: 12px;
-}
+    .json-tool-root .error-nav-arrow svg {
+        width: 12px;
+        height: 12px;
+    }
 
-.json-tool-root .error-nav-arrow svg path,
-.json-tool-root .error-nav-arrow svg polyline,
-.json-tool-root .error-nav-arrow svg line {
-    stroke-width: 2.6;
-}
+    .json-tool-root .error-nav-arrow svg path,
+    .json-tool-root .error-nav-arrow svg polyline,
+    .json-tool-root .error-nav-arrow svg line {
+        stroke-width: 2.6;
+    }
 
-.monaco-editor .json-tool-http-link {
-    text-decoration-line: underline;
-    text-decoration-style: dotted;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-}
+    .monaco-editor .json-tool-http-link {
+        text-decoration-line: underline;
+        text-decoration-style: dotted;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+        text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    }
 
-.monaco-editor .json-tool-http-link--active {
-    text-decoration-style: solid;
-    text-decoration-color: var(--theme-accent, #409eff);
-    cursor: pointer;
-}
+    .monaco-editor .json-tool-http-link--active {
+        text-decoration-style: solid;
+        text-decoration-color: var(--theme-accent, #409eff);
+        cursor: pointer;
+    }
 
-.json-tool-link-tooltip {
-    position: fixed;
-    z-index: 2600;
-    pointer-events: auto;
-}
+    .json-tool-link-tooltip {
+        position: fixed;
+        z-index: 2600;
+        pointer-events: auto;
+    }
 
-.json-tool-link-tooltip-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid var(--json-tool-border-strong, var(--json-tool-border, #dcdfe6));
-    border-radius: 6px;
-    background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
-    color: var(--json-tool-text, #303133);
-    box-shadow: var(--json-tool-shadow, 0 4px 12px rgba(0, 0, 0, 0.14));
-    font-family: var(--json-tool-font-ui, sans-serif);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease,
-        color 120ms ease;
-}
+    .json-tool-link-tooltip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 28px;
+        padding: 0 10px;
+        font-family: var(--json-tool-font-ui, sans-serif);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+        border: 1px solid var(--json-tool-border-strong, var(--json-tool-border, #dcdfe6));
+        border-radius: 6px;
+        background: var(--json-tool-surface-raised, var(--json-tool-surface, #ffffff));
+        color: var(--json-tool-text, #303133);
+        box-shadow: var(--json-tool-shadow, 0 4px 12px rgba(0, 0, 0, 0.14));
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
 
-.json-tool-link-tooltip-btn:hover {
-    background: var(--json-tool-hover-bg, rgba(64, 158, 255, 0.1));
-    border-color: var(--theme-accent, #409eff);
-    color: var(--theme-accent, #409eff);
-}
+    .json-tool-link-tooltip-btn:hover {
+        background: var(--json-tool-hover-bg, rgba(64, 158, 255, 0.1));
+        border-color: var(--theme-accent, #409eff);
+        color: var(--theme-accent, #409eff);
+    }
 
-.json-tool-link-tooltip-btn:focus-visible {
-    outline: 2px solid var(--theme-accent, #409eff);
-    outline-offset: 1px;
-}
+    .json-tool-link-tooltip-btn:focus-visible {
+        outline: 2px solid var(--theme-accent, #409eff);
+        outline-offset: 1px;
+    }
 
-.json-tool-link-tooltip-hint {
-    color: var(--json-tool-text-muted, #909399);
-    font-size: 11px;
-    font-weight: 400;
-}
+    .json-tool-link-tooltip-hint {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--json-tool-text-muted, #909399);
+    }
 }

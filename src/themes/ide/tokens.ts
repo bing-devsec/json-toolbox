@@ -34,7 +34,6 @@ export function getIdeControlVariables(mode: AppearanceMode): Record<string, str
             surface: c.button, hover: c.hover, active: c.pressed, border: c.controlBorder,
             disabledForeground: c.disabled, disabledBackground: c.disabledBackground, disabledBorder: c.disabledBorder,
         }),
-        '--json-tool-floating-shadow': 'none',
         '--json-tool-floating-open-shadow': 'var(--ide-popover-shadow)',
         '--json-tool-floating-accent': 'var(--theme-accent)',
         '--ide-popover-shadow': e.popover, '--ide-dialog-shadow': e.dialog,

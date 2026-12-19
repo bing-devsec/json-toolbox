@@ -1,6 +1,6 @@
 export type JsonToolLoadStatus = 'loading' | 'slow' | 'ready' | 'error';
 
-export interface JsonToolLoadState<T> {
+interface JsonToolLoadState<T> {
     status: JsonToolLoadStatus;
     component: T | null;
 }
@@ -20,7 +20,7 @@ export const createRetryableModuleLoader = <T>(load: () => Promise<T>): (() => P
     };
 };
 
-export interface JsonToolLoadControllerOptions<T> {
+interface JsonToolLoadControllerOptions<T> {
     load: () => Promise<T>;
     onChange: (state: JsonToolLoadState<T>) => void;
     slowAfterMs?: number;

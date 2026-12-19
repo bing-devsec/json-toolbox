@@ -17,9 +17,11 @@
     --swatch-line-2: #52524c;
     --swatch-line-3: #b0aa9b;
 }
+
 .swatch-brutal .swatch-bar i:last-child {
     background: #f2d583;
 }
+
 .swatch-brutal[data-mode="dark"] {
     --swatch-bg: #161614;
     --swatch-border: #c8c2b2;
@@ -37,6 +39,7 @@
     --swatch-line-2: #8fd4ae;
     --swatch-line-3: #686459;
 }
+
 .swatch-brutal[data-mode="dark"] .swatch-bar i:last-child {
     background: #e6c66f;
 }

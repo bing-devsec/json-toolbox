@@ -10,7 +10,7 @@ import { composeSelectedFieldPath } from './dataMaskingDialogHelpers';
 export const AUTOCOMPLETE_MAX_SOURCE_CHARS = 10 * 1024 * 1024;
 export const AUTOCOMPLETE_HARD_MAX_SOURCE_CHARS = JSON_MAX_FILE_SIZE;
 
-export interface AutocompleteInstanceLike {
+interface AutocompleteInstanceLike {
     $el?: HTMLElement | null;
     suggestions?: PathSuggestion[];
     activated?: boolean;

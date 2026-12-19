@@ -12,7 +12,7 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
-export interface UseWorkbenchShellFeaturesDeps {
+interface UseWorkbenchShellFeaturesDeps {
     core: WorkbenchCoreRefs;
     settings: Pick<
         WorkbenchSettingsState,
@@ -253,7 +253,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
                 setOutputEditorValue(content, 'json', true);
                 if (shouldPrecomputeFoldingInfo(content.length)) {
                     schedulePrecomputeFoldingInfo(undefined, getFoldingInfoPrecomputeDelay(content.length)).catch(() => {
-                        /* 静默处理 */
+                        // 静默处理
                     });
                 } else {
                     clearOutputFoldingInfo();

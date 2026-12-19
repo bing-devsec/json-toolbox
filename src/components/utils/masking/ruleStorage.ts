@@ -8,7 +8,7 @@ export const MAX_FIELD_PATHS = 5;
 const VALID_STRATEGIES: ReadonlySet<MaskingStrategy> = new Set(['remove', 'null', 'partial', 'fixed']);
 
 let fieldPathIdCounter = 0;
-export const nextFieldPathId = (): string => `fp-${++fieldPathIdCounter}-${Date.now().toString(36)}`;
+const nextFieldPathId = (): string => `fp-${++fieldPathIdCounter}-${Date.now().toString(36)}`;
 
 export const createBlankFieldPath = (withId: boolean = true): FieldPathConfig => ({
     ...(withId ? { id: nextFieldPathId() } : {}),

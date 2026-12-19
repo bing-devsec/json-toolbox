@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const { repairJsonWithContext } = await bundleModule('src/components/utils/repair/contextualRepair/parser.ts');
 const { applyRepairEdits } = await bundleModule('src/components/utils/repair/contextualRepair/edits.ts');
 
@@ -100,7 +100,7 @@ test('multiline strings escape control chars directly and do not split on URLs o
     assert.deepEqual(JSON.parse(combinedResult.formatted), { msg: 'say "hi"\nhttp://example.com\nnote: ok', n: 1 });
 
     const keyWithLineComment = '{qty:// comment\n 1,}';
-    assert.equal(formatJsonInput(keyWithLineComment, options).formatted, '{\n  "qty": 1\n}');
+    assert.equal(formatJsonText(keyWithLineComment, options), '{\n  "qty": 1\n}');
 });
 
 test('embedded JSON strings allow internal trailing commas while rejecting truncated trailing commas', async () => {
@@ -304,7 +304,7 @@ test('repair preserves line breaks after comments and avoids double-decoding inv
       "validUtf8": "\xE4\xBD\xA0"
       "validUnicode": "\u0041"
     }`;
-    const expectedDecoded = formatJsonInput(normalInput, decodeOpts).formatted;
+    const expectedDecoded = formatJsonText(normalInput, decodeOpts);
     const repairedDecoded = await formatWithOptionalRepair(repairInput, decodeOpts, true);
     assert.equal(repairedDecoded.formatted, expectedDecoded);
     assert(repairedDecoded.formatted.includes(String.raw`"invalid": "\u00FF"`), repairedDecoded.formatted);

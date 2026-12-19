@@ -1,11 +1,11 @@
-import { hasLoneSurrogate } from '../utils/formatWorkerClient';
 import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
-import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelAnalysis';
+import { analyzeJsonLevelInput, getJsonLevelAnalysisPlan, JSON_MAX_NESTING_LEVEL, type JsonLevelAnalysisResponse } from '../utils/sort/jsonLevelCore';
+import { hasLoneSurrogate } from '../utils/workerTransfer';
 import JsonLevelAnalysisWorker from '../workers/jsonLevelAnalysis.worker?worker';
 
-export type DiffDepthSide = 'left' | 'right';
+type DiffDepthSide = 'left' | 'right';
 
-export interface DiffDepthRangeLike {
+interface DiffDepthRangeLike {
     startLineNumber: number;
     startColumn: number;
     endLineNumber: number;
@@ -13,7 +13,7 @@ export interface DiffDepthRangeLike {
     isEmpty: () => boolean;
 }
 
-export interface DiffDepthModelLike {
+interface DiffDepthModelLike {
     isDisposed: () => boolean;
     getVersionId: () => number;
     getLineCount: () => number;
@@ -22,17 +22,17 @@ export interface DiffDepthModelLike {
     getFullModelRange: () => DiffDepthRangeLike;
 }
 
-export interface DiffDepthEditLike {
+interface DiffDepthEditLike {
     range: DiffDepthRangeLike;
     text: string;
 }
 
-export interface DiffDepthEditorLike {
+interface DiffDepthEditorLike {
     getModel: () => DiffDepthModelLike | null;
     executeEdits: (source: string, edits: DiffDepthEditLike[]) => unknown;
 }
 
-export interface UseDiffDepthGuardOptions {
+interface UseDiffDepthGuardOptions {
     getEditor: (side: DiffDepthSide) => DiffDepthEditorLike | null;
     isDisabled?: () => boolean;
     showDepthLimitError: () => void;
@@ -208,7 +208,7 @@ export const useDiffDepthGuard = (options: UseDiffDepthGuardOptions) => {
                     rejectTooDeep(side, request);
                 }
             } catch {
-                // Invalid syntax is already reported by Monaco diagnostics; ignore here.
+                // 非法语法已由 Monaco 诊断统一上报，此处忽略。
             }
         }, plan.delay);
     };

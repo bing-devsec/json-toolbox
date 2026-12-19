@@ -5,7 +5,7 @@ export const EMPTY_STATE_TXT_ZH = {
     emptyPreviewSubtitle: '支持层级折叠、搜索定位与双击字符串复制',
 };
 
-export type EmptyStateTxt = typeof EMPTY_STATE_TXT_ZH;
+type EmptyStateTxt = typeof EMPTY_STATE_TXT_ZH;
 
 export const EMPTY_STATE_TXT_EN: EmptyStateTxt = {
     emptyEditorTitle: 'Type or paste JSON / JSON5, or drag and drop a file here',
@@ -20,7 +20,7 @@ export const SKELETON_CHROME_TXT_ZH = {
     archiveNewTab: '新建标签页',
 };
 
-export type SkeletonChromeTxt = typeof SKELETON_CHROME_TXT_ZH;
+type SkeletonChromeTxt = typeof SKELETON_CHROME_TXT_ZH;
 
 export const SKELETON_CHROME_TXT_EN: SkeletonChromeTxt = {
     panelEditor: 'Editor',

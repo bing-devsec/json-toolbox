@@ -19,7 +19,7 @@ export interface DiffLineChange {
  * 行内差异片段。startCol / endCol 采用 Monaco 的 1-based 列号约定
  * （等同于 UTF-16 code unit 序号 + 1），可以直接构造 monaco.Range。
  */
-export interface InlineDiffSegment {
+interface InlineDiffSegment {
     startCol: number;
     endCol: number;
 }

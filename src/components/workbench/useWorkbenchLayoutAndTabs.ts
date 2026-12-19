@@ -22,7 +22,7 @@ import type { useWorkbenchEditors } from './useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
-export interface WorkbenchArchivesState {
+interface WorkbenchArchivesState {
     archives: Ref<JsonArchive[]>;
     hasPersistedArchives?: Ref<boolean>;
     archiveSidebarWidth: Ref<number>;
@@ -31,7 +31,7 @@ export interface WorkbenchArchivesState {
     saveArchives: (onlyWhenLoaded?: boolean) => Promise<boolean>;
 }
 
-export interface UseWorkbenchLayoutAndTabsDeps {
+interface UseWorkbenchLayoutAndTabsDeps {
     core: Pick<WorkbenchCoreRefs, 'runtime' | 'settingsTxt' | 'diffMode'>;
     settings: Pick<WorkbenchSettingsState, 'indentSize'>;
     document: Pick<WorkbenchDocumentState, 'outputType' | 'inputContentLanguage'> & Partial<Pick<WorkbenchDocumentState, 'maxLevel'>>;
@@ -227,7 +227,9 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
                 ]);
                 if (!isPageActive()) return;
                 await Promise.allSettled([pruneExpiredRepairSnapshots(), pruneExpiredMaskingSnapshots()]);
-            }).catch(() => { /* 非关键清理不阻塞编辑 */ });
+            }).catch(() => {
+                // 非关键清理不阻塞编辑
+            });
         });
     };
 
@@ -320,7 +322,9 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             if (!current()) return;
             if (!hasTabPersistedContent()) deactivateTabPersistence();
             if (current()) scheduleStartupGc();
-        })().catch(() => { /* 存储不可用时仍保留内存中的编辑内容 */ });
+        })().catch(() => {
+            // 存储不可用时仍保留内存中的编辑内容
+        });
     };
 
     onMounted(() => {
@@ -351,7 +355,9 @@ export function useWorkbenchLayoutAndTabs(deps: UseWorkbenchLayoutAndTabsDeps) {
             if (!initializationIsCurrent()) return;
             if (!hasTabPersistedContent()) deactivateTabPersistence();
         })();
-        void tabInitialization.catch(() => { /* 存储不可用时仍允许编辑 */ });
+        void tabInitialization.catch(() => {
+            // 存储不可用时仍允许编辑
+        });
     });
 
     onBeforeUnmount(() => {

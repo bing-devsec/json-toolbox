@@ -4,10 +4,10 @@ import test from 'node:test';
 import { bundleModule, options } from '../scripts/compare-json-repair.mjs';
 
 const { formatWithOptionalRepair } = await bundleModule('src/components/utils/repair/jsonRepair.ts');
-const { formatJsonInput } = await bundleModule('src/components/utils/jsonEngine/service.ts');
+const { formatJsonText } = await bundleModule('src/components/utils/jsonEngine/service.ts');
 const body = "// 非标准外层与合法嵌套字符串组合[2021-10-31 12:01:09]\n{\n  requestId: 'REQ-JSON5',\n  payload: \"{\\\"user\\\":{\\\"id\\\":\\\"U001\\\",\\\"name\\\":\\\"张三\\\",\\\"enabled\\\":true},\\\"message\\\":\\\"客服说：\\\\\\\"明天送达\\\\\\\"；不要把 } ] 或 \\\\\\\"amount\\\\\\\": 1 当作外层结构。\\\",\\\"path\\\":\\\"C:\\\\\\\\logs\\\\\\\\orders\\\\\\\\2026\\\\\\\\\\\",\\\"url\\\":\\\"https://example.com/search?q=JSON&lang=zh\\\",\\\"lines\\\":\\\"第一行\\\\n第二行\\\\t结束\\\"}\"\n  enabled: true,\n  missing: undefined,\n  invalid: NaN,\n  hex: 0xFF,\n  tags: ['json', 'json5',],\n}";
 const validBody = body.replace('\n  enabled:', ',\n  enabled:');
-const expected = formatJsonInput(validBody, options).formatted;
+const expected = formatJsonText(validBody, options);
 const timestamp = '[2021-10-31 12:01:09]';
 
 test('ignore the reported trailing log timestamp and retain the complete JSON5 object and encoded payload', async () => {
@@ -36,7 +36,7 @@ test('a dominant object ignores shallow auxiliary roots after a timestamp while 
     for (const tail of ['[]', '[1698753669]', '[2021,10,31]', '["2021-10-31 12:01:09"]', '{"after":true}', '[{"time":"2021-10-31 12:01:09"}]']) {
         const result = await formatWithOptionalRepair(body + '\n' + timestamp + '\n' + tail, options, true);
         const expectedInput = tail.startsWith('[{') ? '[' + validBody + ',' + tail + ']' : validBody;
-        assert.equal(result.formatted, formatJsonInput(expectedInput, options).formatted);
+        assert.equal(result.formatted, formatJsonText(expectedInput, options));
     }
 });
 
@@ -45,7 +45,7 @@ test('timestamps in field strings, encoded JSON and ordinary arrays are never re
     const broken = original.replace(',"next":', ' "next":');
     for (const input of [original, broken, broken + '\n' + timestamp]) {
         const result = await formatWithOptionalRepair(input, options, true);
-        assert.equal(result.formatted, formatJsonInput(original, options).formatted);
+        assert.equal(result.formatted, formatJsonText(original, options));
     }
 });
 

@@ -8,7 +8,7 @@ import { getJsonToolLongLineViewOptions } from '../utils/monaco/editorWordWrap';
 
 import type { ButtonVisibility } from './useToolSettings';
 
-export interface UseJsonToolSettingsDialogCtx {
+interface UseJsonToolSettingsDialogCtx {
     wordWrap: Ref<boolean>;
     /** 各编辑器生效的单行显示状态；为兼容旧调用方设为可选。 */
     inputWordWrap?: Ref<boolean>;

@@ -59,7 +59,9 @@ const change = async (next: string | number | boolean) => {
         try {
             const status = await getCaptureStatus();
             if (alive) setConfirmed(status.enabled);
-        } catch { /* Keep the last confirmed value and the actionable save error. */ }
+        } catch {
+            // 保留上次已确认的值与可操作的保存错误提示。
+        }
     } finally { if (alive) saving.value = false; }
 };
 const refreshStatus = async (silent = false) => {
@@ -88,10 +90,45 @@ watch(() => props.active, (isActive) => {
 
 <style scoped>
 @layer dialogs {
-.switch-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.switch-card-toggle { flex-shrink: 0; }
-.switch-card-title { font-size: 14px; font-weight: 600; color: var(--json-tool-text, #303133); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
-.switch-card-desc { font-size: 12px; color: var(--json-tool-text-muted, #606266); line-height: 1.55; display: block; white-space: normal; overflow-wrap: anywhere; min-height: calc(12px * 1.55 * 2); }
-.capture-error { font-size: 12px; line-height: 1.55; color: var(--el-color-danger, #f56c6c); overflow-wrap: anywhere; }
+    .switch-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .switch-card-toggle {
+        flex-shrink: 0;
+    }
+
+    .switch-card-title {
+        flex: 1;
+        overflow: hidden;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--json-tool-text, #303133);
+    }
+
+    .switch-card-desc {
+        display: block;
+        min-height: calc(12px * 1.55 * 2);
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        color: var(--json-tool-text-muted, #606266);
+    }
+
+    .capture-error {
+        font-size: 12px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+        color: var(--el-color-danger, #f56c6c);
+    }
 }
 </style>

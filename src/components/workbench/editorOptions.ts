@@ -20,7 +20,7 @@ const NON_JSON_INDENTATION_FOLDING_LANGUAGES = new Set<EditorContentLanguage | '
     'typescript',
 ]);
 
-export interface EditorLargeContentThresholds {
+interface EditorLargeContentThresholds {
     foldingMaximumRegions: number;
     largeEditorLineThreshold: number;
     largeEditorCharThreshold: number;
@@ -28,7 +28,7 @@ export interface EditorLargeContentThresholds {
     hugeDepthThreshold?: number;
 }
 
-export interface BuildWorkbenchEditorOptionsParams {
+interface BuildWorkbenchEditorOptionsParams {
     size: number;
     isReadOnly: boolean;
     language: string;
@@ -46,7 +46,7 @@ export interface BuildWorkbenchEditorOptionsParams {
     thresholds: EditorLargeContentThresholds;
 }
 
-export const getLineNumbersMinChars = (lineCount: number) => Math.max(2, String(lineCount).length) + 1;
+const getLineNumbersMinChars = (lineCount: number) => Math.max(2, String(lineCount).length) + 1;
 
 export const updateLineNumberWidth = (editor: monaco.editor.IStandaloneCodeEditor | null) => {
     if (!editor) return;
@@ -85,7 +85,7 @@ export const layoutEditorToContainer = (editor: monaco.editor.IStandaloneCodeEdi
     });
 };
 
-export const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaximumRegions: number) =>
+const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaximumRegions: number) =>
     enableLargeFileFolding
         ? {
               foldingMaximumRegions,
@@ -95,7 +95,7 @@ export const getLargeFileOptions = (enableLargeFileFolding: boolean, foldingMaxi
 
 export const isLargeEditorContent = (lineCount: number, contentLength: number, lineThreshold: number, charThreshold: number, depth: number = 0) => Math.round(lineCount * computeDepthAmplifier(depth)) > lineThreshold || contentLength > charThreshold;
 
-export const getEditorDegradationFlags = (lineCount: number, contentLength: number, thresholds: EditorLargeContentThresholds, depth: number = 0) => {
+const getEditorDegradationFlags = (lineCount: number, contentLength: number, thresholds: EditorLargeContentThresholds, depth: number = 0) => {
     const isLargeEditor = isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold, depth);
     const largeDepthThreshold = thresholds.largeDepthThreshold ?? BASE_JSON_COMPLEXITY_THRESHOLDS.largeDepth;
     const hugeDepthThreshold = thresholds.hugeDepthThreshold ?? BASE_JSON_COMPLEXITY_THRESHOLDS.hugeDepth;
@@ -114,7 +114,7 @@ export const isEditorLargeContent = (editor: monaco.editor.IStandaloneCodeEditor
     return isLargeEditorContent(lineCount, contentLength, thresholds.largeEditorLineThreshold, thresholds.largeEditorCharThreshold, depth);
 };
 
-export const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean): monaco.editor.IGuidesOptions => ({
+const getEditorGuideOptions = (enableBracketPairs: boolean, isFocused: boolean): monaco.editor.IGuidesOptions => ({
     indentation: true,
     bracketPairs: enableBracketPairs,
     bracketPairsHorizontal: enableBracketPairs && isFocused ? 'active' : false,
@@ -138,7 +138,7 @@ export const syncEditorGuideFocus = (editor: monaco.editor.IStandaloneCodeEditor
     editor.updateOptions({ guides: next });
 };
 
-export const getFoldingStrategyForLanguage = (language: string) =>
+const getFoldingStrategyForLanguage = (language: string) =>
     NON_JSON_INDENTATION_FOLDING_LANGUAGES.has(language as EditorContentLanguage) ? ('indentation' as const) : ('auto' as const);
 
 export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsParams) => {
@@ -233,7 +233,7 @@ export const buildWorkbenchEditorOptions = (params: BuildWorkbenchEditorOptionsP
     };
 };
 
-export interface SyncEditorLargeFileOptionsParams {
+interface SyncEditorLargeFileOptionsParams {
     editor: monaco.editor.IStandaloneCodeEditor | null;
     enableLargeFileFolding: boolean;
     singleLineDisplay: boolean;
@@ -273,7 +273,7 @@ export const syncEditorLargeFileOptions = (params: SyncEditorLargeFileOptionsPar
     });
 };
 
-export interface InitializeWorkbenchEditorLayoutParams {
+interface InitializeWorkbenchEditorLayoutParams {
     inputEditor: monaco.editor.IStandaloneCodeEditor | null;
     outputEditor: monaco.editor.IStandaloneCodeEditor | null;
     isUsableLayoutSize: (value: number | undefined) => value is number;

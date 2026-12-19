@@ -3,14 +3,14 @@
 // 以及数据库/对象仓库名、Tab 心跳记录类型等常量。
 // 模块级 idbOpenPromise 单例保证整个应用只打开一次数据库连接。
 
-export const IDB_DB_NAME = 'json-tool-db';
-export const IDB_DB_VERSION = 3;
+const IDB_DB_NAME = 'json-tool-db';
+const IDB_DB_VERSION = 3;
 export const IDB_STORE_ARCHIVES = 'archivesByTab';
 export const IDB_STORE_ARCHIVE_CONTENTS = 'archiveContents';
 export const IDB_STORE_DIFF_DRAFTS = 'diffDraftByTab';
 export const IDB_STORE_TAB_HEARTBEATS = 'tabHeartbeats';
 
-export interface ArchiveContentTabKeyRange {
+interface ArchiveContentTabKeyRange {
     lower: string;
     upper: string;
     lowerOpen: boolean;
@@ -172,12 +172,20 @@ const doOpenJsonToolDb = (): Promise<IDBDatabase> =>
             // 被阻塞或挂起的打开请求可能在页面恢复后延迟成功；
             // 绝不允许旧请求替换当前页面的有效连接。
             if (abandoned || suspended || generation !== connectionGeneration) {
-                try { db.close?.(); } catch { /* 忽略关闭异常 */ }
+                try {
+                    db.close?.();
+                } catch {
+                    // 忽略关闭异常
+                }
                 fail(suspendedError());
                 return;
             }
             if (!hasAllRequiredStores(db)) {
-                try { db.close?.(); } catch { /* 忽略关闭异常 */ }
+                try {
+                    db.close?.();
+                } catch {
+                    // 忽略关闭异常
+                }
                 fail(new Error('IndexedDB stores are missing. Existing data was preserved; close other tabs and retry. If the problem persists, recovery is required.'));
                 return;
             }
@@ -261,7 +269,11 @@ export const idbRunReadwriteTransaction = async (storeNames: readonly string[], 
             operation(tx);
         } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error));
-            try { tx.abort?.(); } catch { /* 忽略中止异常 */ }
+            try {
+                tx.abort?.();
+            } catch {
+                // 忽略中止异常
+            }
             finishReject(err);
         }
     });

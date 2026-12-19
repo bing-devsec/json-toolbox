@@ -14,7 +14,7 @@ export const SETTINGS_SECTION_TXT_ZH = {
     modeDark: '深色',
 };
 
-export type SettingsSectionTxt = typeof SETTINGS_SECTION_TXT_ZH;
+type SettingsSectionTxt = typeof SETTINGS_SECTION_TXT_ZH;
 
 export const SETTINGS_SECTION_TXT_EN: SettingsSectionTxt = {
     themeTitle: 'Interface',

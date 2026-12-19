@@ -66,9 +66,9 @@ export class ChunkedLineSums {
         return this.sums.length ? this.sums[this.sums.length - 1] : 0;
     }
 
-    getPrefixSum(count: number): number {
+    getPrefixSum(count: number): number | undefined {
         if (count === 0) return 0;
-        if (count < 0 || count > this.length) return undefined as unknown as number;
+        if (count < 0 || count > this.length) return undefined;
         this.ensureSums();
         const i = this.findChunk(count - 1);
         const chunk = this.chunks[i];
@@ -76,9 +76,9 @@ export class ChunkedLineSums {
         return (i ? this.sums[i - 1] : 0) + chunk.prefix[count - 1 - this.offsets[i]];
     }
 
-    getIndexOf(sum: number): { index: number; remainder: number } {
+    getIndexOf(sum: number): { index: number | undefined; remainder: number } {
         this.ensureSums();
-        if (sum < 0 || sum >= this.getTotalSum()) return { index: undefined as unknown as number, remainder: NaN };
+        if (sum < 0 || sum >= this.getTotalSum()) return { index: undefined, remainder: NaN };
         let low = 0, high = this.chunks.length;
         while (low < high) {
             const middle = (low + high) >>> 1;

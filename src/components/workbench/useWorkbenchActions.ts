@@ -21,13 +21,13 @@ import { useWorkbenchFileImport } from './useWorkbenchFileImport';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
-export interface DataMaskingApplyMeta {
+interface DataMaskingApplyMeta {
     originalJson: string;
     maskedCount: number;
     comparisonId?: string;
 }
 
-export interface UseWorkbenchActionsDeps {
+interface UseWorkbenchActionsDeps {
     core: Pick<WorkbenchCoreRefs, 'props' | 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
     settings: Pick<
         WorkbenchSettingsState,
