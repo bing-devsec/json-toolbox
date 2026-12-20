@@ -1,17 +1,9 @@
-export interface NativeScrollbarPresentation {
-    width: string;
-    color: string;
-    gutter: string;
-    webkitWidth: string;
-    webkitHeight: string;
-    webkitDisplay: string;
-}
+export const CLASSIC_SCROLLBAR_ATTR = 'data-classic-scrollbar';
 
-/** 测量浏览器自身的滚动条尺寸，并与页面样式及 SSR 桥接样式隔离。 */
+/** 在 Shadow DOM 中隔离测量浏览器自身的原生滚动条是否不占布局空间。 */
 export function detectNativeScrollbarOverlay(document: Document): { x: boolean; y: boolean } {
     const host = document.createElement('div');
-    // 使用 Shadow DOM 隔离，防止宽泛的 ::-webkit-scrollbar 规则让经典滚动条浏览器被误判为覆盖式；
-    // 内联样式重置同时消除从页面继承的 Firefox scrollbar-width / scrollbar-color 规则。
+    // 使用 Shadow DOM 隔离全局 ::-webkit-scrollbar，并重置继承的 Firefox scrollbar-* 属性。
     host.style.cssText = 'all:initial!important;position:fixed!important;left:-10000px!important;top:-10000px!important;width:100px!important;height:100px!important;contain:strict!important;visibility:hidden!important;pointer-events:none!important;';
     host.setAttribute('aria-hidden', 'true');
     const shadow = host.attachShadow({ mode: 'closed' });
@@ -23,7 +15,7 @@ export function detectNativeScrollbarOverlay(document: Document): { x: boolean; 
     shadow.append(probe);
     document.body.append(host);
     try {
-        // 尺寸为 0 表示测量不可用，并不代表原生覆盖滚动条。
+        // 尺寸为 0 表示当前文档尚不可测量，不能误判为原生悬浮滚动条。
         return {
             x: probe.offsetHeight > 0 && probe.offsetHeight === probe.clientHeight,
             y: probe.offsetWidth > 0 && probe.offsetWidth === probe.clientWidth,
@@ -33,28 +25,36 @@ export function detectNativeScrollbarOverlay(document: Document): { x: boolean; 
     }
 }
 
-// 当页面自定义了 ::-webkit-scrollbar 或 scrollbar-width 时，系统覆盖滚动条仍可能退化为占用空间的自定义滚动条，因此这里采取保守判断。
-export function hasNativeScrollbarPresentation(style: NativeScrollbarPresentation) {
-    const automatic = (value: string) => !value || value === 'auto';
-    return automatic(style.width) && automatic(style.color) && automatic(style.gutter)
-        && automatic(style.webkitWidth) && automatic(style.webkitHeight)
-        && style.webkitDisplay !== 'none';
+/** 仅在经典占位滚动条环境下为根节点挂载标记属性，保护 macOS 原生悬浮滚动条不受自定义伪元素降级影响。 */
+export function syncClassicScrollbarAttribute(document: Document): boolean {
+    const root = document.documentElement;
+    if (!root || !document.body) return false;
+    const overlaid = detectNativeScrollbarOverlay(document);
+    const isClassic = !overlaid.x || !overlaid.y;
+    if (isClassic) {
+        if (root.getAttribute(CLASSIC_SCROLLBAR_ATTR) !== '1') root.setAttribute(CLASSIC_SCROLLBAR_ATTR, '1');
+    } else if (root.hasAttribute(CLASSIC_SCROLLBAR_ATTR)) {
+        root.removeAttribute(CLASSIC_SCROLLBAR_ATTR);
+    }
+    return isClassic;
 }
 
-export function shouldKeepNativeScrollbar(overlaid: { x: boolean; y: boolean }, style: NativeScrollbarPresentation) {
-    return overlaid.x && overlaid.y && hasNativeScrollbarPresentation(style);
-}
-
-export function readNativeScrollbarPresentation(element: HTMLElement, style: CSSStyleDeclaration) {
-    let webkit: CSSStyleDeclaration | undefined;
-    // Firefox 可能不会暴露该非标准伪元素的计算样式。
-    try { webkit = getComputedStyle(element, '::-webkit-scrollbar'); } catch {} // 改用标准属性
-    return {
-        width: style.getPropertyValue('scrollbar-width'),
-        color: style.getPropertyValue('scrollbar-color'),
-        gutter: style.getPropertyValue('scrollbar-gutter'),
-        webkitWidth: webkit?.getPropertyValue('width') || '',
-        webkitHeight: webkit?.getPropertyValue('height') || '',
-        webkitDisplay: webkit?.getPropertyValue('display') || '',
+/** 初始化经典滚动条样式环境标记，并在外接鼠标切换等触发窗口变化时防抖刷新。 */
+export function initClassicScrollbarStyle(targetWindow?: Window): () => void {
+    const win = targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
+    const doc = win?.document;
+    if (!win || !doc) return () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            syncClassicScrollbarAttribute(doc);
+        }, 150);
+    };
+    syncClassicScrollbarAttribute(doc);
+    win.addEventListener('resize', refresh);
+    return () => {
+        clearTimeout(timer);
+        win.removeEventListener('resize', refresh);
     };
 }

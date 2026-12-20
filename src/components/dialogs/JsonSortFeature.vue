@@ -90,7 +90,7 @@
                 <h3>{{ currentDemoStepData.title }}</h3>
                 <DialogCloseButton :aria-label="settingsTxt.demoCloseAria" @click="endDemoMode"></DialogCloseButton>
             </div>
-            <div class="demo-guide-content" data-overlay-scrollbar>
+            <div class="demo-guide-content">
                 <p class="demo-guide-hint"><strong>{{ settingsTxt.demoExamplesHint }}</strong></p>
                 <div class="demo-example-switcher" role="group" :aria-label="settingsTxt.demoExamplesTitle">
                     <button

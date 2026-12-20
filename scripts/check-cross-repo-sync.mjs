@@ -51,11 +51,9 @@ const TIER2_NORMALIZED_FILES = new Set([
     'themes/paper/controls.css',
     'themes/styles.ts',
     'utils/jsonToolMessage.css',
-    'utils/overlayScrollbarCompatibility.ts',
 ]);
 
 const TIER3_PLATFORM_DIVERGENT_FILES = new Set([
-    'assets/overlay-scrollbars-custom.css',
     'components/JsonToolEditorSkeleton.vue',
     'components/composables/editorContextMenuHandlers.ts',
     'components/composables/useDiffMode.ts',
@@ -173,29 +171,17 @@ function toCanonicalKey(side, rel) {
     return rel;
 }
 
-function normalizeLeadingImports(text) {
-    const lines = text.split('\n');
-    const bodyStart = lines.findIndex(line => line.trim() !== '' && !line.startsWith('import '));
-    if (bodyStart <= 0) return text;
-    const importLines = lines.slice(0, bodyStart).filter(line => line.startsWith('import ')).sort();
-    return [...importLines, ...lines.slice(bodyStart)].join('\n');
-}
-
-function normalizeTier2Text(text, key, side) {
+function normalizeTier2Text(text, _key, side) {
     let out = text;
     if (side === 'web') {
         out = out
             .replace(/~\/utils\/jsonToolMessage\.client/g, '@/utils/jsonToolMessage')
             .replace(/~\/utils\/jsonToolMessage/g, '@/utils/jsonToolMessage')
-            .replace(/~\/assets\/overlay-scrollbars-custom\.css/g, '../assets/overlay-scrollbars-custom.css')
             .replace(/from '\.\.\/utils\/jsonToolLoadController'/g, "from '../components/utils/jsonToolLoadController'")
             .replace(/from '\.\.\/themes\//g, "from '../../themes/")
             .replace(/import '\.\.\/themes\//g, "import '../../themes/")
             .replace(/\.json-tool-theme-scope/g, 'body')
             .replace(/\.\.\/styles\/web-dialogs\.css/g, '../styles/dialogs.css');
-    }
-    if (key === 'utils/overlayScrollbarCompatibility.ts') {
-        out = normalizeLeadingImports(out);
     }
     return out;
 }

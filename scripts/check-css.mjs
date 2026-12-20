@@ -9,7 +9,7 @@ const ROOT = process.cwd();
 const SCAN_TARGETS = ['assets', 'components', 'pages', 'layouts', 'utils', 'app', 'app.vue', 'error.vue', 'src'];
 const SKIP_DIRS = new Set(['node_modules', '.nuxt', '.output', 'dist', '.git']);
 const GENERATED_ICON_CSS_RE = /(?:^|\/)icons\/codicon-[^/]+\.svg\.css$/;
-const IMPORTANT_ALLOWLIST_RE = /(?:^|\/)(?:assets\/overlay-scrollbars-custom\.css|components\/workbench\/styles\/(?:normalPane|shell)\.css)$/;
+const IMPORTANT_ALLOWLIST_RE = /(?:^|\/)components\/workbench\/styles\/(?:normalPane|shell)\.css$/;
 const INDENT_UNIT = '    ';
 
 function walkStyleTargets(rootDir = ROOT) {

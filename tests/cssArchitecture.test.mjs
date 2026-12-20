@@ -71,35 +71,34 @@ test('global @layer cascade order is declared and vendor CSS is wrapped in @laye
     assert.ok(wrappedMonaco);
     assert.match(wrappedMonaco, /^@layer vendor \{\s*\.monaco-editor\{color:black\}\s*\}\s*$/);
 
-    const wrappedOs = wrapVendorCssInLayer(
-        '[data-overlayscrollbars]{position:relative}',
-        '/repo/node_modules/overlayscrollbars/styles/overlayscrollbars.scriptingenabled.css',
-    );
-    assert.ok(wrappedOs);
-    assert.match(wrappedOs, /^@layer vendor \{\s*\[data-overlayscrollbars\]\{position:relative\}\s*\}\s*$/);
-
     assert.equal(wrapVendorCssInLayer('.foo{color:red}', '/repo/src/themes/base.css'), null);
+    assert.equal(
+        wrapVendorCssInLayer('.removed{}', '/repo/node_modules/overlayscrollbars/styles/overlayscrollbars.css'),
+        null,
+    );
 
-    const osCustom = postcss.parse(readFileSync('src/assets/overlay-scrollbars-custom.css', 'utf8'));
-    let fixedOverlayInBase = false;
-    let fixedOverlayInVendor = false;
-    let viewportRuleInVendor = false;
-    osCustom.walkAtRules('layer', layerRule => {
-        const layerName = layerRule.params.trim();
+    const classicScrollbarsRaw = readFileSync('src/assets/classic-scrollbars.css', 'utf8');
+    const classicScrollbars = postcss.parse(classicScrollbarsRaw);
+    assert.equal(countImportantDecls(classicScrollbarsRaw), 0, 'classic-scrollbars.css must use @layer base with zero !important');
+    let hasBaseLayer = false;
+    let hasStableGutter = false;
+    let hasFirefoxSupportsGuard = false;
+    classicScrollbars.walkAtRules('layer', layerRule => {
+        if (layerRule.params.trim() !== 'base') return;
+        hasBaseLayer = true;
         layerRule.walkRules(rule => {
-            if (rule.selector.includes('.el-overlay-dialog[data-overlayscrollbars]')) {
-                const hasFixed = (rule.nodes ?? []).some(n => n.type === 'decl' && n.prop === 'position' && n.value.trim() === 'fixed');
-                if (layerName === 'base' && hasFixed) fixedOverlayInBase = true;
-                if (layerName === 'vendor') fixedOverlayInVendor = true;
-            }
-            if (layerName === 'vendor' && rule.selector.includes('[data-portal-scrollbar][data-overlayscrollbars-viewport]')) {
-                viewportRuleInVendor = true;
+            assert.ok(rule.selector.includes('html[data-classic-scrollbar="1"]'), `classic scrollbar rule must stay gated on data-classic-scrollbar: ${rule.selector}`);
+            if (rule.selector.includes('.el-dialog__body')) {
+                hasStableGutter ||= (rule.nodes ?? []).some(n => n.type === 'decl' && n.prop === 'scrollbar-gutter' && n.value.trim() === 'stable');
             }
         });
+        layerRule.walkAtRules('supports', sup => {
+            if (sup.params.includes('not selector(::-webkit-scrollbar)')) hasFirefoxSupportsGuard = true;
+        });
     });
-    assert.equal(fixedOverlayInBase, true, 'overlay-scrollbars-custom.css must keep .el-overlay-dialog[data-overlayscrollbars] { position: fixed } in @layer base');
-    assert.equal(fixedOverlayInVendor, false, 'overlay-scrollbars-custom.css must not move .el-overlay-dialog[data-overlayscrollbars] into @layer vendor');
-    assert.equal(viewportRuleInVendor, true, 'overlay-scrollbars-custom.css must keep [data-portal-scrollbar][data-overlayscrollbars-viewport] overrides in @layer vendor');
+    assert.equal(hasBaseLayer, true);
+    assert.equal(hasStableGutter, true);
+    assert.equal(hasFirefoxSupportsGuard, true);
 });
 
 test('extension CSS does not use transition: all', () => {
@@ -141,7 +140,7 @@ test('Workbench keeps a strict !important budget and zero !important in themes',
         const css = extractCss(file);
         if (css.trim()) totalImportant += countImportantDecls(css);
     }
-    assert.ok(totalImportant <= 55, `Global !important budget is ${totalImportant}, expected <= 55`);
+    assert.ok(totalImportant <= 20, `Global !important budget is ${totalImportant}, expected <= 20`);
 });
 
 test('DiffPane uses scoped styles and shares status bar / error nav styles cleanly', () => {

@@ -20,10 +20,10 @@ const entries = [
 const reviewedExternalPackages = new Set([
     'vue', '@vue/runtime-core', '@vue/runtime-dom', '@element-plus/icons-vue',
     'diff', 'histogram-diff', 'js-base64', 'js-yaml',
-    'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor', 'overlayscrollbars',
+    'json5', 'jsonc-parser', 'jsonrepair', 'monaco-editor',
 ]);
 // 已核对 1.3.3 版本号更新；其余依赖记录与已审计锁文件完全一致。
-const LOCK_SHA = '0066962dabea540ae0f2b9c74c2ee7906051b7f7b0df3e766097cf47bfaeef83';
+const LOCK_SHA = 'c0cd56b66a996bbfcce1a58817fd369a861397ceb7885ddd4db9399ee2c6289f';
 const allowedExports = new Set([
     'ElAlert', 'ElAutocomplete', 'ElButton', 'ElButtonGroup', 'ElCheckbox', 'ElCollapse', 'ElCollapseItem',
     'ElCollapseTransition', 'ElDialog', 'ElDropdown', 'ElDropdownItem', 'ElDropdownMenu', 'ElEmpty',

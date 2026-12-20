@@ -88,9 +88,9 @@ test('loading skeleton uses extension theme tokens, mask-first stage, matches re
     assert.match(floatingMascot, /@keyframes json-mascot-land/);
 });
 
-test('toolbar avoids overlay scrollbars interference and keeps diff-nav font sizing & narrow spacing effective', () => {
-    const scrollbarsSource = readText('src/utils/initOverlayScrollbars.ts');
-    assert.equal(scrollbarsSource.includes("'.tool-bar'"), false);
+test('toolbar keeps hidden horizontal scrollbar in @layer workbench and preserves diff-nav font sizing & narrow spacing', () => {
+    const classicCss = readText('src/assets/classic-scrollbars.css');
+    assert.match(classicCss, /@layer base\s*\{/);
 
     const toolbarCss = readText('src/components/workbench/styles/toolbar.css');
     assert.match(toolbarCss, /@media screen and \(max-width:\s*1200px\)\s*\{[\s\S]*\.tool-bar > \.toolbar-actions/);

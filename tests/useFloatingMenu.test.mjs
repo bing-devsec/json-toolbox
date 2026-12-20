@@ -119,7 +119,7 @@ test('WorkbenchLevelSelect and WorkbenchDropdown render .el-popper__arrow and pr
 
     assert.equal(levelSelectSrc.includes('class="el-popper__arrow"'), true);
     assert.equal(levelSelectSrc.includes('data-popper-arrow'), true);
-    assert.match(levelSelectSrc, /<div class="el-select-dropdown__wrap" data-overlay-scrollbar>\s*<ul ref="listRef" class="el-select-dropdown__list" role="listbox"/);
+    assert.match(levelSelectSrc, /<div class="el-select-dropdown__wrap">\s*<ul ref="listRef" class="el-select-dropdown__list" role="listbox"/);
     assert.equal(dropdownSrc.includes('class="el-popper__arrow"'), true);
     assert.equal(dropdownSrc.includes('data-popper-arrow'), true);
     assert.equal(dropdownSrc.includes("align: 'center'"), true);

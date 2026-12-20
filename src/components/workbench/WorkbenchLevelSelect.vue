@@ -32,7 +32,7 @@
                 :style="popperStyle"
                 :data-popper-placement="placement">
                 <div class="el-select-dropdown">
-                    <div class="el-select-dropdown__wrap" data-overlay-scrollbar>
+                    <div class="el-select-dropdown__wrap">
                         <ul ref="listRef" class="el-select-dropdown__list" role="listbox" :aria-label="ariaLabel">
                             <li v-if="maxLevel === 0" class="el-select-dropdown__item is-disabled" role="option" aria-disabled="true">
                                 <span>{{ levelLabel(0) }}</span>

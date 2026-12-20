@@ -18,7 +18,7 @@
 
             <section class="path-help-section">
                 <h4 class="path-help-section-title">{{ maskTxt.pathRuleBasicTitle }}</h4>
-                <div class="path-help-table-wrap" data-overlay-scrollbar>
+                <div class="path-help-table-wrap">
                     <table class="path-help-compare-table">
                         <thead>
                             <tr>
@@ -71,7 +71,7 @@
             <section class="path-help-section">
                 <h4 class="path-help-section-title">{{ maskTxt.pathRuleRecursiveTitle }}</h4>
                 <p class="path-help-section-desc">{{ maskTxt.pathRuleRecursiveLead }}</p>
-                <div class="path-help-table-wrap" data-overlay-scrollbar>
+                <div class="path-help-table-wrap">
                     <table class="path-help-compare-table">
                         <thead>
                             <tr>

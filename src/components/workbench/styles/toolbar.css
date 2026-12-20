@@ -30,7 +30,7 @@
         -ms-overflow-style: none;
     }
 
-    /* 滚动条适配器保留了上方显式 tabindex；保持控件可获键盘焦点，鼠标聚焦该滚动容器时无需外框。 */
+    /* 鼠标点击工具栏横向滚动容器聚焦时不显示默认外框，键盘焦点由内部具体按钮承载。 */
     .tool-bar:focus {
         outline: none;
     }
