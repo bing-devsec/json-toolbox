@@ -3,12 +3,12 @@ import { onBeforeUnmount, ref } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
-import type { DemoPopoverPlacement, JsonSortFeatureModel, PathSuggestion, SortDemoStep, UseJsonSortReturn } from '../composables/useJsonSort';
-import { useJsonToolSettingsDialog } from '../composables/useJsonToolSettingsDialog';
-import { USAGE_TIPS_COUNT, useJsonToolTips } from '../composables/useJsonToolTips';
+import type { DemoPopoverPlacement, JsonSortFeatureModel, PathSuggestion, SortDemoStep, UseJsonSortReturn } from '../../composables/useJsonSort';
+import { useJsonToolSettingsDialog } from '../../composables/useJsonToolSettingsDialog';
+import { USAGE_TIPS_COUNT, useJsonToolTips } from '../../composables/useJsonToolTips';
 
 import type { ComparisonKind, WorkbenchCoreRefs, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchSettingsState } from './context';
-import type { useWorkbenchEditors } from './useWorkbenchEditors';
+import type { useWorkbenchEditors } from './editor/useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
@@ -109,7 +109,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const deleteRepairComparisonById = async (comparisonId: string) => {
         if (!comparisonId) return;
         try {
-            const { deleteRepairSnapshot } = await import('../utils/repair/repairSnapshots');
+            const { deleteRepairSnapshot } = await import('../../utils/repair/repairSnapshots');
             await deleteRepairSnapshot(comparisonId);
         } catch {
             // 清理失败属于非关键路径，不阻塞主流程。
@@ -118,7 +118,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     const deleteMaskingComparisonById = async (comparisonId: string) => {
         if (!comparisonId) return;
         try {
-            const { deleteMaskingSnapshot } = await import('../utils/masking/maskingSnapshots');
+            const { deleteMaskingSnapshot } = await import('../../utils/masking/maskingSnapshots');
             await deleteMaskingSnapshot(comparisonId);
         } catch {
             // 清理失败属于非关键路径，不阻塞主流程。
@@ -141,8 +141,8 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
         diffMode.cancelComparison();
         try {
             const result = kind === 'masking'
-                ? await (await import('../utils/masking/maskingSnapshots')).loadMaskingSnapshot(comparisonToken)
-                : await (await import('../utils/repair/repairSnapshots')).loadRepairSnapshot(comparisonToken, 'repair');
+                ? await (await import('../../utils/masking/maskingSnapshots')).loadMaskingSnapshot(comparisonToken)
+                : await (await import('../../utils/repair/repairSnapshots')).loadRepairSnapshot(comparisonToken, 'repair');
             if (id !== comparisonLoadId || !comparisonMode.value || isTabPageClosing.value) return;
             diffMode.getDiffLeftEditor()?.setValue(result.original);
             diffMode.getDiffRightEditor()?.setValue(result.result);
@@ -221,7 +221,7 @@ export function useWorkbenchShellFeatures(deps: UseWorkbenchShellFeaturesDeps) {
     type PathSuggestionCallback = (suggestions: PathSuggestion[]) => void;
 
     const createJsonSort = async (): Promise<UseJsonSortReturn> => {
-        const jsonSortModule = await import('../composables/useJsonSort');
+        const jsonSortModule = await import('../../composables/useJsonSort');
         return jsonSortModule.useJsonSort({
             onDemoSessionStart: () => { sortDemoSnapshot = { output: outputType.value, level: selectedLevel.value, max: maxLevel.value, foldable: maxFoldableLevel.value }; },
             onDemoSessionRestore: () => {

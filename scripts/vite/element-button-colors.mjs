@@ -11,7 +11,7 @@ const CUSTOM_STYLE_SHA = '959a06f71dd274f3bdc624037d4e915d6038a49498608412db5c82
 const INDEX_SHA = '396de6f92017b66b66449d34e0ab0a4732146dbdaa7eec996ab513e6b5578b3e';
 const CLOSURE_SHA = '6708afacd65153f218228f1533e1ac784c6fb4ae77830678165f70a56d205058';
 // 接入浏览器界面语言自动检测，仅在用户手动切换语言时写入持久化；动态工作台绑定保持不变。
-const SHELL_SHA = 'e3a6f7741621e9ef0882e3e797ea024f3ecaea1968baafa52e08b4e6619c147f';
+const SHELL_SHA = '7a2c9c9c7a1eaec164c0da7ff3e207b1cb55829ed617e5a5057b535a58496244';
 const entries = [
     'alert', 'autocomplete', 'button', 'checkbox', 'collapse-transition', 'collapse', 'dialog',
     'dropdown', 'empty', 'icon', 'input-number', 'input', 'message-box', 'message', 'popover',

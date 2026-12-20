@@ -1,6 +1,6 @@
 ---
 name: json-repair-constraints
-description: 约束 JSON 容错修复、上下文解析器、嵌套转义字符串恢复、多根主次筛选与修复预算的修改边界；当修改 src/components/utils/repair/、修复 Worker 链路、修复语料或排查误修/拒绝策略时使用。
+description: 约束 JSON 容错修复、上下文解析器、嵌套转义字符串恢复、多根主次筛选与修复预算的修改边界；当修改 src/utils/repair/、修复 Worker 链路、修复语料或排查误修/拒绝策略时使用。
 ---
 
 # JSON 上下文容错修复约束
@@ -9,8 +9,8 @@ description: 约束 JSON 容错修复、上下文解析器、嵌套转义字符�
 
 ## 核心模块与对照资源
 
-- 核心入口与实现：`src/components/utils/repair/jsonRepair.ts`、`legacyJsonRepair.ts`、`contextualRepair/{parser,strings,edits,escapedRoot,limits,types}.ts`、`repairRoots.ts`、`repairRootPriority.ts`、`repairSnapshots.ts`。
-- 配套语料与对比脚本：`tests/fixtures/jsonContextRepairCases.json`、`scripts/compare-json-repair.mjs`。
+- 核心入口与实现：`src/utils/repair/jsonRepair.ts`、`legacyJsonRepair.ts`、`contextualRepair/{parser,strings,edits,escapedRoot,limits,types}.ts`、`repairRoots.ts`、`repairRootPriority.ts`、`repairSnapshots.ts`。
+- 配套语料与对比脚本：`tests/fixtures/jsonContextRepairCases.json`、`scripts/benchmarks/compare-json-repair.mjs`。
 
 ## 核心底线：拒绝猜值
 
@@ -47,8 +47,8 @@ description: 约束 JSON 容错修复、上下文解析器、嵌套转义字符�
 新增失败样本时先编写独立预期结构/字面量（不将旧引擎输出直接当真值），再运行：
 
 ```sh
-node --import ./scripts/register-typescript-tests.mjs --test --test-concurrency=2 tests/json*.test.mjs
-node --import ./scripts/register-typescript-tests.mjs scripts/compare-json-repair.mjs
+node --import ./scripts/tools/register-typescript-tests.mjs --test --test-concurrency=2 tests/repair/*.test.mjs
+node --import ./scripts/tools/register-typescript-tests.mjs scripts/benchmarks/compare-json-repair.mjs
 ```
 
 涉及大文件修复吞吐时补充 `--large=250000` 对照检查。

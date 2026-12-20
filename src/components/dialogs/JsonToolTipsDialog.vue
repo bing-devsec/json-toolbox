@@ -80,12 +80,12 @@ import { computed, onBeforeUnmount, watch } from 'vue';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 
-import { detectIsMacPlatform, getTipsDialogTxt, getUsageTips } from '../utils/i18n/tips';
+import { detectIsMacPlatform, getTipsDialogTxt, getUsageTips } from '../../utils/i18n/tips';
 
 import DialogCloseButton from './DialogCloseButton.vue';
 import JsonToolTipIllustration from './JsonToolTipIllustration.vue';
 
-import '../styles/dialogs.css';
+import '../../styles/dialogs.css';
 
 const props = withDefaults(
     defineProps<{

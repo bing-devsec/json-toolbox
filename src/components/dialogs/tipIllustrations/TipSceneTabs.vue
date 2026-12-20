@@ -128,7 +128,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import type { TipVisualTxt } from '../../utils/i18n/tips';
+import type { TipVisualTxt } from '../../../utils/i18n/tips';
 
 const props = defineProps<{
     visualTxt: TipVisualTxt;

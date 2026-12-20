@@ -24,11 +24,11 @@
 
 ## 排查入口
 
-- 颜色和传播：src/themes/interfaceThemes.ts、paperTokens.ts、ideTokens.ts、useInterfaceTheme.ts、interfaceThemes.css、paperControls.css、ideControls.css；同时检查注册表 controlSystem 与 body 的 data-theme-controls 是否一致。新主题采用自己的语义色；不要把 paperControls.css 当作全局覆盖层。
-- 工具栏/设置：src/components/JsonToolWorkbench.vue、SettingsDialog.vue、AppearanceSettings.vue、settingsLayout.css。
-- 脱敏：src/components/DataMaskingDialog.vue；重点搜索 path-help、path-rule-heading、path-rule-example、path-text、field-path-autocomplete。
-- 排序与演示：src/components/JsonSortFeature.vue、composables/useJsonSort.ts；重点搜索 SortDemoStep、demo-guide-popover、demo-current-settings、demo-highlight-target、demoPulse、step-dot。
-- 编辑器与 Diff：src/components/utils/monacoThemes.ts、JsonToolDiffPane.vue；重点搜索 editorGutter.background、.margin、diff-center、diff-sync-btn。
+- 颜色和传播：`src/themes/{registry.ts,useInterfaceTheme.ts,actions.css,nonDefaultBase.css,controlContract.css}`、`src/themes/<id>/{tokens.ts,base.css,controls.css,swatch.css}`；同时检查 `body[data-interface-style]` 作用域是否一致。新主题采用自己的语义色；不要把某一主题的 `controls.css` 当作全局覆盖层。
+- 工具栏/设置：`src/components/JsonToolWorkbench.vue`、`src/components/dialogs/settings/{SettingsDialog.vue,AppearanceSettings.vue,settingsLayout.css}`。
+- 脱敏：`src/components/dialogs/masking/{DataMaskingDialog.vue,DataMaskingCustomPanel.vue}`；重点搜索 `path-help`、`path-rule-heading`、`path-rule-example`、`path-text`、`field-path-autocomplete`。
+- 排序与演示：`src/components/dialogs/JsonSortFeature.vue`、`src/composables/useJsonSort.ts`；重点搜索 `SortDemoStep`、`demo-guide-popover`、`demo-current-settings`、`demo-highlight-target`、`demoPulse`、`step-dot`。
+- 编辑器与 Diff：`src/utils/monaco/monacoThemes.ts`、`src/components/workbench/diff/JsonToolDiffPane.vue`；重点搜索 `editorGutter.background`、`.margin`、`diff-center`、`diff-sync-btn`。
 
 先用 rg 搜索实际来源，再检查浏览器计算样式。硬编码颜色不一定是错误，可能是默认主题回退值或数据语义；确认它是否在目标主题下仍实际生效。
 

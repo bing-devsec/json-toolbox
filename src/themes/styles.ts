@@ -1,4 +1,4 @@
-import { createRetryableModuleLoader } from '../components/utils/jsonToolLoadController';
+import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 
 import type { InterfaceStyle } from './ids';
 

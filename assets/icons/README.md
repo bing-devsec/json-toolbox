@@ -6,14 +6,14 @@
 
 `vite.config.ts` 使用 `monacoSvgPlugin()`，适配基础图标、动态别名、菜单独立样式、Shadow DOM 菜单及 inlineProgress 取消图标；高对比度模式继承系统调整后的前景。生产构建拒绝输出 Codicon 字体资源。
 
-`reports/monaco-svg-scope.json` 按扩展的 `src/components` 入口生成，核对 626 个依赖文件及应用动态入口。新增 Monaco 功能或升级依赖时，需要重新审查模块及图标范围，不能直接复制网页的路径和文件摘要。
+`reports/monaco-svg-scope.json` 按扩展的 `src/` 入口生成，核对 626 个依赖文件及应用动态入口。新增 Monaco 功能或升级依赖时，需要重新审查模块及图标范围，不能直接复制网页的路径和文件摘要。
 
 只读生成依赖清单：
 
 ```sh
-node scripts/collect-monaco-icon-scope.mjs .
+node scripts/checks/collect-monaco-icon-scope.mjs .
 ```
 
-维护 SVG 时使用 Python fonttools==4.65.0；普通构建不依赖 Python。`python3 scripts/convert-monaco-svg.py` 校验现有 SVG，追加 `--write` 才重新生成。
+维护 SVG 时使用 Python fonttools==4.65.0；普通构建不依赖 Python。`python3 scripts/tools/convert-monaco-svg.py` 校验现有 SVG，追加 `--write` 才重新生成。
 
 变更后运行 `npm test`、`npm run build`，在真实扩展页检查编辑、预览、Diff、折叠、查找替换、跳转行、右键菜单以及明暗和高对比度模式。新安装包运行 `npm run verify-package`。

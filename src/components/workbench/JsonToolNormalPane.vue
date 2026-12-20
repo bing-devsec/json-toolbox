@@ -287,7 +287,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onUnmounted, ref } from 'vue';
 
-import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import { detachFormControlsForUnmount } from '../../utils/dom/detachFormControls';
 
 import JsonToolArchiveSidebar from './JsonToolArchiveSidebar.vue';
 import WorkbenchIcon from './WorkbenchIcon.vue';

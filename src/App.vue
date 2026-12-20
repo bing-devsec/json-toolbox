@@ -46,10 +46,10 @@
 <script setup lang="ts">
 import { computed, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import JsonToolEditorSkeleton from './components/JsonToolEditorSkeleton.vue';
-import SmallScreenNotice from './components/SmallScreenNotice.vue';
-import { observeWorkbenchViewport } from './components/utils/workbenchViewport';
-import { createJsonToolLoadController, type JsonToolLoadStatus } from './components/utils/jsonToolLoadController';
-import { loadJsonToolWorkbench } from './components/utils/loadJsonToolWorkbench';
+import SmallScreenNotice from './extension/SmallScreenNotice.vue';
+import { observeWorkbenchViewport } from './extension/workbenchViewport';
+import { createJsonToolLoadController, type JsonToolLoadStatus } from './utils/jsonToolLoadController';
+import { loadJsonToolWorkbench } from './components/loadJsonToolWorkbench';
 import { readImport, ackImport, returnToSource, captureErrorMessage } from './extension/captureClient';
 import { createCaptureImportSession, emptyCaptureImportState, type ImportFormatWarning } from './extension/importSession';
 import { readExtensionLocale, saveExtensionLocale } from './extension/locale';

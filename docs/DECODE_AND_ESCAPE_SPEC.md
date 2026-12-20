@@ -1,8 +1,8 @@
 # JSON / JSON5 Unicode、Hex 解码与非法转义容错规范
 
 > **状态**：已定稿（产品决策 A1 / A2 / A3 / A4）  
-> **适用模块**：`components/utils/jsonEngine/formatter.ts`（`JsonPlusFormatter`）及相关格式化 / 压缩 / 对比 / 修复管线  
-> **单一事实来源用例**：`components/utils/jsonEngine/formatterDecodeCases.ts`  
+> **适用模块**：`src/utils/jsonEngine/formatter.ts`（`JsonPlusFormatter`）及相关格式化 / 压缩 / 对比 / 修复管线  
+> **单一事实来源用例**：`tests/fixtures/jsonFormatterDecodeCases.ts`  
 > **自动回归测试**：`tests/engine/jsonDecodeSpec.test.mjs`
 
 ---
@@ -169,6 +169,6 @@
 
 ## 9. 代码实现与回归校验映射
 
-- **核心实现**：[formatter.ts](file:///Users/binary/Desktop/%E5%8D%9A%E5%AE%A2%E7%BD%91%E7%AB%99/blogWebsite/json-web/components/utils/jsonEngine/formatter.ts)
-- **标准用例集**：[formatterDecodeCases.ts](file:///Users/binary/Desktop/%E5%8D%9A%E5%AE%A2%E7%BD%91%E7%AB%99/blogWebsite/json-web/components/utils/jsonEngine/formatterDecodeCases.ts)
-- **回归测试套**：[jsonDecodeSpec.test.mjs](file:///Users/binary/Desktop/%E5%8D%9A%E5%AE%A2%E7%BD%91%E7%AB%99/blogWebsite/json-web/tests/engine/jsonDecodeSpec.test.mjs)（遍历每一条用例校验 `format()`、`compress()`、`JSON.parse()` 合法性与幂等性）
+- **核心实现**：[formatter.ts](../src/utils/jsonEngine/formatter.ts)
+- **标准用例集**：[jsonFormatterDecodeCases.ts](../tests/fixtures/jsonFormatterDecodeCases.ts)
+- **回归测试套**：[jsonDecodeSpec.test.mjs](../tests/engine/jsonDecodeSpec.test.mjs)（遍历每一条用例校验 `format()`、`compress()`、`JSON.parse()` 合法性与幂等性）

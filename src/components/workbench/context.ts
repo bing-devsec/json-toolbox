@@ -1,20 +1,20 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { inject, type ComputedRef, type InjectionKey, type Ref } from 'vue';
 
+import type { JsonArchive } from '../../composables/useJsonArchives';
+import type { useJsonEngine } from '../../composables/useJsonEngine';
+import type { useJsonRepair } from '../../composables/useJsonRepair';
+import type { ButtonVisibility, JsonToolThemeMode, SortMethod, SortOrder } from '../../composables/useToolSettings';
 import type { ExternalJsonImport } from '../../extension/externalImport';
 import type { InterfaceStyle } from '../../themes/ids';
-import type { UseDiffModeReturn } from '../composables/useDiffMode';
-import type { AffixMode } from '../composables/useEditorContextMenu';
-import type { JsonArchive } from '../composables/useJsonArchives';
-import type { useJsonEngine } from '../composables/useJsonEngine';
-import type { useJsonRepair } from '../composables/useJsonRepair';
-import type { useMonacoLanguageRegistry } from '../composables/useMonacoLanguageRegistry';
-import type { ButtonVisibility, JsonToolThemeMode, SortMethod, SortOrder } from '../composables/useToolSettings';
-import type { EditorContentLanguage } from '../utils/common';
-import type { SettingsTxt } from '../utils/i18n';
-import type { JsonParseResult } from '../utils/jsonEngine';
-import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
+import type { EditorContentLanguage } from '../../utils/common';
+import type { SettingsTxt } from '../../utils/i18n';
+import type { JsonParseResult } from '../../utils/jsonEngine';
+import type { JsonToolOutputType } from '../../utils/jsonToolLocaleTransition';
 
+import type { AffixMode } from './contextMenu/useEditorContextMenu';
+import type { UseDiffModeReturn } from './diff/useDiffMode';
+import type { useMonacoLanguageRegistry } from './folding/useMonacoLanguageRegistry';
 import type { useWorkbenchLayoutAndTabs } from './useWorkbenchLayoutAndTabs';
 
 export type ComparisonKind = 'repair' | 'masking';

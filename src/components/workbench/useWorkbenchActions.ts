@@ -1,31 +1,25 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
+import { onBeforeUnmount, type Ref } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
-import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
-import { calculateHash } from '../utils/byteUtils';
-import { getErrorMessage, getErrorName } from '../utils/common';
-import type { JsonUnescapeMessageKind } from '../utils/convert/jsonUnescape';
-import { getEffectiveLargeCharThreshold } from '../utils/jsonComplexity';
-import { formatJsonParseErrorMessage, JsonInputParseError, prepareHighPrecisionConversion } from '../utils/jsonEngine';
-import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
-import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
-import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
-import { clearEditorContent, monacoApi } from '../utils/monaco/monacoRuntime';
+import { createLatestOperationGuard } from '../../utils/asyncOperationGuard';
+import { getErrorMessage, getErrorName } from '../../utils/common';
+import type { JsonUnescapeMessageKind } from '../../utils/convert/jsonUnescape';
+import { getEffectiveLargeCharThreshold } from '../../utils/jsonComplexity';
+import { formatJsonParseErrorMessage, JsonInputParseError } from '../../utils/jsonEngine';
+import { loadJsonToolMessageBox } from '../../utils/loadJsonToolMessageBox';
+import { captureEditorSnapshot } from '../../utils/monaco/editorSnapshot';
+import { clearEditorContent, monacoApi } from '../../utils/monaco/monacoRuntime';
 
 import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices, WorkbenchSettingsState } from './context';
+import type { useWorkbenchEditors } from './editor/useWorkbenchEditors';
 import { useWorkbenchArchiveActions } from './useWorkbenchArchiveActions';
-import type { useWorkbenchEditors } from './useWorkbenchEditors';
+import { useWorkbenchConvertActions } from './useWorkbenchConvertActions';
 import { useWorkbenchFileImport } from './useWorkbenchFileImport';
+import { useWorkbenchMaskingAndExport } from './useWorkbenchMaskingAndExport';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
-
-interface DataMaskingApplyMeta {
-    originalJson: string;
-    maskedCount: number;
-    comparisonId?: string;
-}
 
 interface UseWorkbenchActionsDeps {
     core: Pick<WorkbenchCoreRefs, 'props' | 'runtime' | 'settingsTxt' | 'isTabPageClosing'>;
@@ -105,8 +99,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         maxFoldableLevel,
         selectedLevel,
     } = deps.document;
-    const { dataMaskingDialogVisible } = deps.dialogs;
-    const { jsonEngine, preprocessJSON, repair, loadMonacoLanguageContribution } = deps.engine;
+    const { jsonEngine, repair } = deps.engine;
     const {
         ensureProcessingFeatureAvailable,
         setOutputEditorValue,
@@ -131,182 +124,13 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         applySort,
     } = deps.callbacks;
 
-    type JsonConvertModule = typeof import('../utils/convert/jsonConvert');
-    type JsonConvertErrorLike = Error & {
-        code?: string;
-        detail?: string;
-    };
-
-    let jsonConvertModulePromise: Promise<JsonConvertModule> | null = null;
-
-    const loadJsonConvertModule = (): Promise<JsonConvertModule> => {
-        if (!jsonConvertModulePromise) {
-            jsonConvertModulePromise = import('../utils/convert/jsonConvert').catch(error => {
-                jsonConvertModulePromise = null;
-                throw error;
-            });
-        }
-        return jsonConvertModulePromise;
-    };
-
-    const isJsonConvertErrorLike = (error: unknown): error is JsonConvertErrorLike => {
-        return error instanceof Error && error.name === 'JsonConvertError' && typeof (error as JsonConvertErrorLike).code === 'string';
-    };
-
-    const localizeConvertError = (error: unknown): string => {
-        if (isJsonConvertErrorLike(error)) {
-            switch (error.code) {
-                case 'CONVERT_YAML_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertYamlFail, error.detail);
-                case 'CONVERT_TOML_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertTomlFail, error.detail);
-                case 'CONVERT_XML_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertXmlFail, error.detail);
-                case 'CONVERT_GO_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertGoFail, error.detail);
-                case 'CONVERT_TYPESCRIPT_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertTypeScriptFail, error.detail);
-                case 'CONVERT_JAVA_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertJavaFail, error.detail);
-                case 'CONVERT_PYTHON_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertPythonFail, error.detail);
-                case 'CONVERT_CPP_FAILED':
-                    return appendErrorDetail(settingsTxt.value.msgConvertCppFail, error.detail);
-                case 'COOKIE_INPUT_EMPTY':
-                    return settingsTxt.value.msgConvertCookieInputEmpty;
-                case 'COOKIE_INPUT_IS_JSON':
-                    return settingsTxt.value.msgConvertCookieInputIsJson;
-                case 'COOKIE_NO_VALID_PAIRS':
-                    return settingsTxt.value.msgConvertCookieNoValidPairs;
-                case 'COOKIE_INVALID_FORMAT':
-                    return appendErrorDetail(settingsTxt.value.msgConvertCookieInvalidFormat, error.detail);
-            }
-        }
-        if (error instanceof Error && error.message) {
-            return error.message;
-        }
-        return settingsTxt.value.msgUnknownError;
-    };
-
-    const conversionGuard = createLatestOperationGuard();
-    const handleConvert = async (command: string) => {
-        if (!ensureProcessingFeatureAvailable()) return;
-        const inputIsCurrent = captureEditorSnapshot(() => runtime.inputEditor);
-        const outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
-        const isCurrent = conversionGuard.begin(
-            () => !isTabPageClosing.value && !repair.busy.value && inputIsCurrent() && outputIsCurrent(),
-        );
-        try {
-            const value = runtime.inputEditor?.getValue() || '';
-            if (!value.trim()) {
-                showMessageError(settingsTxt.value.msgInputContentRequired);
-                return;
-            }
-
-            // 处理 Cookie 转换
-            if (command === 'cookie') {
-                const { cookieToJSON } = await loadJsonConvertModule();
-                if (!isCurrent()) return;
-                const jsonStr = cookieToJSON(value);
-                outputType.value = 'json';
-                setOutputEditorValue(jsonStr, 'json', true);
-                showMessageSuccess(settingsTxt.value.msgConvertCookieSuccess);
-                return;
-            }
-
-            let parsed;
-            let numberConversion: ReturnType<typeof prepareHighPrecisionConversion> | undefined;
-            try {
-                // TypeScript 仅需基础 number 类型，Go/Java/Python/C++ 则根据精确字面量推断位宽与精度。
-                const result = preprocessJSON(value, { preserveNumberLiterals: command !== 'typescript', encodingMode: true });
-                if (command !== 'go' && command !== 'typescript' && command !== 'java' && command !== 'python' && command !== 'cpp') {
-                    numberConversion = prepareHighPrecisionConversion(result.data);
-                }
-                parsed = numberConversion?.data ?? result.data;
-            } catch (error) {
-                if (error instanceof SyntaxError) {
-                    showMessageError(settingsTxt.value.msgInvalidJson);
-                    return;
-                }
-                throw error;
-            }
-
-            let result = '';
-            let editorLanguage = 'json';
-            const convertSuccessLabelMap: Record<string, string> = {
-                yaml: 'YAML',
-                toml: 'TOML',
-                xml: 'XML',
-                go: 'Go',
-                typescript: 'TypeScript',
-                java: 'Java',
-                python: 'Python',
-                cpp: 'C++',
-            };
-            const jsonConvert = await loadJsonConvertModule();
-            if (!isCurrent()) return;
-            switch (command) {
-                case 'yaml':
-                    editorLanguage = 'yaml';
-                    result = await jsonConvert.convertToYAML(parsed);
-                    break;
-                case 'toml':
-                    editorLanguage = 'toml';
-                    result = await jsonConvert.convertToTOML(parsed);
-                    break;
-                case 'xml':
-                    editorLanguage = 'xml';
-                    result = await jsonConvert.convertToXML(parsed);
-                    break;
-                case 'go':
-                    editorLanguage = 'go';
-                    result = jsonConvert.convertToGo(parsed);
-                    break;
-                case 'typescript':
-                    editorLanguage = 'typescript';
-                    result = jsonConvert.convertToTypeScript(parsed);
-                    break;
-                case 'java':
-                    editorLanguage = 'java';
-                    result = jsonConvert.convertToJava(parsed);
-                    break;
-                case 'python':
-                    editorLanguage = 'python';
-                    result = jsonConvert.convertToPython(parsed);
-                    break;
-                case 'cpp':
-                    editorLanguage = 'cpp';
-                    result = jsonConvert.convertToCpp(parsed);
-                    break;
-                default:
-                    throw new Error(settingsTxt.value.msgConvertUnsupported);
-            }
-
-            // 只还原本次转换生成的数字标记；用户原始字符串和其他转换的标记保持原样。
-            if (numberConversion) result = numberConversion.restoreOutput(result);
-
-            if (runtime.outputEditor) {
-                // 更新编辑器内容
-                // Go/Java/Python/C++ 保持 4 空格；TypeScript 使用 2 空格，更贴近前端常见输出。
-                const customIndentSize =
-                    command === 'go' || command === 'java' || command === 'python' || command === 'cpp'
-                        ? 4
-                        : command === 'typescript'
-                            ? 2
-                            : undefined;
-                const enableLargeFile = editorLanguage === 'json';
-                await loadMonacoLanguageContribution(editorLanguage);
-                if (!isCurrent()) return;
-                outputType.value = command as JsonToolOutputType;
-                setOutputEditorValue(result, editorLanguage, enableLargeFile, customIndentSize);
-
-                showMessageSuccess(settingsTxt.value.msgConvertSuccess(convertSuccessLabelMap[command] || command.toUpperCase()));
-            }
-        } catch (error: unknown) {
-            if (isCurrent()) showMessageError(settingsTxt.value.msgConvertFail(localizeConvertError(error)));
-        }
-    };
-
+    const { handleConvert } = useWorkbenchConvertActions({
+        core: deps.core,
+        document: deps.document,
+        engine: deps.engine,
+        editors: deps.editors,
+        appendErrorDetail,
+    });
 
     const FORMAT_PARSE_ERROR_MARKER_OWNER = 'json-tool-parse-error';
     let parseErrorMarkerModel: monaco.editor.ITextModel | null = null;
@@ -378,8 +202,10 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         let outputIsCurrent: (() => boolean) | undefined;
         try {
             const formatPromise = repair.format(value, {
-                indentSize: indentSize.value, arrayNewLine: arrayNewLine.value,
-                preserveNumberLiterals: true, encodingMode: encodingMode.value,
+                indentSize: indentSize.value,
+                arrayNewLine: arrayNewLine.value,
+                preserveNumberLiterals: true,
+                encodingMode: encodingMode.value,
             }, repairOnFormat.value);
             value = '';
             const result = await formatPromise;
@@ -584,7 +410,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
         const outputModel = runtime.outputEditor.getModel();
         if (outputType.value === 'json' && outputModel && !outputModel.isDisposed()) {
-            // 折叠未变化的预览时，不能每次点击都把整棵 piece tree 拍平重写。
+            // 折叠未改动预览时，避免每次点击都把整棵 piece tree 展平。
             for (let line = 1; line <= outputModel.getLineCount(); line++) {
                 if (!outputModel.getLineContent(line).trim()) continue;
                 updateOutputEditorConfig('json', true, undefined, { skipTokenization: true, skipRefreshFoldableLevel: true });
@@ -671,7 +497,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
 
     // 处理层级收缩
     const handleLevelAction = () => {
-        // 检查是否有正在进行的折叠操作，如果有则直接拒绝新请求
         if (runtime.isFoldOperationLocked) {
             showMessageWarning(settingsTxt.value.msgCollapseBusy);
             return;
@@ -701,8 +526,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                         return;
                     }
 
-                    // 仅当“第一个目标层级区域”不在当前可视区时，自动滚动过去，
-                    // 避免出现“收缩发生在很靠后位置但视图仍停留在顶部”的体验问题。
                     const getVisibleLineRange = (): { start: number; end: number } | null => {
                         try {
                             const visibleRanges = targetEditor.getVisibleRanges();
@@ -739,7 +562,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                                 const line = revealLine;
                                 const isOutside = line < beforeFoldVisible.start || line > beforeFoldVisible.end;
                                 if (isOutside) {
-                                    // Monaco 新版本支持 revealLineInCenterIfOutsideViewport，这里做兼容兜底
                                     const editorWithOptionalReveal = targetEditor as typeof targetEditor & {
                                         revealLineInCenterIfOutsideViewport?: (lineNumber: number) => void;
                                     };
@@ -751,19 +573,20 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                                 }
                             }
 
-                            // 先重新建立折叠范围缓存，再触发 n keys / n items 刷新，避免从非 JSON 输出收缩时无统计信息。
                             if (!shouldPrecomputeFoldingInfo(targetEditor.getModel()?.getValueLength() ?? 0)) {
                                 clearOutputFoldingInfo();
                                 return;
                             }
 
                             precomputeFoldingInfo().catch(() => {});
-                        } catch (e) {}
+                        } catch {
+                            // 忽略异步延迟刷新异常
+                        }
                     }, 150);
                 } catch (error: unknown) {
                     if (isCurrentRequest()) showMessageError(settingsTxt.value.msgCollapseFail(getErrorMessage(error)));
                 } finally {
-                    // 过期任务绝不能解除更新操作的锁。
+                    // 过期任务绝不能解锁更新的折叠操作。
                     if (activeSequence === foldRequestGuard.getSequence()) runtime.isFoldOperationLocked = false;
                 }
             };
@@ -777,116 +600,25 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         }
     };
 
+    // handleLevelAction 结束
 
-    const maskingDialogInputSnapshot = shallowRef('');
-    watch(dataMaskingDialogVisible, (visible) => {
-        if (!visible) maskingDialogInputSnapshot.value = '';
+    const {
+        maskingDialogInputSnapshot,
+        openDataMaskingDialog,
+        handleDataMaskingApply,
+        copyOutput,
+        downloadOutput,
+    } = useWorkbenchMaskingAndExport({
+        core: deps.core,
+        document: deps.document,
+        dialogs: deps.dialogs,
+        engine: deps.engine,
+        editors: deps.editors,
+        callbacks: {
+            openMaskingComparisonById,
+            deleteMaskingComparisonById,
+        },
     });
-
-    // 打开数据脱敏对话框
-    const openDataMaskingDialog = () => {
-        if (!ensureProcessingFeatureAvailable()) return;
-        // 检查输入编辑器是否有内容
-        if (!runtime.inputEditor) {
-            showMessageWarning(settingsTxt.value.msgEditorNotInit);
-            return;
-        }
-
-        const jsonData = runtime.inputEditor.getValue();
-        if (!jsonData || !jsonData.trim()) {
-            showMessageError(settingsTxt.value.msgInputJsonRequired);
-            return;
-        }
-
-        // 大文件跳过主线程同步解析，交由 Worker 执行脱敏时再统一校验
-        if (jsonData.length < getEffectiveLargeCharThreshold()) {
-            try {
-                JSON.parse(jsonData);
-            } catch {
-                try {
-                    preprocessJSON(jsonData);
-                } catch {
-                    showMessageError(settingsTxt.value.msgMaskingInvalidJson);
-                    return;
-                }
-            }
-        }
-
-        maskingDialogInputSnapshot.value = jsonData;
-        dataMaskingDialogVisible.value = true;
-    };
-
-    // 处理数据脱敏应用：输出到预览区；脱敏字段大于 0 时提示是否查看脱敏前后 Diff
-    const maskingApplyGuard = createLatestOperationGuard();
-    const handleDataMaskingApply = async (maskedJson: string, meta?: DataMaskingApplyMeta) => {
-        if (!ensureProcessingFeatureAvailable()) return;
-        const inputIsCurrent = captureEditorSnapshot(() => runtime.inputEditor);
-        const maskedCount = meta?.maskedCount ?? 0;
-        const originalJson = meta?.originalJson ?? '';
-        const preSavedComparisonId = meta?.comparisonId ?? '';
-        const isNotClosingCurrent = maskingApplyGuard.begin(() => !isTabPageClosing.value);
-        try {
-            if (!writeProcessingResultToOutput(maskedJson, 'json')) return;
-            const outputIsCurrent = captureEditorSnapshot(() => runtime.outputEditor);
-
-            if (maskedCount <= 0) {
-                showMessageSuccess(settingsTxt.value.msgMaskingSuccess(0));
-                return;
-            }
-
-            const isCurrent = () => isNotClosingCurrent() && inputIsCurrent() && outputIsCurrent();
-
-            let comparisonId = preSavedComparisonId;
-            let messageBox: Awaited<ReturnType<typeof loadJsonToolMessageBox>>;
-            try {
-                if (comparisonId) {
-                    messageBox = await loadJsonToolMessageBox();
-                    if (!isCurrent()) {
-                        if (typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
-                        return;
-                    }
-                } else {
-                    const [{ saveMaskingSnapshot }, loadedMessageBox] = await Promise.all([
-                        import('../utils/masking/maskingSnapshots'),
-                        loadJsonToolMessageBox(),
-                    ]);
-                    if (!isCurrent()) return;
-                    comparisonId = await saveMaskingSnapshot(originalJson, maskedJson);
-                    messageBox = loadedMessageBox;
-                }
-            } catch {
-                if (isCurrent()) showMessageSuccess(settingsTxt.value.msgMaskingSuccess(maskedCount));
-                return;
-            }
-
-            if (!isCurrent()) {
-                if (comparisonId && typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
-                return;
-            }
-            void messageBox.confirm(
-                settingsTxt.value.maskingSuccessPrompt(maskedCount),
-                settingsTxt.value.maskingSuccessTitle,
-                {
-                    confirmButtonText: settingsTxt.value.maskingViewDiff,
-                    cancelButtonText: settingsTxt.value.maskingSkip,
-                    closeOnClickModal: false,
-                    customClass: 'json-repair-success-dialog',
-                    modalClass: 'json-repair-success-overlay',
-                    beforeClose: (action, _instance, done) => {
-                        // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
-                        // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
-                        if (action === 'confirm' && !openMaskingComparisonById(comparisonId)) return;
-                        if (action !== 'confirm' && typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
-                        done();
-                    },
-                },
-            ).catch(() => {});
-        } catch (error: unknown) {
-            if (isNotClosingCurrent()) {
-                showMessageError(settingsTxt.value.msgMaskingApplyFail(getErrorMessage(error, settingsTxt.value.msgUnknownError)));
-            }
-        }
-    };
 
     // 获取输入编辑器内容
     const getInputEditorValue = (): string => {
@@ -915,7 +647,6 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         archives: deps.archives,
         editors: deps.editors,
     });
-
 
     // 处理高级功能命令
     const handleAdvancedCommand = async (command: string) => {
@@ -960,7 +691,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
                 if (model) {
                     clearEditorContent(runtime.inputEditor, 'clear-input');
 
-                    // 延迟后再设置回JSON语言
+                    // 延迟后再设置回 JSON 语言
                     scheduleFoldTask(() => {
                         if (model && !model.isDisposed()) {
                             updateInputEditorConfig('json');
@@ -983,97 +714,7 @@ export function useWorkbenchActions(deps: UseWorkbenchActionsDeps) {
         }
     };
 
-    // 复制输出
-    const copyOutput = async () => {
-        try {
-            const value = runtime.outputEditor?.getValue() || '';
-            if (!value) {
-                showMessageWarning(settingsTxt.value.msgNoCopyContent);
-                return;
-            }
-
-            try {
-                await navigator.clipboard.writeText(value);
-                showMessageSuccess(settingsTxt.value.msgCopySuccess);
-            } catch (err) {
-                showMessageError(settingsTxt.value.msgCopyFailManual);
-
-                // 自动选择内容以方便用户复制
-                runtime.outputEditor?.focus();
-                runtime.outputEditor?.getModel()?.getFullModelRange();
-                runtime.outputEditor?.setSelection(runtime.outputEditor.getModel()?.getFullModelRange() || new monacoApi.Range(0, 0, 0, 0));
-            }
-        } catch {
-            showMessageError(settingsTxt.value.msgCopyFailManual);
-        }
-    };
-
-    // 计算字符串的 SHA-256 哈希值
-
-    // 下载内容
-    const downloadOutput = async () => {
-        const downloadType = outputType.value;
-        const content = runtime.outputEditor?.getValue();
-        if (!content) {
-            showMessageWarning(settingsTxt.value.msgNoDownloadContent);
-            return;
-        }
-
-        try {
-            // 计算内容的哈希值，使用前32个字符（128位，冲突概率极低）
-            const fullHash = await calculateHash(content);
-            const hash = fullHash.substring(0, 32);
-
-            // 根据输出类型决定文件扩展名和 MIME 类型
-            const fileExtensionMap: Record<JsonToolOutputType, string> = {
-                json: '.json',
-                yaml: '.yaml',
-                toml: '.toml',
-                xml: '.xml',
-                go: '.go',
-                typescript: '.ts',
-                java: '.java',
-                python: '.py',
-                cpp: '.hpp',
-                text: '.txt',
-            };
-            const fileExtension = fileExtensionMap[downloadType];
-
-            const mimeTypeMap: Record<JsonToolOutputType, string> = {
-                json: 'application/json',
-                yaml: 'text/yaml',
-                toml: 'text/plain',
-                xml: 'application/xml',
-                go: 'text/plain',
-                typescript: 'text/typescript',
-                java: 'text/x-java-source',
-                python: 'text/x-python',
-                cpp: 'text/x-c++hdr',
-                text: 'text/plain',
-            };
-            const mimeType = mimeTypeMap[downloadType];
-
-            // 创建 Blob 对象
-            const blob = new Blob([content], { type: mimeType });
-            const url = URL.createObjectURL(blob);
-
-            // 创建下载链接
-            const link = document.createElement('a');
-            link.href = url;
-            // 生成文件名：哈希值（32字符）.扩展名
-            link.download = `${hash}${fileExtension}`;
-            document.body.appendChild(link);
-            link.click();
-
-            // 清理
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-
-            showMessageSuccess(settingsTxt.value.msgDownloadSuccess);
-        } catch (error: unknown) {
-            showMessageError(settingsTxt.value.msgDownloadFailWithErr(getErrorMessage(error, settingsTxt.value.msgUnknownError)));
-        }
-    };
+    // 复制输出（具体实现见 useWorkbenchMaskingAndExport）
 
     return {
         handleConvert,

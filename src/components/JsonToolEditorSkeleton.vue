@@ -113,7 +113,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { EMPTY_STATE_TXT_EN, EMPTY_STATE_TXT_ZH, SKELETON_CHROME_TXT_EN, SKELETON_CHROME_TXT_ZH } from './utils/i18n/emptyState';
+import { EMPTY_STATE_TXT_EN, EMPTY_STATE_TXT_ZH, SKELETON_CHROME_TXT_EN, SKELETON_CHROME_TXT_ZH } from '../utils/i18n/emptyState';
 
 const props = defineProps<{
     label: string;

@@ -127,7 +127,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
-import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
+import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../../composables/useJsonArchives';
 
 import WorkbenchIcon from './WorkbenchIcon.vue';
 import { useWorkbenchContext } from './context';

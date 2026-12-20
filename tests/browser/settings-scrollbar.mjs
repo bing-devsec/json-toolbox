@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { url: { type: 'string' } } });
 assert(positionals.length <= 1 && !(values.url && positionals.length), 'Pass an unpacked extension directory or --url <web URL>.');
-const dist = positionals.length ? resolve(positionals[0]) : fileURLToPath(new URL('../../dist/', import.meta.url));
+const dist = positionals.length ? resolve(positionals[0]) : fileURLToPath(new URL('../../dist', import.meta.url));
 const section = '.settings-dialog-wrapper .el-collapse-item__header';
 
 async function measure(viewport) {

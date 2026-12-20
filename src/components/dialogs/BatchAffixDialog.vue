@@ -77,11 +77,11 @@ import 'element-plus/es/components/input/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
 
-import type { SettingsTxt } from '../utils/i18n';
+import type { SettingsTxt } from '../../utils/i18n';
 
 import DialogCloseButton from './DialogCloseButton.vue';
 
-import '../styles/option-group.css';
+import '../../styles/option-group.css';
 
 type AffixMode = 'none' | 'add' | 'remove';
 interface BatchAffixFormModel {

@@ -63,21 +63,21 @@ public/
   icons/                         扩展图标
 src/
   App.vue                        独立入口与语言状态
-  components/                    编辑器、弹窗、本地处理逻辑与 Worker
+  components/                    纯 UI 组件与工作台视图切片（workbench / dialogs / floating）
+  composables/                   跨组件可复用有状态组合式函数
+  extension/                     扩展专属能力（网页 JSON 捕获开关、本地存储桥接、窄屏提示等）
+  styles/                        跨弹窗公共样式（option-group.css / dialogs.css）
   themes/                        五套主题元数据、按需调色板与样式注册
-  utils/jsonToolMessage.ts       消息提示
+  utils/                         纯逻辑工具层（jsonEngine / structure / repair / convert / sort / diff / dom / masking / i18n / monaco / storage）
+  workers/                       后台计算 Web Workers（格式化、修复、层级分析、折叠摘要、Diff）
 scripts/
-  vite/monaco-large-folding.mjs  大文件折叠补丁
-  check-comments.mjs             生产代码全中文注释规范检查
-  check-css.mjs                  PostCSS 样式规范、属性排序与 !important 白名单检查
-  check-imports.mjs              单行分组 import 规范检查
-  check-signatures.mjs           单行函数签名规范检查
-  check-cross-repo-sync.mjs      双仓核心文件三层 SHA-256 同步校验
-  check-template.mjs             模板成对标签、160 字符行宽与 4 空格嵌套检查
-  check-local-only.mjs           离线边界与权限校验
-  package.mjs                    发布打包脚本
+  checks/                        注释、CSS、import、单行签名、模板、离线边界与双仓同步门禁
+  vite/                          Monaco 按需裁剪、大文件折叠补丁与 CSS @layer 级联插件
+  package/                       防覆盖构建元信息生成、ZIP 打包与源码校验脚本
+  benchmarks/                    容错修复语料对比与吞吐基准脚本
+  tools/                         TypeScript 测试加载器与离线图标/码表生成工具
 docs/                            解码规范、打包安装说明与历史验证记录
-tests/                           核心功能、修复、折叠、性能与双语回归测试
+tests/                           按领域划分的回归测试（engine / repair / convert / diff / masking / sort / monaco / workbench / extension / tooling / browser）
 ```
 
 工作台默认采用双栏桌面布局，浏览器宽度低于 `901px` 时会显示大屏使用提示。
@@ -132,8 +132,8 @@ tests/                           核心功能、修复、折叠、性能与双�
 
 - **新增 Java / Python / C++ 代码转换**：支持 JSON 一键转换为 Java 实体类、Python Dataclass 与 C++17 结构体，自动处理嵌套类型、循环引用与高精度数值，并按需懒加载对应 Monaco 语法高亮与导出扩展名（`.java` / `.py` / `.hpp`）。
 - **跨语言关键字与标准化解码规范**：普通格式化与修复模式全面兼容 Python / Go / C / C++ / Rust / Ruby 常见值字面量（`None`、`nil`、`NULL`、`nullptr`、`True`、`False`、`TRUE`、`FALSE`、`±inf`、`±Inf`、`±nan`）；落地[解码与转义规范](./docs/DECODE_AND_ESCAPE_SPEC.md)，统一单层 `\uXXXX` / `\xHH` 解码、UTF-8 多字节聚合、非法与不完整十六进制字节 `\u00XX` 规范化、非法转义字面化（保留代理对完整与控制字符安全转义）、块注释分词隔离与 `00.5` 等非法前导零校验，并支持关闭解码模式下按可见文本准确排序。
-- **上下文 JSON 修复精准度与边界安全升级**：抽离共享词法库 [repairLexicon.ts](./src/components/utils/repair/repairLexicon.ts)；支持未加引号扩展键（`undefined:`、`-inf:`、`content-type:`、`0:`、`@type:` 等）、`;` / `=` 分隔符与重复 `::` 清理、上下文反引号模板字符串（区分 Markdown 代码围栏）、半角混合智能引号与多行转义根 JSON；规范真实 `\r` / `\u2028` / `\u2029` 作为单行注释结束边界，忽略注释同行残留文本并防止 HTML 属性 / 内联 CSS、`http://` 或说明文字触发误拆分与误截断；归一化非标准空白（NBSP / 全角空格 / BOM），精准移除多余内层闭合括号与对象冗余逗号（严格保留数组空洞与缺值拒修边界）、修复根后空白预读越界 `RangeError` 并补全大文本修复配额策略。
-- **单遍迭代解析引擎与零 AST 流式格式化升级**：用自研单遍迭代解析器 [parseCompatJson.ts](./src/components/utils/jsonEngine/parseCompatJson.ts) 与零 AST 流式格式化器 [streamFormatCompatJson.ts](./src/components/utils/jsonEngine/streamFormatCompatJson.ts) 完全替代生产环境 `json5` 运行时依赖（统一 `\0` / `\v` 字面化、双引号 `\'` 对称还原、跨行继续符 `\xHH` 解码及 4,000+ 层深嵌套不爆栈），优化流式字符串热路径零重扫与复用缓冲，新增轻量密封数字字面量包装、Worker 后台化压缩与转义（压缩与格式化统一保留高精度数字字面量）、中英双语结构化语法报错、精确行列号光标自动定位与 8 MB / 30 万行以上大文件单点错误红线标记（编辑或处理成功后自动清除），以及排序/压缩永不解码的明确职责边界。
+- **上下文 JSON 修复精准度与边界安全升级**：抽离共享词法库 [repairLexicon.ts](./src/utils/repair/repairLexicon.ts)；支持未加引号扩展键（`undefined:`、`-inf:`、`content-type:`、`0:`、`@type:` 等）、`;` / `=` 分隔符与重复 `::` 清理、上下文反引号模板字符串（区分 Markdown 代码围栏）、半角混合智能引号与多行转义根 JSON；规范真实 `\r` / `\u2028` / `\u2029` 作为单行注释结束边界，忽略注释同行残留文本并防止 HTML 属性 / 内联 CSS、`http://` 或说明文字触发误拆分与误截断；归一化非标准空白（NBSP / 全角空格 / BOM），精准移除多余内层闭合括号与对象冗余逗号（严格保留数组空洞与缺值拒修边界）、修复根后空白预读越界 `RangeError` 并补全大文本修复配额策略。
+- **单遍迭代解析引擎与零 AST 流式格式化升级**：用自研单遍迭代解析器 [parseCompatJson.ts](./src/utils/jsonEngine/parseCompatJson.ts) 与零 AST 流式格式化器 [streamFormatCompatJson.ts](./src/utils/jsonEngine/streamFormatCompatJson.ts) 完全替代生产环境 `json5` 运行时依赖（统一 `\0` / `\v` 字面化、双引号 `\'` 对称还原、跨行继续符 `\xHH` 解码及 4,000+ 层深嵌套不爆栈），优化流式字符串热路径零重扫与复用缓冲，新增轻量密封数字字面量包装、Worker 后台化压缩与转义（压缩与格式化统一保留高精度数字字面量）、中英双语结构化语法报错、精确行列号光标自动定位与 8 MB / 30 万行以上大文件单点错误红线标记（编辑或处理成功后自动清除），以及排序/压缩永不解码的明确职责边界。
 - **百万行级 Diff 性能、视口定位与崩溃修复**：普通 Diff 对比切入后台 Worker（大文本走 UTF-8 Transferable 零拷贝）与视口懒渲染，修复单侧空白或滚动超 62,500 行后右侧行号栏变白的问题；优化高差异块跳转至左右同步箭头视觉中点及双侧视口同步按钮收集；引入模型版本校验与行号越界保护，彻底消除编辑过程中触发 `Illegal value for lineNumber` 异常。
 - **容量上限、无障碍与代码工程化**：将单个本地存档及 Diff 单侧草稿保存上限从 30 MB 提升至 50 MB；为隐藏上传 `<input>` 补充 `id`/`name` 属性以消除浏览器表单规范警告；大文件双击字符串改为按行有界扫描并同步首帧扩选，重构批量前后缀弹窗为独立卡片与三态单选胶囊、统一五套主题禁用态输入框、优化编辑器加载失败轻提示与生命周期清理，完成工作台领域上下文拆解，并落地 `npm run check:imports`（单行分组导入）与 `npm run check:signatures`（业务源码单行函数签名及接口抽离）AST 自动校验。
 

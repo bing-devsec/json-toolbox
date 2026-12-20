@@ -43,11 +43,11 @@ import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/input/style/css';
 
-import type { JsonArchive } from '../composables/useJsonArchives';
-import { ARCHIVE_NAME_ALLOWED_CHAR_RE, ARCHIVE_NAME_MAX_LENGTH, ARCHIVE_NAME_PATTERN } from '../utils/common';
-import type { SettingsTxt } from '../utils/i18n';
+import type { JsonArchive } from '../../composables/useJsonArchives';
+import { ARCHIVE_NAME_ALLOWED_CHAR_RE, ARCHIVE_NAME_MAX_LENGTH, ARCHIVE_NAME_PATTERN } from '../../utils/common';
+import type { SettingsTxt } from '../../utils/i18n';
 
-import '../styles/dialogs.css';
+import '../../styles/dialogs.css';
 
 interface Props {
     modelValue: boolean;

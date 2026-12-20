@@ -3259,12 +3259,12 @@
       "analyzedSha256": "2b7022151716d5aaed21765c568ced6f269ffa02e508b55af0bbbceeca029944"
     },
     {
-      "file": "src/components/utils/monaco/monacoQuickInput.css",
+      "file": "src/utils/monaco/monacoQuickInput.css",
       "sha256": "163868e0e32086cc83df4de349f4971be272e189a5aa94325dbc37c8baa4bcd8",
       "analyzedSha256": "163868e0e32086cc83df4de349f4971be272e189a5aa94325dbc37c8baa4bcd8"
     },
     {
-      "file": "src/components/utils/monaco/monacoRuntimeImpl.ts",
+      "file": "src/utils/monaco/monacoRuntimeImpl.ts",
       "sha256": "d82dd08b63603f131cd36a707241f8525634cdc6d4200dce88981d470c945e1e",
       "analyzedSha256": "d82dd08b63603f131cd36a707241f8525634cdc6d4200dce88981d470c945e1e"
     }
@@ -3281,11 +3281,11 @@
   ],
   "skippedWorkerImports": [
     {
-      "file": "src/components/utils/monaco/monacoRuntimeImpl.ts",
+      "file": "src/utils/monaco/monacoRuntimeImpl.ts",
       "spec": "monaco-editor/esm/vs/editor/editor.worker?worker"
     },
     {
-      "file": "src/components/utils/monaco/monacoRuntimeImpl.ts",
+      "file": "src/utils/monaco/monacoRuntimeImpl.ts",
       "spec": "monaco-editor/esm/vs/language/json/json.worker?worker"
     }
   ],
@@ -3297,15 +3297,16 @@
     "sha256": "a50cc7731d99faf7f001a24c0db2a68fb9735d745f944bbce094e386e20b03ed"
   },
   "applicationFiles": {
-    "src/components/JsonToolWorkbench.vue": "2a6db90acc2b82cd8cb77bbabe02eea6cf1912a0ba35359535cb9cc8f4be10f1",
-    "src/components/composables/useEditorContextMenu.ts": "8af152902a2cf86ab3525a8555f82b2d823acade3be3401530f9937fdba5ccc1",
-    "src/components/utils/i18n/workbenchZh.ts": "89dbb62408bdd0fe6dfb55faafed732b13a7cbe6e7fdb514c6c877b444d40b87",
-    "src/components/utils/i18n/workbenchEn.ts": "6c59b0092e27b85e02d33d8513689a4e1e1e9b1f800fb62de29546eee21b5cd3",
-    "src/components/composables/useMonacoLanguageRegistry.ts": "739d8518fcb25cd0b4e43b5b8841aea2c1766caa6fdf1d34b121007c654970a3",
-    "src/components/utils/monaco/jsonLanguageActivation.ts": "939b4a9aa73664a54ae173a730480dac8307a524ef1789724676e1b0f220b850",
-    "src/components/utils/monaco/monacoRuntime.ts": "2eec2b4ca8da8df2617d2b282308e7badd457a720f8f9185078cf34f126596f0",
-    "src/components/composables/diffEditorRuntime.ts": "c5f25075756f3f3c50fbf835ee580c3c2c9a46113dcbd96db086e42a8b2ef0b3",
-    "src/components/composables/useDiffEditors.ts": "cc091dfc7ae1eb841ca6a5c1b6e46f0e1d0538f7d90ad3b8733bb19a0613514f"
+    "src/components/JsonToolWorkbench.vue": "ce2e25ffb2da53c8424509ce83b8a2495633ded98953814442f66c230d598c4c",
+    "src/components/workbench/contextMenu/useEditorContextMenu.ts": "699beaba293d9a8634b8b3f041785f7a9ccada1900d13301e10acf431f4ac084",
+    "src/utils/i18n/workbenchZh.ts": "89dbb62408bdd0fe6dfb55faafed732b13a7cbe6e7fdb514c6c877b444d40b87",
+    "src/utils/i18n/workbenchEn.ts": "6c59b0092e27b85e02d33d8513689a4e1e1e9b1f800fb62de29546eee21b5cd3",
+    "src/components/workbench/folding/useMonacoLanguageRegistry.ts": "08cc218c72fb8703525fd033e67d073cc482506bc6b2e880d048a8fc83c93881",
+    "src/utils/monaco/jsonLanguageActivation.ts": "939b4a9aa73664a54ae173a730480dac8307a524ef1789724676e1b0f220b850",
+    "src/utils/monaco/monacoRuntime.ts": "2eec2b4ca8da8df2617d2b282308e7badd457a720f8f9185078cf34f126596f0",
+    "src/components/workbench/diff/diffEditorRuntime.ts": "623630a6158b730e1819e147a04848af64b625926c6d3e8d56c716281b7d8b1d",
+    "src/components/workbench/diff/diffEditorRuntimeHelpers.ts": "c10246b6904c35fc6fa6a26c842f19a534be1fa81506f306b65b0da5d92c8f86",
+    "src/components/workbench/diff/useDiffEditors.ts": "62569b1895ca86ab639cadd5c3b3a4b239037f261c63cc1f102adcdc190f98b4"
   },
   "boundary": "Reviewed extension workbench only. Captured JSON and user text are not interpreted as icon labels. New contributions, action/decorative icons, dynamic labels, or Monaco APIs need review. Runtime custom fonts remain supported. Baseline debug-gripper has no registered glyph."
 }

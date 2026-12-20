@@ -10,5 +10,5 @@
 </template>
 
 <script setup lang="ts">
-import '../styles/dialogs.css';
+import '../../styles/dialogs.css';
 </script>

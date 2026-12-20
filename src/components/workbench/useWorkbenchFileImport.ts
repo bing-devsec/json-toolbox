@@ -2,12 +2,12 @@ import { ref } from 'vue';
 
 import { showMessageError, showMessageSuccess } from '@/utils/jsonToolMessage';
 
-import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
-import { getErrorMessage } from '../utils/common';
-import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
+import { createLatestOperationGuard } from '../../utils/asyncOperationGuard';
+import { getErrorMessage } from '../../utils/common';
+import { captureEditorSnapshot } from '../../utils/monaco/editorSnapshot';
 
 import type { WorkbenchCoreRefs, WorkbenchDocumentState, WorkbenchEngineServices } from './context';
-import type { useWorkbenchEditors } from './useWorkbenchEditors';
+import type { useWorkbenchEditors } from './editor/useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 

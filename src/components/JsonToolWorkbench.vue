@@ -96,6 +96,10 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, o
 
 import { bindJsonToolMessageToolbar, showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
+import { useJsonArchives } from '../composables/useJsonArchives';
+import { useJsonEngine } from '../composables/useJsonEngine';
+import { useJsonRepair } from '../composables/useJsonRepair';
+import { useToolSettings } from '../composables/useToolSettings';
 import { createExternalImportGate, type ExternalJsonImport } from '../extension/externalImport';
 import { createFormattedImportController } from '../extension/formatImportedResponse';
 import type { ImportFormatWarning } from '../extension/importSession';
@@ -103,30 +107,26 @@ import { clearEarlyTheme } from '../themes/early';
 import { loadThemeDefinition } from '../themes/lazyRegistry';
 import { loadThemeStyles } from '../themes/styles';
 import { useInterfaceTheme } from '../themes/useInterfaceTheme';
+import { formatWholeStorageSize } from '../utils/byteUtils';
+import type { EditorContentLanguage } from '../utils/common';
+import { detachFormControlsForUnmount } from '../utils/dom/detachFormControls';
+import { getLoadedWorkbenchTxt, loadWorkbenchTxt, type SettingsTxt } from '../utils/i18n';
+import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from '../utils/jsonComplexity';
+import { startDiffSortTask, startFormatTask } from '../utils/jsonEngine/formatWorkerClient';
+import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
+import type { JsonToolOutputType } from '../utils/jsonToolLocaleTransition';
+import { loadMonacoRuntime } from '../utils/monaco/monacoRuntime';
+import { MAX_TAB_TOTAL_STORAGE_SIZE, TAB_STORAGE_WARNING_RATIO } from '../utils/storage/idb';
 
-import { DIFF_MODE_INJECTION_KEY, useDiffMode } from './composables/useDiffMode';
-import type { AffixMode } from './composables/useEditorContextMenu';
-import { useJsonArchives } from './composables/useJsonArchives';
-import { useJsonEngine } from './composables/useJsonEngine';
-import { useJsonRepair } from './composables/useJsonRepair';
-import { useMonacoLanguageRegistry } from './composables/useMonacoLanguageRegistry';
-import { useToolSettings } from './composables/useToolSettings';
-import JsonToolFloatingActions from './dialogs/JsonToolFloatingActions.vue';
-import { formatWholeStorageSize } from './utils/byteUtils';
-import type { EditorContentLanguage } from './utils/common';
-import { detachFormControlsForUnmount } from './utils/dom/detachFormControls';
-import { startDiffSortTask, startFormatTask } from './utils/formatWorkerClient';
-import { getLoadedWorkbenchTxt, loadWorkbenchTxt, type SettingsTxt } from './utils/i18n';
-import { getRuntimeJsonComplexityThresholds, JSON_MAX_FILE_SIZE } from './utils/jsonComplexity';
-import { createRetryableModuleLoader } from './utils/jsonToolLoadController';
-import type { JsonToolOutputType } from './utils/jsonToolLocaleTransition';
-import { loadMonacoRuntime } from './utils/monaco/monacoRuntime';
-import { MAX_TAB_TOTAL_STORAGE_SIZE, TAB_STORAGE_WARNING_RATIO } from './utils/storage/idb';
+import JsonToolFloatingActions from './floating/JsonToolFloatingActions.vue';
 import JsonToolNormalPane from './workbench/JsonToolNormalPane.vue';
 import JsonToolToolbar from './workbench/JsonToolToolbar.vue';
 import { WORKBENCH_CONTEXT_KEY, type WorkbenchRuntimeState } from './workbench/context';
+import type { AffixMode } from './workbench/contextMenu/useEditorContextMenu';
+import { DIFF_MODE_INJECTION_KEY, useDiffMode } from './workbench/diff/useDiffMode';
+import { useWorkbenchEditors } from './workbench/editor/useWorkbenchEditors';
+import { useMonacoLanguageRegistry } from './workbench/folding/useMonacoLanguageRegistry';
 import { useWorkbenchActions } from './workbench/useWorkbenchActions';
-import { useWorkbenchEditors } from './workbench/useWorkbenchEditors';
 import { useWorkbenchLayoutAndTabs } from './workbench/useWorkbenchLayoutAndTabs';
 import { useWorkbenchShellFeatures } from './workbench/useWorkbenchShellFeatures';
 
@@ -138,13 +138,13 @@ import './workbench/styles/statusBar.css';
 
 const BatchAffixDialog = defineAsyncComponent(() => import('./dialogs/BatchAffixDialog.vue'));
 const ArchiveNameDialog = defineAsyncComponent(() => import('./dialogs/ArchiveNameDialog.vue'));
-const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/DataMaskingDialog.vue'));
-const JsonToolDiffPane = defineAsyncComponent(() => import('./workbench/JsonToolDiffPane.vue'));
+const DataMaskingDialog = defineAsyncComponent(() => import('./dialogs/masking/DataMaskingDialog.vue'));
+const JsonToolDiffPane = defineAsyncComponent(() => import('./workbench/diff/JsonToolDiffPane.vue'));
 const JsonSortFeature = defineAsyncComponent(() => import('./dialogs/JsonSortFeature.vue'));
-const SettingsDialog = defineAsyncComponent(() => import('./dialogs/SettingsDialog.vue'));
+const SettingsDialog = defineAsyncComponent(() => import('./dialogs/settings/SettingsDialog.vue'));
 const JsonToolTipsDialog = defineAsyncComponent(() => import('./dialogs/JsonToolTipsDialog.vue'));
 
-const loadJsonDiffSortModule = createRetryableModuleLoader(() => import('./utils/sort/jsonDiffSort'));
+const loadJsonDiffSortModule = createRetryableModuleLoader(() => import('../utils/sort/jsonDiffSort'));
 
 const props = defineProps<{ locale?: 'zh' | 'en'; externalImport?: ExternalJsonImport | null }>();
 const emit = defineEmits<{

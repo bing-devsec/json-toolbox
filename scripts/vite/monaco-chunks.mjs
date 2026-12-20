@@ -43,21 +43,21 @@ const EP_DIALOG_CORE_CSS_FILES = [
 
 const DIALOG_SHARED_SUFFIXES = [
     '/src/components/dialogs/DialogCloseButton.vue',
-    '/src/components/styles/dialogs.css',
-    '/src/components/styles/option-group.css',
+    '/src/styles/dialogs.css',
+    '/src/styles/option-group.css',
 ];
 
 const WORKBENCH_SHARED_SUFFIXES = [
-    '/src/components/utils/i18n/types.ts',
+    '/src/utils/i18n/types.ts',
     '/src/themes/metadata.ts',
     '/src/themes/actionTokens.ts',
     '/src/themes/ide/palette.ts',
     '/src/themes/glass/palette.ts',
     '/src/themes/brutal/palette.ts',
     '/src/themes/paper/palette.ts',
-    '/src/components/utils/monaco/monacoRuntime.ts',
-    '/src/components/utils/monaco/editorEdits.ts',
-    '/src/components/utils/jsonEngine/numberLiteral.ts',
+    '/src/utils/monaco/monacoRuntime.ts',
+    '/src/utils/monaco/editorEdits.ts',
+    '/src/utils/jsonEngine/numberLiteral.ts',
 ];
 
 /**

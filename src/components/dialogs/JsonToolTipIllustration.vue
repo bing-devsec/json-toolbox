@@ -11,7 +11,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { getTipVisualTxt, type UsageTipId } from '../utils/i18n/tips';
+import { getTipVisualTxt, type UsageTipId } from '../../utils/i18n/tips';
 
 import TipSceneContextMenu from './tipIllustrations/TipSceneContextMenu.vue';
 import TipSceneLayoutSplit from './tipIllustrations/TipSceneLayoutSplit.vue';

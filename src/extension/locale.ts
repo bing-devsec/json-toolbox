@@ -1,4 +1,4 @@
-import type { JsonToolLocale } from '../components/utils/i18n/types';
+import type { JsonToolLocale } from '../utils/i18n/types';
 
 export const EXTENSION_LOCALE_STORAGE_KEY = 'json-tool-locale';
 

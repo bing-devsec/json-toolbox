@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 const bundle = await build({
     stdin: { contents: `
-        export { countSelectionMatches, countLargeOrMultiline } from './src/components/utils/monaco/selectionMatchCount';
+        export { countSelectionMatches, countLargeOrMultiline } from './src/utils/monaco/selectionMatchCount';
         export { TextModel } from 'monaco-editor/esm/vs/editor/common/model/textModel.js';
         export { Range } from 'monaco-editor/esm/vs/editor/common/core/range.js';
         export { Selection } from 'monaco-editor/esm/vs/editor/common/core/selection.js';

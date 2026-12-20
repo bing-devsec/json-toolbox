@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import type { TipVisualTxt } from '../../utils/i18n/tips';
+import type { TipVisualTxt } from '../../../utils/i18n/tips';
 
 defineProps<{
     visualTxt: TipVisualTxt;

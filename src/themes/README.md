@@ -24,7 +24,7 @@ Every appearance style is an isolated, self-contained module. Themes never impor
 
 1. Create `src/themes/<id>/index.ts` returning `ThemeDefinition` with `palettes` and `getVariables(mode)`.
 2. Add `base.css`, `controls.css` and `swatch.css`; scope every selector to the new id.
-3. Ensure every variable in the contract is provided in both modes; `tests/interfaceThemes.test.mjs` enforces it.
+3. Ensure every variable in the contract is provided in both modes; `tests/workbench/interfaceThemes.test.mjs` enforces it.
 4. Add a Monaco palette (gutter, current line, selection) and the preview swatch.
 5. Register the definition in `registry.ts` and the id in `ids.ts`.
 

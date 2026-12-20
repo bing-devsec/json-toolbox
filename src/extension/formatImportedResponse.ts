@@ -1,5 +1,5 @@
-import { startFormatTask, type FormatTask } from '../components/utils/formatWorkerClient';
-import type { JsonFormatterOptions } from '../components/utils/jsonEngine/types';
+import { startFormatTask, type FormatTask } from '../utils/jsonEngine/formatWorkerClient';
+import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 
 import type { ExternalJsonImport, ImportApplyResult } from './externalImport';
 import type { ImportFormatWarning } from './importSession';

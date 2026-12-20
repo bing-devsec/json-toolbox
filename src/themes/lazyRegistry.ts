@@ -1,6 +1,6 @@
 import { shallowReactive } from 'vue';
 
-import { createRetryableModuleLoader } from '../components/utils/jsonToolLoadController';
+import { createRetryableModuleLoader } from '../utils/jsonToolLoadController';
 
 import type { ThemeDefinition } from './contract';
 import defaultTheme from './default';

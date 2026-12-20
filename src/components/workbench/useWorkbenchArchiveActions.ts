@@ -1,15 +1,15 @@
 import { showMessageError, showMessageSuccess } from '@/utils/jsonToolMessage';
 
-import { createArchiveId, MAX_ARCHIVE_COUNT, type JsonArchive } from '../composables/useJsonArchives';
-import { createLatestOperationGuard } from '../utils/asyncOperationGuard';
-import { calculateByteSize, formatFileSize } from '../utils/byteUtils';
-import { ARCHIVE_NAME_MAX_LENGTH, detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../utils/common';
-import { loadJsonToolMessageBox } from '../utils/loadJsonToolMessageBox';
-import { captureEditorSnapshot } from '../utils/monaco/editorSnapshot';
-import { MAX_SINGLE_ARCHIVE_SIZE, MAX_TAB_TOTAL_STORAGE_SIZE } from '../utils/storage/idb';
+import { createArchiveId, MAX_ARCHIVE_COUNT, type JsonArchive } from '../../composables/useJsonArchives';
+import { createLatestOperationGuard } from '../../utils/asyncOperationGuard';
+import { calculateByteSize, formatFileSize } from '../../utils/byteUtils';
+import { ARCHIVE_NAME_MAX_LENGTH, detectInputLanguage, getErrorMessage, normalizeArchiveName } from '../../utils/common';
+import { loadJsonToolMessageBox } from '../../utils/loadJsonToolMessageBox';
+import { captureEditorSnapshot } from '../../utils/monaco/editorSnapshot';
+import { MAX_SINGLE_ARCHIVE_SIZE, MAX_TAB_TOTAL_STORAGE_SIZE } from '../../utils/storage/idb';
 
 import type { WorkbenchArchiveBridge, WorkbenchCoreRefs, WorkbenchDialogsState, WorkbenchDocumentState, WorkbenchEngineServices } from './context';
-import type { useWorkbenchEditors } from './useWorkbenchEditors';
+import type { useWorkbenchEditors } from './editor/useWorkbenchEditors';
 
 type EditorsApi = ReturnType<typeof useWorkbenchEditors>;
 
