@@ -71,7 +71,7 @@
             :title="settingsTxt.archiveStorageHighWatermarkTitle(tabStorageUsage.usedLabel)">
             {{ settingsTxt.archiveStorageHighWatermark(tabStorageUsage.usedLabel) }}
         </div>
-        <Teleport to="body">
+        <Teleport :to="themeOverlayTarget || 'body'">
             <div
                 v-if="contextMenuArchive"
                 ref="contextMenuRef"
@@ -128,9 +128,12 @@
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
 import { MAX_ARCHIVE_COUNT, type JsonArchive } from '../../composables/useJsonArchives';
+import { useJsonToolOverlayTarget } from '../../themes/overlayTarget';
 
 import WorkbenchIcon from './WorkbenchIcon.vue';
 import { useWorkbenchContext } from './context';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 const {
     settingsTxt,

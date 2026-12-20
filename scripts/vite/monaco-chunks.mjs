@@ -45,6 +45,7 @@ const DIALOG_SHARED_SUFFIXES = [
     '/src/components/dialogs/DialogCloseButton.vue',
     '/src/styles/dialogs.css',
     '/src/styles/option-group.css',
+    '/src/themes/overlayTarget.ts',
 ];
 
 const WORKBENCH_SHARED_SUFFIXES = [

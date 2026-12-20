@@ -1,4 +1,4 @@
-/* 共享的非默认主题基础层。:is() 保留原有的 class + attribute 优先级；
+/* 非默认主题共享基础层。:is() 保留原有的类与属性选择器权重；
  * controlContract.css 与各主题的 base/controls 按层叠顺序加载在此层之后。
  */
 @layer themes-foundation {
@@ -101,7 +101,7 @@
         opacity: .5;
     }
 
-    body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-dialog__title, .el-message-box__title, .dialog-title, .dialog-title-with-close, .switch-card-title, .settings-subsection-title, .el-checkbox__label, .el-radio__label, .el-select__selected-item, .el-dropdown-menu__item) {
+    body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) :is(.el-dialog__title, .el-message-box__title, .dialog-title, .dialog-title-with-close, .web-dialog-title, .switch-card-title, .settings-subsection-title, .el-checkbox__label, .el-radio__label, .el-select__selected-item, .el-dropdown-menu__item) {
         color: var(--json-tool-text);
     }
 
@@ -119,7 +119,7 @@
         background: var(--theme-selected);
     }
 
-    /* 反馈提示保留数据语义，同时跟随主题表面。 */
+    /* 反馈提示在跟随主题表面色的同时保留原有数据语义。 */
     body:is([data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]) .el-message {
         background-color: var(--json-tool-surface);
         border-color: var(--json-tool-border);

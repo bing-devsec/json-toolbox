@@ -5,7 +5,6 @@ import { showMessageError } from '@/utils/jsonToolMessage';
 
 import { useJsonLevelAnalysis } from '../../../composables/useJsonLevelAnalysis';
 import { detectInputLanguage, type EditorContentLanguage } from '../../../utils/common';
-import { detachFormControlsForUnmount } from '../../../utils/dom/detachFormControls';
 import { BASE_JSON_COMPLEXITY_THRESHOLDS } from '../../../utils/jsonComplexity';
 import { detectIndentSize as detectIndentSizeRaw } from '../../../utils/monaco/indentUtils';
 import { getModelDisplayIndentSize } from '../../../utils/monaco/modelIndentSize';
@@ -22,6 +21,7 @@ import { useEditorDiagnostics } from './useEditorDiagnostics';
 import { useEditorFindWidget } from './useEditorFindWidget';
 import { useEditorLongLineGuard } from './useEditorLongLineGuard';
 import { useEditorSyncScroll } from './useEditorSyncScroll';
+import { useNormalEditorsLifecycle } from './useNormalEditorsLifecycle';
 import { createWorkbenchEditorSetup } from './workbenchEditorSetup';
 
 interface UseWorkbenchEditorsDeps {
@@ -60,166 +60,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
             onSetInputHasContent(next);
         },
     };
-
-    let normalModeInputSnapshot = '';
-    let normalModeOutputSnapshot = '';
-    let normalModeInputViewState: monaco.editor.ICodeEditorViewState | null = null;
-    let normalModeOutputViewState: monaco.editor.ICodeEditorViewState | null = null;
-
-    let normalEditorRestoreGeneration = 0;
-    onBeforeUnmount(() => {
-        runtime.normalEditorsDisposed = true;
-        normalEditorRestoreGeneration++;
-    });
-
-    // Tab/Storage（IndexedDB + 标签页隔离）
-
-    // 编辑器生命周期
-
-    const getOutputEditorLanguage = () => {
-        switch (outputType.value) {
-            case 'yaml':
-                return 'yaml';
-            case 'toml':
-                return 'toml';
-            case 'xml':
-                return 'xml';
-            case 'go':
-                return 'go';
-            case 'typescript':
-                return 'typescript';
-            case 'java':
-                return 'java';
-            case 'python':
-                return 'python';
-            case 'cpp':
-                return 'cpp';
-            case 'text':
-                return 'plaintext';
-            default:
-                return 'json';
-        }
-    };
-
-    const cacheNormalEditorsState = () => {
-        repair.cancel();
-        // 可选语言包加载期间，快照是文本的唯一持有者。
-        // 编辑器尚未重建时，快速的 Diff 或语言切换不得把草稿覆盖为空。
-        if (runtime.inputEditor) {
-            normalModeInputSnapshot = runtime.inputEditor.getValue();
-            normalModeInputViewState = runtime.inputEditor.saveViewState();
-        }
-        if (runtime.outputEditor) {
-            normalModeOutputSnapshot = runtime.outputEditor.getValue();
-            normalModeOutputViewState = runtime.outputEditor.saveViewState();
-        }
-    };
-
-    const destroyNormalEditors = () => {
-        normalEditorRestoreGeneration++;
-        cancelPendingLevelAnalysis();
-        if (inputEditorResizeObserver) {
-            inputEditorResizeObserver.disconnect();
-            inputEditorResizeObserver = null;
-        }
-        if (inputEditorTextareaAttrObserver) {
-            inputEditorTextareaAttrObserver.disconnect();
-            inputEditorTextareaAttrObserver = null;
-        }
-        if (outputEditorResizeObserver) {
-            outputEditorResizeObserver.disconnect();
-            outputEditorResizeObserver = null;
-        }
-        if (outputEditorTextareaAttrObserver) {
-            outputEditorTextareaAttrObserver.disconnect();
-            outputEditorTextareaAttrObserver = null;
-        }
-        disposeDiagnostics();
-        if (runtime.inputEditor) {
-            diffMode.clearInputSendToDiffContextKeys();
-            disposeInputEditorWithModel();
-        }
-        if (runtime.outputEditor) {
-            disposeOutputEditorWithModel();
-        }
-        if (typeof clearTrackedEditorTimers === 'function') clearTrackedEditorTimers();
-        editorsInitialized.value = false;
-        inputEditorErrors.value = [];
-        currentErrorIndex.value = -1;
-        inputEditorStatus.value = '';
-        outputEditorStatus.value = '';
-        outputHasContent.value = false;
-    };
-
-    const restoreNormalEditors = async () => {
-        const generation = ++normalEditorRestoreGeneration;
-        const isCurrent = () => generation === normalEditorRestoreGeneration
-            && !runtime.normalEditorsDisposed && !isTabPageClosing.value && !diffMode.isDiffMode.value;
-        if (!isCurrent() || runtime.inputEditor || runtime.outputEditor) return;
-        // Vue 挂载容器后立即恢复文本；model 语言设置器会通过各自的过期守卫独立加载可选语法高亮。
-        await nextTick();
-        if (!isCurrent() || runtime.inputEditor || runtime.outputEditor || !inputEditorContainer.value || !outputEditorContainer.value) return;
-
-        createInputEditor();
-        createOutputEditor();
-        configureInputEditor();
-        configureOutputEditor();
-
-        const inputSnapshot = normalModeInputSnapshot;
-        const outputSnapshot = normalModeOutputSnapshot;
-        const inputViewState = normalModeInputViewState;
-        const outputViewState = normalModeOutputViewState;
-        normalModeInputSnapshot = '';
-        normalModeOutputSnapshot = '';
-        normalModeInputViewState = null;
-        normalModeOutputViewState = null;
-
-        if (runtime.inputEditor) {
-            setInputEditorValue(inputSnapshot, detectInputLanguage(inputSnapshot));
-        }
-        if (runtime.outputEditor) {
-            setOutputEditorValue(
-                outputSnapshot,
-                getOutputEditorLanguage(),
-                outputType.value === 'json',
-                outputType.value === 'go' || outputType.value === 'java' || outputType.value === 'python' || outputType.value === 'cpp'
-                    ? 4
-                    : outputType.value === 'typescript'
-                        ? 2
-                        : undefined,
-            );
-        }
-
-        initializeEditorLayout();
-        setupResizeObservers();
-        refreshInputEditorErrors();
-        if (typeof onAfterNormalEditorsRestored === 'function') onAfterNormalEditorsRestored();
-
-        // 创建辅助函数会赋值给外部 ref，TypeScript 无法追踪这些跨函数写入。
-        const restoredInput = runtime.inputEditor as monaco.editor.IStandaloneCodeEditor | null;
-        const restoredOutput = runtime.outputEditor as monaco.editor.IStandaloneCodeEditor | null;
-        nextTick(() => {
-            if (!isCurrent() || runtime.inputEditor !== restoredInput || runtime.outputEditor !== restoredOutput) return;
-            const restoreViews = () => {
-                if (inputViewState) runtime.inputEditor?.restoreViewState(inputViewState);
-                if (outputViewState) runtime.outputEditor?.restoreViewState(outputViewState);
-            };
-            if (typeof runWithoutSyncScroll === 'function') runWithoutSyncScroll(restoreViews);
-            else restoreViews();
-            if (runtime.inputEditor) {
-                updateLineNumberWidth(runtime.inputEditor);
-                layoutEditorToContainer(runtime.inputEditor);
-            }
-            if (runtime.outputEditor) {
-                updateLineNumberWidth(runtime.outputEditor);
-                layoutEditorToContainer(runtime.outputEditor);
-            }
-            refreshEditorStatus(runtime.inputEditor, inputEditorStatus);
-            refreshEditorStatus(runtime.outputEditor, outputEditorStatus);
-        });
-    };
-
-    // Diff 模式 composable
 
     const detectEditorIndentSize = (content: string, fallback: number = indentSize.value): number => detectIndentSizeRaw(content, fallback);
 
@@ -411,45 +251,23 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         pushDisposables,
     });
 
-    const disposeOutputEditorWithModel = () => {
-        if (!runtime.outputEditor) return;
-
-        const editor = runtime.outputEditor;
-        const domNode = typeof editor.getContainerDomNode === 'function' ? editor.getContainerDomNode() : null;
-        clearOutputFoldingInfo();
-        clearLastFocusedEditor(editor);
-        resetLongLineGuardSide('output');
-        if (typeof disposeAll === 'function') {
-            disposeAll(syncScrollDisposables);
-            disposeAll(outputEditorDisposables);
+    const disconnectNormalObservers = () => {
+        if (inputEditorResizeObserver) {
+            inputEditorResizeObserver.disconnect();
+            inputEditorResizeObserver = null;
         }
-        const model = editor.getModel();
-        editor.dispose();
-        disposeTextModel(model);
-        if (typeof detachFormControlsForUnmount === 'function') {
-            detachFormControlsForUnmount(domNode, { clearRoot: true });
+        if (inputEditorTextareaAttrObserver) {
+            inputEditorTextareaAttrObserver.disconnect();
+            inputEditorTextareaAttrObserver = null;
         }
-        runtime.outputEditor = null;
-    };
-
-    const disposeInputEditorWithModel = () => {
-        if (!runtime.inputEditor) return;
-
-        const editor = runtime.inputEditor;
-        const domNode = typeof editor.getContainerDomNode === 'function' ? editor.getContainerDomNode() : null;
-        clearLastFocusedEditor(editor);
-        resetLongLineGuardSide('input');
-        if (typeof disposeAll === 'function') {
-            disposeAll(syncScrollDisposables);
-            disposeAll(inputEditorDisposables);
+        if (outputEditorResizeObserver) {
+            outputEditorResizeObserver.disconnect();
+            outputEditorResizeObserver = null;
         }
-        const model = editor.getModel();
-        editor.dispose();
-        disposeTextModel(model);
-        if (typeof detachFormControlsForUnmount === 'function') {
-            detachFormControlsForUnmount(domNode, { clearRoot: true });
+        if (outputEditorTextareaAttrObserver) {
+            outputEditorTextareaAttrObserver.disconnect();
+            outputEditorTextareaAttrObserver = null;
         }
-        runtime.inputEditor = null;
     };
 
     const shouldUsePreparedJsonModel = (content: string): boolean => {
@@ -654,16 +472,6 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         syncEditorDisplayOptions(runtime.outputEditor, model.getLanguageId(), indentSize.value);
     };
 
-    watch([themeMode, interfaceStyle], ([mode]) => {
-        if (!editorRuntimeReady.value) return;
-        const activeThemeLanguage = diffMode.isDiffMode.value
-            ? 'json'
-            : inputContentLanguage.value === 'toml' || getOutputEditorLanguage() === 'toml'
-                ? 'toml'
-                : inputContentLanguage.value;
-        monacoApi.editor.setTheme(getJsonToolThemeForLanguage(activeThemeLanguage, mode));
-    });
-
     const { cancelPendingLevelAnalysis, destroyLevelAnalysisWorker, scheduleInputLevelAnalysis } = useJsonLevelAnalysis({
         maxLevel,
         selectedLevel,
@@ -828,9 +636,65 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
 
     // 自动保存设置到 localStorage（已抽离至 useToolSettings）
 
-    const getNormalLocaleState = () => ({
-        input: { text: normalModeInputSnapshot, viewState: normalModeInputViewState },
-        output: { text: normalModeOutputSnapshot, viewState: normalModeOutputViewState },
+    const {
+        getOutputEditorLanguage,
+        disposeInputEditorWithModel,
+        disposeOutputEditorWithModel,
+        cacheNormalEditorsState,
+        destroyNormalEditors,
+        restoreNormalEditors,
+        getNormalLocaleState,
+        clearNormalModeSnapshots,
+    } = useNormalEditorsLifecycle({
+        runtime,
+        diffMode,
+        isTabPageClosing,
+        outputType,
+        editorsInitialized,
+        inputEditorErrors,
+        currentErrorIndex,
+        inputEditorStatus,
+        outputEditorStatus,
+        outputHasContent,
+        inputEditorContainer,
+        outputEditorContainer,
+        inputEditorDisposables,
+        outputEditorDisposables,
+        syncScrollDisposables,
+        repair,
+        disconnectNormalObservers,
+        cancelPendingLevelAnalysis,
+        disposeDiagnostics,
+        clearTrackedEditorTimers,
+        clearOutputFoldingInfo,
+        clearLastFocusedEditor,
+        resetLongLineGuardSide,
+        disposeAll,
+        disposeTextModel,
+        createInputEditor,
+        createOutputEditor,
+        configureInputEditor,
+        configureOutputEditor,
+        setInputEditorValue,
+        setOutputEditorValue,
+        initializeEditorLayout,
+        setupResizeObservers,
+        refreshInputEditorErrors,
+        onAfterNormalEditorsRestored,
+        runWithoutSyncScroll,
+        updateLineNumberWidth,
+        layoutEditorToContainer,
+        refreshEditorStatus,
+    });
+
+    watch([themeMode, interfaceStyle], ([mode]) => {
+        if (!editorRuntimeReady.value) return;
+        const activeThemeLanguage = diffMode.isDiffMode.value
+            ? 'json'
+            : inputContentLanguage.value === 'toml' || getOutputEditorLanguage() === 'toml'
+                ? 'toml'
+                : inputContentLanguage.value;
+        monacoApi.editor.setTheme(getJsonToolThemeForLanguage(activeThemeLanguage, mode));
     });
 
     const disposeEditors = () => {
@@ -838,30 +702,12 @@ export function useWorkbenchEditors(deps: UseWorkbenchEditorsDeps) {
         clearTrackedEditorTimers();
         destroyLevelAnalysisWorker();
         clearOutputFoldingInfo();
-        normalModeInputSnapshot = '';
-        normalModeOutputSnapshot = '';
-        normalModeInputViewState = null;
-        normalModeOutputViewState = null;
+        clearNormalModeSnapshots();
         clearLastFocusedEditor();
         resetLongLineGuardSide('input');
         resetLongLineGuardSide('output');
         cancelPendingAnimationFrames();
-        if (inputEditorResizeObserver) {
-            inputEditorResizeObserver.disconnect();
-            inputEditorResizeObserver = null;
-        }
-        if (inputEditorTextareaAttrObserver) {
-            inputEditorTextareaAttrObserver.disconnect();
-            inputEditorTextareaAttrObserver = null;
-        }
-        if (outputEditorResizeObserver) {
-            outputEditorResizeObserver.disconnect();
-            outputEditorResizeObserver = null;
-        }
-        if (outputEditorTextareaAttrObserver) {
-            outputEditorTextareaAttrObserver.disconnect();
-            outputEditorTextareaAttrObserver = null;
-        }
+        disconnectNormalObservers();
         diffMode.destroyDiffEditor();
         if (runtime.inputEditor) {
             diffMode.clearInputSendToDiffContextKeys();

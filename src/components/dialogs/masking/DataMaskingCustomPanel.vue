@@ -119,6 +119,7 @@
                                     <!-- 字段路径输入（带智能提示） -->
                                     <div class="rule-field">
                                         <el-autocomplete
+                                            :append-to="themeOverlayTarget"
                                             :ref="(el: unknown) => setFieldPathAutocompleteRef(fieldPathConfig.id || String(pathIndex), el)"
                                             :id="`mask-field-path-${pathIndex}`"
                                             :name="`mask-field-path-${pathIndex}`"
@@ -152,6 +153,7 @@
                                             <div class="strategy-item">
                                                 <label class="field-label" :for="'strategy-' + pathIndex">{{ maskTxt.strategyLabel }}</label>
                                                 <el-select
+                                                    :append-to="themeOverlayTarget"
                                                     :id="'strategy-' + pathIndex"
                                                     v-model="fieldPathConfig.strategy"
                                                     style="width: 100%"
@@ -246,12 +248,15 @@ import 'element-plus/es/components/input-number/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 
+import { useJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import type { MaskTxt } from '../../../utils/i18n/dataMasking';
 import type { FieldPathConfig, MaskingRule, SavedRule } from '../../../utils/masking/maskingEngine';
 import { createBlankFieldPath, isBlankMaskingRule, MAX_FIELD_PATHS, MAX_SAVED_RULES } from '../../../utils/masking/ruleStorage';
 
 import { useMaskingFieldPathAutocomplete } from './useMaskingFieldPathAutocomplete';
 import { useMaskingRuleDrag } from './useMaskingRuleDrag';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 interface Props {
     currentRule: MaskingRule;

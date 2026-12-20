@@ -7,8 +7,8 @@ import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import postcss from 'postcss';
 
-// Reviewed baseline captured before shared nonDefaultBase & controlContract extraction.
-const baseline = JSON.parse(readFileSync(new URL('../fixtures/themeCssBeforeSharedExtraction.json', import.meta.url), 'utf8'));
+// Reviewed computed control-style contract across all 4 non-default themes × 2 modes.
+const contract = JSON.parse(readFileSync(new URL('../fixtures/themeControlContract.json', import.meta.url), 'utf8'));
 const sharedFoundation = readFileSync('src/themes/nonDefaultBase.css', 'utf8');
 const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
 const allThemesSelector = '[data-interface-style="ide"], [data-interface-style="glass"], [data-interface-style="brutal"], [data-interface-style="paper"]';
@@ -121,17 +121,6 @@ const isSharedRestButtonRule = part =>
     && !part.includes(':disabled')
     && !part.includes('.is-disabled');
 
-const isBaselineRestButtonRule = part =>
-    part.includes('.el-button.el-button')
-    && part.includes('.archive-header-action')
-    && !part.includes('--danger')
-    && !part.includes('.danger')
-    && !part.includes('--primary')
-    && !part.includes(':hover')
-    && !part.includes(':active')
-    && !part.includes(':disabled')
-    && !part.includes('.is-disabled');
-
 const isRestOnly = part =>
     !part.includes(':hover')
     && !part.includes(':active')
@@ -160,151 +149,92 @@ for (const theme of ['ide', 'glass', 'brutal', 'paper']) {
     });
 }
 
-for (const [theme, original] of Object.entries(baseline)) {
-
+for (const [theme, expectedModes] of Object.entries(contract)) {
     for (const mode of ['light', 'dark']) {
-        test(`${theme}/${mode} control contract resolves equivalent computed styles to baseline`, () => {
+        test(`${theme}/${mode} control contract resolves exact computed styles`, () => {
             const base = readFileSync(`src/themes/${theme}/base.css`, 'utf8');
             const controls = readFileSync(`src/themes/${theme}/controls.css`, 'utf8');
             const tokenEnv = registryMod.exports.getLoadedInterfaceVariables(theme, mode);
             const newChain = [sharedFoundation, controlContract, base, controls];
-            const oldChain = [original.base, original.controls];
+            const expectedByScenario = expectedModes[mode];
 
             const scenarios = [
                 {
                     name: 'neutral button rest',
-                    matchNew: p => isSharedRestButtonRule(p),
-                    matchOld: p => isBaselineRestButtonRule(p),
-                    props: ['background', 'color', 'border-color', 'box-shadow'],
+                    match: p => isSharedRestButtonRule(p),
                 },
                 {
                     name: 'primary button rest',
-                    matchNew: p => isSharedRestButtonRule(p)
+                    match: p => isSharedRestButtonRule(p)
                         || (p.endsWith(' .el-button--primary') && !p.includes('.tool-bar') && !p.includes('.panel-actions') && isRestOnly(p)),
-                    matchOld: p => isBaselineRestButtonRule(p)
-                        || ((p.endsWith(' .el-button--primary') || p.endsWith(' .el-button.el-button--primary')) && !p.includes('.tool-bar') && !p.includes('.panel-actions') && isRestOnly(p)),
-                    props: ['background', 'color', 'border-color', 'box-shadow'],
                 },
                 {
                     name: 'toolbar primary button rest',
-                    matchNew: p => isSharedRestButtonRule(p)
+                    match: p => isSharedRestButtonRule(p)
                         || (p.includes('.tool-bar .el-button--primary') && isRestOnly(p)),
-                    matchOld: p => isBaselineRestButtonRule(p)
-                        || (p.includes('.tool-bar .el-button') && p.includes('--primary') && isRestOnly(p)),
-                    props: ['background', 'color', 'border-color', 'box-shadow'],
                 },
                 {
                     name: 'danger button rest',
-                    matchNew: p => isSharedRestButtonRule(p)
+                    match: p => isSharedRestButtonRule(p)
                         || (p.includes('.el-button--danger') && isRestOnly(p)),
-                    matchOld: p => isBaselineRestButtonRule(p)
-                        || (p.includes('.el-button--danger') && isRestOnly(p)),
-                    props: ['background', 'color', 'border-color', 'box-shadow'],
                 },
                 {
                     name: 'disabled neutral button',
-                    matchNew: p => isSharedRestButtonRule(p)
+                    match: p => isSharedRestButtonRule(p)
                         || (p.includes('.el-button.is-disabled') && p.includes('.archive-header-action:disabled')),
-                    matchOld: p => isBaselineRestButtonRule(p)
-                        || (p.includes('.el-button.el-button.is-disabled') && p.includes('.archive-header-action:disabled')),
-                    props: ['background', 'color', 'border-color', 'opacity'],
                 },
                 {
                     name: 'input/select wrapper rest',
-                    matchNew: p => (p.includes('.el-select__wrapper') && p.includes('.el-input__wrapper') && !p.includes('.collapse-control') && isRestOnly(p)),
-                    matchOld: p => (p.includes('.el-select__wrapper.el-select__wrapper') && p.includes('.el-input__wrapper.el-input__wrapper') && !p.includes('.collapse-control') && isRestOnly(p)),
-                    props: ['background', 'box-shadow'],
+                    match: p => (p.includes('.el-select__wrapper') && p.includes('.el-input__wrapper') && !p.includes('.collapse-control') && isRestOnly(p)),
                 },
                 {
                     name: 'checked checkbox',
-                    matchNew: p => (p.includes('.el-checkbox__input.is-checked') && p.endsWith('.el-checkbox__inner')),
-                    matchOld: p => (p.includes('.el-checkbox__input.is-checked') && p.endsWith('.el-checkbox__inner')),
-                    props: ['background', 'border-color'],
+                    match: p => (p.includes('.el-checkbox__input.is-checked') && p.endsWith('.el-checkbox__inner')),
                 },
                 {
                     name: 'checked bordered radio pill',
-                    matchNew: p => (p.includes('.switch-card-radio-group .el-radio.is-bordered.is-checked') && !p.includes('__label') && isRestOnly(p)),
-                    matchOld: p => (p.includes('.switch-card-radio-group .el-radio.is-bordered.is-checked') && !p.includes('__label') && isRestOnly(p)),
-                    props: ['background', 'border-color'],
-                    expectedOverride: theme === 'ide'
-                        ? {
-                            background: `color-mix(in srgb, ${tokenEnv['--theme-accent']} 12%, ${tokenEnv['--json-tool-surface']})`,
-                            'border-color': tokenEnv['--theme-accent'],
-                        }
-                        : undefined,
+                    match: p => (p.includes('.switch-card-radio-group .el-radio.is-bordered.is-checked') && !p.includes('__label') && isRestOnly(p)),
                 },
                 {
                     name: 'checked bordered radio pill label',
-                    matchNew: p => ((p.includes('.switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label')
+                    match: p => ((p.includes('.switch-card-radio-group .el-radio.is-bordered.is-checked .el-radio__label')
                         || (p.includes('.el-radio.is-checked') && !p.includes(':not(.is-bordered)') && p.endsWith('.el-radio__label')))
                         && isRestOnly(p)),
-                    matchOld: p => (p.includes('.switch-card-radio-group') && p.includes('.el-radio__label') && p.includes('is-checked') && isRestOnly(p)),
-                    props: ['color'],
-                    expectedOverride: theme === 'ide' ? { color: tokenEnv['--theme-accent'] } : undefined,
                 },
                 {
                     name: 'appearance-mode active button',
-                    matchNew: p => ((p.includes('.appearance-mode button[aria-pressed="true"]')
+                    match: p => ((p.includes('.appearance-mode button[aria-pressed="true"]')
                         || (p.endsWith('.appearance-mode button') && !p.includes(':not([aria-pressed="true"])')))
                         && isRestOnly(p)),
-                    matchOld: p => ((p.includes('.appearance-mode button[aria-pressed="true"]')
-                        || (p.endsWith('.appearance-mode button') && !p.includes(':not([aria-pressed="true"])')))
-                        && isRestOnly(p)),
-                    props: ['background', 'color', 'border-color'],
-                    expectedOverride: theme === 'ide'
-                        ? {
-                            background: `color-mix(in srgb, ${tokenEnv['--theme-accent']} 12%, ${tokenEnv['--json-tool-surface']})`,
-                            color: tokenEnv['--theme-accent'],
-                            'border-color': tokenEnv['--theme-accent'],
-                        }
-                        : theme === 'paper'
-                            ? {
-                                background: tokenEnv['--paper-selected-bg'],
-                                color: tokenEnv['--paper-selected-fg'],
-                                'border-color': tokenEnv['--paper-focus'],
-                            }
-                            : undefined,
                 },
                 {
                     name: 'collapse-control frame',
-                    matchNew: p => p.endsWith('.json-tool-root .collapse-control'),
-                    matchOld: p => p.endsWith('.json-tool-root .collapse-control'),
-                    props: ['background', 'border-color'],
+                    match: p => p.endsWith('.json-tool-root .collapse-control'),
                 },
                 ...(theme === 'ide'
                     ? [{
                         name: 'collapse-control disabled select inner wrapper',
-                        matchNew: p => (p.includes('.collapse-control :is(.el-select__wrapper')
+                        match: p => (p.includes('.collapse-control :is(.el-select__wrapper')
                             || (p.includes('.el-select__wrapper.is-disabled') && !p.includes(':not(.level-select)'))),
-                        matchOld: () => false,
-                        props: ['box-shadow'],
-                        expectedOverride: { 'box-shadow': 'none' },
                     }]
                     : []),
                 {
                     name: 'archive header action rest & disabled',
-                    matchNew: p => isSharedRestButtonRule(p)
+                    match: p => isSharedRestButtonRule(p)
                         || (p.includes('.archive-sidebar-header .archive-header-action') && (isRestOnly(p) || p.endsWith(':disabled'))),
-                    matchOld: p => isBaselineRestButtonRule(p)
-                        || (p.includes('.archive-sidebar-header .archive-header-action') && (isRestOnly(p) || p.endsWith(':disabled'))),
-                    props: ['background', 'color', 'border-color', 'opacity'],
                 },
                 {
                     name: 'path-help toggle link',
-                    matchNew: p => (p.includes('.el-button.path-help-toggle-btn') && !p.includes(':hover')),
-                    matchOld: p => (p.includes('.el-button.path-help-toggle-btn') && !p.includes(':hover')),
-                    props: ['background', 'color'],
+                    match: p => (p.includes('.el-button.path-help-toggle-btn') && !p.includes(':hover')),
                 },
             ];
 
             for (const s of scenarios) {
-                const now = collectLayerMap(newChain, theme, mode, tokenEnv, s.matchNew);
-                const before = collectLayerMap(oldChain, theme, mode, tokenEnv, s.matchOld);
-                for (const prop of s.props) {
-                    const expected = s.expectedOverride?.[prop] ?? before.props[prop];
-                    if (expected !== undefined) {
-                        assert.equal(now.props[prop], expected, `${theme}/${mode} ${s.name} -> ${prop}`);
-                    }
+                const now = collectLayerMap(newChain, theme, mode, tokenEnv, s.match);
+                const expectedProps = expectedByScenario[s.name];
+                assert.ok(expectedProps, `Missing contract scenario ${theme}/${mode} -> ${s.name}`);
+                for (const [prop, expectedVal] of Object.entries(expectedProps)) {
+                    assert.equal(now.props[prop], expectedVal, `${theme}/${mode} ${s.name} -> ${prop}`);
                 }
             }
         });

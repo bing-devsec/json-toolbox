@@ -1,8 +1,7 @@
 <template>
     <div>
-        <!-- 数据脱敏对话框 -->
         <el-dialog
-            append-to-body
+            :append-to="themeOverlayTarget"
             v-model="dialogVisible"
             class="data-masking-dialog-wrapper"
             :close-on-click-modal="false"
@@ -120,6 +119,7 @@ import 'element-plus/es/components/icon/style/css';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
+import { getJsonToolOverlayTarget, useJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import { getErrorMessage } from '../../../utils/common';
 import { getMaskTxt, type MaskTxt } from '../../../utils/i18n/dataMasking';
 import { JSON_MAX_FILE_SIZE } from '../../../utils/jsonComplexity';
@@ -135,6 +135,8 @@ import DataMaskingCustomPanel from './DataMaskingCustomPanel.vue';
 import DataMaskingManageRulesDialog from './DataMaskingManageRulesDialog.vue';
 import DataMaskingPathHelpDialog from './DataMaskingPathHelpDialog.vue';
 import { extractPromptInputValue, formatRuleSaveTime, resolveMaskingValidationErrorMessage } from './dataMaskingDialogHelpers';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 interface Props {
     modelValue: boolean;
@@ -249,6 +251,7 @@ const saveCurrentRule = async () => {
             const box = await ensureMessageBox();
             if (isUnmounted) return;
             const promptResult: unknown = await box.prompt('', maskTxt.value.promptRuleNameTitle, {
+                appendTo: getJsonToolOverlayTarget(),
                 confirmButtonText: maskTxt.value.btnConfirm,
                 cancelButtonText: maskTxt.value.btnCancel,
                 inputPlaceholder: maskTxt.value.promptRuleNameMessage,
@@ -303,6 +306,7 @@ const saveCurrentRule = async () => {
             const box = await ensureMessageBox();
             if (isUnmounted) return;
             await box.confirm(maskTxt.value.overwriteMessage(ruleName), maskTxt.value.overwriteTitle, {
+                appendTo: getJsonToolOverlayTarget(),
                 confirmButtonText: maskTxt.value.btnOverwrite,
                 cancelButtonText: maskTxt.value.btnCancel,
             });
@@ -326,6 +330,7 @@ const saveCurrentRule = async () => {
             const box = await ensureMessageBox();
             if (isUnmounted) return;
             await box.confirm(maskTxt.value.duplicateMessage(existingSameContentRule.name), maskTxt.value.duplicateTitle, {
+                appendTo: getJsonToolOverlayTarget(),
                 confirmButtonText: maskTxt.value.btnSaveAndDeleteOld,
                 cancelButtonText: maskTxt.value.btnCancel,
             });

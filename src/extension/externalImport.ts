@@ -1,7 +1,7 @@
 export interface ExternalJsonImport { id: string; text: string }
 export type ImportApplyResult = 'pending' | 'applied' | 'already-applied' | 'occupied';
 
-export interface ExternalImportEditorTarget {
+interface ExternalImportEditorTarget {
     ready: boolean;
     hasContent: () => boolean;
     setText: (text: string) => boolean;

@@ -18,7 +18,7 @@ interface UseJsonFoldingLevelsOptions {
 }
 
 /** 根据最大层级选择默认折叠层级：0 层不折叠，1 层折叠 1，2 层及以上折叠 2。 */
-export const getDefaultFoldLevel = (level: number) => {
+const getDefaultFoldLevel = (level: number) => {
     if (level >= 2) return 2;
     if (level > 0) return 1;
     return 0;

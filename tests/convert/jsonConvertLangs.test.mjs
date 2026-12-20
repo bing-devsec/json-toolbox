@@ -308,18 +308,20 @@ test('Java compilation succeeds when a JDK runtime is available', { timeout: 120
 });
 
 test('Workbench UI, i18n, locale types, download metadata, and lazy Monaco contributions wire Java, Python, and C++', async () => {
-    const [toolbar, actionsMain, actionsConvert, actionsExport, editors, registry, transition, i18nZh, i18nEn] = await Promise.all([
+    const [toolbar, actionsMain, actionsConvert, actionsExport, editorsMain, editorsLifecycle, registry, transition, i18nZh, i18nEn] = await Promise.all([
         readFile(new URL('../../src/components/workbench/JsonToolToolbar.vue', import.meta.url), 'utf8'),
         readFile(new URL('../../src/components/workbench/useWorkbenchActions.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/components/workbench/useWorkbenchConvertActions.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/components/workbench/useWorkbenchMaskingAndExport.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/components/workbench/editor/useWorkbenchEditors.ts', import.meta.url), 'utf8'),
+        readFile(new URL('../../src/components/workbench/editor/useNormalEditorsLifecycle.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/components/workbench/folding/useMonacoLanguageRegistry.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/utils/jsonToolLocaleTransition.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/utils/i18n/workbenchZh.ts', import.meta.url), 'utf8'),
         readFile(new URL('../../src/utils/i18n/workbenchEn.ts', import.meta.url), 'utf8'),
     ]);
     const actions = `${actionsMain}\n${actionsConvert}\n${actionsExport}`;
+    const editors = `${editorsMain}\n${editorsLifecycle}`;
     const i18n = `${i18nZh}\n${i18nEn}`;
 
     for (const lang of ['java', 'python', 'cpp']) {

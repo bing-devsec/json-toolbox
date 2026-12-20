@@ -1,6 +1,6 @@
 <template>
     <el-dialog
-        append-to-body
+        :append-to="themeOverlayTarget"
         class="field-sort-dialog-wrapper"
         v-model="fieldSortDialogVisible"
         width="600px"
@@ -24,6 +24,7 @@
         <div class="form-item">
             <div id="sort-root-path-label" class="form-label">{{ settingsTxt.fieldSortRootPathLabel }}</div>
             <el-autocomplete
+                :append-to="themeOverlayTarget"
                 id="sort-root-path-input"
                 aria-labelledby="sort-root-path-label"
                 v-model="sortRootPath"
@@ -46,6 +47,7 @@
         <div class="form-item">
             <div id="sort-field-name-label" class="form-label">{{ settingsTxt.fieldSortFieldLabel }}</div>
             <el-autocomplete
+                :append-to="themeOverlayTarget"
                 id="sort-field-name-input"
                 aria-labelledby="sort-field-name-label"
                 v-model="sortFieldName"
@@ -75,6 +77,7 @@
 
     <!-- 演示模式：Popover 贴边引导，不使用遮罩层 -->
     <el-popover
+        :append-to="themeOverlayTarget"
         v-if="isDemoMode && demoGuideVisible && currentDemoStepData"
         :visible="true"
         :virtual-ref="demoPopoverAnchor"
@@ -156,11 +159,14 @@ import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
 
 import type { JsonSortFeatureModel } from '../../composables/useJsonSort';
+import { useJsonToolOverlayTarget } from '../../themes/overlayTarget';
 import type { SettingsTxt } from '../../utils/i18n';
 
 import DialogCloseButton from './DialogCloseButton.vue';
 
 import '../../styles/option-group.css';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 const props = defineProps<{ feature: JsonSortFeatureModel; settingsTxt: SettingsTxt }>();
 const {
@@ -185,7 +191,7 @@ const {
 
 <style scoped>
 @layer dialogs {
-    /* 将 teleport 弹窗内边距保留在局部作用域中，优先级低于主题标题栏规则。 */
+    /* 将 teleport 对话框的间距规则限定在局部，且优先级低于主题标题栏规则。 */
     :global(.el-dialog.field-sort-dialog-wrapper > :where(.el-dialog__header)) {
         padding: 12px 20px;
     }
@@ -273,7 +279,7 @@ const {
         padding: 0;
         max-width: calc(100vw - 24px);
         box-sizing: border-box;
-        /* 原生箭头会超出此容器边界，仅内部内容区域滚动。 */
+        /* 原生箭头会超出该外壳容器，仅允许内部内容区域滚动。 */
         overflow: visible;
         background: var(--json-tool-surface);
         color: var(--json-tool-text);
@@ -480,7 +486,7 @@ const {
         color: var(--json-tool-text);
     }
 
-    /* 仅对边框做动画，不缩放或移动编辑器文本。 */
+    /* 仅对边框做动画，切勿缩放或偏移编辑器文本。 */
     :global(.demo-highlight-target::after) {
         content: '';
         position: absolute;
@@ -512,7 +518,7 @@ const {
 }
 
 @layer roles {
-    /* 即使主题为其他浮动面板设置了圆角，也保持演示弹窗外壳为直角。 */
+    /* 即使主题为其他浮动面板设置了圆角，也保持演示外壳为直角。 */
     :global(body[data-interface-style] .demo-guide-popover.el-popover.el-popper) {
         border-radius: 0;
     }

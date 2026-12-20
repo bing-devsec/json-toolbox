@@ -76,6 +76,7 @@
                     </label>
                     <el-select
                         id="builtin-string-strategy"
+                        :append-to="themeOverlayTarget"
                         :model-value="modelValue.stringStrategy"
                         style="width: 100%"
                         @update:model-value="(val: BuiltinStringStrategy) => updateConfig({ stringStrategy: val })">
@@ -106,6 +107,7 @@
                     </label>
                     <el-select
                         id="builtin-integer-strategy"
+                        :append-to="themeOverlayTarget"
                         :model-value="modelValue.integerStrategy"
                         style="width: 100%"
                         @update:model-value="(val: BuiltinIntegerStrategy) => updateConfig({ integerStrategy: val })">
@@ -131,6 +133,7 @@ import 'element-plus/es/components/input/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 
+import { useJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import type { MaskTxt } from '../../../utils/i18n/dataMasking';
 import { BUILTIN_FIELD_TYPES, type BuiltinFieldType, type BuiltinIntegerStrategy, type BuiltinMaskingConfig, type BuiltinScanCounts, type BuiltinStringStrategy } from '../../../utils/masking/builtinMasking';
 
@@ -145,6 +148,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     'update:modelValue': [value: BuiltinMaskingConfig];
 }>();
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 const fieldMetaList = computed(() => [
     { type: 'phone' as const, label: props.maskTxt.builtinFieldPhone, desc: props.maskTxt.builtinFieldPhoneDesc, example: props.maskTxt.builtinFieldPhoneExample },

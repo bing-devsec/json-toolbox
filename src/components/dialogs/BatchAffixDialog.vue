@@ -1,6 +1,6 @@
 <template>
     <el-dialog
-        append-to-body
+        :append-to="themeOverlayTarget"
         v-model="affixDialogVisible"
         width="460px"
         align-center
@@ -77,11 +77,14 @@ import 'element-plus/es/components/input/style/css';
 import 'element-plus/es/components/radio/style/css';
 import 'element-plus/es/components/radio-group/style/css';
 
+import { useJsonToolOverlayTarget } from '../../themes/overlayTarget';
 import type { SettingsTxt } from '../../utils/i18n';
 
 import DialogCloseButton from './DialogCloseButton.vue';
 
 import '../../styles/option-group.css';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 type AffixMode = 'none' | 'add' | 'remove';
 interface BatchAffixFormModel {

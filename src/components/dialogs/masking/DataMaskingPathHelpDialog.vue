@@ -1,6 +1,6 @@
 <template>
     <el-dialog
-        append-to-body
+        :append-to="themeOverlayTarget"
         v-model="visible"
         class="json-tool-dialog path-help-dialog"
         width="680px"
@@ -125,6 +125,7 @@ import { computed } from 'vue';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/dialog/style/css';
 
+import { useJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import type { MaskTxt } from '../../../utils/i18n/dataMasking';
 import DialogCloseButton from '../DialogCloseButton.vue';
 
@@ -136,6 +137,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     'update:modelValue': [value: boolean];
 }>();
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 const visible = computed({
     get: () => props.modelValue,

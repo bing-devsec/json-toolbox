@@ -1,6 +1,6 @@
 <template>
     <el-dialog
-        append-to-body
+        :append-to="themeOverlayTarget"
         v-model="visible"
         class="json-tool-dialog"
         :title="maskTxt.manageRulesTitle"
@@ -61,6 +61,7 @@ import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/empty/style/css';
 import 'element-plus/es/components/icon/style/css';
 
+import { useJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import type { MaskTxt } from '../../../utils/i18n/dataMasking';
 import type { SavedRule } from '../../../utils/masking/maskingEngine';
 
@@ -75,6 +76,8 @@ const emit = defineEmits<{
     load: [index: number];
     delete: [index: number];
 }>();
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 const visible = computed({
     get: () => props.modelValue,

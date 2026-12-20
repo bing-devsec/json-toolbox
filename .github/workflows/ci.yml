@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Quality Gates, Typecheck, Tests & Extension Package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run static engineering checks
+        run: npm run check
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run unit & architecture test suite
+        run: npm test
+
+      - name: Build and package MV3 extension
+        run: npm run package
+
+      - name: Verify extension archive & local-only compliance
+        run: npm run verify-package

@@ -1,6 +1,6 @@
 <template>
     <el-dialog
-        append-to-body
+        :append-to="themeOverlayTarget"
         v-model="dialogVisible"
         class="json-tool-dialog archive-name-dialog-wrapper"
         :title="title"
@@ -44,10 +44,13 @@ import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/input/style/css';
 
 import type { JsonArchive } from '../../composables/useJsonArchives';
+import { useJsonToolOverlayTarget } from '../../themes/overlayTarget';
 import { ARCHIVE_NAME_ALLOWED_CHAR_RE, ARCHIVE_NAME_MAX_LENGTH, ARCHIVE_NAME_PATTERN } from '../../utils/common';
 import type { SettingsTxt } from '../../utils/i18n';
 
 import '../../styles/dialogs.css';
+
+const themeOverlayTarget = useJsonToolOverlayTarget();
 
 interface Props {
     modelValue: boolean;

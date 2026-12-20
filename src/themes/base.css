@@ -1,0 +1,245 @@
+@layer base {
+    body {
+        --el-font-family: var(--json-tool-font-ui);
+        --json-tool-bg: #f0f2f5;
+        --json-tool-surface: #ffffff;
+        --json-tool-surface-soft: #f5f7fa;
+        --json-tool-surface-raised: #fafbfc;
+        --json-tool-surface-header: linear-gradient(to bottom, #fafbfc, #f6f8fa);
+        --json-tool-surface-status: linear-gradient(to bottom, #fafbfc, #f5f7fa);
+        --json-tool-border: #e4e7ed;
+        --json-tool-border-strong: #c0c4cc;
+        --json-tool-toolbar-border: rgba(160, 170, 180, 0.18);
+        --json-tool-text: #303133;
+        --json-tool-text-muted: #606266;
+        --json-tool-placeholder: #909399;
+        --json-tool-editor-bg: #ffffff;
+        --json-tool-current-line: rgba(103, 194, 58, 0.08);
+        --json-tool-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+        --json-tool-hover-bg: #f5f9ff;
+        --json-tool-hover-border: #c6e2ff;
+        --json-tool-accent-soft-bg: #ecf5ff;
+        --json-tool-accent-soft-fg: var(--theme-accent, #1a62b5);
+        --json-tool-accent-soft-border: #b3d8ff;
+        --json-tool-code-bg: #f4f4f5;
+        --json-tool-danger-soft-bg: #fef0f0;
+        --json-tool-danger-soft-hover-bg: #fde2e2;
+        --json-tool-danger-soft-active-bg: #fcdddd;
+        --json-tool-danger-soft-border: #fbc4c4;
+        --json-tool-input-bg: #ffffff;
+        --json-tool-input-border: #dcdfe6;
+        --json-tool-input-hover-border: #c0c4cc;
+        --json-tool-archive-hover: #f7faff;
+        --json-tool-archive-active: var(--el-color-primary-light-9, #ecf5ff);
+        --json-tool-archive-active-hover: var(--el-color-primary-light-8, #d9ecff);
+        --json-tool-archive-drag: #eef5ff;
+        --json-tool-archive-scrollbar: rgba(144, 147, 153, 0.42);
+        --json-tool-archive-scrollbar-hover: rgba(96, 98, 102, 0.58);
+        --json-tool-button-bg: #ffffff;
+        --json-tool-button-border: #dcdfe6;
+        --json-tool-button-text: #606266;
+        --json-tool-button-hover-bg: #f4f4f5;
+        --json-tool-button-hover-border: #c8c9cc;
+        --json-tool-button-disabled-bg: #f5f7fa;
+        --json-tool-button-disabled-border: #e4e7ed;
+        --json-tool-button-disabled-text: #a8abb2;
+        --toolbar-hover-bg: #79bbff;
+        --toolbar-hover-fg: #ffffff;
+        --toolbar-active-bg: #337ecc;
+        --toolbar-active-fg: #ffffff;
+        --toolbar-hover-shadow: none;
+        --toolbar-active-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+        --toolbar-active-transform: none;
+        --toolbar-border: #409eff;
+        --toolbar-divider: rgba(255, 255, 255, 0.5);
+        --json-tool-diff-nav-bg: rgba(244, 246, 248, 0.94);
+        --json-tool-diff-nav-border: rgba(205, 212, 220, 0.92);
+        --json-tool-diff-nav-divider: rgba(205, 212, 220, 0.92);
+        --json-tool-diff-nav-text: #4f5663;
+        --json-tool-diff-nav-status-bg: rgba(232, 237, 242, 0.96);
+        --json-tool-diff-nav-action-hover: rgba(234, 238, 243, 0.96);
+        --json-tool-diff-nav-action-active: rgba(224, 229, 236, 0.98);
+        --json-tool-diff-nav-action-disabled: rgba(159, 167, 178, 0.58);
+        --json-tool-theme-transition: background-color 120ms ease, color 100ms ease, border-color 120ms ease;
+    }
+
+    body[data-interface-style="default"] {
+        --json-tool-transfer-bg: #e4e7ed;
+        --json-tool-transfer-fg: #409eff;
+        --json-tool-transfer-border: var(--el-color-primary, #1d6fcc);
+        --json-tool-transfer-hover-bg: #d9ecff;
+        --json-tool-transfer-hover-fg: #1d6fcc;
+        --json-tool-transfer-hover-border: var(--el-color-primary-light-3, #1a62b5);
+        --json-tool-transfer-active-bg: #c6e2ff;
+        --json-tool-transfer-active-fg: #155496;
+        --json-tool-transfer-active-border: var(--el-color-primary-dark-2, #155496);
+    }
+
+    body[data-interface-style="default"].json-tool-theme-dark {
+        --json-tool-bg: #181818;
+        --json-tool-surface: #1f1f1f;
+        --json-tool-surface-soft: #181818;
+        --json-tool-surface-raised: #242424;
+        --json-tool-surface-header: linear-gradient(to bottom, #232323, #1f1f1f);
+        --json-tool-surface-status: linear-gradient(to bottom, #1f1f1f, #181818);
+        --json-tool-border: #2b2b2b;
+        --json-tool-border-strong: #3a3a3a;
+        --json-tool-toolbar-border: rgba(204, 204, 204, 0.12);
+        --json-tool-text: #cccccc;
+        --json-tool-text-muted: #9da0a6;
+        --json-tool-placeholder: #71717a;
+        --json-tool-editor-bg: #1e1e1e;
+        --json-tool-current-line: rgba(90, 97, 114, 0.34);
+        --json-tool-shadow: 0 2px 18px rgba(0, 0, 0, 0.32);
+        --json-tool-hover-bg: #2a2d35;
+        --json-tool-hover-border: #3a3a3a;
+        --json-tool-accent-soft-bg: #1d4f73;
+        --json-tool-accent-soft-fg: #e8f4ff;
+        --json-tool-accent-soft-border: #3478a5;
+        --json-tool-code-bg: #2d2f34;
+        --json-tool-danger-soft-bg: rgba(116, 51, 51, 0.32);
+        --json-tool-danger-soft-hover-bg: rgba(139, 60, 60, 0.62);
+        --json-tool-danger-soft-active-bg: rgba(95, 42, 42, 0.72);
+        --json-tool-danger-soft-border: rgba(149, 67, 67, 0.72);
+        --json-tool-input-bg: #252525;
+        --json-tool-input-border: #3a3a3a;
+        --json-tool-input-hover-border: #4a4a4a;
+        --json-tool-archive-hover: rgba(255, 255, 255, 0.06);
+        --json-tool-archive-active: rgba(64, 158, 255, 0.16);
+        --json-tool-archive-active-hover: rgba(64, 158, 255, 0.22);
+        --json-tool-archive-drag: rgba(255, 255, 255, 0.08);
+        --json-tool-archive-scrollbar: rgba(121, 121, 121, 0.45);
+        --json-tool-archive-scrollbar-hover: rgba(166, 166, 166, 0.62);
+        --json-tool-button-bg: #2a2a2a;
+        --json-tool-button-border: #3a3a3a;
+        --json-tool-button-text: #d4d4d4;
+        --json-tool-button-hover-bg: #333333;
+        --json-tool-button-hover-border: #4a4a4a;
+        --json-tool-button-disabled-bg: #242424;
+        --json-tool-button-disabled-border: #2f2f2f;
+        --json-tool-button-disabled-text: #6f6f6f;
+        --toolbar-hover-bg: #28658e;
+        --toolbar-hover-fg: #e8f4ff;
+        --toolbar-active-bg: #143a55;
+        --toolbar-active-fg: #e8f4ff;
+        --toolbar-hover-shadow: none;
+        --toolbar-active-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+        --toolbar-active-transform: none;
+        --toolbar-border: #28658e;
+        --toolbar-divider: rgba(255, 255, 255, 0.28);
+        --json-tool-diff-nav-bg: rgba(40, 40, 40, 0.94);
+        --json-tool-diff-nav-border: rgba(72, 72, 72, 0.96);
+        --json-tool-diff-nav-divider: rgba(78, 78, 78, 0.96);
+        --json-tool-diff-nav-text: #b2b6bd;
+        --json-tool-diff-nav-status-bg: rgba(52, 52, 52, 0.98);
+        --json-tool-diff-nav-action-hover: rgba(55, 55, 55, 0.98);
+        --json-tool-diff-nav-action-active: rgba(64, 64, 64, 1);
+        --json-tool-diff-nav-action-disabled: rgba(120, 120, 120, 0.62);
+        --json-tool-transfer-bg: #303238;
+        --json-tool-transfer-fg: #91c7ff;
+        --json-tool-transfer-border: #758daa;
+        --json-tool-transfer-hover-bg: #3b3e45;
+        --json-tool-transfer-hover-fg: #b3d8ff;
+        --json-tool-transfer-hover-border: #899db5;
+        --json-tool-transfer-active-bg: #464a52;
+        --json-tool-transfer-active-fg: #91c7ff;
+        --json-tool-transfer-active-border: #758daa;
+    }
+
+    /* 默认主题的层级阴影仅作用于整体工作台及临时浮层。
+     * 停靠面板共处同一平面，因此接缝处不会叠加阴影。
+     */
+    body[data-interface-style="default"] .json-tool-container {
+        box-shadow: var(--default-workbench-shadow);
+    }
+
+    body[data-interface-style="default"] .json-tool-container.fullscreen,
+    body[data-interface-style="default"] .editor-panel {
+        box-shadow: none;
+    }
+
+    body[data-interface-style="default"] :is(.el-popper, .el-popover, .el-select__popper, .el-dropdown__popper, .el-message, .el-notification) {
+        box-shadow: var(--default-popover-shadow);
+    }
+
+    body[data-interface-style="default"] :is(.el-dialog, .el-message-box) {
+        box-shadow: var(--default-dialog-shadow);
+    }
+
+    /* 字数统计器须继承输入框表面背景，不得额外绘制第二层色块。 */
+    body .el-input__count,
+    body .el-input__count .el-input__count-inner,
+    body .el-input__count.is-outside .el-input__count-inner,
+    body .el-textarea .el-input__count,
+    body .el-textarea__word-limit,
+    body .el-textarea__word-limit .el-input__count-inner {
+        background: transparent;
+    }
+
+    body :where(.el-dialog:not(.is-fullscreen)) {
+        max-width: calc(100% - 32px);
+    }
+
+    /* Element 默认关闭按钮固定在对话框顶部；将其在页眉内居中，使主题标题栏中的关闭图标保持垂直对齐。 */
+    body .el-dialog {
+        padding: 12px;
+        overflow: hidden;
+        border: 1px solid var(--json-tool-border);
+    }
+
+    body .el-dialog__header,
+    body .el-dialog__header.show-close {
+        position: relative;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 12px 20px;
+    }
+
+    body :is(.el-dialog__title, .el-message-box__title) {
+        flex: 1;
+        min-width: 0;
+        line-height: 1.5;
+    }
+
+    /* 使存档删除确认框的尺寸布局与常规对话框保持一致。 */
+    body .delete-archive-message-box.el-message-box {
+        width: 450px;
+        max-width: calc(100vw - 32px);
+        padding: 12px;
+    }
+
+    body .delete-archive-message-box .el-message-box__header,
+    body .delete-archive-message-box .el-message-box__header.show-close {
+        position: relative;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        padding: 12px 20px;
+        margin: 0;
+        background: var(--json-tool-surface-header);
+    }
+
+    body .delete-archive-message-box .el-message-box__title {
+        flex: 1;
+        min-width: 0;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    body .delete-archive-message-box .el-message-box__content {
+        padding: 20px;
+    }
+
+    body .delete-archive-message-box .el-message-box__btns {
+        gap: 10px;
+        padding: 12px 20px 16px;
+        background: transparent;
+    }
+
+    body .delete-archive-message-box .el-message-box__btns .el-button + .el-button {
+        margin-left: 0;
+    }
+}

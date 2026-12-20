@@ -1,6 +1,6 @@
-export const WORKBENCH_MEDIA_QUERY = '(min-width: 901px)';
+const WORKBENCH_MEDIA_QUERY = '(min-width: 901px)';
 
-export interface ObserveWorkbenchViewportOptions {
+interface ObserveWorkbenchViewportOptions {
     onChange: (wide: boolean) => void;
     onFirstWide: () => void;
 }

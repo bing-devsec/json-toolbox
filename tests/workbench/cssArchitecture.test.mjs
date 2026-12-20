@@ -186,13 +186,15 @@ test('dialogs unify .dialog-close-btn, avoid hardcoded inline colors, and drop d
 
 test('dialog chrome is owned by its own stylesheet', () => {
     const entryCss = readFileSync('src/style.css', 'utf8');
+    const themeBase = readFileSync('src/themes/base.css', 'utf8');
     const defaultWorkbench = readFileSync('src/themes/default/workbench.css', 'utf8');
     const controlContract = readFileSync('src/themes/controlContract.css', 'utf8');
     const dialogsCss = readFileSync('src/styles/dialogs.css', 'utf8');
     assert.equal(entryCss.includes('.json-tool-dialog'), false);
-    assert.equal(entryCss.includes('.el-dialog__headerbtn'), false, 'src/style.css must defer dialog close button styling to dialogs.css');
-    assert.equal(entryCss.includes('.el-message-box__headerbtn'), false, 'src/style.css must defer message-box close button styling to dialogs.css');
-    assert.equal(entryCss.includes('border: 1px solid var(--json-tool-border);'), true, 'src/style.css .el-dialog must keep uniform 1px border across light/dark and default/non-default themes');
+    assert.equal(themeBase.includes('.json-tool-dialog'), false);
+    assert.equal(themeBase.includes('.el-dialog__headerbtn'), false, 'themes/base.css must defer dialog close button styling to dialogs.css');
+    assert.equal(themeBase.includes('.el-message-box__headerbtn'), false, 'themes/base.css must defer message-box close button styling to dialogs.css');
+    assert.equal(themeBase.includes('border: 1px solid var(--json-tool-border);'), true, 'themes/base.css .el-dialog must keep uniform 1px border across light/dark and default/non-default themes');
     assert.equal(defaultWorkbench.includes('.dialog-close-btn'), false, 'default/workbench.css must not duplicate .dialog-close-btn');
     assert.equal(defaultWorkbench.includes('.el-dialog__headerbtn'), false, 'default/workbench.css must not duplicate .el-dialog__headerbtn');
     assert.equal(controlContract.includes('.dialog-close-btn'), false, 'controlContract.css must not treat .dialog-close-btn as a boxed .el-button');
@@ -207,8 +209,8 @@ test('dialog chrome is owned by its own stylesheet', () => {
     assert.equal(dialogsCss.includes('padding-right: 52px'), false, 'dialogs.css flex dialog header must keep right edge flush');
     assert.equal(dialogsCss.includes('.el-dialog.is-align-center'), true, 'dialogs.css must center all align-center dialogs');
     assert.equal(dialogsCss.includes('.el-dialog.json-tool-dialog.is-align-center'), true, 'dialogs.css must keep align-center vertically and horizontally centered');
-    assert.equal(entryCss.includes('padding: 12px 20px 16px;'), true, 'delete-archive-message-box btns must align with dialog footer');
-    assert.equal(entryCss.includes('margin-left: 12px;'), false, 'delete-archive-message-box btns must rely on 10px gap rather than extra margin-left');
+    assert.equal(themeBase.includes('padding: 12px 20px 16px;'), true, 'delete-archive-message-box btns must align with dialog footer');
+    assert.equal(themeBase.includes('margin-left: 12px;'), false, 'delete-archive-message-box btns must rely on 10px gap rather than extra margin-left');
     for (const file of [
         'src/components/dialogs/ArchiveNameDialog.vue',
         'src/components/dialogs/BatchAffixDialog.vue',
@@ -518,4 +520,66 @@ test('interactive dialog cards consume --dialog-card-* tokens and collapse-contr
         assert.equal(css.includes('--collapse-divider-opacity:'), false, `${theme}/controls.css must keep divider opacity 1`);
         assert.equal(css.includes('--collapse-divider:'), false, `${theme}/controls.css must inherit --collapse-border`);
     }
+});
+
+test('default theme defines dedicated light and dark transfer-button tokens with accessible dark contrast', () => {
+    const findRuleDecls = (css, selectorPredicate) => {
+        const decls = {};
+        postcss.parse(css).walkRules(rule => {
+            if (!rule.selectors.some(sel => selectorPredicate(sel.trim()))) return;
+            for (const node of rule.nodes ?? []) {
+                if (node.type === 'decl') decls[node.prop] = node.value.trim();
+            }
+        });
+        return decls;
+    };
+
+    const themeBase = readFileSync('src/themes/base.css', 'utf8');
+    const normalPaneCss = readFileSync('src/components/workbench/styles/normalPane.css', 'utf8');
+
+    const lightDecls = findRuleDecls(themeBase, s => s === 'body[data-interface-style="default"]');
+    const darkDecls = findRuleDecls(themeBase, s => s === 'body[data-interface-style="default"].json-tool-theme-dark');
+
+    const transferTokens = [
+        '--json-tool-transfer-bg',
+        '--json-tool-transfer-fg',
+        '--json-tool-transfer-border',
+        '--json-tool-transfer-hover-bg',
+        '--json-tool-transfer-hover-fg',
+        '--json-tool-transfer-hover-border',
+        '--json-tool-transfer-active-bg',
+        '--json-tool-transfer-active-fg',
+        '--json-tool-transfer-active-border',
+    ];
+    for (const token of transferTokens) {
+        assert.ok(lightDecls[token], `default light missing ${token}`);
+        assert.ok(darkDecls[token], `default dark missing ${token}`);
+    }
+    assert.notEqual(darkDecls['--json-tool-transfer-bg'], lightDecls['--json-tool-transfer-bg']);
+
+    const luminance = hex => {
+        const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255)
+            .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
+    const contrast = (a, b) => {
+        const x = luminance(a);
+        const y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    };
+
+    assert.ok(luminance(darkDecls['--json-tool-transfer-bg']) < 0.1, 'default dark transfer surface must stay dark');
+    assert.ok(
+        contrast(darkDecls['--json-tool-transfer-fg'], darkDecls['--json-tool-transfer-bg']) >= 4.5,
+        'default dark transfer glyph must meet WCAG AA contrast',
+    );
+    assert.ok(
+        contrast(darkDecls['--json-tool-transfer-hover-fg'], darkDecls['--json-tool-transfer-hover-bg']) >= 4.5,
+        'default dark transfer hover glyph must meet WCAG AA contrast',
+    );
+
+    assert.ok(findRuleDecls(normalPaneCss, s => s === '.transfer-button')['border-color']);
+    assert.ok(findRuleDecls(normalPaneCss, s => s === '.transfer-button:hover:not(:disabled):not(.is-disabled)')['background-color']);
+    assert.ok(findRuleDecls(normalPaneCss, s => s === '.transfer-button:active:not(:disabled):not(.is-disabled)')['background-color']);
+    assert.equal(findRuleDecls(normalPaneCss, s => s === '.transfer-button:is(:disabled, .is-disabled)').cursor, 'not-allowed');
 });

@@ -1,7 +1,8 @@
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
-import { normalizeInterfaceStyle, type InterfaceStyle } from '../../themes/ids';
+import type { InterfaceStyle } from '../../themes/ids';
 import { getInterfacePalette, interfaceStyles } from '../../themes/metadata';
+import { getActiveInterfaceStyle } from '../../themes/overlayTarget';
 
 const JSON_TOOL_LIGHT_THEME = 'json-tool-light-theme';
 const JSON_TOOL_DARK_THEME = 'json-tool-dark-theme';
@@ -627,7 +628,7 @@ const darkCurrentLineHighlightColors = {
 };
 
 export const getJsonToolThemeForLanguage = (language: string, mode: JsonToolThemeMode = 'light') => {
-    const style = normalizeInterfaceStyle(typeof document === 'undefined' ? undefined : document.body.dataset.interfaceStyle);
+    const style = getActiveInterfaceStyle();
     if (style !== 'default') return `json-tool-${style}-${mode}-${language === 'toml' ? 'toml' : 'code'}`;
     if (language === 'toml') {
         return mode === 'dark' ? JSON_TOOL_TOML_DARK_THEME : JSON_TOOL_TOML_THEME;

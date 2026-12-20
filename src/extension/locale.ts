@@ -1,6 +1,6 @@
 import type { JsonToolLocale } from '../utils/i18n/types';
 
-export const EXTENSION_LOCALE_STORAGE_KEY = 'json-tool-locale';
+const EXTENSION_LOCALE_STORAGE_KEY = 'json-tool-locale';
 
 type ChromeI18nGlobal = {
     chrome?: {
@@ -11,7 +11,7 @@ type ChromeI18nGlobal = {
 };
 
 /** 检测浏览器或扩展界面语言：仅中文环境默认进入中文，其余语言统一回退英文。 */
-export function detectBrowserLocale(): JsonToolLocale {
+function detectBrowserLocale(): JsonToolLocale {
     let raw = '';
     try {
         const uiLanguage = (globalThis as ChromeI18nGlobal).chrome?.i18n?.getUILanguage?.();

@@ -30,20 +30,29 @@ const WEB_SCAN_DIRS = ['components', 'composables', 'styles', 'themes', 'utils',
 const EXT_SCAN_DIRS = ['src', 'public'];
 
 const TIER2_NORMALIZED_FILES = new Set([
+    'components/dialogs/ArchiveNameDialog.vue',
+    'components/dialogs/BatchAffixDialog.vue',
     'components/dialogs/DialogCloseButton.vue',
+    'components/dialogs/JsonSortFeature.vue',
+    'components/dialogs/masking/DataMaskingDialog.vue',
+    'components/dialogs/masking/DataMaskingManageRulesDialog.vue',
+    'components/dialogs/masking/DataMaskingPathHelpDialog.vue',
     'components/workbench/diff/JsonToolDiffPane.vue',
     'components/workbench/editor/useEditorLongLineGuard.ts',
     'components/workbench/styles/normalPane.css',
     'components/workbench/styles/toolbar.css',
     'components/workbench/useWorkbenchConvertActions.ts',
     'components/workbench/useWorkbenchFileImport.ts',
+    'components/workbench/useWorkbenchMaskingAndExport.ts',
     'composables/useJsonArchives.ts',
+    'themes/base.css',
     'themes/brutal/controls.css',
     'themes/controlContract.css',
     'themes/default/workbench.css',
     'themes/glass/controls.css',
     'themes/ide/base.css',
     'themes/ide/controls.css',
+    'themes/nonDefaultBase.css',
     'themes/paper/base.css',
     'themes/paper/controls.css',
     'utils/jsonToolMessage.css',
@@ -52,22 +61,12 @@ const TIER2_NORMALIZED_FILES = new Set([
 
 const TIER3_PLATFORM_DIVERGENT_FILES = new Set([
     'components/JsonToolEditorSkeleton.vue',
-    'components/dialogs/ArchiveNameDialog.vue',
-    'components/dialogs/BatchAffixDialog.vue',
-    'components/dialogs/JsonSortFeature.vue',
     'components/dialogs/JsonToolTipsDialog.vue',
-    'components/dialogs/masking/DataMaskingBuiltinPanel.vue',
-    'components/dialogs/masking/DataMaskingCustomPanel.vue',
-    'components/dialogs/masking/DataMaskingDialog.vue',
-    'components/dialogs/masking/DataMaskingManageRulesDialog.vue',
-    'components/dialogs/masking/DataMaskingPathHelpDialog.vue',
     'components/dialogs/settings/SettingsDialog.vue',
     'components/floating/JsonToolFloatingActions.vue',
     'components/loadJsonToolWorkbench.ts',
-    'components/workbench/JsonToolArchiveSidebar.vue',
     'components/workbench/JsonToolToolbar.vue',
     'components/workbench/context.ts',
-    'components/workbench/contextMenu/editorContextMenuHandlers.ts',
     'components/workbench/diff/useDiffMode.ts',
     'components/workbench/editor/useWorkbenchEditors.ts',
     'components/workbench/editor/workbenchEditorSetup.ts',
@@ -75,22 +74,19 @@ const TIER3_PLATFORM_DIVERGENT_FILES = new Set([
     'components/workbench/useWorkbenchActions.ts',
     'components/workbench/useWorkbenchArchiveActions.ts',
     'components/workbench/useWorkbenchLayoutAndTabs.ts',
-    'components/workbench/useWorkbenchMaskingAndExport.ts',
     'components/workbench/useWorkbenchShellFeatures.ts',
     'composables/useJsonToolSettingsDialog.ts',
     'composables/useToolSettings.ts',
     'themes/brutal/base.css',
     'themes/early.ts',
     'themes/glass/base.css',
-    'themes/nonDefaultBase.css',
+    'themes/overlayTarget.ts',
     'themes/useInterfaceTheme.ts',
     'utils/i18n/floatingActions.ts',
     'utils/i18n/settings.ts',
     'utils/i18n/workbenchEn.ts',
     'utils/i18n/workbenchZh.ts',
     'utils/jsonToolLocaleTransition.ts',
-    'utils/monaco/editorHttpLinkController.ts',
-    'utils/monaco/monacoThemes.ts',
 ]);
 
 function sha256(buf) {
@@ -174,7 +170,8 @@ function normalizeTier2Text(text, _key, side) {
             .replace(/~\/utils\/jsonToolMessage\.client/g, '@/utils/jsonToolMessage')
             .replace(/~\/utils\/jsonToolMessage/g, '@/utils/jsonToolMessage')
             .replace(/\.json-tool-theme-scope/g, 'body')
-            .replace(/((?:\.\.\/)+)styles\/web-dialogs\.css/g, '$1styles/dialogs.css');
+            .replace(/((?:\.\.\/)+)styles\/web-dialogs\.css/g, '$1styles/dialogs.css')
+            .replace(/\bjson-tool-web-dialog\b/g, 'json-tool-dialog');
     }
     return out;
 }
@@ -264,6 +261,31 @@ function main() {
         if (sha256(fs.readFileSync(webScriptPath)) !== sha256(fs.readFileSync(extScriptPath))) {
             errors.push('[脚本自身漂移] scripts/checks/check-cross-repo-sync.mjs 与扩展端 scripts/checks/check-cross-repo-sync.mjs 哈希不一致');
         }
+    }
+
+    const SHARED_EXACT_DEPENDENCIES = [
+        '@element-plus/icons-vue',
+        'diff',
+        'element-plus',
+        'histogram-diff',
+        'js-base64',
+        'js-yaml',
+        'jsonc-parser',
+        'jsonrepair',
+        'monaco-editor',
+    ];
+    const webPkg = JSON.parse(fs.readFileSync(path.join(webRoot, 'package.json'), 'utf8'));
+    const extPkg = JSON.parse(fs.readFileSync(path.join(extRoot, 'package.json'), 'utf8'));
+    for (const dep of SHARED_EXACT_DEPENDENCIES) {
+        const webVer = webPkg.dependencies?.[dep];
+        const extVer = extPkg.dependencies?.[dep];
+        if (webVer !== extVer) {
+            errors.push(`[共享依赖版本漂移] ${dep}: web=${JSON.stringify(webVer)} !== ext=${JSON.stringify(extVer)}`);
+        }
+    }
+    const stripRange = v => String(v ?? '').replace(/^[\^~]/, '');
+    if (stripRange(webPkg.dependencies?.vue).split('.').slice(0, 2).join('.') !== stripRange(extPkg.dependencies?.vue).split('.').slice(0, 2).join('.')) {
+        errors.push(`[共享依赖版本漂移] vue 主次版本不一致: web=${webPkg.dependencies?.vue} !== ext=${extPkg.dependencies?.vue}`);
     }
 
     for (const key of pairedKeys) {

@@ -4,8 +4,8 @@ import type { JsonFormatterOptions } from '../utils/jsonEngine/types';
 import type { ExternalJsonImport, ImportApplyResult } from './externalImport';
 import type { ImportFormatWarning } from './importSession';
 
-export interface PreparedResponse { text: string; warning?: ImportFormatWarning }
-export interface ResponseFormatTask { promise: Promise<PreparedResponse>; cancel: () => void }
+interface PreparedResponse { text: string; warning?: ImportFormatWarning }
+interface ResponseFormatTask { promise: Promise<PreparedResponse>; cancel: () => void }
 const MAX_FORMATTED_CHARS = 64 * 1024 * 1024;
 const FORMAT_TIMEOUT_MS = 30_000;
 const abortError = () => Object.assign(new Error('Cancelled'), { name: 'AbortError' });
@@ -76,7 +76,7 @@ export function startImportedResponseFormat(input: string, settings: JsonFormatt
 
 interface EditorSnapshot { model: object | null; version: number; ready: boolean; hasContent: boolean }
 
-export interface FormattedImportControllerOptions {
+interface FormattedImportControllerOptions {
     readEditor: () => EditorSnapshot;
     settings: () => JsonFormatterOptions;
     write: (request: ExternalJsonImport) => ImportApplyResult;

@@ -3,7 +3,7 @@ import type { ExternalJsonImport } from './externalImport';
 
 export type ImportFormatWarning = 'FORMAT_FAILED' | 'FORMAT_TOO_LARGE';
 
-export interface CaptureImportState {
+interface CaptureImportState {
     phase: 'idle' | 'reading' | 'ready' | 'imported' | 'error';
     request: ExternalJsonImport | null;
     sourceDisplayUrl: string;
@@ -15,7 +15,7 @@ export const emptyCaptureImportState = (): CaptureImportState => ({
     phase: 'idle', request: null, sourceDisplayUrl: '', error: null, cleanupError: null, formatWarning: null,
 });
 
-export interface CaptureImportSessionOptions {
+interface CaptureImportSessionOptions {
     id: string;
     read: (id: string, options: ReadImportOptions) => Promise<CapturedImport>;
     acknowledge: (id: string) => Promise<void>;

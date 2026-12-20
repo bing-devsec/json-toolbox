@@ -2,6 +2,7 @@ import { shallowRef, watch } from 'vue';
 
 import { showMessageError, showMessageSuccess, showMessageWarning } from '@/utils/jsonToolMessage';
 
+import { getJsonToolOverlayTarget } from '../../themes/overlayTarget';
 import { createLatestOperationGuard } from '../../utils/asyncOperationGuard';
 import { calculateHash } from '../../utils/byteUtils';
 import { getErrorMessage } from '../../utils/common';
@@ -130,14 +131,14 @@ export function useWorkbenchMaskingAndExport(deps: UseWorkbenchMaskingAndExportD
                 settingsTxt.value.maskingSuccessPrompt(maskedCount),
                 settingsTxt.value.maskingSuccessTitle,
                 {
+                    appendTo: getJsonToolOverlayTarget(),
                     confirmButtonText: settingsTxt.value.maskingViewDiff,
                     cancelButtonText: settingsTxt.value.maskingSkip,
                     closeOnClickModal: false,
                     customClass: 'json-repair-success-dialog',
                     modalClass: 'json-repair-success-overlay',
                     beforeClose: (action, _instance, done) => {
-                        // 在退出动画开始前，于点击的用户手势同步上下文中打开对比标签页。
-                        // 若弹窗被拦截，则保留这条唯一的 Diff 记录以便用户重试。
+                        // 在退出动画开始前、仍处于点击手势上下文中同步打开对比标签页；若弹窗被拦截则保留该唯一 Diff 入口以便重试。
                         if (action === 'confirm' && !openMaskingComparisonById(comparisonId)) return;
                         if (action !== 'confirm' && typeof deleteMaskingComparisonById === 'function') void deleteMaskingComparisonById(comparisonId);
                         done();

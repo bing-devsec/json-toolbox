@@ -432,9 +432,34 @@
         min-height: 0;
         padding: 0;
         background-color: var(--json-tool-transfer-bg, #e4e7ed);
+        border-color: var(--json-tool-transfer-border, var(--el-color-primary, #409eff));
         color: var(--json-tool-transfer-fg, #409eff);
         transform: translate(-50%, 0);
         cursor: pointer;
+    }
+
+    .transfer-button:hover:not(:disabled):not(.is-disabled) {
+        background-color: var(--json-tool-transfer-hover-bg, #d9ecff);
+        border-color: var(--json-tool-transfer-hover-border, var(--el-color-primary-light-3, #79bbff));
+        color: var(--json-tool-transfer-hover-fg, #1d6fcc);
+    }
+
+    .transfer-button:active:not(:disabled):not(.is-disabled) {
+        background-color: var(--json-tool-transfer-active-bg, #c6e2ff);
+        border-color: var(--json-tool-transfer-active-border, var(--el-color-primary-dark-2, #155496));
+        color: var(--json-tool-transfer-active-fg, #155496);
+    }
+
+    .transfer-button:is(:disabled, .is-disabled) {
+        background-color: var(--action-disabled-bg, var(--json-tool-button-disabled-bg));
+        border-color: var(--action-disabled-border, var(--json-tool-button-disabled-border));
+        color: var(--action-disabled-fg, var(--json-tool-button-disabled-text));
+        cursor: not-allowed;
+    }
+
+    .transfer-button:focus-visible {
+        outline: 2px solid var(--theme-accent, var(--json-tool-floating-accent, var(--el-color-primary, #409eff)));
+        outline-offset: 2px;
     }
 
     .transfer-button svg {

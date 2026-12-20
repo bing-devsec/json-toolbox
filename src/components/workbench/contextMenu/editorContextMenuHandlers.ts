@@ -1,5 +1,6 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 
+import { getJsonToolOverlayTarget } from '../../../themes/overlayTarget';
 import { runCancellableExtractionPrompt } from '../../../utils/cancellableExtractionPrompt';
 import { getErrorMessage } from '../../../utils/common';
 import { createRetryableModuleLoader } from '../../../utils/jsonToolLoadController';
@@ -286,6 +287,7 @@ export const runExtractValuesByKey = async (ctx: EditorContextMenuCtx, editor: m
             ctx.settingsTxt.value.promptExtractValuesByKeyMessage,
             ctx.settingsTxt.value.promptExtractValuesByKeyTitle,
             {
+                appendTo: getJsonToolOverlayTarget(),
                 ...hooks,
                 confirmButtonText: ctx.settingsTxt.value.btnConfirm,
                 cancelButtonText: ctx.settingsTxt.value.btnCancel,
@@ -297,7 +299,7 @@ export const runExtractValuesByKey = async (ctx: EditorContextMenuCtx, editor: m
         targetKey = (value || '').trim();
     } catch (error) {
         if (!isCurrent()) return;
-        // 弹窗取消属于预期行为；加载失败时仍需提示错误以便重试。
+        // 取消弹窗属于预期交互；失败的导入应保持可见以便重试。
         if (error !== 'cancel' && error !== 'close') ctx.showMessageError(ctx.settingsTxt.value.msgUnknownError);
         return;
     }
@@ -450,7 +452,7 @@ export const runDecodeJwt = (ctx: EditorContextMenuCtx, editor: monaco.editor.IC
         nextText = ctx.formatJsonValueForContextAction(reparsed.data, reparsed.escapeMap);
         outputKind = 'json';
     } catch {
-        // 当周围文档不是有效 JSON 或存在局部语法错误时，保留字面合并文本。
+        // 外围文档不是合法 JSON 或部分残缺时，保留拼接后的原始文本输出。
     }
     if (!ctx.writeProcessingResultToOutput(nextText, outputKind)) return;
     ctx.showMessageSuccess(ctx.settingsTxt.value.msgDecodeJwtSuccess);

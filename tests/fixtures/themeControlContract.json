@@ -1,0 +1,544 @@
+{
+  "ide": {
+    "light": {
+      "neutral button rest": {
+        "background": "#F3F3F3",
+        "color": "#3B3B3B",
+        "border-color": "#949494",
+        "box-shadow": "none"
+      },
+      "primary button rest": {
+        "background": "#005FB8",
+        "color": "#FFFFFF",
+        "border-color": "#005FB8",
+        "box-shadow": "none"
+      },
+      "toolbar primary button rest": {
+        "background": "#F8F8F8",
+        "color": "#3B3B3B",
+        "border-color": "#E5E5E5",
+        "box-shadow": "none"
+      },
+      "danger button rest": {
+        "background": "#F3F3F3",
+        "color": "#B42318",
+        "border-color": "#949494",
+        "box-shadow": "none"
+      },
+      "disabled neutral button": {
+        "background": "#F3F3F3",
+        "color": "#767676",
+        "border-color": "#D0D0D0",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#FFFFFF",
+        "box-shadow": "inset 0 0 0 1px #949494"
+      },
+      "checked checkbox": {
+        "background": "#005FB8",
+        "border-color": "#005FB8"
+      },
+      "checked bordered radio pill": {
+        "background": "color-mix(in srgb, #005FB8 12%, #FFFFFF)",
+        "border-color": "#005FB8"
+      },
+      "checked bordered radio pill label": {
+        "color": "#005FB8"
+      },
+      "appearance-mode active button": {
+        "background": "color-mix(in srgb, #005FB8 12%, #FFFFFF)",
+        "color": "#005FB8",
+        "border-color": "#005FB8"
+      },
+      "collapse-control frame": {
+        "background": "#FFFFFF",
+        "border-color": "#949494"
+      },
+      "collapse-control disabled select inner wrapper": {
+        "box-shadow": "none"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#767676",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#005FB8"
+      }
+    },
+    "dark": {
+      "neutral button rest": {
+        "background": "#2B2B2B",
+        "color": "#CCCCCC",
+        "border-color": "#7A7A7A",
+        "box-shadow": "none"
+      },
+      "primary button rest": {
+        "background": "#0078D4",
+        "color": "#FFFFFF",
+        "border-color": "#0078D4",
+        "box-shadow": "none"
+      },
+      "toolbar primary button rest": {
+        "background": "#181818",
+        "color": "#CCCCCC",
+        "border-color": "#2B2B2B",
+        "box-shadow": "none"
+      },
+      "danger button rest": {
+        "background": "#2B2B2B",
+        "color": "#F48771",
+        "border-color": "#7A7A7A",
+        "box-shadow": "none"
+      },
+      "disabled neutral button": {
+        "background": "#252525",
+        "color": "#777777",
+        "border-color": "#3C3C3C",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#313131",
+        "box-shadow": "inset 0 0 0 1px #7A7A7A"
+      },
+      "checked checkbox": {
+        "background": "#0078D4",
+        "border-color": "#0078D4"
+      },
+      "checked bordered radio pill": {
+        "background": "color-mix(in srgb, #4DAAFC 12%, #222222)",
+        "border-color": "#4DAAFC"
+      },
+      "checked bordered radio pill label": {
+        "color": "#4DAAFC"
+      },
+      "appearance-mode active button": {
+        "background": "color-mix(in srgb, #4DAAFC 12%, #222222)",
+        "color": "#4DAAFC",
+        "border-color": "#4DAAFC"
+      },
+      "collapse-control frame": {
+        "background": "#313131",
+        "border-color": "#7A7A7A"
+      },
+      "collapse-control disabled select inner wrapper": {
+        "box-shadow": "none"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#777777",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#4DAAFC"
+      }
+    }
+  },
+  "glass": {
+    "light": {
+      "neutral button rest": {
+        "background": "rgba(255,255,255,.56)",
+        "color": "#2b3a52",
+        "border-color": "rgba(120,140,180,.32)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.88), 0 1px 2px rgba(51,73,110,.08)"
+      },
+      "primary button rest": {
+        "background": "linear-gradient(180deg, #416bc4, #345bb0)",
+        "color": "#ffffff",
+        "border-color": "#3054a5",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.88), 0 2px 5px rgba(65,104,200,.16)"
+      },
+      "toolbar primary button rest": {
+        "background": "rgba(255,255,255,.40)",
+        "color": "#3f5b83",
+        "border-color": "rgba(120,140,180,.26)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.88), 0 1px 2px rgba(51,73,110,.08)"
+      },
+      "danger button rest": {
+        "background": "rgba(255,255,255,.52)",
+        "color": "#a63e36",
+        "border-color": "rgba(180,90,80,.40)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.88), 0 1px 2px rgba(51,73,110,.08)"
+      },
+      "disabled neutral button": {
+        "background": "rgba(255,255,255,.30)",
+        "color": "#8d9aad",
+        "border-color": "rgba(120,140,180,.18)",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "rgba(255,255,255,.66)",
+        "box-shadow": "inset 0 0 0 1px rgba(120,140,180,.34)"
+      },
+      "checked checkbox": {
+        "background": "#4168c8",
+        "border-color": "#4168c8"
+      },
+      "checked bordered radio pill": {
+        "background": "rgba(65,104,200,.14)",
+        "border-color": "#4168c8"
+      },
+      "checked bordered radio pill label": {
+        "color": "#24427f"
+      },
+      "appearance-mode active button": {
+        "background": "rgba(65,104,200,.14)",
+        "color": "#24427f",
+        "border-color": "#4168c8"
+      },
+      "collapse-control frame": {
+        "background": "rgba(255,255,255,.56)",
+        "border-color": "rgba(110,135,180,.34)"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#8d9aad",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#4168c8"
+      }
+    },
+    "dark": {
+      "neutral button rest": {
+        "background": "rgba(44,61,88,.56)",
+        "color": "#e7effc",
+        "border-color": "rgba(150,175,215,.24)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.16), 0 1px 3px rgba(0,0,0,.16)"
+      },
+      "primary button rest": {
+        "background": "linear-gradient(180deg, #9ebcff, #6f95ef)",
+        "color": "#0f1a2b",
+        "border-color": "#5b80d0",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.16), 0 2px 5px rgba(40,80,160,.22)"
+      },
+      "toolbar primary button rest": {
+        "background": "rgba(38,54,78,.44)",
+        "color": "#c9d9f2",
+        "border-color": "rgba(150,175,215,.20)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.16), 0 1px 3px rgba(0,0,0,.16)"
+      },
+      "danger button rest": {
+        "background": "rgba(44,61,88,.52)",
+        "color": "#f0a69c",
+        "border-color": "rgba(200,120,110,.40)",
+        "box-shadow": "inset 0 1px 0 rgba(255,255,255,.16), 0 1px 3px rgba(0,0,0,.16)"
+      },
+      "disabled neutral button": {
+        "background": "rgba(30,44,64,.42)",
+        "color": "#7e8ca3",
+        "border-color": "rgba(150,175,215,.12)",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "rgba(14,24,40,.62)",
+        "box-shadow": "inset 0 0 0 1px rgba(150,175,215,.26)"
+      },
+      "checked checkbox": {
+        "background": "#a9c1ff",
+        "border-color": "#a9c1ff"
+      },
+      "checked bordered radio pill": {
+        "background": "rgba(120,155,220,.20)",
+        "border-color": "#a9c1ff"
+      },
+      "checked bordered radio pill label": {
+        "color": "#dce8ff"
+      },
+      "appearance-mode active button": {
+        "background": "rgba(120,155,220,.20)",
+        "color": "#dce8ff",
+        "border-color": "#a9c1ff"
+      },
+      "collapse-control frame": {
+        "background": "rgba(44,61,88,.56)",
+        "border-color": "rgba(150,175,215,.22)"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#7e8ca3",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#a9c1ff"
+      }
+    }
+  },
+  "brutal": {
+    "light": {
+      "neutral button rest": {
+        "background": "#ffffff",
+        "color": "#1c1c1a",
+        "border-color": "#1f1f1d",
+        "box-shadow": "0 0 0 0.5px #1f1f1d, 2px 2px 0 #1f1f1d"
+      },
+      "primary button rest": {
+        "background": "#a8d5ba",
+        "color": "#16261d",
+        "border-color": "#1f1f1d",
+        "box-shadow": "0 0 0 0.5px #1f1f1d, 2px 2px 0 #1f1f1d"
+      },
+      "toolbar primary button rest": {
+        "background": "#ffffff",
+        "color": "#1c1c1a",
+        "border-color": "#1f1f1d",
+        "box-shadow": "0 0 0 0.5px #1f1f1d, 2px 2px 0 #1f1f1d"
+      },
+      "danger button rest": {
+        "background": "#ffffff",
+        "color": "#b03227",
+        "border-color": "#1f1f1d",
+        "box-shadow": "0 0 0 0.5px #1f1f1d, 2px 2px 0 #1f1f1d"
+      },
+      "disabled neutral button": {
+        "background": "#ebe7dd",
+        "color": "#7a766c",
+        "border-color": "#b5b0a3",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#ffffff",
+        "box-shadow": "inset 0 0 0 1.5px #1f1f1d"
+      },
+      "checked checkbox": {
+        "background": "#245c42",
+        "border-color": "#1f1f1d"
+      },
+      "checked bordered radio pill": {
+        "background": "#f8ecc2",
+        "border-color": "#1f1f1d"
+      },
+      "checked bordered radio pill label": {
+        "color": "#1c1c1a"
+      },
+      "appearance-mode active button": {
+        "background": "#f8ecc2",
+        "color": "#1c1c1a",
+        "border-color": "#1f1f1d"
+      },
+      "collapse-control frame": {
+        "background": "#f2d583",
+        "border-color": "#1f1f1d"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#7a766c",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#245c42"
+      }
+    },
+    "dark": {
+      "neutral button rest": {
+        "background": "#262622",
+        "color": "#f2efe7",
+        "border-color": "#b8b2a2",
+        "box-shadow": "0 0 0 0.5px #c8c2b2, 2px 2px 0 #5b574d"
+      },
+      "primary button rest": {
+        "background": "#8fd4ae",
+        "color": "#141f18",
+        "border-color": "#c8c2b2",
+        "box-shadow": "0 0 0 0.5px #c8c2b2, 2px 2px 0 #5b574d"
+      },
+      "toolbar primary button rest": {
+        "background": "#262622",
+        "color": "#f2efe7",
+        "border-color": "#b8b2a2",
+        "box-shadow": "0 0 0 0.5px #c8c2b2, 2px 2px 0 #5b574d"
+      },
+      "danger button rest": {
+        "background": "#262622",
+        "color": "#f59e93",
+        "border-color": "#c98880",
+        "box-shadow": "0 0 0 0.5px #c8c2b2, 2px 2px 0 #5b574d"
+      },
+      "disabled neutral button": {
+        "background": "#1e1e1b",
+        "color": "#7c786c",
+        "border-color": "#4e4b43",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#181816",
+        "box-shadow": "inset 0 0 0 1.5px #c8c2b2"
+      },
+      "checked checkbox": {
+        "background": "#8fd4ae",
+        "border-color": "#c8c2b2"
+      },
+      "checked bordered radio pill": {
+        "background": "#383322",
+        "border-color": "#c8c2b2"
+      },
+      "checked bordered radio pill label": {
+        "color": "#f6eed8"
+      },
+      "appearance-mode active button": {
+        "background": "#383322",
+        "color": "#f6eed8",
+        "border-color": "#c8c2b2"
+      },
+      "collapse-control frame": {
+        "background": "#e6c66f",
+        "border-color": "#c8c2b2"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#7c786c",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#8fd4ae"
+      }
+    }
+  },
+  "paper": {
+    "light": {
+      "neutral button rest": {
+        "background": "#FAF7EF",
+        "color": "#3D3931",
+        "border-color": "#958674",
+        "box-shadow": "none"
+      },
+      "primary button rest": {
+        "background": "#805735",
+        "color": "#FFFCF4",
+        "border-color": "#805735",
+        "box-shadow": "none"
+      },
+      "toolbar primary button rest": {
+        "background": "#FAF7EF",
+        "color": "#805735",
+        "border-color": "#958674",
+        "box-shadow": "none"
+      },
+      "danger button rest": {
+        "background": "#FAF7EF",
+        "color": "#963C30",
+        "border-color": "#B65B4D",
+        "box-shadow": "none"
+      },
+      "disabled neutral button": {
+        "background": "#F1ECDF",
+        "color": "#8B8172",
+        "border-color": "#D6CDBD",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#faf7ef",
+        "box-shadow": "inset 0 0 0 1px #958674"
+      },
+      "checked checkbox": {
+        "background": "#805735",
+        "border-color": "#805735"
+      },
+      "checked bordered radio pill": {
+        "background": "#EEE2CA",
+        "border-color": "#805735"
+      },
+      "checked bordered radio pill label": {
+        "color": "#6D482B"
+      },
+      "appearance-mode active button": {
+        "background": "#EEE2CA",
+        "color": "#6D482B",
+        "border-color": "#805735"
+      },
+      "collapse-control frame": {
+        "background": "#FAF7EF",
+        "border-color": "#958674"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#8B8172",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#805735"
+      }
+    },
+    "dark": {
+      "neutral button rest": {
+        "background": "#302D27",
+        "color": "#E9E0CF",
+        "border-color": "#8E806C",
+        "box-shadow": "none"
+      },
+      "primary button rest": {
+        "background": "#D7B88C",
+        "color": "#292720",
+        "border-color": "#D7B88C",
+        "box-shadow": "none"
+      },
+      "toolbar primary button rest": {
+        "background": "#302D27",
+        "color": "#D7B88C",
+        "border-color": "#968166",
+        "box-shadow": "none"
+      },
+      "danger button rest": {
+        "background": "#302D27",
+        "color": "#F2B1A2",
+        "border-color": "#C98476",
+        "box-shadow": "none"
+      },
+      "disabled neutral button": {
+        "background": "#292720",
+        "color": "#8E8475",
+        "border-color": "#514A3E",
+        "opacity": "1"
+      },
+      "input/select wrapper rest": {
+        "background": "#302d27",
+        "box-shadow": "inset 0 0 0 1px #8E806C"
+      },
+      "checked checkbox": {
+        "background": "#D7B88C",
+        "border-color": "#D7B88C"
+      },
+      "checked bordered radio pill": {
+        "background": "#514634",
+        "border-color": "#D7B88C"
+      },
+      "checked bordered radio pill label": {
+        "color": "#F0D8B7"
+      },
+      "appearance-mode active button": {
+        "background": "#514634",
+        "color": "#F0D8B7",
+        "border-color": "#D7B88C"
+      },
+      "collapse-control frame": {
+        "background": "#302D27",
+        "border-color": "#968166"
+      },
+      "archive header action rest & disabled": {
+        "background": "transparent",
+        "color": "#8E8475",
+        "border-color": "transparent",
+        "opacity": "1"
+      },
+      "path-help toggle link": {
+        "background": "transparent",
+        "color": "#d7b88c"
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ interface ChromePermissions {
     request?(details: { origins: string[] }, callback: (granted: boolean) => void): void;
 }
 interface CaptureChrome { runtime: ChromeRuntime; permissions?: ChromePermissions }
-export interface CaptureStatus { enabled: boolean; origins: string[]; limitBytes: number; maxChunkChars: number }
+interface CaptureStatus { enabled: boolean; origins: string[]; limitBytes: number; maxChunkChars: number }
 export interface CapturedImport { text: string; sourceDisplayUrl: string; createdAt: number }
 export interface ReadImportOptions extends CallbackOptions { onProgress?: (loaded: number, total: number) => void }
 
@@ -137,7 +137,6 @@ export const readImport = async (id: string, options: ReadImportOptions = {}): P
     }
 };
 export const ackImport = async (id: string): Promise<void> => { await sendCommand('ack', { id }); };
-export const discardImport = async (id: string): Promise<void> => { await sendCommand('discard', { id }); };
 export const returnToSource = async (id: string): Promise<void> => { await sendCommand('return-source', { id }); };
 
 export const captureErrorMessage = (error: unknown, locale: 'zh' | 'en'): string => {

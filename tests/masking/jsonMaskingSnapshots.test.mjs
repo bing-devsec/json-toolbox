@@ -152,6 +152,8 @@ function createApplyContext(overrides = {}) {
         },
         showMessageSuccess: msg => successes.push(msg),
         showMessageError: msg => errors.push(msg),
+        getJsonToolOverlayTarget: () => ({}),
+        getErrorMessage: err => (err instanceof Error ? err.message : String(err)),
         allowPopup: true,
         openMaskingComparisonById: id => {
             openedComparisons.push(id);

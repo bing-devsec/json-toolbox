@@ -23,7 +23,7 @@ const DEFAULT_HTTP_LINK_LABELS: EditorHttpLinkLabels = {
     tooltipHintOther: 'Ctrl+Click',
 };
 
-/** 将 SettingsTxt（或部分回退配置）映射为链接控制器所需的精简文案对象。 */
+/** 将 SettingsTxt（或部分回退值）映射为链接控制器使用的精简文案对象。 */
 export const pickEditorHttpLinkLabels = (txt?: WorkbenchLinkLabelSource): EditorHttpLinkLabels => txt ? { openLink: txt.ctxOpenLink, tooltipOpen: txt.linkTooltipOpen, tooltipHintMac: txt.linkTooltipHintMac, tooltipHintOther: txt.linkTooltipHintOther } : DEFAULT_HTTP_LINK_LABELS;
 
 interface AttachEditorHttpLinksOptions {
@@ -62,8 +62,8 @@ const createLineLinkRange = (lineNumber: number, link: DetectedHttpLink): monaco
 });
 
 /**
- * 为 Monaco 编辑器挂载视口级轻量 HTTP/HTTPS 链接装饰、Cmd/Ctrl+点击打开、
- * 悬停打开链接浮标以及右键菜单中的“打开链接”操作。
+ * 为 Monaco 编辑器挂载轻量级的视口级 HTTP/HTTPS 链接装饰、Cmd/Ctrl+点击打开、
+ * 悬停打开链接浮层以及右键“打开链接”上下文菜单操作。
  */
 export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEditor, options: AttachEditorHttpLinksOptions): monaco.IDisposable => {
     if (typeof editor?.createDecorationsCollection !== 'function') return { dispose: () => {} };
@@ -226,7 +226,8 @@ export const attachEditorHttpLinks = (editor: monaco.editor.IStandaloneCodeEdito
         button.addEventListener('mousedown', onButtonMouseDown);
         button.addEventListener('click', onButtonClick);
 
-        const scopeHost = editor.getContainerDomNode?.()?.closest?.('.json-tool-root');
+        const containerNode = editor.getContainerDomNode?.();
+        const scopeHost = containerNode?.closest?.('.json-tool-theme-scope') ?? containerNode?.closest?.('.json-tool-root');
         (scopeHost || document.body).appendChild(root);
 
         tooltipEl = root;
