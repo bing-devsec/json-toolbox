@@ -583,3 +583,38 @@ test('default theme defines dedicated light and dark transfer-button tokens with
     assert.ok(findRuleDecls(normalPaneCss, s => s === '.transfer-button:active:not(:disabled):not(.is-disabled)')['background-color']);
     assert.equal(findRuleDecls(normalPaneCss, s => s === '.transfer-button:is(:disabled, .is-disabled)').cursor, 'not-allowed');
 });
+
+test('archive sidebar and global CSS never toggle scrollbar-width or scrollbar-gutter on hover/focus', () => {
+    for (const file of styleFiles) {
+        const css = extractCss(file);
+        if (!css.includes('scrollbar-width') && !css.includes('scrollbar-gutter')) continue;
+        postcss.parse(css).walkRules(rule => {
+            if (!/:(?:hover|focus|focus-within|focus-visible)\b/.test(rule.selector)) return;
+            for (const node of rule.nodes ?? []) {
+                if (node.type === 'decl' && (node.prop === 'scrollbar-width' || node.prop === 'scrollbar-gutter')) {
+                    assert.fail(`${file} (${rule.selector}) must not change ${node.prop} on hover/focus because it shifts layout width`);
+                }
+            }
+        });
+    }
+
+    const archiveCss = readFileSync('src/components/workbench/styles/archive.css', 'utf8');
+    const archiveRoot = postcss.parse(archiveCss);
+    let sawClassicWebkitThumb = false;
+    let sawFirefoxSupports = false;
+    archiveRoot.walkRules(rule => {
+        const touchesScrollbar = rule.selector.includes('::-webkit-scrollbar')
+            || (rule.nodes ?? []).some(n => n.type === 'decl' && n.prop.startsWith('scrollbar-'));
+        if (!touchesScrollbar) return;
+        assert.ok(
+            rule.selector.includes('html[data-classic-scrollbar="1"]'),
+            `archive.css scrollbar rule must stay gated on data-classic-scrollbar: ${rule.selector}`,
+        );
+        if (rule.selector.includes('::-webkit-scrollbar-thumb')) sawClassicWebkitThumb = true;
+    });
+    archiveRoot.walkAtRules('supports', sup => {
+        if (sup.params.includes('not selector(::-webkit-scrollbar)')) sawFirefoxSupports = true;
+    });
+    assert.equal(sawClassicWebkitThumb, true);
+    assert.equal(sawFirefoxSupports, true);
+});
